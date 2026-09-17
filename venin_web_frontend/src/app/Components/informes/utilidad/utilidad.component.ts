@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
+import * as XLSX from 'xlsx';
 import * as moment from 'moment';
 
 import { Usuario } from 'src/app/Models/usuario/usuario';
@@ -298,6 +299,80 @@ export class UtilidadComponent implements OnInit {
       }
     };
   }
+  
+  async GenerarExcel() {
+        if (!this.rangofechas.fecini || !this.rangofechas.fecfin) {
+            this.data.notify("Seleccione fecha de inicio y fin", "Error", this.alertType.error);
+            return;
+        }
+
+        this.loading.show("Generando Excel...");
+        
+        try {
+            // 1. Obtenemos los datos del backend (misma función que usa el PDF)
+            await this.GetDatosReporte();
+            
+            if (this.reporteUtilidad.length === 0) {
+                this.data.notify("No hay datos para el rango seleccionado", "Atención", this.alertType.info);
+                this.loading.hide();
+                return;
+            }
+
+            // 2. Mapear los datos al formato de columnas exacto para el Excel
+            const excelData = this.reporteUtilidad.map(item => ({
+                'Código': item.codigo_art,
+                'Artículo': item.nombre_art,
+                'Unidad': item.unidad_medida,
+                'Cantidad': Number(item.cantidad_total),
+                'P. Venta Prom': Number(item.precio_venta_promedio),
+                'Total Venta': Number(item.total_venta),
+                'Costo Unitario': Number(item.costo_unitario),
+                'Total Costo': Number(item.total_costo),
+                'Margen Utilidad': Number(item.margen_utilidad)
+            }));
+
+            // 3. Agregar la fila de totales al final
+            excelData.push({
+                'Código': '',
+                'Artículo': 'TOTALES GENERALES',
+                'Unidad': '',
+                'Cantidad': Number(this.totales.cantidad),
+                'P. Venta Prom': null as any,
+                'Total Venta': Number(this.totales.venta),
+                'Costo Unitario': null as any,
+                'Total Costo': Number(this.totales.costo),
+                'Margen Utilidad': Number(this.totales.margen)
+            });
+
+            // 4. Crear la hoja de cálculo y el libro de trabajo
+            const ws: XLSX.WorkSheet = XLSX.utils.json_to_sheet(excelData);
+            const wb: XLSX.WorkBook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Ventas y Costos');
+
+            // 5. Ajustar el ancho de las columnas para mejor lectura (Opcional)
+            ws['!cols'] = [
+                { wch: 15 }, // Código
+                { wch: 45 }, // Artículo
+                { wch: 15 }, // Unidad
+                { wch: 12 }, // Cantidad
+                { wch: 15 }, // P. Venta Prom
+                { wch: 15 }, // Total Venta
+                { wch: 15 }, // Costo Unitario
+                { wch: 15 }, // Total Costo
+                { wch: 18 }  // Margen Utilidad
+            ];
+
+            // 6. Forzar la descarga en el navegador
+            const nombreArchivo = `Reporte_Utilidad_${this.formatFecha(this.rangofechas.fecini, 'yyyyMMdd')}_al_${this.formatFecha(this.rangofechas.fecfin, 'yyyyMMdd')}.xlsx`;
+            XLSX.writeFile(wb, nombreArchivo);
+
+        } catch (error) {
+            console.error(error);
+            this.data.notify("Error al generar el Excel", "Error", this.alertType.error);
+        } finally {
+            this.loading.hide();
+        }
+    }
 
     formatFecha(fecha: Date | string, format: string): string {
         return this.datePipe.transform(fecha, format) || '';

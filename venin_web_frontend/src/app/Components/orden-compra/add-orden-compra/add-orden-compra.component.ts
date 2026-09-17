@@ -8,6 +8,8 @@ import { forkJoin, Observable } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
 import { ALertOption } from 'src/app/Models/alert/alert-option';
 import { SelectSolicitudRequerimientoComponent } from '../select-solicitud-requerimiento/select-solicitud-requerimiento.component';
+import * as moment from 'moment';
+import { AuthService } from 'src/app/Service/auth.service';
 
 @Component({
   selector: 'app-add-orden-compra',
@@ -21,38 +23,45 @@ export class AddOrdenCompraComponent implements OnInit {
     'item', 'producto', 'cantidad', 'unidad', 'valorunit', 'texto', 'impneto', 'acciones'
   ];
   AprobacionesColumns: string[] = ['documento', 'aprobador', 'estado', 'fecha_aprobacion'];
+  
   idsucursal: number = parseInt(this.dataService.getSucursalId());
-  detallesAnteriores: any[] = []; // Almacena los detalles originales antes de editar
+  detallesAnteriores: any[] = [];
   dataSource: MatTableDataSource<FormGroup>;
   aprobaciones: any[] = [];
   loadingOrdenCompra: boolean = false;
   listaProveedores: any[] = [];
   monedas: any[] = [];
   tiposDocIdentidad: any[] = [];
+  tipodocs: any[] = []; 
   condicionesPago: string[] = ['Contado', 'Crédito'];
   isreadonly: boolean = false;
   guardando: boolean = false;
 
-  private resizingColumn: HTMLElement | null = null;
-  private startX: number = 0;
-  private startWidth: number = 0;
+  // Variables necesarias que faltaban
+  funcion: Function;
+  isShow: boolean = false;
+  isenabled: boolean = true;
+  fechaHoraActual: Date = new Date();
+  usuario: any;
 
   constructor(private fb: FormBuilder, private dataService: DataService, public dialog: MatDialog,
     public dialogRef: MatDialogRef<AddOrdenCompraComponent>,
-    @Inject(MAT_DIALOG_DATA) public data: any
+    @Inject(MAT_DIALOG_DATA) public data: any,
+    private auth: AuthService // Se inyecta AuthService
   ) {
+    const idPersonalActual = this.dataService.getPersonalId(); 
     this.ordenCompraForm = this.fb.group({
       idordencompra: [null],
       numero: ['', [Validators.maxLength(10)]],
-      idpersonal: [null, Validators.required],
-      solicitante: [null, [Validators.required, Validators.maxLength(150)]],
+      idpersonal: [idPersonalActual, Validators.required],
+      solicitante: ['', [Validators.maxLength(150)]], // Se llena dinámicamente en show()
       solicitante_tipodoc: ['1'],
       documen: ['ODC'],
-      doc_solicitante: ['', Validators.required],
+      doc_solicitante: [''],
       area_solicitante: ['', [Validators.maxLength(50)]],
-      idproveedor: [null, Validators.required],
+      idproveedor: [null], 
       proveedor: ['', [Validators.required, Validators.maxLength(150)]],
-      proveedor_tipodoc: ['1'],
+      proveedor_tipodoc: ['6'],
       proveedor_ruc: ['', Validators.required],
       sociedad: ['', [Validators.maxLength(20)]],
       cond_pago: ['', [Validators.maxLength(20), Validators.required]],
@@ -74,27 +83,128 @@ export class AddOrdenCompraComponent implements OnInit {
       igv: [18, [Validators.min(0)]],
       igvi: ['', [Validators.min(0)]],
       total: ['', [Validators.min(0)]],
-      detalles: this.fb.array([]) // Aquí podrías agregar un FormArray para manejar los detalles
+      detalles: this.fb.array([])
     });
     this.dataSource = new MatTableDataSource(this.getFormGroups());
     this.isreadonly = data && data.isreadonly || false;
+    this.isenabled = !this.isreadonly;
     this.guardando = false;
     this.tiposDocIdentidad = dataService.getTipoDocIdentidad();
   }
 
   ngOnInit() {
     this.getMonedas();
+    this.getTipodoc();
     if (this.data) {
       this.getOrdenCompra();
-      //this.GetAprobaciones();
+    }
+  }
+
+  public show(affterfunction: Function = null) {
+    this.funcion = affterfunction;
+    this.isShow = true;
+    this.isenabled = !this.isreadonly;
+
+    if (this.isenabled) {
+      const idPersonalActual = this.dataService.getPersonalId();
+
+      this.ordenCompraForm.patchValue({
+        idpersonal: idPersonalActual,
+        documen: 'ODC',
+        cond_pago: 'Contado',
+        moneda: 'PEN',
+        tcambio: '1',
+        fecha: moment(this.fechaHoraActual).format('YYYY-MM-DD'),
+        estado_liberacion: 'pendiente'
+      });
+      
+      if (idPersonalActual) {
+        this.dataService.GetFromId('personal', idPersonalActual.toString()).subscribe(
+          (personalData: any) => {
+            if (personalData) {
+              this.ordenCompraForm.patchValue({
+                solicitante: personalData.nombre,
+                doc_solicitante: personalData.documento,
+                solicitante_tipodoc: personalData.tipodocumento ? personalData.tipodocumento.toString() : '1'
+              });
+            }
+          },
+          (error) => {
+            console.error("Error al obtener datos del personal:", error);
+          }
+        );
+      }
     }
 
+    this.ordenCompraForm.patchValue({
+      igv: 18
+    });
+
+    this.detallesAnteriores = [];
+
+    setTimeout(async () => {
+      this.guardando = true;
+      this.usuario = this.auth.getCurrentUser();
+
+      if (!this.isenabled) {
+        this.getOrdenCompra();
+      } else {
+        this.getTipodoc(); 
+      }
+
+      this.getMonedas();
+      this.guardando = false;
+    }, 10);
+  }
+
+  getTipodoc() {
+    this.dataService.GetSimple(this.dataService.api.tipodocumento).subscribe(r => {
+      this.tipodocs = r;
+    });
+  }
+
+  async GetCliente() {
+    const rucProveedor = this.ordenCompraForm.get('proveedor_ruc').value;
+    if (!rucProveedor) {
+        this.dataService.notify("Ingrese un RUC/DNI para buscar", "Atención", this.dataService.alertType.info);
+        return;
+    }
+
+    await this.dataService.AsyncGetFromValue(this.dataService.api.proveedor, 'ruc', rucProveedor).then(async r => {
+      if (r.length < 1) {
+        await this.dataService.Consulta('ruc', rucProveedor).then(res => {
+          if (res.result != 0 && res.message.razon_social != null) {
+            this.ordenCompraForm.patchValue({
+              proveedor: res.message.razon_social,
+              proveedor_direccion: res.message.domicilio_fiscal,
+              proveedor_tipodoc: rucProveedor.length > 8 ? '6' : '1'
+            });
+          } else {
+            this.dataService.notify("Proveedor no encontrado en SUNAT", "Error", this.dataService.alertType.warning, new ALertOption());
+          }
+        }).catch(e => { this.dataService.notify("No se pudo conectar a SUNAT", "Error", this.dataService.alertType.warning, new ALertOption()) });
+      } else {
+        const dataProv = r[0];
+        this.ordenCompraForm.patchValue({
+          idproveedor: dataProv.idprovee,
+          proveedor: dataProv.razonsocial,
+          proveedor_ruc: dataProv.ruc,
+          proveedor_tipodoc: dataProv.tip_iden ? dataProv.tip_iden.toString() : '6',
+          proveedor_direccion: dataProv.direccion,
+          proveedor_telefono: dataProv.telefono,
+          proveedor_email: dataProv.email,
+          contacto: dataProv.contacto
+        });
+      }
+    }, e => {
+      this.dataService.notify("Error de búsqueda", "Error", this.dataService.alertType.error);
+      console.log(e);
+    });
   }
 
   getDetails() {
     this.dataService.GetFromValue('orden_compra_det', 'orden', this.data.idordencompra).subscribe(
       (res) => {
-        console.log("Detalles", res);
         if (res) {
           res.forEach((detalle: any) => {
             let detalleForm = this.createDetalle();
@@ -116,20 +226,18 @@ export class AddOrdenCompraComponent implements OnInit {
           this.updateDataSource();
         }
       }, (error) => {
-        //console.log(error.error);
         this.dataService.notify(error.error.detail, "Error", this.dataService.alertType.error);
       })
   }
 
   getOrdenCompra() {
-  this.guardando = true
+    this.guardando = true
     this.dataService.GetFromId("orden_compra", this.data.id).subscribe((res) => {
-      console.log("Orden de Compra", res);
       this.ordenCompraForm.patchValue({
         idordencompra: res.idordencompra,
         numero: res.numero,
         fecha: res.fecha,
-        idpersonal: res.idpersonal.idpersonal,
+        idpersonal: res.idpersonal ? res.idpersonal.idpersonal : null,
         solicitante: res.solicitante,
         solicitante_tipodoc: res.solicitante_tipodoc,
         doc_solicitante: res.doc_solicitante,
@@ -177,29 +285,17 @@ export class AddOrdenCompraComponent implements OnInit {
           this.detallesAnteriores.push(detalle);
         });
         this.updateDataSource();
-        
       }
       this.guardando = false;
-
-    }, (error) => {this.guardando = false; }, () => { this.GetAprobaciones(); })
+    }, (error) => { this.guardando = false; }, () => { this.GetAprobaciones(); })
   }
 
   getMonedas() {
     this.dataService.GetSimple(this.dataService.api.moneda).subscribe(
-      (res) => {
-        console.log("Monedas", res);
-        this.monedas = res;
-      }, (error) => {
-        console.log(error.error);
-
-      }
+      (res) => { this.monedas = res; },
+      (error) => { console.log(error.error); }
     )
   }
-
-  getCondicionesPago() {
-
-  }
-
 
   createDetalle(): FormGroup {
     return this.fb.group({
@@ -216,26 +312,21 @@ export class AddOrdenCompraComponent implements OnInit {
     });
   }
 
-
   get detalles(): FormArray {
     return this.ordenCompraForm.get('detalles') as FormArray;
   }
 
   addDetalle(): void {
-
     this.newarticulo.articulo = new Articulo()
     this.newarticulo.show();
     this.newarticulo.onArticuloSeleccionado = (data) => {
       this.agregarItemSeleccionado(data);
-
     };
   }
 
   agregarItemSeleccionado(data: { articulo: Articulo, precio: any }) {
-    // document.getElementById('frmfactura').style.overflow = 'auto';
-    // document.body.style.overflow = '';
     const articulo = data.articulo;
-    const precio = data.precio
+    const precio = data.precio;
     if (articulo.idproduct != undefined && precio.preventa != undefined) {
       let detalle = this.createDetalle();
       detalle.patchValue({
@@ -246,13 +337,8 @@ export class AddOrdenCompraComponent implements OnInit {
         unidad: precio.unidad.unidad,
         impneto: parseFloat(precio.preventa) * precio.cantidad
       });
-      console.log("Detalle", detalle.value);
-
       this.detalles.push(detalle);
       this.updateDataSource();
-
-    } else {
-      console.log("articlo no sleccionado");
     }
   }
 
@@ -278,17 +364,19 @@ export class AddOrdenCompraComponent implements OnInit {
         total += parseFloat(impneto);
       }
     });
-    this.ordenCompraForm.patchValue({ total });
-    let _valvta = (Math.round((total / 1.18) * 100) / 100);
 
+    total = parseFloat(total.toFixed(3));
+    this.ordenCompraForm.patchValue({ total });
+
+    let _valvta = (Math.round((total / 1.18) * 100) / 100);
     let _igv = this.ordenCompraForm.get('igv').value;
     let _igvi = Math.round((_valvta * _igv / 100) * 100) / 100;
 
-    const valvta = _valvta.toFixed(3)
-    const igvi = _igvi.toFixed(3)
+    const valvta = _valvta.toFixed(3);
+    const igvi = _igvi.toFixed(3);
+    
     this.ordenCompraForm.patchValue({ valvta: valvta });
     this.ordenCompraForm.patchValue({ igvi: igvi });
-
   }
 
   onMonedaChange(event: any) {
@@ -297,27 +385,18 @@ export class AddOrdenCompraComponent implements OnInit {
     if (moneda === 'PEN') {
       this.ordenCompraForm.patchValue({ tcambio: 1 });
     } else {
-
       this.dataService.GetTipoCambio(fecha).then((res) => {
-        console.log("Tipo de cambio", res);
-
-        this.ordenCompraForm.patchValue({ tcambio: res.venta });
-      }
-      ).catch((error) => {
+        this.ordenCompraForm.patchValue({ tcambio: res.venta }); 
+      }).catch((error) => {
         console.error("Error al obtener el tipo de cambio", error);
-      }
-      );
+      });
     }
-
-
-
   }
 
   onInputChangeCantidad(event: any, index: number) {
     const cantidad = parseFloat(event.target.value) || 0;
     const valorunit = parseFloat(this.detalles.at(index).get('valorunit').value) || 0;
     const impneto = parseFloat((valorunit * cantidad).toFixed(3));
-
     this.detalles.at(index).patchValue({ impneto });
     this.calcularTotal();
   }
@@ -326,11 +405,9 @@ export class AddOrdenCompraComponent implements OnInit {
     const valorunit = parseFloat(event.target.value) || 0;
     const cantidad = parseFloat(this.detalles.at(index).get('cantidad').value) || 0;
     const impneto = parseFloat((valorunit * cantidad).toFixed(3));
-
     this.detalles.at(index).patchValue({ impneto });
     this.calcularTotal();
   }
-
 
   close() {
     this.dialogRef.close();
@@ -339,28 +416,21 @@ export class AddOrdenCompraComponent implements OnInit {
   save(): void {
     this.ordenCompraForm.markAllAsTouched();
     if (this.ordenCompraForm.valid && this.detalles.length > 0) {
-      console.log('Formulario válido', this.ordenCompraForm.value);
       if (this.ordenCompraForm.get('idordencompra').value) {
         this.editarOrden();
       } else {
         this.enviarOrden();
       }
     } else {
-      console.log('Formulario inválido', this.ordenCompraForm.value);
-      if (!this.ordenCompraForm.get("idpersonal").value) {
-        this.dataService.notify("Seleccione una solicitud de requerimiento", "Atencion", this.dataService.alertType.info)
-        return
-      }
-      this.dataService.notify("Faltan datos", "Atencion", this.dataService.alertType.info)
+      this.dataService.notify("Complete los datos requeridos", "Atencion", this.dataService.alertType.info)
     }
   }
-
 
   enviarOrden() {
     this.guardando = true;
     this.dataService.Post("orden_compra", this.ordenCompraForm.value).pipe(
       switchMap((response: any) => {
-        const idordencompra = response && response.idordencompra ? response.idordencompra : null; // Sin `?.`
+        const idordencompra = response && response.idordencompra ? response.idordencompra : null;
 
         if (!idordencompra) {
           throw new Error('No se recibió el idordencompra');
@@ -369,17 +439,15 @@ export class AddOrdenCompraComponent implements OnInit {
         const detallesControl = this.ordenCompraForm.get('detalles');
         const detalles = detallesControl ? detallesControl.value.map((detalle: any) => ({
           ...detalle,
-          idorden: idordencompra // Se añade el ID recibido
+          idorden: idordencompra
         })) : [];
 
         const detallesNuevos = detalles.filter(det => !det.id_det);
         const detallesExistentes = detalles.filter(det => det.id_det);
 
+        const postRequests = detallesNuevos.map(det => this.enviarOrdenCompraDetalle(det));
+        const putRequests = detallesExistentes.map(det => this.actualizarOrdenCompraDetalle(det));
 
-        const postRequests = detallesNuevos.map(det => this.enviarOrdenCompraDetalle(det)); // POST
-        const putRequests = detallesExistentes.map(det => this.actualizarOrdenCompraDetalle(det)); // PUT
-
-        // Ejecutar en paralelo
         return forkJoin([...postRequests, ...putRequests]);
       })
     ).subscribe({
@@ -395,7 +463,6 @@ export class AddOrdenCompraComponent implements OnInit {
     });
   }
 
-
   editarOrden() {
     this.guardando = true;
     let idordencompra = this.ordenCompraForm.get('idordencompra').value;
@@ -403,11 +470,10 @@ export class AddOrdenCompraComponent implements OnInit {
       this.dataService.notify('No se puede editar la orden', "Error", this.dataService.alertType.error);
       return;
     }
-    console.log("Editando orden", this.ordenCompraForm.value);
 
     this.dataService.Put("orden_compra", idordencompra, this.ordenCompraForm.value).pipe(
       switchMap((response: any) => {
-        const idordencompra = response && response.idordencompra ? response.idordencompra : null; // Sin `?.`
+        const idordencompra = response && response.idordencompra ? response.idordencompra : null;
 
         if (!idordencompra) {
           throw new Error('No se recibió el idordencompra');
@@ -416,7 +482,7 @@ export class AddOrdenCompraComponent implements OnInit {
         const detallesControl = this.ordenCompraForm.get('detalles');
         const detalles = detallesControl ? detallesControl.value.map((detalle: any) => ({
           ...detalle,
-          idorden: idordencompra // Se añade el ID recibido
+          idorden: idordencompra
         })) : [];
 
         const detallesNuevos = detalles.filter(det => !det.id_det);
@@ -425,12 +491,10 @@ export class AddOrdenCompraComponent implements OnInit {
           !detalles.some(detActual => detActual.id_det === detAnterior.id_det)
         );
 
+        const postRequests = detallesNuevos.map(det => this.enviarOrdenCompraDetalle(det));
+        const putRequests = detallesExistentes.map(det => this.actualizarOrdenCompraDetalle(det));
+        const deleteRequests = detallesEliminados.map(det => this.eliminarOrdenCompraDetalle(det.id_det));
 
-        const postRequests = detallesNuevos.map(det => this.enviarOrdenCompraDetalle(det)); // POST
-        const putRequests = detallesExistentes.map(det => this.actualizarOrdenCompraDetalle(det)); // PUT
-        const deleteRequests = detallesEliminados.map(det => this.eliminarOrdenCompraDetalle(det.id_det)); // DELETE
-
-        // Ejecutar en paralelo
         return forkJoin([...postRequests, ...putRequests, ...deleteRequests]);
       })
     ).subscribe({
@@ -446,7 +510,6 @@ export class AddOrdenCompraComponent implements OnInit {
     });
   }
 
-
   enviarOrdenCompraDetalle(det: any): Observable<any> {
     return this.dataService.Post("orden_compra_det", det);
   }
@@ -461,139 +524,7 @@ export class AddOrdenCompraComponent implements OnInit {
 
   GetAprobaciones() {
     this.dataService.GetFromValue("aprobaciones_documento", "orden_compra", this.ordenCompraForm.get('idordencompra').value).subscribe(r => {
-      console.log("Aprobaciones: ", r);
-
       this.aprobaciones = r;
     })
   }
-
-  verListaSolicitudes() {
-    const dialogRef = this.dialog.open(SelectSolicitudRequerimientoComponent, {
-      width: '90vw',
-      maxWidth: '1000px',
-    });
-
-    dialogRef.afterClosed().subscribe((solicitudSeleccionada) => {
-      if (solicitudSeleccionada) {
-        this.ordenCompraForm.patchValue({
-          referencia: solicitudSeleccionada.referencia,
-          total: solicitudSeleccionada.total,
-          fecha: solicitudSeleccionada.fecha,
-          idsucursal: this.idsucursal,
-          fecha_entrega: solicitudSeleccionada.fecha_entrega,
-          org_compras: solicitudSeleccionada.org_compras,
-          grupo_compras: solicitudSeleccionada.grupo_compras,
-          sociedad: solicitudSeleccionada.sociedad,
-          cond_pago: solicitudSeleccionada.cond_pago,
-          moneda: solicitudSeleccionada.moneda,
-          tcambio: solicitudSeleccionada.tcambio,
-          motivo: solicitudSeleccionada.motivo,
-          solicitante: solicitudSeleccionada.solicitante,
-          doc_solicitante: solicitudSeleccionada.doc_solicitante,
-          solicitante_tipodoc: solicitudSeleccionada.solicitante_tipodoc,
-          idpersonal: solicitudSeleccionada.idpersonal.idpersonal,
-          idproveedor: solicitudSeleccionada.idproveedor ? solicitudSeleccionada.idproveedor.idproveedor : null,
-          proveedor: solicitudSeleccionada.proveedor,
-          proveedor_tipodoc: solicitudSeleccionada.proveedor_tipodoc,
-          proveedor_ruc: solicitudSeleccionada.proveedor_ruc,
-          proveedor_direccion: solicitudSeleccionada.proveedor_direccion,
-          proveedor_telefono: solicitudSeleccionada.proveedor_telefono,
-          proveedor_email: solicitudSeleccionada.proveedor_email,
-          contacto: solicitudSeleccionada.contacto,
-          area_solicitante: solicitudSeleccionada.area_solicitante,
-          //proveedor: solicitudSeleccionada.proveedor,//demas valores...
-        });
-        solicitudSeleccionada.detalles.forEach(det => {
-          let detalle = this.createDetalle();
-          detalle.patchValue({
-            idproduct: det.idproduct.idproduct,
-            nombreproducto: det.idproduct.nombre,
-            cantidad: det.cantidad,
-            valorunit: det.valorunit,
-            unidad: det.idproduct.unidad.unidad,
-            texto: det.texto,
-            impneto: det.impneto
-          });
-          console.log("Detalle", detalle.value);
-
-          this.detalles.push(detalle);
-        });
-      }
-    });
-  }
-
-  onSearch(event: { term: string, items: any[] }) {
-    const term = event.term;
-    this.loadingOrdenCompra = true;
-    if (term.length < 1) {
-      this.listaProveedores = [];
-      this.loadingOrdenCompra = false;
-      return;
-    }
-
-    // Llamada al servicio para hacer la búsqueda en la API
-    this.dataService.GetFromValue("proveedor", "like", term).subscribe(
-      (data) => {
-        console.log(data);
-
-        this.listaProveedores = data;
-        this.loadingOrdenCompra = false;
-      },
-      (error) => {
-        console.error(error);
-        this.loadingOrdenCompra = false;
-      }
-    );
-  }
-
-  onSelectOrden(proveedor: any) {
-
-    if (proveedor) {
-      this.ordenCompraForm.patchValue({
-        idproveedor: proveedor.idprovee,
-        proveedor: proveedor.razonsocial,
-        proveedor_tipodoc: proveedor.tip_iden,
-        proveedor_ruc: proveedor.ruc,
-        proveedor_direccion: proveedor.direccion,
-        contacto: proveedor.contacto,
-        proveedor_telefono: proveedor.telefono,
-        proveedor_email: proveedor.email,
-
-      });
-    }
-  }
-
-  onResizeStart(event: MouseEvent, thElement: HTMLElement) {
-    event.preventDefault();
-    event.stopPropagation(); 
-    
-    this.resizingColumn = thElement;
-    this.startX = event.clientX;
-    this.startWidth = thElement.offsetWidth;
-
-    const resizerDiv = event.target as HTMLElement;
-    resizerDiv.classList.add('resizing');
-
-    const onMouseMove = (e: MouseEvent) => {
-      if (this.resizingColumn) {
-        const diff = e.clientX - this.startX;
-        const newWidth = Math.max(60, this.startWidth + diff); 
-        
-        this.resizingColumn.style.width = `${newWidth}px`;
-        this.resizingColumn.style.minWidth = `${newWidth}px`;
-        this.resizingColumn.style.maxWidth = `${newWidth}px`;
-      }
-    };
-
-    const onMouseUp = () => {
-      resizerDiv.classList.remove('resizing');
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mouseup', onMouseUp);
-      this.resizingColumn = null;
-    };
-
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('mouseup', onMouseUp);
-  }
-
 }

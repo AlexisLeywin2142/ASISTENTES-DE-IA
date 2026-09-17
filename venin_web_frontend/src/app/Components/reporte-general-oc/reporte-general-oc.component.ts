@@ -1,11 +1,12 @@
 import { DatePipe } from '@angular/common';
-import { AfterViewInit, ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
 import { Observable, of } from 'rxjs';
 import { tap, catchError } from 'rxjs/operators';
 import { Filtro } from 'src/app/Models/filtro/filtro';
 import { DataService } from 'src/app/Service/data.service';
+import * as XLSX from 'xlsx'; // <-- Importar SheetJS
 
 @Component({
   selector: 'app-reporte-general-oc',
@@ -16,53 +17,99 @@ export class ReporteGeneralOCComponent implements OnInit  {
   ordenes: any[] = [];
   today = new Date();
   filtro: Filtro = new Filtro();
-  constructor(private data: DataService, private datePipe: DatePipe,private cdr: ChangeDetectorRef) { }
+  
+  constructor(private data: DataService, private datePipe: DatePipe, private cdr: ChangeDetectorRef) { }
 
   ngOnInit(){
-    
     const primerDiaMes = new Date(this.today.getFullYear(), this.today.getMonth(), 1);
     this.filtro.fecini = this.formatFecha(primerDiaMes,'yyyy-MM-dd')
     this.filtro.fecfin = this.formatFecha(this.today,'yyyy-MM-dd')
-    console.log(this.filtro);
-    
     this.cdr.detectChanges();
-    
   }
 
   formatFecha(fecha: Date | string, format: string): string {
-    // Formatear la fecha a 'dd-MM-yyyy'
     return this.datePipe.transform(fecha, format) || '';
   }
 
   getOrdenesCompra():Observable<any> {
     return this.data.Post("filtrardoc/OrdenCompra", this.filtro).pipe(
       tap(res => {
-        console.log(res);
-        
         if (res.status === 'error') {
           this.ordenes = [];
-          console.log(res.message);
         } else {
           this.ordenes = res.data;
         }
       }),
       catchError(e => {
         console.error("Error al procesar Ordenes: ", e);
-        return of(null); // Devuelve un observable para que no rompa
+        return of(null);
       })
     );
   }
 
-  generarReporte(){
-    console.log("Generando reporte");
-    
+  // Modificado para aceptar 'pdf' o 'excel'
+  generarReporte(accion: 'pdf' | 'excel'){
     this.getOrdenesCompra().subscribe(()=>{
       this.cdr.detectChanges();
 
-      setTimeout(() => {
-        this.printReporte();
-      }, 0);
+      if (accion === 'pdf') {
+        setTimeout(() => {
+          this.printReporte();
+        }, 0);
+      } else if (accion === 'excel') {
+        this.exportarExcel();
+      }
     })
+  }
+
+  // NUEVA FUNCIÓN: Generar Excel en el Frontend
+  exportarExcel() {
+    if (this.ordenes.length === 0) {
+      // Opcional: Mostrar alerta si no hay datos
+      console.warn("No hay datos para exportar");
+      return;
+    }
+
+    // 1. Mapear los datos al formato de columnas exacto para el Excel
+    const excelData = this.ordenes.map(item => ({
+      'Serie': item.serie,
+      'Número': item.numero,
+      'Fecha': item.fecha,
+      'Solicitante': item.solicitante,
+      'Proveedor': item.proveedor,
+      'RUC Proveedor': item.proveedor_ruc,
+      'Estado': item.estado_liberacion,
+      'Cond. Pago': item.cond_pago,
+      'Referencia': item.referencia,
+      'Moneda': item.moneda,
+      'Tipo Cambio': Number(item.tcambio),
+      'Total': Number(item.total)
+    }));
+
+    // 2. Crear la hoja de cálculo y el libro de trabajo
+    const ws: XLSX.WorkSheet = XLSX.utils.json_to_sheet(excelData);
+    const wb: XLSX.WorkBook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Ordenes de Compra');
+
+    // 3. Ajustar el ancho de las columnas para mejor lectura
+    ws['!cols'] = [
+      { wch: 10 }, // Serie
+      { wch: 12 }, // Número
+      { wch: 15 }, // Fecha
+      { wch: 30 }, // Solicitante
+      { wch: 40 }, // Proveedor
+      { wch: 15 }, // RUC
+      { wch: 15 }, // Estado
+      { wch: 15 }, // Cond Pago
+      { wch: 20 }, // Referencia
+      { wch: 10 }, // Moneda
+      { wch: 15 }, // TC
+      { wch: 15 }  // Total
+    ];
+
+    // 4. Descargar el archivo
+    const nombreArchivo = `Ordenes_Compra_${this.formatFecha(this.filtro.fecini, 'yyyyMMdd')}_al_${this.formatFecha(this.filtro.fecfin, 'yyyyMMdd')}.xlsx`;
+    XLSX.writeFile(wb, nombreArchivo);
   }
 
   printReporte() {
@@ -72,23 +119,19 @@ export class ReporteGeneralOCComponent implements OnInit  {
     const addHeader = () => {
       doc.setFontSize(14);
       doc.text(titulo.text, titulo.x, titulo.y);
-      const textWidth = doc.getTextWidth(titulo.text);  // Obtener el ancho del texto
-      const lineY = titulo.y + 1;  // Posición Y de la línea (1 unidad por debajo del texto)
+      const textWidth = doc.getTextWidth(titulo.text);
+      const lineY = titulo.y + 1;
 
-      doc.setLineWidth(0.5);  // Establecer el grosor de la línea
+      doc.setLineWidth(0.5);
       doc.line(titulo.x, lineY, titulo.x + textWidth, lineY);
       doc.setFontSize(11);
-      //doc.text(`Del periodo ${this.formatFecha(this.rangofechas.fecini, 'dd-MM-yyyy')} al periodo ${this.formatFecha(this.rangofechas.fecfin, 'dd-MM-yyyy')}`, 10, 28);
       doc.text(`Generado el dia ${this.formatFecha(this.today, 'dd-MM-yyyy hh:mm')}`, 220, 28);
-      //doc.addImage(this.empresa.logo, 'PNG', 10, 8, 20, 9);  // Añade tu imagen
       doc.setFontSize(12);
     };
-    // Columnas de la tabla
 
     const tableColumn = ['Serie', 'Numero','Fecha', 'Solicitante','Proveedor','RUC Proveedor','Estado','Cond. Pago', 'Referencia','Moneda', 'Tipo cambio', 'Total'];
     const tableRows: any[] = [];
 
-    // Obtener filas de una tabla HTML (ejemplo)
     const rows = document.querySelectorAll('#ordenesCompra tbody tr');
     rows.forEach(row => {
       const cols = row.querySelectorAll('td');
@@ -97,7 +140,6 @@ export class ReporteGeneralOCComponent implements OnInit  {
       tableRows.push(data);
     });
 
-    // Usar autoTable para generar la tabla
     (doc as any).autoTable({
       head: [tableColumn],
       body: tableRows,
@@ -106,27 +148,19 @@ export class ReporteGeneralOCComponent implements OnInit  {
       theme: 'grid',
       columnStyles: {
         11: { halign: 'right' }
-        // Alinear la columna "Cantidad" (índice 3) a la derecha
       },
       styles: {
-        fontSize: 9,  // Controla el tamaño de fuente para todo el contenido de la tabla
-        cellPadding: 2,  // Espaciado interno de las celdas
+        fontSize: 9,
+        cellPadding: 2,
       },
       didDrawPage: (data: any) => {
-        // Encabezado en cada página
-
-        const pageNumber = data.pageNumber;  // Obtener el número de página
-        //const pageCount = doc.getNumberOfPages();
-
-        console.log(data.totalPages);
-
+        const pageNumber = data.pageNumber;
         addHeader();
         const pagetext = `Página ${pageNumber} `;
-        doc.text(pagetext, 270, 15);  // Añade tu imagen
+        doc.text(pagetext, 270, 15);
       },
       didDrawHeader: (data: any) => {
         doc.setFontSize(10);
-
         doc.text('Serie', data.settings.margin.left, data.cursor.y);
         doc.text('Numero', data.settings.margin.left, data.cursor.y);
         doc.text('Fecha', data.settings.margin.left, data.cursor.y);
