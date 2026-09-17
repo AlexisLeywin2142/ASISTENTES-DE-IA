@@ -1,0 +1,227 @@
+<div (mouseenter)='mouseenter()' class="ticket-base d-none">
+    <div class="ticket mt-2" id='ticket' #pagina>
+        <div class="factura" style="width: 100%; max-width: 210mm;">
+            <div class="row">
+                <div class="col-8">
+                    <img *ngIf="empresa?.logo" [src]="empresa?.logo" alt="Logo Empresa" width="150px" style="max-width: 100px; margin: 10px;">
+                    <h4>{{cabecera?.fac_empresa}}</h4>
+                </div>
+                <div class="col-4 p-0">
+                    <div class="document-box">
+                        <p>RUC {{cabecera?.fac_ruc}}</p>
+                        <p>FACTURA <br> ELECTRÓNICA</p>
+                        <p>{{cabecera?.serie}} - {{cabecera?.numero}}</p>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-8 p-1">
+                    <div style="border: 2px solid; border-radius: 10px; border-color: gray;  padding: 3px;min-height: 130px;">
+                        <p class="mb-1"><strong>DATOS DEL CLIENTE</strong></p>
+                        <div class="row">
+                            <div class="col-3">
+                                <p class="mb-1"><strong>RUC</strong></p>
+                            </div>
+                            <div class="col-9">
+                                <p class="mb-1">: {{cabecera?.cli_ruc}}</p>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-3">
+                                <p class="mb-1"><strong>DENOMINACIÓN</strong></p>
+                            </div>
+                            <div class="col-9">
+                                <p class="mb-1">: {{cabecera?.cli_nombre}}</p>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-3">
+                                <p class="mb-1"><strong>DIRECCIÓN</strong></p>
+                            </div>
+                            <div class="col-9">
+                                <p class="">: {{cabecera?.cli_direccion}}</p>
+                            </div>
+                        </div>
+                    </div>
+    
+                </div>
+                <div class="col-4 p-1">
+                    <div style="border: 2px solid; border-radius: 10px; border-color: gray;  padding: 3px;min-height: 130px;">
+                        <div class="row">
+                            <div class="col-7">
+                                <p class="mb-1"><strong>FECHA EMISION:</strong></p>
+                            </div>
+                            <div class="col-5">
+                                <p class="mb-1">: {{cabecera?.fac_fecha}}</p>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-7">
+                                <p class="mb-1"><strong>FECHA DE VENC.</strong></p>
+                            </div>
+                            <div class="col-5">
+                                <p class="mb-1">: {{cabecera?.fac_fecha}}</p>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-7">
+                                <p class="mb-1"><strong>MONEDA</strong></p>
+                            </div>
+                            <div class="col-5">
+                                <p class="">: {{cabecera?.fac_mon}}</p>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-7">
+                                <p class="mb-1"><strong>TIPO DE OPERACION</strong></p>
+                            </div>
+                            <div class="col-5">
+                                <p class="">: {{cabecera?.fac_tipo_ope}}</p>
+                            </div>
+                        </div>
+                        <!-- <div class="row">
+                            <div class="col-7">
+                                <p class="mb-1"><strong>TIPO OPERACION</strong></p>
+                            </div>
+                            <div class="col-5">
+                                <p class="">: {{cabecera?.fac_mon}}</p>
+                            </div>
+                        </div> -->
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <table id="facturaA4">
+                    <thead>
+                        <tr>
+                            <th class="text-center">COD</th>
+                            <th class="text-center">DESCRIPCION</th>
+                            <th class="text-center">Cantidad</th>
+                            <th class="text-center">UM</th>
+                            <th class="text-center">V/U</th>
+                            <th class="text-center">P/U</th>
+                            <th class="text-center">IMPORTE</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr *ngFor="let det of detalle">
+                            <td>{{det.det_codigo}}</td>
+                            <td>{{det.det_descripcion}}</td>
+                            <td class="text-center">{{det.det_cantidad}}</td>
+                            <td>{{det.det_unidad}}</td>
+                            <td class="text-right">{{det.det_valuni | number: '1.2'}}</td>
+                            <td class="text-right">{{det.det_preuni | number: '1.2'}}</td>
+                            <td class="text-right">{{det.det_impnetoct | number: '1.2'}}</td>
+                        </tr>
+                        
+                        <tr>
+                            <td class="vacio"></td>
+                            <td class="vacio"></td>
+                            <td class="vacio"></td>
+                            <td class="vacio"></td>
+                            <td class="text-right">GRAVADA:</td>
+                            <td class="text-center">{{cabecera?.fac_mon == "PEN" ? 'S/':'$'}}</td>
+                            <td class="text-right">{{cabecera?.fac_valorvta | number: '1.2'}}</td>
+                        </tr>
+                        <tr>
+                            <td class="vacio"></td>
+                            <td class="vacio"></td>
+                            <td class="vacio"></td>
+                            <td class="vacio"></td>
+                            <td class="text-right">EXONERADO:</td>
+                            <td class="text-center">{{cabecera?.fac_mon == "PEN" ? 'S/':'$'}}</td>
+                            <td class="text-right">{{cabecera?.fac_exonerado | number: '1.2'}}</td>
+                        </tr>
+                        <tr>
+                            <td class="vacio"></td>
+                            <td class="vacio"></td>
+                            <td class="vacio"></td>
+                            <td class="vacio"></td>
+                            <td class="text-right">INAFECTO:</td>
+                            <td class="text-center">{{cabecera?.fac_mon == "PEN" ? 'S/':'$'}}</td>
+                            <td class="text-right">{{cabecera?.fac_inafecto | number: '1.2'}}</td>
+                        </tr>
+                        <tr>
+                            <td class="vacio"></td>
+                            <td class="vacio"></td>
+                            <td class="vacio"></td>
+                            <td class="vacio"></td>
+                            <td  class="text-right">IGV 18%:</td>
+                            <td class="text-center">{{cabecera?.fac_mon == "PEN" ? 'S/':'$'}}</td>
+                            <td class="text-right">{{cabecera?.fac_igvt | number: '1.2'}}</td>
+                        </tr>
+                        <tr>
+                            <td class="vacio"></td>
+                            <td class="vacio"></td>
+                            <td class="vacio"></td>
+                            <td class="vacio"></td>
+                            <td  class="text-right">TOTAL:</td>
+                            <td class="text-center">{{cabecera?.fac_mon == "PEN" ? 'S/':'$'}}</td>
+                            <td class="text-right">{{cabecera?.fac_total | number: '1.2'}}</td>
+                        </tr>
+                        <!-- <tr *ngIf="cabecera?.fac_dtrc_total">
+                            <td class="vacio"></td>
+                            <td class="vacio"></td>
+                            <td class="vacio"></td>
+                            <td class="vacio"></td>
+                            <td  class="text-right">DETRACCION {{cabecera?.fac_dtrc_porcentaje}}%:</td>
+                            <td class="text-center">{{cabecera?.fac_mon == "PEN" ? 'S/':'$'}}</td>
+                            <td class="text-right">{{cabecera?.fac_dtrc_total | number: '1.2'}}</td>
+                        </tr>
+                        <tr *ngIf="cabecera?.retencion_porcien">
+                            <td class="vacio"></td>
+                            <td class="vacio"></td>
+                            <td class="vacio"></td>
+                            <td colspan="2" class="text-right">OPERACION SUJETA A RETENCION {{(cabecera?.retencion_porcien==1? '3' : '4') | number: '1.2'}}%:</td>
+                            <td class="text-center">{{cabecera?.fac_mon == "PEN" ? 'S/':'$'}}</td>
+                            <td class="text-right">{{cabecera?.retencion_total | number: '1.2'}}</td>
+                        </tr> -->
+                        
+                    </tbody>
+                </table>
+            </div>
+            <div class="row px-5">
+                <div *ngIf="cabecera?.fac_dtrc_total">
+                    <div class="d-flex w-100 ">
+                        <label class="ml-0 text-black negrita">OPERACION SUJETA A DETRACCION DEL {{cabecera?.fac_dtrc_porcentaje | number: '1.2'}}%:</label>
+                    </div>
+                    
+                </div>
+                <div *ngIf="cabecera?.retencion_porcien">
+                    <div class="d-flex w-100 ">
+                        <label class="ml-0 text-black negrita">OPERACION SUJETA A RETENCION DEL {{(cabecera?.retencion_porcien==1? '3' : '4') | number: '1.2'}}%</label>
+                    </div>
+                </div>
+                <div *ngIf="cabecera?.fac_cuotas?.length > 0">
+                    <div class="d-flex w-100 ">
+                        <label class="ml-0 text-black negrita">
+                            CREDITO POR PAGAR:
+                            <span *ngFor="let cuota of cabecera?.fac_cuotas; let i = index">
+                                CUOTA {{ cuota.cuota_nrocuota }} {{ cuota.cuota_fechapgo }} ({{ cuota.cuota_total | number:'1.2-2' }})
+                              </span>
+                             </label>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-8" style="border: 2px solid; border-radius: 10px; border-color: gray; margin-top: 15px; margin-right: 12px; padding: 3px; margin-left: auto;">
+                    <p>Representación impresa de la FACTURA ELECTRÓNICA. Autorizado mediante Resolución de Intendencia No.034-005-0005315</p>
+        
+                </div>
+                <div class="col-2" style="border: 2px solid; border-radius: 10px; border-color: gray; margin-top: 15px; padding: 0px;margin-right: auto;">
+                    <qrcode *ngIf="qr" class="centrado" [qrdata]="qr" [width]="100" [errorCorrectionLevel]="'M'"></qrcode>
+        
+                </div>
+            </div>
+        </div>
+
+    </div>
+    <div class="" style=" position: fixed; bottom: 10px; right: 10px; ">
+        <button  (click)='printerFactura()' class="btn btn-primary btn-block ml-auto mr-auto"><i class="fa fa-print"></i>
+            Imprimir</button>
+    </div>
+    <div class="" style=" position: fixed; bottom: 10px; left: 10px; ">
+        <button id="backButton" (click)='back()' class="btn btn-danger btn-block ml-auto mr-auto"><i
+                class="fa fa-arrow-circle-left"></i> Atras</button>
+    </div>
+</div>

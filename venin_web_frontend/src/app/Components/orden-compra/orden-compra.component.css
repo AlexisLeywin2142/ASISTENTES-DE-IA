@@ -1,0 +1,78 @@
+.table-container {
+    width: 100%;
+    overflow-x: auto;
+    /* Permite desplazamiento en pantallas pequeñas */
+    max-width: 100%;
+}
+
+.table-container table {
+    min-width: 800px;
+    /* Ancho mínimo para la tabla */
+}
+
+.table-container th,
+.table-container td {
+    white-space: nowrap;
+    /* Evita que el texto se divida en varias líneas */
+}
+
+/* Ancho mínimo para la tabla */
+@media (max-width: 768px) {
+    .table-container mat-icon-button {
+        width: 30px;
+        height: 30px;
+    }
+}
+
+@media (max-width: 768px) {
+    /* Reducir la altura de los inputs */
+    mat-form-field {
+        height: 42px;
+        min-height: 42px;
+        margin-bottom: 20px;
+        /* Espaciado menor entre campos */
+    }
+
+    /* Compactar el contenido dentro del campo */
+    mat-form-field .mat-form-field-infix {
+        padding: 6px !important;
+        min-height: 36px !important;
+    }
+
+    /* Ajustar los iconos del selector de fecha */
+    mat-datepicker-toggle {
+        height: 36px !important;
+    }
+}
+
+@media (max-width: 400px) {
+    /* Reducir la altura y espaciado de los inputs */
+    mat-form-field {
+        height: 42px;
+        min-height: 42px;
+        margin-bottom: 20px;
+        /* Espaciado menor entre campos */
+    }
+
+    /* Compactar el contenido dentro del mat-form-field */
+    mat-form-field .mat-form-field-infix {
+        padding: 4px !important;
+        min-height: 36px !important;
+    }
+
+    /* Ajustar los iconos del selector de fecha */
+    mat-datepicker-toggle {
+        height: 36px !important;
+    }
+
+    /* Hacer que los botones ocupen el 100% en móviles */
+    button {
+        width: 100% !important;
+        margin-bottom: 10px;
+    }
+
+    
+}
+
+
+

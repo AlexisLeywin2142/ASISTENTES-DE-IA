@@ -1,0 +1,284 @@
+<!--Modal adquisicion data-backdrop="static" data-keyboard="false"-->
+<button *ngIf='isShow' #btnshow data-toggle="modal" data-target="#mdcliented" data-backdrop="static"
+    data-keyboard="false" class='d-none'></button>
+<style>
+    .modal {
+        background: rgba(47, 47, 47, 0.52);
+    }
+</style>
+<div [style.z-index]='zindex' *ngIf='isShow' class="modal fade" id="mdcliented" tabindex="-1" role="dialog"
+    aria-labelledby="exampleModalCenterTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header border-bottom-0">
+                <h5 class="modal-title" id="exampleModalLongTitle"> {{pagina== 2 ? isEdit ? 'Editar':'Agregar' : ''}}
+                    {{showdelete ? 'Eliminar':''}} Cliente</h5>
+
+                <button #btnclose (click)='close()' type="button" class="close" aria-label="Close"
+                    data-dismiss="modal"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <hr class='line w-100 m-0' style='border-radius: 0px'>
+            <div class="modal-body bg-white ">
+                <ul class="nav nav-tabs border-0" id="myTab" role="tablist">
+                    <li *ngIf='false' class="nav-item"> <a class="nav-link active" id="lic-tab" data-toggle="tab"
+                            href="#lic-home" role="tab" aria-controls="home" aria-selected="true"><i
+                                class="fa fa-list"></i> Vista Principal</a></li>
+                    <li *ngIf='false' class="nav-item"> <a class="nav-link active show" id="licnew-tab"
+                            data-toggle="tab" href="#lic-new" role="tab" aria-controls="profile"
+                            aria-selected="false"><i
+                                class="fa  {{pagina== 2 ? isEdit ? 'fa-edit':'fa-plus-circle' : ''}}"></i> {{pagina== 2
+                            ? isEdit ? 'Editar':'Agregar' : ''}}</a></li>
+                </ul>
+                <!--vista general-->
+                <div *ngIf='pagina == 1 && !showdelete' class="col-12">
+                    <div class="row ">
+                        <div class="form-group w-100 mb-1 mt-1">
+                            <div class="input-group">
+                                <label class="form-control mr-1 pl-1 pr-1 search-label"
+                                    style='max-width: 100px;'>Buscar</label>
+                                <input (keyup.enter)='GetData()' [(ngModel)]='search' type="text" class="form-control"
+                                    placeholder="Buscar por nombre">
+                                <div class="input-group-append"> <button (click)='GetData()'
+                                        class="btn btn-success pl-2 pr-1"> <i class="fa fa-search"></i> </button> </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="tab-content  position-relative p-0 " id="myTabContent">
+                    <div *ngIf='pagina == 1' class="tab-pane fade show active border-0" id="lic-home" role="tabpanel"
+                        aria-labelledby="lic-tab" style='min-height: 300px;'>
+                        <app-info></app-info>
+                        <app-loading></app-loading>
+                        <div *ngIf='!showdelete' class="text-wrap">
+                            <div class="table-responsive position-relative" style='min-height: 421px;'>
+
+                                <table class=" mb-1">
+                                    <thead>
+                                        <tr>
+
+                                            <th style="min-width: 100px;"><i class="ti-key"></i> Ruc</th>
+                                            <th width='40%'><i class="ti-tag"></i> R. Social</th>
+                                            <th width='40%'><i class="ti-tag"></i> Dirección</th>
+                                            <th style="min-width: 121px;"><i class="ti-pulse"></i> Acción</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr
+                                            *ngFor="let item of clientes | paginate: { itemsPerPage: 8, currentPage: pagcli,id:'pgcatprod' }; let i = index">
+
+                                            <td class='pt-1 pb-1 align-middle'>{{item.documento}}</td>
+                                            <td class=' pt-1 pb-1 align-middle'>{{item.nombre}}</td>
+                                            <td class=' pt-1 pb-1 align-middle'>{{item.direccion}}</td>
+                                            <td class='p-1' style="text-align: right;">
+                                                <div class="btn-group show">
+                                                    <button (click)='SelectItem(item)' type="button"
+                                                        class="btn btn-icon  btn-radius btn-indigo"><i
+                                                            class=" ti-check-box text-white"></i> SELECCIONAR</button>
+
+                                                    <!-- <button type="button" class="btn btn-indigo dropdown-toggle " data-toggle="dropdown" aria-expanded="true">
+                                                        <span class="caret"></span>
+                                                        <span class="sr-only">Toggle Dropdown</span>
+                                                    </button>
+                                                    <ul class="dropdown-menu " role="menu" x-placement="bottom-start" style="position: absolute; transform: translate3d(65px, 38px, 0px); top: 0px; left: 0px; will-change: transform;">
+                                                        <li class="dropdown-plus-title">
+                                                            Mas Opciones
+                                                            <b class="fa fa-angle-up"></b>
+                                                        </li>
+                                                        <li><a (click)='ShowInfoItem(item.n)'><i class="fa fa-info-circle"></i> Ver más Información</a></li>
+                                                        <li><a (click)='ShowEditItem(item.n)' ><i class="ti-pencil"></i> Editar/Modificar Elemento</a></li>
+                                                        <li><a  (click)='ShowDeleteItem(item.n)'><i class="ti-trash"></i> Quitar/Eliminar Elemento</a> </li>
+                                                    </ul> -->
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="col-12">
+                                <div class="row  text-center pt-2  border position-relative">
+                                    <label class="ml-1 mt-auto mb-auto position-absolute"
+                                        style='top:calc(100%/2 - 21px/2)'>Total Registro : {{total}}</label>
+                                    <pagination-controls style='margin: auto;' (pageChange)="pagcli = $event"
+                                        id='pgcatprod'></pagination-controls>
+                                </div>
+                            </div>
+                        </div>
+                        <div *ngIf='!showdelete' class="modal-footer d-flex p-2 border mt-1"
+                            style='background: #f2f8f9;'>
+                            <button (click)='close()' class="btn btn-pill btn-danger-light border-default"><i
+                                    class="fa fa-times-circle text-white"></i> Cerrar </button>
+                            <button (click)='ShowNewItem()'
+                                class="btn btn-pill btn-info-light ml-auto border-default"><i
+                                    class="fa fa-plus-circle text-white"></i> Agregar </button>
+                        </div>
+                    </div>
+                    <!--agregar-->
+                    <div *ngIf='pagina == 2' class="tab-pane fade show active" id="lic-new" role="tabpanel"
+                        aria-labelledby="licnew-tab">
+                        <app-loading></app-loading>
+                        <app-info></app-info>
+                        <div class="col-12">
+                            <div class="card">
+                                <div class="card-body p-0" style='min-height: 200px;'>
+
+
+                                    <!--agregar-->
+                                    <div class="col-12">
+
+                                        <div class="row mt-2">
+                                            <div class="col-lg-6  pl-1 pr-1">
+                                                <div class="form-group mb-2">
+                                                    <label>N° Documento </label>
+                                                    <div class="input-group">
+                                                        <input #txtdocumento [(ngModel)]='cliente.documento' type="text"
+                                                            class="form-control" placeholder="N° Documento">
+                                                        <div class="input-group-append ">
+                                                            <button (click)='searchSunat()' class="btn btn-primary"><i
+                                                                    class="fa fa-search text-white"></i> Buscar
+                                                                Sunat</button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="col-lg-6 pr-1">
+                                                <div class="form-group mb-2">
+                                                    <label>Tipo Documento </label>
+                                                    <div class="input-group">
+                                                        <ng-select [(ngModel)]='cliente.tipodocide' class=''
+                                                            [items]="tipodocumentos" bindLabel="nombre"
+                                                            bindValue='codigo' placeholder="Tipo Documento"></ng-select>
+                                                        <div class="input-group-append d-none">
+                                                            <button class="btn btn-success"><i
+                                                                    class="fa fa-plus-circle text-white"></i></button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div class="col-lg-12 pl-1">
+                                                <div class="form-group mb-2">
+                                                    <label>Nombre/R. Social </label>
+                                                    <div class="input-group">
+                                                        <input [(ngModel)]='cliente.nombre' type="text"
+                                                            class="form-control" placeholder="Nombre / R. Social">
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="col-lg-12 ">
+                                                <div class="form-group mb-2">
+                                                    <label>Direccíón </label>
+                                                    <div class="input-group">
+                                                        <input [(ngModel)]='cliente.direccion' type="text"
+                                                            class="form-control" placeholder="Dirección"
+                                                            [maxlength]="100">
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <!-- Campos adicionales (solo si hay) -->
+                                            <div class="col-md-6 mb-2"
+                                                *ngFor="let dir of cliente.direcciones; let i = index; trackBy: trackByDireccion">
+                                                <div class="input-group">
+                                                    <input [(ngModel)]="dir.direccion" type="text" class="form-control"
+                                                        placeholder="Dirección adicional">
+                                                    <div class="input-group-append">
+                                                        <button type="button" class="btn btn-danger"
+                                                            (click)="removeDireccion(i)">
+                                                            <i class="fa fa-trash"></i>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="col-lg-6">
+                                                <div class="form-group mb-2">
+                                                    <label>Correo Electrónico </label>
+                                                    <div class="input-group">
+                                                        <input [(ngModel)]='cliente.email' type="email"
+                                                            class="form-control" placeholder="Email">
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div class="col-lg-6">
+                                                <div class="form-group mb-2">
+                                                    <label>N° Teléfono </label>
+                                                    <div class="input-group">
+                                                        <input [(ngModel)]='cliente.telefono' type="number"
+                                                            class="form-control" placeholder="N° Teléfono">
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                        </div>
+                                        <!-- direccciones -->
+                                        <!-- <div class='row'>
+                            <div class="col-12 d-flex">
+                                <h4 class='mt-2 mb-0 mr-auto'>Otras direcciones</h4>
+                                <button   (click)='generaDireccion()' class="btn btn-primary ml-auto"><i class="fa fa-plus-circle"></i> Agregar Dirección</button>
+                            </div>
+                        </div>   -->
+                                        <!-- <hr class='mt-2 mb-3'>
+                                        <div *ngIf='this.clientedirecciones.length > 0' class="table-responsives mb-3">
+                                            <table class='table-bordered dbp-table w-100'>
+                                                <thead>
+                                                    <th>Dirección</th>
+                                                    <th style='width: 100px;'>Action</th>
+
+                                                </thead>
+                                                <tbody>
+                                                    <tr
+                                                        *ngFor='let item of clientedirecciones | paginate: { itemsPerPage: 8, currentPage: pagclidlg }; let i = index'>
+
+                                                        <td>
+                                                            <div class="form-group mb-0">
+                                                                <input [(ngModel)]='clientedirecciones[i].direccion'
+                                                                    type="text" class="form-control"
+                                                                    placeholder="Dirección">
+                                                            </div>
+                                                        </td>
+
+
+                                                        <td>
+                                                            <div class="btn-group w-100">
+                                                                <button (click)='DeleteItem(i)'
+                                                                    class="btn btn-danger ml-auto mr-auto"><i
+                                                                        class="fa fa-trash text-white"></i></button>
+                                                            </div>
+                                                        </td>
+
+                                                    </tr>
+                                                </tbody>
+                                            </table>
+                                        </div> -->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <app-alert></app-alert>
+                        <div class="modal-footer d-flex p-2 border" style='background: #f2f8f9;'>
+                            <button (click)='showTab(1)' class="btn btn-pill btn-danger-light border-default"
+                                type="button"><i class="fa fa-arrow-left"></i> Volver </button>
+                            <button (click)='SaveItem()'
+                                class="btn btn-pill btn-info-light ml-auto border-default ml-auto" type="button"><i
+                                    class="fa fa-save"></i> Guardar </button>
+                        </div>
+                    </div>
+                    <div *ngIf='pagina == 3' class="tab-pane fade show active" id="lic-new" role="tabpanel"
+                        aria-labelledby="licnew-tab">
+                        <div class="text-wrap">
+                            <div class="table-responsive">
+                                <table class="table mb-1">
+
+                                </table>
+                            </div>
+                        </div>
+                        <div class="modal-footer d-flex p-2 border" style='background: #f2f8f9;'>
+                            <button (click)='showTab(1)' class="btn btn-pill btn-danger-light border-default mr-auto"
+                                type="button"><i class="fa fa-arrow-left"></i> Volver </button>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

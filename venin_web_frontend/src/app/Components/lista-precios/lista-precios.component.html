@@ -1,0 +1,153 @@
+<!--Modal adquisicion data-backdrop="static" data-keyboard="false"-->
+<button *ngIf='isShow' #btnshow data-toggle="modal" data-target="#listaprecios" class='d-none'></button>
+<style>
+    .modal {
+        background: rgba(47, 47, 47, 0.52);
+    } 
+
+    hr.line {
+        border: none !important;
+        border-top: 5px solid #f39c12 !important; 
+        box-shadow: none !important;
+        background-color: transparent !important;
+        opacity: 1 !important;
+        height: 0px; 
+    }
+</style>
+<div *ngIf='isShow' class="modal fade" id="listaprecios" tabindex="-1" role="dialog"
+    aria-labelledby="exampleModalCenterTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered " role="document">
+        <div class="modal-content">
+            <app-loading></app-loading>
+            <div class="modal-header border-bottom-0">
+                <h5 class="modal-title" id="exampleModalLongTitle">Lista de Precios y Saldos</h5>
+
+                <button #btnclose (click)='close()' type="button" class="close" aria-label="Close"
+                    data-dismiss="modal"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <hr class='line w-100 m-0' style='border-radius: 0px'>
+            <div class="modal-body bg-white ">
+                <app-info></app-info>
+                
+                <app-alert></app-alert>
+                <div class="container">
+
+                    <div class="container-fluid">
+                        <div class="row-fluid">
+                            <div class="d-flex flex-md-column align-items-center justify-content-center ">
+                                <div class="row mb-4">
+                                    <div class="col-12">
+                                        <label class="my-1" for="selectReporte">Elegir Reporte</label>
+                                        <select [(ngModel)]='tipoinforme' class="form-control" name="" id="selectReporte">
+                                            <option value="1">Lista de Precios</option>
+                                            <option value="2">Lista de Saldos</option>
+                                        </select>
+                                        <label class="my-1" for="">Elegir Clase</label>
+                                        <ng-select style="border: 1px solid #8781d3; min-height: 38px;"
+                                            (change)="GetSubClase()" [(ngModel)]='search.clase' class='my-1'
+                                            [items]="clases" bindLabel="nombre" bindValue='idclase'
+                                            placeholder="Ingrese una clase"></ng-select>
+                                        <label class="my-1" for="">Elegir Subclase</label>
+                                        <ng-select style="border: 1px solid #8781d3; min-height: 38px;"
+                                            (change)="GetSubGrupo()" [(ngModel)]='search.subclase' class='my-1'
+                                            [items]="subclases" bindLabel="nombre" bindValue='idsubcla'
+                                            placeholder="Ingrese una subclase"></ng-select>
+                                        <label class="my-1" for="">Elegir Subgrupo</label>
+                                        <ng-select style="border: 1px solid #8781d3; min-height: 38px;"
+                                            [(ngModel)]='search.subgrupo' class='my-1' [items]="subgrupos"
+                                            bindLabel="nombre" bindValue='idgrupo'
+                                            placeholder="Ingrese un subgrupo"></ng-select>
+
+                                    </div>
+                                    <div class="col-12 my-5">
+                                        <div class="row d-flex justify-content-around">
+                                            <button (click)="Imprimir()" class="btn btn-azure">{{!search.clase &&
+                                                !search.subclase && !search.subgrupo?'Ver Todos':'Ver Lista'}}</button>
+                                            <button (click)="GenerarExcel()"
+                                                style="background-color: #1C693F; color: aliceblue;"
+                                                class="btn">Descargar Excel</button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                            </div>
+                        </div>
+                    </div>
+                    <!-- ROW-1 CLOSED -->
+                </div>
+
+            </div>
+
+        </div>
+    </div>
+</div>
+<div class="d-none">
+    <table id="precios" class="table mb-1 border border-2" style="table-layout: auto; width: 100%;">
+        <thead>
+            <tr>
+
+                <th class='producto text-nowrap'> Codigo</th>
+                <th class='producto'>Cod. Barras </th>
+                <th class='producto'>Afecto IGV</th>
+                <th class='producto'>Nombre</th>
+                <th class='producto'>Marca </th>
+                <th class='producto'>Modelo</th>
+                <th class='producto'>Color</th>
+                <th class='producto'>U/M</th>
+                <th class='producto'>Moneda</th>
+                <th class='producto'>Precio</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr *ngFor="let item of listaprecios ">
+                <td class="producto text-center">{{item.idproduct.codigo}}</td>
+                <td class="producto text-center">{{item.idproduct.codpro}}</td>
+                <td class="producto text-center">{{item.idproduct.afectoigv}}</td>
+                <td class="producto text-center">{{item.idproduct.nombre}}</td>
+                <td class="producto text-start">{{item.idproduct.marca}}</td>
+                <td class="producto text-center">{{item.idproduct.modelo}}</td>
+                <td class="producto text-center">{{item.idproduct.color}}</td>
+                <td class="producto text-center">{{item.unidad.unidad}}</td>
+                <td class="producto text-center">{{item.moneda.codigo}}</td>
+                <td class="producto text-center">{{item.preventa | number:'1.2'}}</td>
+            </tr>
+
+        </tbody>
+    </table>
+</div>
+<div class="d-none">
+    <table id="saldos" class="table mb-1 border border-2" style="table-layout: auto; width: 100%;">
+        <thead>
+            <tr>
+                <th class='producto text-nowrap'> Codigo</th>
+                <th class='producto'>Nombre </th>
+                <th class='producto'>Unidad </th>
+                <th class='producto'>Marca</th>
+                <th class='producto'>Modelo </th>
+                <th class='producto'>Color</th>
+                <th class='producto'>Saldo</th>
+                <th class='producto'>Tipo</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr *ngFor="let item of listaarticulos ">
+                <td class="producto text-center">{{item.codigo}}</td>
+                <td class="producto text-center">{{item.nombre}}</td>
+                <td class="producto text-center">{{item.unidad.unidad}}</td>
+                <td class="producto text-center">{{item.marca}}</td>
+                <td class="producto text-start">{{item.modelo}}</td>
+                <td class="producto text-center">{{item.color}}</td>
+                <td class="producto text-center">{{ idsucursal === 1 ? item.saldo00001 :
+                    idsucursal === 2 ? item.saldo00002 :
+                    idsucursal === 3 ? item.saldo00003 :
+                    idsucursal === 4 ? item.saldo00004 :
+                    idsucursal === 5 ? item.saldo00005 :
+                    idsucursal === 6 ? item.saldo00006 :
+                    idsucursal === 7 ? item.saldo00007 :
+                    idsucursal === 8 ? item.saldo00008 :
+                    item.saldo00009 }}</td>
+                <td class="producto text-center">{{item.tipo}}</td>
+            </tr>
+        </tbody>
+    </table>
+</div>

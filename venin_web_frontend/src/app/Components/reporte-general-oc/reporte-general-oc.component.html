@@ -1,0 +1,58 @@
+<h3 mat-dialog-title>Lista de Ordenes de compra</h3>
+<mat-dialog-content>
+    <div class="row">
+        <div class="col">
+          <mat-form-field appearance="outline">
+            <mat-label>Fecha inicial</mat-label>
+            <input type="date" matInput [(ngModel)]="filtro.fecini">
+            
+          </mat-form-field>
+        </div>
+        <div class="col">
+          <mat-form-field appearance="outline">
+            <mat-label>Fecha final</mat-label>
+            <input type="date" matInput [(ngModel)]="filtro.fecfin">
+          </mat-form-field>
+        </div>
+      </div>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close>Cancelar</button>
+  <button mat-raised-button class="btn-success" style="color: white;" (click)="generarReporte()" >
+    Generar Reporte
+  </button>
+</mat-dialog-actions>
+
+<table id="ordenesCompra" class='table-bordered d-none' >
+    <thead>
+        <tr>
+            <th class="cantidad">SERIE</th>
+            <th class="precio">NUMERO</th>
+            <th class="producto">SOLICITANTE</th>
+            <th class="unidad">PROVEEDOR</th>
+            <th class="unidad">RUC PROVEEDOR</th>
+            <th class="precio">FECHA</th>
+            <th class="precio">ESTADO</th>
+            <th class="precio">COND PAGO</th>
+            <th class="precio">REFERENCIA</th>
+            <th class="precio">MONEDA</th>
+            <th class="precio">TIPO CAMBIO</th>
+            <th class="precio">TOTAL</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr *ngFor="let item of ordenes ; let i = index">
+            <td>{{ item.serie }}</td>
+            <td>{{ item.numero }}</td>
+            <td>{{ item.fecha }}</td>
+            <td>{{ item.solicitante }}</td>
+            <td>{{ item.proveedor }}</td>
+            <td>{{ item.proveedor_ruc }}</td>
+            <td>{{ item.estado_liberacion }}</td>
+            <td>{{ item.cond_pago }}</td>
+            <td>{{ item.referencia }}</td>
+            <td>{{ item.moneda }}</td>
+            <td>{{ item.tcambio }}</td>
+            <td>{{ item.total }}</td>
+    </tbody>
+</table>

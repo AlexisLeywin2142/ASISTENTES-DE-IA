@@ -1,0 +1,127 @@
+.color-negro {
+    color: black;
+}
+
+.sub-menu li a,
+.sub-icon {
+    font-weight: bold;
+}
+
+.custom-icon li a:before {
+    content: '\e114';
+    margin-right: 8px;
+    position: relative;
+    font-family: 'typicons' !important;
+    opacity: 0.6;
+}
+
+.horizontal-main {
+    background-color: #ffffff93;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.08); /* Sombra suave para dar profundidad */
+    border-bottom: 1px solid #eaeaea;
+    transition: all 0.3s ease;
+}
+
+.horizontalMenu-list {
+    display: flex;
+    align-items: center;
+}
+
+.horizontalMenu-list > li > a {
+    color: #444 !important;
+    font-weight: 600 !important;
+    font-size: 13px !important;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 20px 15px !important;
+    transition: all 0.3s ease !important;
+    display: flex;
+    align-items: center;
+}
+
+/* Iconos de los padres */
+.horizontalMenu-list > li > a i.fe {
+    margin-right: 8px;
+    font-size: 16px;
+    color: #f39c12; 
+}
+
+/* Efecto Hover en los padres */
+.horizontalMenu-list > li:hover > a {
+    color: #f39c12 !important;
+    background-color: #f8f9ff !important;
+}
+
+/* --- Sub-Menús (Dropdowns) --- */
+.sub-menu {
+    border: none !important;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.12) !important;
+    border-radius: 8px !important;
+    padding: 10px 0 !important;
+    margin-top: 5px !important;
+    background: #ffffff !important;
+}
+
+.sub-menu li a {
+    padding: 10px 20px !important;
+    font-size: 13.5px !important;
+    color: #555 !important;
+    font-weight: 500 !important;
+    transition: all 0.2s ease !important;
+}
+
+/* Efecto Hover en los hijos */
+.sub-menu li:hover > a {
+    background-color: #f0f1ff !important;
+    color: #f39c12 !important;
+    padding-left: 25px !important; 
+}
+
+/* --- Indicador de Sucursal (Derecha) --- */
+.horizontalMenu-list > li.mt-4.w-50 {
+    margin-top: 0 !important; 
+    display: flex;
+    justify-content: flex-end;
+}
+
+.horizontalMenu-list b {
+    background: #eef2f5;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    color: #333;
+    border: 1px solid #d1d9e0;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.horizontalMenu-list b:hover {
+    background: #dde4e9;
+}
+
+/* --- Flechas del menú --- */
+.horizontal-icon {
+    font-size: 10px !important;
+    margin-left: 5px !important;
+    opacity: 0.6;
+}
+
+a[style*="cursor: pointer"] {
+    text-decoration: none !important;
+}
+
+.horizontalMenu-list > li > a::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    width: 0;
+    height: 3px;
+    background: #f39c12;
+    transition: all 0.3s ease;
+    transform: translateX(-50%);
+}
+
+.horizontalMenu-list > li:hover > a::after {
+    width: 100%;
+}

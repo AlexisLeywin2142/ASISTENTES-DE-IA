@@ -1,0 +1,235 @@
+<mat-dialog-content>
+    <div class="modal-header">
+        <h2 mat-dialog-title>{{data?'Editar':'Nueva'}} Orden de Produccion</h2>
+        <button mat-icon-button (click)="close()" class="close-button">
+            <mat-icon>close</mat-icon>
+        </button>
+    </div>
+    <div class="modal-body">
+        <!-- orden-form.component.html -->
+        <!-- Asegúrate de que en el componente hayas definido un FormGroup llamado 'ordenForm' -->
+        <div id="ordenForm" [formGroup]="ordenForm">
+
+            <!-- Primera fila: ID Orden, Fecha, Estado -->
+            <div class="form-row">
+                <!-- ID Orden (readonly) -->
+                <mat-form-field appearance="outline" class="idorden-field">
+                    <mat-label>ID Orden</mat-label>
+                    <input matInput formControlName="idorden" readonly>
+                </mat-form-field>
+
+                <!-- Fecha (readonly) -->
+                <mat-form-field appearance="outline" class="fecha-field">
+                    <mat-label>Fecha</mat-label>
+                    <input matInput formControlName="fecha" type="date">
+                </mat-form-field>
+
+                <!-- Estado -->
+                <mat-form-field appearance="outline" class="estado-field">
+                    <mat-label>Estado</mat-label>
+                    <mat-select formControlName="estado">
+                        <mat-option value="">Seleccione estado</mat-option>
+                        <mat-option value="Cerrado">Cerrado</mat-option>
+                        <mat-option value="Pendiente">Pendiente</mat-option>
+                    </mat-select>
+                </mat-form-field>
+            </div>
+
+            <!-- Segunda fila: Operador, Turno -->
+            <div class="form-row">
+                <!-- Operador -->
+                <div class="operador-field">
+                    <label for="">Operador</label>
+                    <ng-select [items]="listaSolicitantes" bindLabel="nombre" bindValue="nombre"
+                        placeholder="Buscar Operador" formControlName="operadornombre" [loading]="loadingSolicitante"
+                        (search)="onSearch($event)" (change)="onSelectOperador($event)">
+                    </ng-select>
+                </div>
+
+                <!-- Turno -->
+                <mat-form-field appearance="outline" class="turno-field">
+                    <mat-label>Turno</mat-label>
+                    <input matInput formControlName="turno">
+                </mat-form-field>
+            </div>
+
+            <!-- Tercera fila: Referencia -->
+            <div class="form-row">
+                <!-- Referencia -->
+                <mat-form-field appearance="outline" class="referencia-field">
+                    <mat-label>Referencia</mat-label>
+                    <input matInput formControlName="referencia">
+                </mat-form-field>
+            </div>
+
+            <!---------------- TABLA DETALLES SALIDA ---------------->
+            <div class="subtitulo-tabla">
+                <h3>Detalle Salida - Materia Prima</h3>
+                <button mat-raised-button color="primary" (click)="addDetalleSalida()">
+                    Agregar Salida
+                </button>
+            </div>
+            <!-- Aquí decimos que esta sección usa el FormArray "detalles_salidas" -->
+            <div formArrayName="detalles_salidas">
+                <table mat-table [dataSource]="dataSourceSalida" matSort class="w-100">
+
+                    <!-- COLUMNA ÍTEM -->
+                    <ng-container matColumnDef="item">
+                        <th mat-header-cell *matHeaderCellDef mat-sort-header>Ítem</th>
+                        <td mat-cell *matCellDef="let rowGroup; let i = index" [formGroupName]="i">
+                            <!-- Campo de solo lectura -->
+                            <mat-form-field appearance="standard" class="compact-field campo-item">
+                                <input matInput type="number" formControlName="item" readonly>
+                            </mat-form-field>
+                        </td>
+                    </ng-container>
+
+                    <!-- COLUMNA PRODUCTO -->
+                    <ng-container matColumnDef="producto">
+                        <th mat-header-cell *matHeaderCellDef mat-sort-header>Producto</th>
+                        <td mat-cell *matCellDef="let rowGroup; let i = index" [formGroupName]="i" style="min-width: 300px;">
+                            <!-- Asumimos que guardamos nombreProducto en el control 'idproduct' -->
+                            <mat-form-field appearance="standard" class="compact-field campo-producto">
+                                <input matInput type="text" formControlName="nombreproducto" readonly>
+                            </mat-form-field>
+                        </td>
+                    </ng-container>
+
+                    <!-- COLUMNA UNIDAD -->
+                    <ng-container matColumnDef="unidad">
+                        <th mat-header-cell *matHeaderCellDef mat-sort-header>Unidad</th>
+                        <td mat-cell *matCellDef="let rowGroup; let i = index" [formGroupName]="i">
+                            <mat-form-field appearance="standard" class="compact-field campo-unidad">
+                                <input matInput type="text" formControlName="unidad" readonly>
+                            </mat-form-field>
+                        </td>
+                    </ng-container>
+
+                    <!-- COLUMNA CANTIDAD (editable) -->
+                    <ng-container matColumnDef="cantidad">
+                        <th mat-header-cell *matHeaderCellDef mat-sort-header>Cantidad</th>
+                        <td mat-cell *matCellDef="let rowGroup; let i = index" [formGroupName]="i">
+                            <mat-form-field appearance="standard" class="compact-field campo-cantidad">
+                                <input matInput type="number" step="0.001" formControlName="cantidad" [appLimitarDecimales]="3">
+                            </mat-form-field>
+                        </td>
+                    </ng-container>
+
+                    <!-- COLUMNA ACCIONES -->
+                    <ng-container matColumnDef="acciones">
+                        <th mat-header-cell *matHeaderCellDef>Acciones</th>
+                        <td mat-cell *matCellDef="let rowGroup; let i = index" [formGroupName]="i">
+                            <button mat-icon-button color="warn" (click)="eliminarFilaSalida(i)">
+                                <mat-icon>delete</mat-icon>
+                            </button>
+                        </td>
+                    </ng-container>
+
+                    <!-- FILAS -->
+                    <tr mat-header-row *matHeaderRowDef="displayedColumnsSalida"></tr>
+                    <tr mat-row *matRowDef="let rowGroup; let i = index; columns: displayedColumnsSalida;"
+                        [formGroupName]="i"></tr>
+                </table>
+            </div>
+
+            <hr>
+
+            <!---------------- TABLA DETALLES INGRESO ---------------->
+            <!-- Encabezado / título de Detalle Ingreso -->
+            <div class="subtitulo-tabla">
+                <h3>Detalle Ingreso - Producto terminado</h3>
+                <button mat-raised-button color="accent" (click)="addDetalleIngreso()">
+                    Agregar Ingreso
+                </button>
+            </div>
+            <div formArrayName="detalles_ingresos">
+                <table mat-table [dataSource]="dataSourceIngreso" matSort class="w-100">
+
+                    <!-- COLUMNA ÍTEM -->
+                    <ng-container matColumnDef="item">
+                        <th mat-header-cell *matHeaderCellDef mat-sort-header>Ítem</th>
+                        <td mat-cell *matCellDef="let rowGroup; let i = index" [formGroupName]="i">
+                            <mat-form-field appearance="standard" class="compact-field campo-item">
+                                <input matInput type="number" formControlName="item" readonly>
+                            </mat-form-field>
+                        </td>
+                    </ng-container>
+
+                    <!-- COLUMNA PRODUCTO -->
+                    <ng-container matColumnDef="producto">
+                        <th mat-header-cell *matHeaderCellDef mat-sort-header>Producto</th>
+                        <td mat-cell *matCellDef="let rowGroup; let i = index" [formGroupName]="i" style="min-width: 300px;">
+                            <mat-form-field appearance="standard" class="compact-field campo-producto">
+                                <input matInput type="text" formControlName="nombreproducto" readonly>
+                            </mat-form-field>
+                        </td>
+                    </ng-container>
+
+                    <!-- COLUMNA UNIDAD -->
+                    <ng-container matColumnDef="unidad">
+                        <th mat-header-cell *matHeaderCellDef mat-sort-header>Unidad</th>
+                        <td mat-cell *matCellDef="let rowGroup; let i = index" [formGroupName]="i">
+                            <mat-form-field appearance="standard" class="compact-field campo-unidad">
+                                <input matInput type="text" formControlName="unidad" readonly>
+                            </mat-form-field>
+                        </td>
+                    </ng-container>
+
+                    <!-- COLUMNA PRODUCCIÓN (editable) -->
+                    <ng-container matColumnDef="produccion">
+                        <th mat-header-cell *matHeaderCellDef mat-sort-header>Producción</th>
+                        <td mat-cell *matCellDef="let rowGroup; let i = index" [formGroupName]="i">
+                            <mat-form-field appearance="standard" class="compact-field campo-produccion">
+                                <input matInput type="number" step="0.001" formControlName="produccion" [appLimitarDecimales]="3">
+                            </mat-form-field>
+                        </td>
+                    </ng-container>
+
+                    <!-- COLUMNA MERMAS (editable) -->
+                    <ng-container matColumnDef="mermas">
+                        <th mat-header-cell *matHeaderCellDef mat-sort-header>Mermas</th>
+                        <td mat-cell *matCellDef="let rowGroup; let i = index" [formGroupName]="i">
+                            <mat-form-field appearance="standard" class="compact-field campo-mermas">
+                                <input matInput type="number" step="0.001" formControlName="mermas" [appLimitarDecimales]="3">
+                            </mat-form-field>
+                        </td>
+                    </ng-container>
+
+                    <!-- COLUMNA FECHA (editable) -->
+                    <ng-container matColumnDef="fecha">
+                        <th mat-header-cell *matHeaderCellDef mat-sort-header>Fecha</th>
+                        <td mat-cell *matCellDef="let rowGroup; let i = index" [formGroupName]="i">
+                            <mat-form-field appearance="standard" class="compact-field campo-fecha">
+                                <input matInput type="date" formControlName="fecha">
+                            </mat-form-field>
+                        </td>
+                    </ng-container>
+
+                    <!-- COLUMNA ACCIONES -->
+                    <ng-container matColumnDef="acciones">
+                        <th mat-header-cell *matHeaderCellDef>Acciones</th>
+                        <td mat-cell *matCellDef="let rowGroup; let i = index" [formGroupName]="i">
+                            <button mat-icon-button color="warn" (click)="eliminarFilaIngreso(i)">
+                                <mat-icon>delete</mat-icon>
+                            </button>
+                        </td>
+                    </ng-container>
+
+                    <!-- FILAS -->
+                    <tr mat-header-row *matHeaderRowDef="displayedColumnsIngreso"></tr>
+                    <tr mat-row *matRowDef="let rowGroup; let i = index; columns: displayedColumnsIngreso;"
+                        [formGroupName]="i"></tr>
+                </table>
+            </div>
+
+        </div>
+
+    </div>
+    <div *ngIf="!isreadonly " class="modal-footer">
+        <button mat-raised-button class="btn btn-sm mb-2 btn-danger" style="color: white;"  (click)="close()">Cancelar</button>
+        <button mat-raised-button class="btn btn-sm mb-2 btn-succes" style="color: white;"  (click)="save()">Guardar</button>
+    </div>
+
+</mat-dialog-content>
+
+<app-articulo-dialog></app-articulo-dialog>

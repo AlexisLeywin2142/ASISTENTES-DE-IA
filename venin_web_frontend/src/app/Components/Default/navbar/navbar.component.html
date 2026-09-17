@@ -1,0 +1,127 @@
+<div class="sticky  {{ isLogin() ? '':'d-none'}}">
+	<div class="horizontal-main hor-menu clearfix">
+		<div class="horizontal-mainwrapper container-fluid clearfix">
+			<nav class="horizontalMenu clearfix">
+				<div class="overlapblackbg"></div>
+				<ul class="horizontalMenu-list">
+					<li aria-haspopup="true">
+						<a style="cursor: pointer;" class="sub-icon" (click)="openLink('/escritorio', $event)">
+							<i class="fe fe-home"></i> Escritorio
+						</a>
+					</li>
+					<li aria-haspopup="true"><span class="horizontalMenu-click"><i
+								class="horizontalMenu-arrow fa fa-angle-down"></i></span><a class="sub-icon "><i
+								class="fe fe-airplay"></i> Archivo <i class="fa fa-angle-down horizontal-icon"></i></a>
+						<ul class="sub-menu">
+							<li aria-haspopup="true"><a style="cursor: pointer;" 
+								(click)="openLink('/articulo', $event)">Artículos</a></li>
+							<li *ngIf="usuario.aprobador" aria-haspopup="true"><a style="cursor: pointer;" 
+									(click)="openLink('/personal', $event)">Personal</a></li>
+							<li aria-haspopup="true"><a style="cursor: pointer;" 
+									(click)="openLink('/proveedor', $event)">Proveedores</a></li>
+							<li aria-haspopup="true"><a style="cursor: pointer;" 
+									(click)="openLink('/clientes', $event)">Clientes</a></li>
+							<li aria-haspopup="true"><a style="cursor: pointer;" 
+									(click)="openLink('/transportistas', $event)">Transportistas</a></li>
+							<li aria-haspopup="true"><a style="cursor: pointer;" 
+									(click)="openLink('/conductores', $event)">Conductores</a></li>
+							<li aria-haspopup="true"><a style="cursor: pointer;" 
+									(click)="openLink('/vehiculos', $event)">Vehiculos</a></li>
+							<li *ngIf="usuario.aprobador" aria-haspopup="true"><a style="cursor: pointer;" 
+									(click)="showmodal_unidades()">Unidades de medida</a></li>
+							<li *ngIf="usuario.aprobador" aria-haspopup="true"><a class="btn"
+									(click)="show_empresa()">Editar Empresa</a></li>
+							<li aria-haspopup="true" (click)='cerrar_sistema()'><a>Salir del
+									Sistema</a></li>
+						</ul>
+					</li>
+					<li aria-haspopup="true"><span class="horizontalMenu-click"><i
+								class="horizontalMenu-arrow fa fa-angle-down"></i></span><a class="sub-icon "><i
+								class="fe fe-airplay"></i> Logística <i
+								class="fa fa-angle-down horizontal-icon"></i></a>
+						<ul class="sub-menu">
+							<li aria-haspopup="true"><a style="cursor: pointer;" 
+									(click)="openLink('/compras', $event)">Compras</a></li>
+							<li aria-haspopup="true"><a style="cursor: pointer;" 
+									(click)="openLink('/ajuste', $event)">Documentos de Almacén</a></li>
+							<li aria-haspopup="true"><a style="cursor: pointer;" 
+									(click)="openLink('/ordencompra', $event)">Ordenes de Compra</a></li>
+							<li *ngIf="usuario.aprobador" aria-haspopup="true"><a style="cursor: pointer;" 
+									(click)="showmodal_herr_logistica()">Herramientas</a></li>
+						</ul>
+					</li>
+					<li aria-haspopup="true"><span class="horizontalMenu-click"><i
+								class="horizontalMenu-arrow fa fa-angle-down"></i></span><a class="sub-icon "><i
+								class="fe fe-airplay"></i> Ventas <i class="fa fa-angle-down horizontal-icon"></i></a>
+						<ul class="sub-menu">
+							<!-- <li aria-haspopup="true" ><a [routerLink]="['/ventas']" routerLinkActive="active" (click)="openLink('/ventas')">Punto de venta</a></li> -->
+							<!-- <li aria-haspopup="true" ><a [routerLink]="['/facturacion']" routerLinkActive="active" (click)="openLink('/facturacion')">Comprobantes electrónicos</a></li> -->
+							<li aria-haspopup="true"><a style="cursor: pointer;" 
+								(click)="openLink('/facturacion', $event)">Comprobantes
+								electrónicos</a></li>
+							<li aria-haspopup="true"><a style="cursor: pointer;" 
+								(click)="openLink('/guias', $event)">Guias electrónicas</a></li>
+							<li aria-haspopup="true"><a style="cursor: pointer;" 
+								(click)="openLink('/notascredito', $event)">Notas de crédito</a></li>
+							<li aria-haspopup="true"><a style="cursor: pointer;" 
+									(click)="openLink('/cotizaciones', $event)">Cotizaciones</a></li>
+							<li aria-haspopup="true"><a style="cursor: pointer;"  
+								(click)="openLink('/ingresos', $event)">Caja cobranzas clientes</a></li>
+							<li aria-haspopup="true"><a style="cursor: pointer;" 
+								(click)="openLink('/salidas', $event)">Caja salidas</a></li>
+							<li aria-haspopup="true"><a style="cursor: pointer;" 
+								(click)="openLink('/ventas', $event)">Punto de venta</a></li>
+						</ul>
+					</li>
+					<li aria-haspopup="true"><span class="horizontalMenu-click"><i
+								class="horizontalMenu-arrow fa fa-angle-down"></i></span><a class="sub-icon "><i
+								class="fe fe-airplay"></i> Informes <i class="fa fa-angle-down horizontal-icon"></i></a>
+						<ul class="sub-menu custom-icon">
+							<li aria-haspopup="true"><a class="btn" 
+								(click)="showmodal_utilidad()">Margen Utilidad</a>
+							</li>
+							<li aria-haspopup="true"><a class="btn" 
+								(click)="showmodal_infventas()">Ventas económico</a>
+							</li>
+							<li aria-haspopup="true"><a class="btn" 
+								(click)="showmodal_infcompras()">Compras económico</a></li>
+							<li aria-haspopup="true"><a class="btn" 
+								(click)="show_ordenescompras()">Ordenes de Compra</a>
+							</li>
+							<li aria-haspopup="true"><a class="btn" 
+								(click)="show_listaprecios()">Lista de Precios y saldos</a>
+							</li>
+							<li aria-haspopup="true"><a class="btn" 
+								(click)="showmodal_kardex()">Kardex</a></li>
+							<li aria-haspopup="true"><a style="cursor: pointer;" 
+								(click)="openLink('/dashboard', $event)">Dashboard</a></li>
+							<!-- <li aria-haspopup="true"><a class="btn" (click)="openLink('/dashboard')">Dashboard</a></li> -->
+						</ul>
+					</li>
+					<li aria-haspopup="true" class="mt-4 w-50 mr-0">
+						<div *ngIf="usuario.aprobador else noaprobador" class="d-flex w-100 mr-0">
+							<p class="ml-auto mr-0 text-dark" (click)="show_sucursal()"><b>Sucursal:
+									{{sucursal}}</b></p>
+						</div>
+						<ng-template #noaprobador>
+							<p class="text-dark"><b>Sucursal: {{sucursal}}</b></p>
+						</ng-template>
+					</li>
+				</ul>
+			</nav>
+			<!-- NAV END -->
+
+		</div>
+	</div>
+</div>
+<app-select-sucursal></app-select-sucursal>
+<app-edit-empresa></app-edit-empresa>
+<app-ventas></app-ventas>
+<app-kardex></app-kardex>
+<app-comprasinf></app-comprasinf>
+<app-unidad-medida></app-unidad-medida>
+<app-herramientas></app-herramientas>
+
+<app-lista-precios></app-lista-precios>
+<app-lista-saldos></app-lista-saldos>
+<app-utilidad></app-utilidad>

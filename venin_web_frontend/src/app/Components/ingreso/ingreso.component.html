@@ -1,0 +1,119 @@
+
+<div class=" content-area relative ml-2 mr-2">
+    <div class="page-header m-1">
+
+        <div fxLayout="row" fxLayoutAlign="space-between center" class="w-100">
+            <h4 class="page-title">Caja Cobranzas clientes</h4>
+            <div class="user-info ml-auto text-white">
+                <button mat-raised-button class="btn-verde" (click)="showfrmingreso()">
+                    Nuevo Ingreso
+                </button>
+            </div>
+        </div>
+    </div>
+    <div class="container-fluid">
+        <div class="card">
+            <div class="card-body">
+                <div class="container-fluid">
+                    <div class="row">
+                        <div class="col-12 col-md-9">
+                            <div class="row mb-3">
+                                
+                                <div class="col-12 col-sm-6 col-md-2 mb-2">
+                                    <label for="fecini">Periodo inicial</label>
+                                    <input id="fecini" [(ngModel)]="filtro.fecini" type="date" class="form-control">
+                                </div>
+                                <div class="col-12 col-sm-6 col-md-2 mb-2">
+                                    <label for="fecfin">al</label>
+                                    <input id="fecfin" [(ngModel)]="filtro.fecfin" type="date" class="form-control">
+                                </div>
+                                <div class="col-12 col-md-1 mb-2 align-self-end">
+                                    <button (click)="mostrarFiltro()" class="btn btn-naranja w-100">Filtrar</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-3">
+                            <!-- Fila de botones de acción -->
+                            <!-- <div class="row justify-content-start align-items-end">
+                                <div class="col-12 col-sm-6 mb-2">
+                                    <button (click)="showfrmingreso()" class="btn btn-gray py-5 mr-2 ">Nuevo Ingreso</button>
+                                </div>
+                            </div> -->
+                        </div>
+                    </div>
+                </div>
+                <hr class="py-1">
+                <div class="row">
+                    <div class="table-responsive w-100">
+                        <app-loading></app-loading>
+                        <app-nothing ></app-nothing>
+                        <table class="table mb-1 ">
+                            <thead>
+                                <tr>
+                                    <th class=''><button class=" text-uppercase text-nowrap">ID</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Cliente</button> </th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Concepto</button> </th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Fecha</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Estado</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Moneda</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Total</button></th>
+                                    <th class='' style="min-width: 112px; " aria-readonly="true">Opciones</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr *ngFor="let item of ingresos | paginate: { itemsPerPage: 15, currentPage: pagarticulo,id:'pagIngresos' }; ">
+                                    <td>{{item.idingreso}}</td>
+                                    <td class='text-truncate'>{{item.idcliente.nombre}}</td>
+                                    <td>{{item.concepto}}</td>
+                                    <td class="text-nowrap">{{item.fecha | date:'dd-MM-yyyy'}}</td>
+                                    <td>{{item.estado}}</td>
+                                    <td>{{item.moneda}}</td>
+                                    <td>{{item.total}}</td>
+                                    <td class='p-1' style="min-width: 112px;">
+                                        <div class="btn-group show">
+                                            <button (click)="showeditingreso(item)" type="button" class="btn btn-icon  btn-success"><i class="fa fa-pencil"></i></button>
+                                            <!-- <button (click)="print(item.idingreso)" type="button" class="btn btn-icon  btn-gray"><i class="fa fa-print"></i></button> -->
+                                            <button type="button" class="btn btn-indigo dropdown-toggle " data-toggle="dropdown" aria-expanded="true">
+                                                <span class="caret"></span>
+                                                <span class="sr-only">Toggle Dropdown</span>
+                                            </button>
+                                            <ul class="dropdown-menu " role="menu" x-placement="bottom-start" style="position: absolute; transform: translate3d(65px, 38px, 0px); top: 0px; left: 0px; will-change: transform;">
+                                                <li class="dropdown-plus-title">
+                                                    Mas Opciones
+                                                    <b class="fa fa-angle-up"></b>
+                                                </li>
+                                                <li><a ><i class="fa fa-info-circle"></i> Baja de documento</a></li>
+                                            </ul>
+                                        </div>
+                                    </td >
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="col-12">
+                        <div class="row  text-center pt-2  border position-relative">
+                            <select [(ngModel)]='search.top' class='form-control mr-1 pl-1 pr-1' style='height: auto!important;max-width: 70px;'>
+                                <option value='10'>10</option>
+                                <option value='20'>20</option>
+                                <option value='50'>50</option>
+                                <option value='100' selected>100</option>
+                                <option value='1000'>1000</option>
+                                <option value='99999'>cargar todo</option>
+                            </select>
+                            <select [(ngModel)]='search.scale' class='form-control mr-1 pl-1 pr-1' style='height: auto!important;max-width: 120px;'>
+                                    <option  value='ASC'>Primeros</option>
+                                    <option  value='DESC'>Ultimos</option>
+                            </select>
+                            <pagination-controls id="pagIngresos"  style='margin: auto;' (pageChange)="pagarticulo = $event"></pagination-controls>
+                            <label class="mt-auto mb-auto " style='top:calc(100%/2 - 21px/2)'>Total Registro : {{ingresos.length}}</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- ROW-1 CLOSED -->
+    <app-add-ingreso></app-add-ingreso>
+    <app-search-factura></app-search-factura>
+</div>
+

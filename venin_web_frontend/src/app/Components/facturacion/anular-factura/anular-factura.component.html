@@ -1,0 +1,95 @@
+<!--ventana agregar nuevo tramo data-backdrop="static" data-keyboard="false"-->
+<style>
+    .modal {
+        background: rgba(47, 47, 47, 0.52);
+    }
+
+    .sms-content {
+        height: calc(100% - 68px) !important;
+    }
+</style>
+<button *ngIf='isShow' #btnanularfactu data-toggle="modal" data-target="#frmanularfac" class='d-none'></button>
+<div *ngIf='isShow' class="modal fade" id="frmanularfac" tabindex="-1" role="dialog"
+    aria-labelledby="exampleModalCenterTitle" aria-hidden="true" data-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-lg" style="max-width:min-content; min-width: 900px;"
+        role="document">
+        <div class="modal-content">
+            <div class="modal-header border-bottom-0">
+                <h5 class="modal-title" id="exampleModalLongTitle">Anular documento</h5>
+                <button #btnclose (click)="close()" type="button" class="close" aria-label="Close"
+                    data-dismiss="modal"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <hr class='w-100 m-0' style='border-radius: 0px'>
+            <app-loading #artloading></app-loading>
+            <div class="modal-body bg-white p-2 " >
+
+                
+                <app-info #artinfo></app-info>
+                <!--agregar-->
+                <div class="container ">
+                    <!-- <div class="row align-items-center my-2">
+                        <div class="col-3">
+                            <p class="text-nowrap mr-2">Documento a modificar</p>
+                        </div>
+                        <div class="col-2">
+                            <select [(ngModel)]='filtro.documen' class="form-control mr-2" name="" id="">
+                                <option value="BOL">BOLETA</option>
+                                <option value="FAC">FACTURA</option>
+                            </select>
+                        </div>
+                        <div class="col-2">
+                            <input [(ngModel)]='filtro.serie' class="form-control mr-2" type="text" name="" id="">
+                        </div>
+                        <div class="col-3">
+                            <input [(ngModel)]='filtro.numero' class="form-control mr-2" type="text" name="" id="">
+                        </div>
+                        <div class="col-2">
+                            <button (click)="buscarDocumento()" class="btn btn-primary">Buscar</button>
+                        </div>
+                    </div> -->
+                    <div class="row align-items-center my-2">
+                        <div class="col-3">
+                            <p class="text-nowrap mr-2">Tipo</p>
+                        </div>
+                        <div class="col-2">
+                            <input [(ngModel)]='factura.documen' class="form-control mr-2" type="text" name="" id="" readonly>
+                        </div>
+                    </div>
+                    <div class="row align-items-center my-2">
+                        <div class="col-3">
+                            <p class="text-nowrap mr-2">Serie</p>
+                        </div>
+                        <div class="col-2">
+                            <input [(ngModel)]='factura.serie' class="form-control mr-2" type="text" name="" id="" readonly>
+                        </div>
+                        <div class="col-3">
+                            <p class="text-nowrap mr-2">Numero</p>
+                        </div>
+                        <div class="col-2">
+                            <input [(ngModel)]='factura.numero' class="form-control mr-2" type="text" name="" id="" readonly>
+                        </div>
+                    </div>
+                    <div class="row align-items-center my-2">
+                        <div class="col-3">
+                            <p class="text-nowrap mr-2">Motivo</p>
+                        </div>
+                        <div class="col-4">
+                            <textarea [(ngModel)]='motivoanulacion' class="form-control" name="" id="" ></textarea>
+                        </div>
+                    </div>
+                </div>
+                <app-alert></app-alert>
+
+            </div>
+            <div class="modal-footer d-flex" style='background: #f2f8f9;'>
+                <button (click)="guardar()" class="btn btn-primary mr-2">
+                    Guardar
+                </button>
+                <!-- <button (click)="MostrarData()" class="btn btn-primary">
+                    Mostrar
+                </button> -->
+
+            </div>
+        </div>
+    </div>
+</div>

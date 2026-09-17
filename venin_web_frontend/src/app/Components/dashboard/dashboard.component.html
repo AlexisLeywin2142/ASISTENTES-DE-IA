@@ -1,0 +1,175 @@
+<div class="container-fluid content-area relative">
+    <div class="page-header my-0">
+        <h4 class="page-title">Dashboard de Ventas</h4>
+    </div>
+
+    <div class="card mx-auto">
+        <div class="card-body p-3">
+
+            <!-- Grid Principal del Dashboard -->
+            <div class="dashboard-grid">
+
+                <!-- Columna Izquierda - Filtros -->
+                <div class="sidebar-left">
+                    <div class="filter-card">
+                        <h5 class="filter-title">Filtros</h5>
+
+                        <div class="filter-group">
+                            <div class="form-group-custom">
+                                <label>Mes</label>
+                                <select class="form-control-custom" [(ngModel)]="selectedMonth"
+                                    (change)="aplicarFiltros()">
+                                    <option value="todos">Todos</option>
+                                    <option *ngFor="let mes of meses" [value]="mes.valor">{{ mes.nombre }}</option>
+                                </select>
+                            </div>
+
+                            <!-- <div class="form-group-custom">
+                                <label>Producto</label>
+                                <select class="form-control-custom" [(ngModel)]="filtroProducto"
+                                    (change)="aplicarFiltros()">
+                                    <option value="todos">Todos</option>
+                                    <option value="laptop">Laptop</option>
+                                    <option value="monitor">Monitor</option>
+                                </select>
+                            </div> -->
+
+                            <div class="form-group-custom">
+                                <label>Método</label>
+                                <select class="form-control-custom" [(ngModel)]="filtroMetodo"
+                                    (change)="aplicarFiltros()">
+                                    <option *ngFor="let metodo of metodosPago" value="{{metodo.codigo}}">
+                                        {{metodo.nombre}}</option>
+                                    <option value="todos">Todos</option>
+
+                                </select>
+                            </div>
+
+                            <button class="btn-aplicar" (click)="aplicarFiltros()">
+                                Aplicar Filtros
+                            </button>
+
+                            <!-- Métricas -->
+                            <div class="metrics">
+                                <div class="metric-card metric-blue">
+                                    <p class="metric-label">Total Ventas</p>
+                                    <p class="metric-value">S/ {{totalVentas | number:'1.0-0'}}</p>
+                                </div>
+                                <div class="metric-card metric-green">
+                                    <p class="metric-label">Cantidad Ventas</p>
+                                    <p class="metric-value">{{cantidadVentas}}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Columna Central -->
+                <div class="main-content">
+
+                    <!-- Gráfico Ventas por Mes -->
+                    <div class="chart-card chart-card-medium">
+                        <h5 class="chart-title">Ventas por Mes</h5>
+                        <div class="chart-wrapper">
+                            <canvas id="ventasChart" height="400px" width="800px"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Tabla de Ventas Recientes -->
+                    <div class="table-card">
+                        <h5 class="chart-title">Ventas Recientes</h5>
+                        <div class="table-wrapper">
+                            <table class="table-custom">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Fecha</th>
+                                        <th>Producto</th>
+                                        <th>Cant</th>
+                                        <th>Método</th>
+                                        <th class="text-right">Total</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr *ngFor="let venta of ventasRecientes">
+                                        <td class="text-primary">{{venta.id}}</td>
+                                        <td>{{venta.fecha}}</td>
+                                        <td class='small-fs'>{{venta.producto}}</td>
+                                        <td>{{venta.cant}}</td>
+                                        <td class="metodo-pago">
+                                            <span [class]="'badge ' + getBadgeClass(venta.metodo)">
+                                                {{venta.metodo}}
+                                            </span>
+                                        </td>
+                                        <td class="text-right font-bold">{{venta.total | number:'1.2-2'}}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Columna Derecha -->
+                <div class="sidebar-right">
+
+                    <!-- Método de Pago - Gráfico -->
+                    <div class="chart-card chart-card-small">
+                        <h5 class="chart-title">Método de Pago</h5>
+                        <div class="chart-wrapper">
+                            <canvas id="ventasMetodoPagoChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Método de Pago - Lista -->
+                    <!-- <div class="chart-card chart-card-small">
+                        <h5 class="chart-title">Cantidad por Método</h5>
+                        <div class="metodo-list">
+                            <div class="metodo-item" *ngFor="let metodo of metodoPagoList">
+                                <div class="metodo-info">
+                                    <div class="metodo-color" [style.background-color]="metodo.color"></div>
+                                    <span class="metodo-nombre">{{metodo.nombre}}</span>
+                                </div>
+                                <span class="metodo-cantidad">{{metodo.cantidad}} ventas</span>
+                            </div>
+                        </div>
+                    </div> -->
+
+                    <!-- Ventas por Producto -->
+                    <div class="chart-card chart-card-small">
+                        <h5 class="chart-title">Ventas por Producto</h5>
+                        <div class="chart-wrapper">
+                            <canvas id="TopVentasChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Stock -->
+                    <div class="chart-card stock-card">
+                        <h5 class="chart-title">Stock (Saldo)</h5>
+                        <div class="stock-list">
+                            <div class="stock-item" *ngFor="let item of stockProductos; let i = index">
+                                <span class="stock-name" [title]="item.nombre + ' - Saldo: ' + item.saldo">
+                                    {{item.nombre}}
+                                </span>
+                                <div class="stock-bar-container">
+                                    <div class="stock-bar-bg">
+                                        <div class="stock-bar-fill" [style.width.%]="item.porcentaje"></div>
+                                    </div>
+                                    <span class="stock-value">
+                                        {{item.saldo | number:'1.0-0'}}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+            <!-- Fin Grid Principal -->
+
+        </div>
+    </div>
+
+</div>
+<app-cliente-edit></app-cliente-edit>

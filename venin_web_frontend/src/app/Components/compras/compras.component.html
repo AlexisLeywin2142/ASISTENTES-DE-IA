@@ -1,0 +1,185 @@
+<div class="content-area relative ml-2 mr-2">
+    <div class="page-header m-1">
+        <div fxLayout="row" fxLayoutAlign="space-between center" class="w-100">
+            <h4 class="page-title">Compras</h4>
+            <div class="user-info ml-auto text-white">
+                <button mat-raised-button class="btn-verde" (click)="showfrmfactura()">
+                    Nueva Compra
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="container-fluid">
+        <mat-card>
+            <mat-card-content>
+                <!-- Filtros -->
+                <div fxLayout="row wrap" fxLayoutAlign="start center" fxLayoutGap="8px" class="filter-container">
+                    <mat-form-field appearance="outline" fxFlex="150px">
+                        <mat-label>Filtrar por</mat-label>
+                        <mat-select [(ngModel)]="tipo_filtro" (selectionChange)="reiniciarFiltro()">
+                            <mat-option [value]="0">Proveedor</mat-option>
+                            <mat-option [value]="1">Documento</mat-option>
+                            <mat-option [value]="2">Serie y número</mat-option>
+                            <mat-option [value]="3">Estado</mat-option>
+                        </mat-select>
+                    </mat-form-field>
+
+                    <!-- Campos dinámicos según filtro -->
+                    <ng-container *ngIf="tipo_filtro === 0">
+                        <mat-form-field appearance="outline" fxFlex="300px">
+                            <mat-label>Proveedor</mat-label>
+                            <input matInput [(ngModel)]="proveedor.razonsocial" placeholder="Buscar proveedor">
+                            <button matSuffix mat-icon-button (click)="showfrmproveedor()">
+                                <mat-icon>search</mat-icon>
+                            </button>
+                        </mat-form-field>
+                    </ng-container>
+
+                    <ng-container *ngIf="tipo_filtro === 1">
+                        <mat-form-field appearance="outline" fxFlex="200px">
+                            <mat-label>Tipo documento</mat-label>
+                            <mat-select [(ngModel)]="filtro.documen">
+                                <mat-option value="BOL">Boleta de Venta</mat-option>
+                                <mat-option value="FAC">Factura</mat-option>
+                                <mat-option value="CRE">Nota de Crédito</mat-option>
+                                <mat-option value="DEB">Nota de Débito</mat-option>
+                                <mat-option value="">Todos</mat-option>
+                            </mat-select>
+                        </mat-form-field>
+                    </ng-container>
+
+                    <ng-container *ngIf="tipo_filtro === 2">
+                        <mat-form-field appearance="outline" fxFlex="150px">
+                            <mat-label>Serie</mat-label>
+                            <input matInput [(ngModel)]="filtro.serie">
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" fxFlex="150px">
+                            <mat-label>Número</mat-label>
+                            <input matInput [(ngModel)]="filtro.numero">
+                        </mat-form-field>
+                    </ng-container>
+
+                    <ng-container *ngIf="tipo_filtro === 3">
+                        <mat-form-field appearance="outline" fxFlex="150px">
+                            <mat-label>Estado</mat-label>
+                            <mat-select [(ngModel)]="filtro.estado">
+                                <mat-option value="PEN">Pendiente</mat-option>
+                                <mat-option value="ANU">Anulado</mat-option>
+                                <mat-option value="CAN">Cancelado</mat-option>
+                                <mat-option value="">Todos</mat-option>
+                            </mat-select>
+                        </mat-form-field>
+                    </ng-container>
+
+                    <!-- Fechas -->
+                    <mat-form-field appearance="outline" fxFlex="200px">
+                        <mat-label>Fecha inicial</mat-label>
+                        <input matInput [(ngModel)]="filtro.fecini" type="date">
+                    </mat-form-field>
+                    <mat-form-field appearance="outline" fxFlex="200px">
+                        <mat-label>Fecha final</mat-label>
+                        <input matInput [(ngModel)]="filtro.fecfin" type="date">
+                    </mat-form-field>
+
+                    <!-- Botones -->
+                    <div fxLayout="row" fxLayoutGap="8px" class="mb-3">
+                        <button mat-raised-button class="btn btn-naranja w-100" (click)="mostrarFiltro()">
+                            Filtrar
+                        </button>
+                        <!-- <button mat-raised-button color="primary" (click)="showfrmfactura()">
+                            Nueva Compra
+                        </button> -->
+                    </div>
+                </div>
+
+                <hr class="py-1">
+                <div class="row">
+                    <div class="table-responsive w-100 " style="min-height: 150px;">
+                        <app-loading></app-loading>
+                        <app-nothing></app-nothing>
+                        <table class="table mb-1 ">
+                            <thead>
+                                <tr>
+                                    <th class="text-center"><button class="text-uppercase text-nowrap border-0 bg-transparent w-100">ID</button></th>
+                                    <th class="text-left"><button class="text-uppercase text-nowrap border-0 bg-transparent w-100 text-left">Proveedor</button></th>
+                                    <th class="text-center"><button class="text-uppercase text-nowrap border-0 bg-transparent w-100">RUC</button></th>
+                                    <th class="text-center"><button class="text-uppercase text-nowrap border-0 bg-transparent w-100">Documento</button></th>
+                                    <th class="text-center"><button class="text-uppercase text-nowrap border-0 bg-transparent w-100">Serie</button></th>
+                                    <th class="text-center"><button class="text-uppercase text-nowrap border-0 bg-transparent w-100">Número</button></th>
+                                    <th class="text-center"><button class="text-uppercase text-nowrap border-0 bg-transparent w-100">F. Emisión</button></th>
+                                    <th class="text-center"><button class="text-uppercase text-nowrap border-0 bg-transparent w-100">F. Ingreso</button></th>
+                                    <th class="text-center"><button class="text-uppercase text-nowrap border-0 bg-transparent w-100">Condición</button></th>
+                                    <th class="text-center"><button class="text-uppercase text-nowrap border-0 bg-transparent w-100">Estado</button></th>
+                                    <th class="text-center"><button class="text-uppercase text-nowrap border-0 bg-transparent w-100">Moneda</button></th>
+                                    <th class="text-center"><button class="text-uppercase text-nowrap border-0 bg-transparent w-100">Total</button></th>
+                                    <th class="text-center">Opciones</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr
+                                    *ngFor="let item of compras | paginate: { itemsPerPage: 15, currentPage: pagarticulo,id:'pagfacturacion' }; let i = index ">
+                                    <td class="text-center">{{item.idcompra}}</td>
+                                    <td class='text-truncate'>{{ item.idprovee?.razonsocial || 'N/A' }}</td>
+                                    <td class="text-center">{{ item.idprovee?.ruc || 'N/A' }}</td>
+                                    <td class="text-center">
+                                        <span class="badge-custom {{getDocColor(item.documento)}}">
+                                            {{item.documento}}
+                                        </span>
+                                    </td>
+                                    <td class="text-center">{{item.serie}}</td>
+                                    <td class="text-center">{{item.numero}}</td>
+                                    <td class="text-center">{{ item.fecemi | date:'dd/MM/yyyy' }}</td>
+                                    <td class="text-center">{{ item.fectra | date:'dd/MM/yyyy' }}</td>
+                                    <td class="text-center">{{ item.clasepago  || 'CON'}}</td>
+                                    <td class="text-center">
+                                        <span class="badge-custom {{getEstadoColor(item.estado)}}">
+                                            {{item.estado}}
+                                        </span>
+                                    </td>
+
+                                    <td class="text-center">
+                                        <span class="badge-custom {{getMonedaColor(item.moneda)}}">
+                                            {{item.moneda}}
+                                        </span>
+                                    </td>
+                                    <td>{{item.total}}</td>
+                                    <td class="p-1 text-center" style="min-width: 112px;">
+                                        <div class="d-flex justify-content-center align-items-center" style="gap: 8px;">
+                                            
+                                            <button
+                                                (click)="editCompra(item.idcompra)"
+                                                type="button" class="btn btn-success btn-sm m-0"
+                                                [disabled]="!usuario.aprobador && !item.habilitado">
+                                                <i class="fa fa-pencil fa-sm"></i>
+                                            </button>
+
+                                            <button 
+                                                *ngIf="usuario.aprobador" 
+                                                (click)="habilitar(item)"
+                                                type="button" 
+                                                class="btn btn-indigo btn-sm m-0">
+                                                <i class="fa fa-unlock-alt fa-sm"></i>
+                                            </button>
+                                            
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="col-12">
+                        <div class="row  text-center pt-2  border position-relative">
+                            <pagination-controls id="pagfacturacion" style='margin: auto;'
+                                (pageChange)="pagarticulo = $event"></pagination-controls>
+                            <label class="mt-auto mb-auto " style='top:calc(100%/2 - 21px/2)'>Total Registro :
+                                {{compras.length}}</label>
+                        </div>
+                    </div>
+                </div>
+            </mat-card-content>
+        </mat-card>
+    </div>
+
+    <app-add-factura></app-add-factura>
+</div>

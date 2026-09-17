@@ -1,0 +1,125 @@
+<div class=" content-area relative ml-2 mr-2">
+    <div class="page-header m-1">
+
+        <div fxLayout="row" fxLayoutAlign="space-between center" class="w-100">
+            <h4 class="page-title">Documentos de almacén</h4>
+            <div class="user-info ml-auto text-white">
+                <button mat-raised-button class="btn-verde" (click)="showfrmajuste()">
+                    Nuevo Ajuste
+                </button>
+            </div>
+        </div>
+    </div>
+    <div class="container-fluid">
+        <div class="card">
+            <div class="card-body">
+                <div class="container-fluid">
+                    <div class="row">
+                        <div class="col-12 col-md-9">
+                            <div class="row mb-3">
+
+                                <div class="col-12 col-sm-6 col-md-2 mb-2">
+                                    <label for="fecini">Periodo inicial</label>
+                                    <input id="fecini" [(ngModel)]="filtro.fecini" type="date" class="form-control">
+                                </div>
+                                <div class="col-12 col-sm-6 col-md-2 mb-2">
+                                    <label for="fecfin">al</label>
+                                    <input id="fecfin" [(ngModel)]="filtro.fecfin" type="date" class="form-control">
+                                </div>
+                                <div class="col-12 col-md-1 mb-2 align-self-end">
+                                    <button (click)="mostrarFiltro()" class="btn btn-naranja w-100">Filtrar</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-3">
+                            <!-- Fila de botones de acción -->
+                            <!-- <div class="row justify-content-start align-items-end">
+                                <div class="col-12 col-sm-6 mb-2">
+                                    <button (click)="showfrmajuste()" class="btn btn-gray w-100">Nuevo Ajuste</button>
+                                </div>
+                            </div> -->
+                        </div>
+                    </div>
+                </div>
+
+
+                <hr class="my-3">
+                <div class="table-container">
+                    <div class="mat-elevation-z2">
+                        <app-loading></app-loading>
+                        <app-nothing></app-nothing>
+                        <table class="table table-sm mb-1 ">
+                            <thead>
+                                <tr>
+                                    <th class=''><button class=" text-uppercase text-nowrap">ID</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">referencia</button> </th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Motivo</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Fecha</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Estado</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Moneda</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Total</button></th>
+                                    <th class=''
+                                        style="min-width: 112px;"
+                                        aria-readonly="true">Opciones</th>
+                                    </tr>
+                            </thead>
+                            <tbody>
+                                <tr *ngFor="let item of ajustes | paginate: { itemsPerPage: 15, currentPage: pagarticulo, id:'tableAjustes' }; ">
+                                    <td>{{item.idajuste}}</td>
+                                    <td class='text-truncate'>{{item.referencia}}</td>
+                                    <td>{{item.motivo}}</td>
+                                    <td class="text-nowrap">{{item.fecha | date:'dd-MM-yyyy'}}</td>
+                                    <td >
+                                        <span class="badge-custom {{getEstadoColor(item.estado)}}">
+                                            {{item.estado}}
+                                        </span>
+                                    </td>
+                                    <td >
+                                        <span class="badge-custom {{getMonedaColor(item.moneda)}}">
+                                            {{item.moneda}}
+                                        </span>
+                                    </td>
+                                    <td>{{item.total | number:'1.2-2'}}</td>
+                                    
+                                    <!--td style="max-width: 200px;">
+                                        <textarea style="width: 100%; height: 20px; font-size: 10px; resize: none;" readonly>{{item.respuesta}}</textarea>
+                                    </td!-->
+
+                                    <td class='p-1' style="min-width: 112px;">
+                                        <div fxLayout="row" fxLayoutGap="4px">
+                                            
+                                            <button
+                                                (click)="showViewajuste(item)"
+                                                type="button" class="btn btn-success btn-sm"
+                                                [disabled]="!usuario.aprobador && !item.habilitado">
+                                                <i class="fa fa-pencil fa-sm"></i>
+                                            </button>
+
+                                            <button *ngIf="usuario.aprobador" 
+                                                    (click)="habilitar(item)"
+                                                    type="button" 
+                                                    class="btn btn-indigo btn-sm">
+                                                <i class="fa fa-unlock-alt fa-sm"></i>
+                                            </button>
+
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="col-12">
+                        <div class="row  text-center pt-2  border position-relative">
+                            <pagination-controls id="tableAjustes" style='margin: auto;'
+                                (pageChange)="pagarticulo = $event"></pagination-controls>
+                            <label class="mt-auto mb-auto " style='top:calc(100%/2 - 21px/2)'>Total Registro :
+                                {{ajustes.length}}</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- ROW-1 CLOSED -->
+    <app-add-ajuste></app-add-ajuste>
+</div>

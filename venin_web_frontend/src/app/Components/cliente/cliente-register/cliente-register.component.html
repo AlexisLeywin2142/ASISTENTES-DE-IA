@@ -1,0 +1,155 @@
+<!--Modal adquisicion data-backdrop="static" data-keyboard="false"-->
+<button *ngIf='isShow' #btnshow data-toggle="modal" data-target="#cliregistro" data-backdrop="static"
+    data-keyboard="false" class='d-none'></button>
+<style>
+    .modal {
+        background: rgba(47, 47, 47, 0.52);
+    }
+</style>
+<div [style.z-index]='zindex' *ngIf='isShow' class="modal fade" id="cliregistro" tabindex="-1" role="dialog"
+    aria-labelledby="exampleModalCenterTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered " role="document">
+        <div class="modal-content">
+            <app-loading></app-loading>
+            <div class="modal-header border-bottom-0">
+                <h5 class="modal-title" id="exampleModalLongTitle"> Registrar Pago</h5>
+
+                <button #btnclose (click)='close()' type="button" class="close" aria-label="Close"
+                    data-dismiss="modal"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <hr class='line w-100 m-0' style='border-radius: 0px'>
+            <div class="modal-body bg-white ">
+                <app-info></app-info>
+
+                <app-alert></app-alert>
+                <ul class="nav nav-tabs border-0" id="myTab" role="tablist">
+                    <li *ngIf='false' class="nav-item"> <a class="nav-link active" id="lic-tab" data-toggle="tab"
+                            href="#lic-home" role="tab" aria-controls="home" aria-selected="true"><i
+                                class="fa fa-list"></i> Vista Principal</a></li>
+                    <li *ngIf='false' class="nav-item"> <a class="nav-link active show" id="licnew-tab"
+                            data-toggle="tab" href="#lic-new" role="tab" aria-controls="profile"
+                            aria-selected="false"><i
+                                class="fa  {{pagina== 2 ? isEdit ? 'fa-edit':'fa-plus-circle' : ''}}"></i> {{pagina== 2
+                            ? isEdit ? 'Editar':'Agregar' : ''}}</a></li>
+                </ul>
+                <div class="container-fluid d-flex flex-column">
+                    <div class="row d-flex flex-column flex-sm-row form-group">
+                        <label class="input-group col-12 col-sm-4 align-self-center">Documento</label>
+                        <select (blur)="onSubmit()" (change)="ValidarTipoDoc()" class="form-control col-12 col-sm-8"
+                            [(ngModel)]="tipodocumento" [ngClass]="{'is-invalid': submitted && !tipodocumento}">
+                            <option value="0" selected>Boleta de Venta</option>
+                            <option value="1">Factura</option>
+                            <option value="2">Pedido</option>
+                        </select>
+                    </div>
+                    <div class="row d-flex flex-column flex-sm-row form-group">
+                        <label class="input-group col-12 col-sm-4 align-self-center ">N° de documento</label>
+                        <input (blur)="onSubmit()" (focusout)="ValidarDocumento()" class="form-control col-12 col-sm-5"
+                            type="text" value="" [(ngModel)]="cliente.documento"
+                            [ngClass]="{'is-invalid': submitted && !cliente.documento && cliente.tipodocide!= '-'}"
+                            placeholder="Ingrese su N° de documento">
+                        <button [disabled]="!isDocValid()" (click)="GetCliente()"
+                            class="btn btn-indigo col-12 col-sm-3 ">Buscar Sunat</button>
+                    </div>
+                    <div class="row d-flex flex-column flex-sm-row form-group">
+                        <label class="input-group col-12 col-sm-4 align-self-center">Razon Social</label>
+                        <input (blur)="onSubmit()" class="form-control col-12 col-sm-8" type="text"
+                            [(ngModel)]="cliente.nombre" [ngClass]="{'is-invalid': submitted && !cliente.nombre}"
+                            placeholder="Ingrese su razón social.">
+                    </div>
+                    <div class="row d-flex flex-column flex-sm-row form-group">
+                        <label class="input-group col-12 col-sm-4 align-self-center">Tipo Doc. Identidad</label>
+                        <select (blur)="onSubmit()" (change)="setDefault()" class="form-control col-12 col-sm-4 mr-auto"
+                            [(ngModel)]="cliente.tipodocide"
+                            [ngClass]="{'is-invalid': submitted && !cliente.tipodocide}">
+                            <option *ngFor="let tipdoc of tipodocumentos" value="{{tipdoc.codigo}}">{{tipdoc.nombre}}
+                            </option>
+                        </select>
+                    </div>
+                    <div class="row d-flex flex-column flex-sm-row form-group ">
+                        <label class="input-group col-12 col-sm-4 align-self-center">Direccion</label>
+                        <div class="input-group col-12 col-sm-8">
+                            <input (blur)="onSubmit()" class="form-control" type="text" [ngModel]="factura.direccion" (ngModelChange)="actualizarDireccion($event)"
+                                [ngClass]="{'is-invalid': submitted && !cliente.direccion}"
+                                placeholder="Ingrese su dirección" />
+                            <div class="input-group-append" *ngIf="cliente.direcciones?.length > 0">
+                                <button class="btn btn-primary dropdown-toggle" type="button"
+                                    data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                </button>
+                                <div class="dropdown-menu dropdown-menu-right custom-dropdown-menu">
+                                    <button class="dropdown-item text-truncate" *ngFor="let dir of cliente.direcciones"
+                                        (click)="seleccionarDireccion(dir.direccion)">
+                                        {{ dir.direccion }}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-dark">
+                        <hr class="my-4">
+                    </div>
+                    <div class="row d-flex flex-column flex-sm-row form-group justify-content-center">
+                        <label class="input-group col-12 col-sm-4 mr-1 align-self-center">TOTAL A PAGAR</label>
+                        <input class="form-control col-12 col-sm-4" type="text"
+                            value="{{factura.total | number : '1.2'}}">
+                    </div>
+                    <div class="text-dark">
+                        <hr class="my-4">
+                    </div>
+                    <h4 class="h-4 text-center text-capitalize">Forma de Pago</h4>
+                    <div class="row d-flex flex-row form-group justify-content-center">
+                        <label class="input-group col-3 col-sm-2 mr-1 align-self-center">Efectivo:</label>
+                        <input (keydown)="restrictDecimals()" (change)="calcularOtroMetodo()"
+                            [(ngModel)]="factura.efectivo" class="form-control col-3 col-sm-5 mr-1" type="number"
+                            value="">
+                        <button (click)="addMetodoPago()" type="button" class="btn btn-indigo col-3 col-sm-2 p-0"><i
+                                class="fa fa-plus"></i> Tarjeta</button>
+                    </div>
+                    <div *ngIf="!pagocontarjeta" class="row d-flex flex-row form-group justify-content-center">
+                        <label class="input-group col-4 mr-1 align-self-center">Recibido:</label>
+                        <input (keyup)="CalcularVuelto()" [(ngModel)]="factura.recibido" class="form-control col-5"
+                            type="text" value="">
+                    </div>
+                    <div *ngIf="!pagocontarjeta" class="row d-flex flex-row form-group justify-content-center">
+                        <label class="input-group col-4 mr-1 align-self-center">Vuelto:</label>
+                        <input id="inp_vuelto" [(ngModel)]="factura.vuelto" class="form-control col-5" type="text"
+                            value="{{factura.vuelto | number : '1.2'}}">
+                    </div>
+                    <div *ngIf="pagocontarjeta" ngDefaultControl
+                        class="row d-flex flex-row form-group justify-content-center" hidden="true">
+                        <select (blur)="onSubmit()" [(ngModel)]="factura.tarjeta" [disabled]="esPedido()" 
+                            [ngClass]="{'is-invalid': submitted && !factura.tarjeta}" class="form-control col-4 mr-1">
+                            <option *ngFor="let formapago of formapagos" value="{{formapago.codigo}}">
+                                {{formapago.nombre}}</option>
+                        </select>
+                        <input (keydown)="restrictDecimals()" (change)="calcularEfectivo()" class="form-control col-4"
+                            [(ngModel)]="factura.tarjetachq" ngDefaultControl type="number"
+                            value="{{factura.total | number : '1.2'}}">
+                        <button (click)="closeMetodoPago()" type="button" class="btn btn-danger ml-1"><i
+                                class="fa fa-close"></i></button>
+                    </div>
+                    <div *ngIf="pagocontarjeta" ngDefaultControl
+                        class="row d-flex flex-row form-group justify-content-center">
+                        <label class="input-group col-4 mr-1 align-self-center">N° Operación:</label>
+                        <input (blur)="onSubmit()" [ngClass]="{'is-invalid': submitted && !factura.voucher}"
+                            [(ngModel)]="factura.voucher" class="form-control col-5" type="text" value="">
+                    </div>
+
+                    <div class="text-dark">
+                        <hr class="my-4">
+                    </div>
+                    <div class="row d-flex flex-column flex-sm-row form-group justify-content-center">
+                        <button [disabled]="!isCliente() || loading.isLoading" (click)="Save()"
+                            class="btn btn-indigo mr-sm-1 col-auto">Imprimir</button>
+                        <button (click)="close()" class="btn btn-azure ml-sm-1 col-auto">Retornar</button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+<app-print-boleta></app-print-boleta>
+<app-print-factura></app-print-factura>
+<app-print-pedido></app-print-pedido>

@@ -1,0 +1,38 @@
+
+<div class="d-none">
+
+    <table id="detalles">
+        <thead>
+            <tr>
+                <th>Item</th>
+                <th>Producto</th>
+                <th>Cantidad</th>
+                <th>Unidad</th>
+                <th>V. U.</th>
+                <th>Descripcion</th>
+                <th>Total</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr *ngFor="let item of detalles ; let i = index">
+                <td>{{i + 1}}</td>
+                <td>{{item.idproduct.nombre}}</td>
+                <td>{{item.cantidad | number: '1.0'}}</td>
+                <td>{{item.unidad }}</td>
+                <td>{{item.valorunit | number: '1.2'}}</td>
+                <td>{{item.texto }}</td>
+                <td>{{item.impneto | number: '1.2'}}</td>
+            </tr>
+            <tr >
+                <td>Total</td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td>{{solrequerimiento?.total | number:'1.2'}}</td>
+            </tr>
+        </tbody>
+    </table>
+
+</div>

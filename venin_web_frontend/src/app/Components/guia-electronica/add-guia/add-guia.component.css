@@ -1,0 +1,157 @@
+table.tablecredit {
+    border-collapse: collapse;
+}
+
+table.tablecredit td.empty-cell {
+    padding: 10px;
+}
+
+table.tablecredit th,
+table.tablecredit td {
+    font-size: 9px !important;
+    padding: 5px;
+    text-align: left;
+}
+
+
+table.tabledetalle {
+    border-collapse: collapse;
+}
+
+table.tabledetalle td.empty-cell {
+    padding: 14px;
+}
+
+table.tabledetalle th,
+table.tabledetalle td {
+    white-space: nowrap;
+    width: auto; 
+    font-size: 11px !important;
+    padding: 4px;
+    text-align: left;
+}
+
+table.tabledetalle td input {
+    width: 100%;
+    padding: 0;
+    min-width: 0;
+    box-sizing: border-box; 
+}
+
+.rotate-180 {
+    transform: rotate(180deg);
+    transition: transform 0.3s ease;
+  }
+
+input.calculo{
+    font-size: 12px !important;
+    padding-right: 5%;
+    padding-left: 5%;
+}
+
+.custom-alignment {
+    align-items: center;
+  }
+
+  @media (max-width: 576px) {
+    .custom-alignment {
+      align-items: flex-start;
+    }
+  }
+  
+.datatable-header {
+    background-color: #f1f1f1;
+    font-weight: bold;
+    color: #333;
+    border-bottom: 2px solid #ddd;
+  }
+  
+  .datatable-body-row {
+    transition: background-color 0.3s;
+  }
+  
+  .datatable-body-row:hover {
+    background-color: #f5f5f5;
+  }
+  
+  .datatable-body-cell {
+    padding: 10px;
+    border-bottom: 1px solid #ddd;
+  }
+  
+  .datatable-body-row:nth-child(odd) {
+    background-color: #f9f9f9;
+  }
+  
+  .datatable-footer {
+    background-color: #f1f1f1;
+    border-top: 2px solid #ddd;
+  }
+
+.td-invalida {
+  background-color: red;
+}
+
+.td-invalida input {
+  border-color: #c00;
+}
+
+.table-responsive {
+    overflow-x: auto !important;
+    overflow-y: auto !important;
+}
+
+.resizable-table {
+    table-layout: fixed;
+    width: max-content !important; 
+    min-width: 100%; 
+}
+
+.resizable-table th, 
+.resizable-table td {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.resizable-table th:last-child,
+.resizable-table td:last-child {
+    border-right: none !important;
+}
+
+.resizable-table th {
+    position: relative;
+    user-select: none;
+    padding-right: 12px; 
+    white-space: normal;
+    word-wrap: break-word;
+    text-align: center;
+    vertical-align: middle;
+    border-right: 1px solid rgba(255, 255, 255, 0.4) !important;
+}
+
+.resizable-table th .resizer {
+    position: absolute;
+    right: -1px;
+    top: 0;
+    bottom: 0;
+    width: 10px;
+    cursor: col-resize;
+    z-index: 10;
+    background-color: transparent;
+    transition: background-color 0.2s;
+}
+
+.resizable-table th .resizer:hover,
+.resizable-table th .resizer.resizing {
+    background-color: rgba(255, 255, 255, 0.4);
+    border-left: 1px solid #ffffff;
+    border-right: 1px solid #ffffff;
+}
+
+.resizable-table td input {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 2px 4px !important;
+}

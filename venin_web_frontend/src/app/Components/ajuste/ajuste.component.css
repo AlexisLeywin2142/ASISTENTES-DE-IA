@@ -1,0 +1,60 @@
+
+table.table td input{
+    /*white-space: nowrap;*/
+    width:100%;
+    padding: 0;
+}
+
+
+input.calculo{
+    font-size: 12px !important;
+    padding-right: 5%;
+    padding-left: 5%;
+}
+
+    
+
+/* Estilo para el ng-select en pantallas grandes */
+.custom-ng-select {
+    max-width: 300px; /* Ajusta según tus necesidades */
+}
+
+/* Estilo para el ng-select en pantallas pequeñas */
+@media (max-width: 767.98px) {
+    .custom-ng-select {
+        max-width: 100%; /* O el ancho deseado como w-60 */
+    }
+}
+
+/* Estilos para los badges de Documento y Estado */
+.badge-custom, .badge-status-table {
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: bold;
+    color: white;
+    display: inline-block;
+    min-width: 60px;
+}
+
+.badge-emi {
+    background-color: #5c7c99; /* Un azul grisáceo que combina con la cabecera */
+    color: white;
+}
+
+/* Badge para Estado: ANU (Anulado) */
+.badge-anulado {
+    background-color: #e57373; /* Rojo pastel, similar al tono de BOL pero más suave */
+    color: white;
+}
+
+.badge-soles {
+    background-color: #4a90e2; /* Azul brillante como el de FAC */
+    color: white;
+}
+
+/* Badge para Moneda: USD (Dólares) */
+.badge-dolares {
+    background-color: #26a69a; /* Verde esmeralda/teal que combina con el botón 'OK' */
+    color: white;
+}

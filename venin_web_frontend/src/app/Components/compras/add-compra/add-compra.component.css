@@ -1,0 +1,343 @@
+/* Base styles for form containers */
+.mat-form-field,
+.mat-accordion {
+  width: 100%;
+}
+
+/* Compact form row layout */
+.compact-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+  justify-content: flex-start;
+  width: 100%;
+}
+
+.max-width-auto {
+  width: 100%;
+  max-width: 400px; 
+}
+
+/* Generic field styles - Basis for all fields */
+[class$="-field"]:not(.documento-subtitle) {
+  margin: 0;
+  padding: 0;
+  min-width: 60px;
+  /* Minimum fallback */
+}
+
+/* Field sizing variations */
+.compact-field {
+  flex: 1 1 150px;
+  min-width: 120px;
+}
+
+.date-field {
+  flex: 1 1 140px;
+  min-width: 120px;
+}
+
+.tiny-field {
+  flex: 1 1 80px;
+  min-width: 60px;
+}
+
+.condicion-field {
+  flex: 1 1 130px;
+  min-width: 110px;
+}
+
+.referencia-field {
+  flex: 2 1 220px;
+  min-width: 180px;
+}
+
+.ruc-field {
+  flex: 1 1 150px;
+  min-width: 140px;
+}
+
+.doc-type-field {
+  flex: 1 1 90px;
+  min-width: 80px;
+}
+
+.razon-field {
+  flex: 2 1 210px;
+  min-width: 160px;
+}
+
+.direccion-field {
+  flex: 2 1 200px;
+  min-width: 160px;
+}
+
+.phone-field {
+  flex: 1 1 120px;
+  min-width: 100px;
+}
+
+.email-field {
+  flex: 1 1 180px;
+  min-width: 140px;
+}
+
+.contacto-field {
+  flex: 1 1 120px;
+  min-width: 100px;
+}
+
+.doc-ref-field {
+  flex: 0 0 130px;
+  min-width: 120px;
+}
+
+.serie-field,
+.numero-field,
+.codigo-field,
+.serie-cod-field,
+.numero-cod-field {
+  flex: 0 0 90px;
+  min-width: 80px;
+}
+
+.fecha-emision-field {
+  flex: 0 0 170px;
+  min-width: 140px;
+}
+
+/* Total fields */
+.total-moneda-field {
+  flex: 0 0 100px;
+  min-width: 100px;
+}
+
+.total-tcambio-field {
+  flex: 0 0 150px;
+  min-width: 140px;
+}
+
+.total-numeric-field {
+  flex: 0 0 110px;
+  min-width: 90px;
+}
+
+/* Form field internals */
+.mat-form-field-appearance-outline .mat-form-field-infix input.mat-input-element {
+  font-size: 0.85em;
+  /* Aumentado de 0.85em */
+}
+
+/* Documento relacionado subtitle */
+.documento-subtitle {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-weight: 500;
+  font-size: 1em;
+  color: rgba(0, 0, 0, 0.6);
+  padding: 0 8px;
+  margin: 0 8px 15px;
+  align-self: center;
+}
+
+/* Table styles */
+.table-container,
+.full-width-table {
+  width: 100%;
+}
+
+.mat-table-container {
+  position: relative;
+  min-height: 200px;
+  overflow: auto;
+}
+
+.mat-cell,
+.mat-header-cell {
+  font-size: 11px;
+  padding: 0 8px;
+  min-width: 40px;
+  max-width: 60px;
+  overflow-x: auto;
+}
+
+.mat-cell.articulo-cell,
+.mat-header-cell.articulo-cell {
+  min-width: 140px;
+}
+
+mat-table input {
+  width: 100%;
+  border: none;
+  background: transparent;
+  font-size: 14px;
+  padding: 4px;
+  min-width: 0; /* CLAVE: Destraba el input */
+  box-sizing: border-box;
+}
+
+/* Responsive adjustments */
+@media (max-width: 600px) {
+
+  .compact-field,
+  .date-field,
+  .tiny-field,
+  .condicion-field,
+  .referencia-field,
+  .ruc-field,
+  .doc-type-field,
+  .razon-field,
+  .direccion-field,
+  .phone-field,
+  .email-field,
+  .contacto-field,
+  .doc-ref-field,
+  .serie-field,
+  .numero-field,
+  .codigo-field,
+  .serie-cod-field,
+  .numero-cod-field,
+  .fecha-emision-field,
+  .total-moneda-field,
+  .total-tcambio-field,
+  .total-numeric-field {
+    flex: 1 1 100% !important;
+    min-width: 100% !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .mat-table-container {
+    overflow-x: auto;
+  }
+
+  mat-table {
+    min-width: 900px;
+  }
+}
+
+/* Special number formatting */
+.total-numeric-field .mat-form-field-label {
+  font-size: 0.75em;
+}
+
+.total-numeric-field .mat-input-element {
+  text-align: right;
+  padding-right: 8px;
+}
+
+.mat-icon-button {
+  width: 24px;
+  height: 24px;
+  line-height: 24px;
+}
+
+.mat-icon-button .mat-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  line-height: 18px;
+}
+
+.table-header {
+  margin-bottom: 1rem;
+}
+
+.spinner-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 400px; /* o lo que necesites */
+}
+
+::ng-deep .cdk-overlay-container {
+  z-index: 2000 !important;
+}
+
+:host ::ng-deep .cdk-overlay-pane {
+  z-index: 2001 !important;
+}
+
+textarea {
+    resize: horizontal;
+    overflow-y: hidden;
+    font-size: 11px !important;
+    min-width: 200px;
+}
+
+.resizable-table {
+    table-layout: fixed;
+    width: max-content !important; 
+    min-width: 100%; 
+    display: table !important; 
+}
+
+.resizable-table .mat-header-cell,
+.resizable-table .mat-cell {
+    max-width: none !important; 
+    border-right: 1px solid #e0e0e0; 
+}
+
+.resizable-table th.mat-header-cell {
+    position: relative;
+    user-select: none;
+    min-width: 80px; 
+    padding-right: 12px; 
+    white-space: normal;
+    word-wrap: break-word;
+    text-align: center;
+    vertical-align: middle;
+    border-right: 1px solid rgba(255, 255, 255, 0.4); 
+}
+
+.resizable-table th.mat-header-cell:last-child,
+.resizable-table td.mat-cell:last-child {
+    border-right: none;
+}
+
+.resizable-table th.mat-header-cell .resizer {
+    position: absolute;
+    right: -1px;
+    top: 0;
+    bottom: 0;
+    width: 10px; 
+    cursor: col-resize;
+    z-index: 10;
+    background-color: transparent;
+    transition: background-color 0.2s;
+}
+
+.resizable-table th.mat-header-cell .resizer:hover,
+.resizable-table th.mat-header-cell .resizer.resizing {
+    background-color: rgba(255, 255, 255, 0.3);
+    border-left: 1px solid #ffffff;
+    border-right: 1px solid #ffffff;
+}
+.mat-column-item input,
+.mat-column-codigo input,
+.mat-column-cantidad input,
+.mat-column-flete input,
+.mat-column-otros input,
+.mat-column-precio input,
+.mat-column-subtotal1 input,
+.mat-column-igv input,
+.mat-column-igv_unit input,
+.mat-column-precioreal input,
+.mat-column-subtotal2 input {
+    text-align: center !important;
+}
+
+.mat-column-item,
+.mat-column-codigo,
+.mat-column-cantidad,
+.mat-column-flete,
+.mat-column-otros,
+.mat-column-precio,
+.mat-column-subtotal1,
+.mat-column-igv,
+.mat-column-igv_unit,
+.mat-column-precioreal,
+.mat-column-subtotal2 {
+    text-align: center;
+}

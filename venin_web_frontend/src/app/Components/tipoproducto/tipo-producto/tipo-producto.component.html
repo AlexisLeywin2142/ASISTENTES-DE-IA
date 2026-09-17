@@ -1,0 +1,101 @@
+<!--Modal adquisicion data-backdrop="static" data-keyboard="false"-->
+<button *ngIf='isShow' #btnshow data-toggle="modal" data-target="#mdtipopr" data-backdrop="static" data-keyboard="false" class='d-none' ></button>
+<style>.modal{background: rgba(47, 47, 47, 0.52);}</style>
+<div *ngIf='isShow' class="modal fade" id="mdtipopr" tabindex="-1" role="dialog" aria-labelledby="exampleModalCenterTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header border-bottom-0">
+                <h5 class="modal-title" id="exampleModalLongTitle">Tipo Producto Combustible</h5>
+                <button #btnclose  type="button" class="close d-none" data-dismiss="modal"></button>
+                <button (click)='close()' type="button" class="close"  aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <hr class='line w-100 m-0' style='border-radius: 0px'>
+            <div class="modal-body bg-white ">
+                <ul class="nav nav-tabs" id="myTab" role="tablist">
+                    <li *ngIf='pagina == 1' class="nav-item"> <a class="nav-link active" id="lic-tab" data-toggle="tab" href="#lic-home" role="tab" aria-controls="home" aria-selected="true"><i class="fa fa-list"></i> Vista Principal</a></li>
+                    <li *ngIf='pagina == 2' class="nav-item"> <a  class="nav-link active show" id="licnew-tab" data-toggle="tab" href="#lic-new" role="tab" aria-controls="profile" aria-selected="false"><i class="fa fa-plus-circle"></i>Nuevo/Editar</a></li>
+                </ul>
+                <div class="tab-content   border position-relative" id="myTabContent">
+                    <app-loading ></app-loading>
+                    <app-info ></app-info>
+                    <!--vista general-->
+                    <div *ngIf='pagina == 1' class="tab-pane fade show active" id="lic-home" role="tabpanel" aria-labelledby="lic-tab">
+                        <div class="col-12 position-relative">
+                            <div class="row h-100">
+                                <div  class="col-12 border position-relative">
+                                    <div class="row">
+                                        <div class="col-4 text-truncate ssh-div-table-header">Nombre </div>
+                                        <div class="col-3 text-truncate ssh-div-table-header">Descripcion </div>
+                                        <div class="col-2 text-truncate ssh-div-table-header">Estado </div>
+                                        <div class="col-3 text-truncate ssh-div-table-header">Comando </div>
+                                    </div>
+                                    <div class="ssh-table-body" style='height: 319px'>
+                                        <div class="row" *ngFor="let item of tipoproductos | paginate: { itemsPerPage: 6, currentPage: pagtipoproducto,id:'certi' }; let i = index">
+                                            <div class="col-4 ssh-div-table-item" >
+                                                
+                                                <p  class="ssh-table-cell">{{item.nombre}}</p>
+                                            </div>
+                                            <div class="col-3 ssh-div-table-item" >
+                                                <p class="ssh-table-cell">{{item.descripcion}}</p>
+                                            </div>
+                                            <div class="col-2 ssh-div-table-item">
+                                                <p *ngIf='item.activo' class='ssh-table-cell btn-activo'>Activo</p>
+                                                <p *ngIf='!item.activo' class='ssh-table-cell btn-vencido'>Inactivo</p>
+                                            </div>
+                                            <div class="col-3 ssh-div-table-item">
+                                                <div class="input-group">
+                                                    <div  class="input-group-append w-100">
+                                                        <button class="btn btn-outline-primary dropdown-toggle text-truncate ssh-dropdown-toggle text-left w-100 pl-3" type="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"><i class="fa fa-ellipsis-v"></i> Opciones Edición</button>
+                                                        <div class="dropdown-menu ">
+                                                            <a (click)='ShowEditItem(item.n)' class="dropdown-item" ><i class="fa fa-edit"></i> Editar Datos</a>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row  text-center pt-2  border position-relative">
+                                        <label class="ml-1 mt-auto mb-auto position-absolute" style='top:calc(100%/2 - 21px/2)'></label>
+                                        <pagination-controls  style='margin: auto;'  (pageChange)="pagtipoproducto = $event"  id='certi' maxSize="9" directionLinks="true" responsive="true" previousLabel="Ant."  nextLabel="Sgt." screenReaderPaginationLabel="Pagination" screenReaderPageLabel="page"  >
+                                        </pagination-controls>
+                                    </div>
+                                    
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer d-flex pt-2 pb-2" style='background: #f2f8f9;'>
+                            <button  (click)='ShowNewItem()' class="btn btn-success"><i class="fa fa-plus-circle"></i> Agregar </button>
+                            <button (click)='close()' class="btn btn-primary ml-auto"><i class="fa fa-check-circle" ></i> Aceptar</button>
+                        </div>
+                    </div>
+                    <!--agregar-->
+                    <div *ngIf='pagina == 2' class="tab-pane fade show active" id="lic-new" role="tabpanel" aria-labelledby="licnew-tab">
+                        <div class="col-12">
+                            <div class="card">
+                                <div class="card-body p-0">             
+                                    <div class="form-group mt-2">
+                                        <label for="">Nombre de Tipo Producto </label>
+                                        <input  type="text" [(ngModel)]='tipoproducto.nombre' class="form-control " placeholder="Nombre de adquisición">
+                                    </div>
+                                    <div class="form-check form-check-flat">
+                                        <label class="form-check-label">
+                                          <input type="checkbox" class="form-check-input" [(ngModel)]='adddescripcion'>Agregar una descripción<i class="input-helper"></i></label>
+                                    </div>
+                                    <div *ngIf='adddescripcion' class="form-group mt-2">
+                                        <label for="">Descripcion de Tipo</label>
+                                        <input  type="text" [(ngModel)]='tipoproducto.descripcion' class="form-control" placeholder="Descripción">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <app-alert></app-alert>
+                        <div class="modal-footer d-flex pt-2 pb-2" style='background: #f2f8f9;'>
+                            <button (click)='showTab(1)' class="btn btn-danger" type="button"><i class="fa fa-arrow-left"></i> Volver </button>
+                            <button (click)='Save()' [disabled]="!(this.tipoproducto.nombre != '' && this.tipoproducto.nombre != undefined )" class="btn btn-info ml-auto" type="button" ><i class="fa fa-save"></i> Guardar </button>
+                        </div>
+                    </div>
+                </div> 
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,109 @@
+<!--Modal adquisicion data-backdrop="static" data-keyboard="false"-->
+<button *ngIf='isShow' #btnshow data-toggle="modal" data-target="#infventasmodal" class='d-none' data-backdrop="static"></button>
+<style>
+    .modal {
+        background: rgba(47, 47, 47, 0.52);
+    }
+</style>
+<div *ngIf='isShow' class="modal fade" id="infventasmodal" tabindex="-1" role="dialog"
+    aria-labelledby="exampleModalCenterTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered " role="document">
+        <div class="modal-content">
+
+            <div class="modal-header border-bottom-0">
+                <h5 class="modal-title" id="exampleModalLongTitle">Lista de Saldos</h5>
+
+                <button #btnclose (click)='close()' type="button" class="close" aria-label="Close"
+                    data-dismiss="modal"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <hr class='line w-100 m-0' style='border-radius: 0px'>
+            <div class="modal-body bg-white ">
+                <app-info></app-info>
+                <app-loading></app-loading>
+                <app-alert></app-alert>
+                <div class="container  ">
+
+                    <div class="container-fluid">
+                        <div class="row-fluid">
+                            <div class="d-flex flex-md-column align-items-center justify-content-center ">
+                                <div class="row mb-4">
+                                    <div class="col-12">
+                                        <label class="my-2" for="">Elegir cliente</label>
+                                        <!-- <ng-select style="border: 1px solid #8781d3; min-height: 38px;"
+                                            [(ngModel)]='rangofechas.nombre' class='my-2' [items]="listclientes"
+                                            bindLabel="nombre" bindValue='nombre'
+                                            placeholder="Ingrese el nombre de un cliente"></ng-select> -->
+                                        <label class="my-2">Tipo de informe</label>
+                                        <select class="form-control my-2" [(ngModel)]="tipoinforme" name="" id="">
+                                            <option value="0">Detallado venta</option>
+                                            <option value="1">Detallado venta producto</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-12 my-5">
+                                        <div class="row d-flex justify-content-around">
+                                            <button (click)="ImprimirSaldos()" class="btn btn-azure">Ver PDF</button>
+                                            <!-- <button (click)=""
+                                                style="background-color: #1C693F; color: aliceblue;"
+                                                class="btn">Descargar Excel</button> -->
+                                        </div>
+                                    </div>
+                                </div>
+
+                            </div>
+                        </div>
+                    </div>
+                    <!-- ROW-1 CLOSED -->
+                </div>
+
+            </div>
+
+        </div>
+    </div>
+</div>
+<div class="d-none">
+    <table id="saldos" class="table mb-1 border border-2" style="table-layout: auto; width: 100%;">
+        <thead>
+            <tr>
+                <th class='producto text-nowrap'> Codigo</th>
+                <th class='producto'>Nombre </th>
+                <th class='producto'>Unidad </th>
+                <th class='producto'>Marca</th>
+                <th class='producto'>Modelo </th>
+                <th class='producto'>Color</th>
+                <th class='producto'>Saldo</th>
+                <th class='producto'>Tipo</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr *ngFor="let item of listaarticulos ">
+                <td class="producto text-center">{{item.codigo}}</td>
+                <td class="producto text-center">{{item.nombre}}</td>
+                <td class="producto text-center">{{item.unidad.unidad}}</td>
+                <td class="producto text-center">{{item.marca}}</td>
+                <td class="producto text-start">{{item.modelo}}</td>
+                <td class="producto text-center">{{item.color}}</td>
+                <td class="producto text-center">{{ idsucursal === 1 ? item.saldo00001 :
+                    idsucursal === 2 ? item.saldo00002 :
+                    idsucursal === 3 ? item.saldo00003 :
+                    idsucursal === 4 ? item.saldo00004 :
+                    idsucursal === 5 ? item.saldo00005 :
+                    idsucursal === 8 ? item.saldo00008 :
+                    idsucursal === 9 ? item.saldo00009 :
+                    idsucursal === 6 ? item.saldo00006 :
+                    item.saldo00007 }}</td>
+                <td class="producto text-center">{{item.tipo}}</td>
+            </tr>
+            <tr>
+                <td class="total">TOTAL</td>
+                <td class="producto"></td>
+                <td class="producto"></td>
+                <td class="producto"></td>
+                <td class="producto"></td>
+                <td class="producto"></td>
+                <td class="producto"></td>
+                <td class="producto"></td>
+                <td class="producto"></td>
+            </tr>
+        </tbody>
+    </table>
+</div>

@@ -1,0 +1,217 @@
+/* Estilos para la cabecera del formulario */
+
+/* Contenedor de cada fila: flex con wrap y gap para separar campos */
+.form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+/* ------------------------- */
+/* Primera fila (ID Orden, Fecha, Estado) */
+/* ------------------------- */
+
+/* ID Orden: ancho fijo */
+.idorden-field {
+  flex: 0 0 60px;
+}
+
+/* Fecha: ancho fijo medio */
+.fecha-field {
+  flex: 0 0 160px;
+}
+
+/* Estado: ancho fijo medio */
+.estado-field {
+  flex: 0 0 150px;
+}
+
+/* ------------------------- */
+/* Segunda fila (Operador, Turno) */
+/* ------------------------- */
+
+.operador-field {
+  flex: 1 1 200px; /* ocupa el espacio restante, pero no menos de 200px */
+  min-width: 160px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Hace que el ng-select llene el ancho de .operador-field */
+.operador-field ng-select {
+  width: 100%;
+}
+
+/* Etiqueta encima, con un pequeño margen inferior para separar del ng-select */
+.operador-field label {
+  margin-bottom: 4px;
+  font-weight: 500;
+}
+
+/* Turno ya estaba definido; aseguramos que siga con ancho fijo */
+.turno-field {
+  flex: 0 0 120px;
+}
+
+/* Asegura que los mat-form-field (como .turno-field) ocupen 100% de su contenedor */
+mat-form-field {
+  width: 100%;
+}
+
+/* ------------------------- */
+/* Tercera fila (Referencia) */
+/* ------------------------- */
+
+/* Referencia: ocupa todo el ancho disponible, mínimo 200px */
+.referencia-field {
+  flex: 1 1 100%;
+  min-width: 200px;
+}
+
+/* ------------------------- */
+/* Asegurar que cada mat-form-field llene su contenedor inmediato */
+/* ------------------------- */
+mat-form-field {
+  width: 100%;
+}
+
+@media (max-width: 768px) {
+  .mat-table-container {
+    overflow-x: auto;
+  }
+
+  mat-table {
+    min-width: 768px;
+  }
+}
+
+/* ------------------------- */
+/* Media query para pantallas pequeñas */
+/* En anchos ≤ 768px, cada campo ocupa 100% y se apilan verticalmente */
+/* ------------------------- */
+@media (max-width: 768px) {
+  .idorden-field,
+  .fecha-field,
+  .estado-field,
+  .operador-field,
+  .turno-field,
+  .referencia-field {
+    flex: 1 1 100%;
+  }
+}
+
+/* Alinea el título y el botón en la misma línea */
+.subtitulo-tabla {
+  display: flex;
+  align-items: center;
+  justify-content: space-between; /* título a la izquierda, botón a la derecha */
+  margin-bottom: 8px;
+}
+
+/* Ajuste mínimo para que el botón no se junte con el título */
+.subtitulo-tabla h3 {
+  margin: 0;
+}
+
+table {
+  width: 100%;
+  min-width: 850px;
+  table-layout: fixed; /* Evita desbordes si las celdas se intentan expandir demasiado */
+}
+
+.tabla-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.mat-form-field {
+  width: 100%;
+  overflow: hidden;
+}
+
+/* table-columns.css */
+
+.col-small {
+  width: 10%;
+  min-width: 120px;
+}
+
+.col-medium {
+  width: 15%;
+  min-width: 120px;
+}
+
+.col-large {
+  width: 25%;
+  min-width: 200px;
+}
+
+mat-form-field {
+  width: 100%;
+}
+
+::ng-deep .cdk-overlay-container {
+    z-index: 2000 !important;
+}
+
+::ng-deep .compact-field .mat-form-field-wrapper {
+  padding-bottom: 0px !important;
+}
+
+::ng-deep .compact-field .mat-form-field-subscript-wrapper {
+  display: none !important;
+}
+
+::ng-deep .compact-field .mat-form-field-underline {
+  display: none !important;
+}
+
+::ng-deep .compact-field .mat-form-field-flex {
+  padding-top: 0px !important;
+}
+
+::ng-deep .compact-field .mat-form-field-infix {
+  padding: 0 !important;
+  min-height: 0px !important;
+  border-top: 0 !important;
+}
+
+
+::ng-deep .compact-field .mat-input-element {
+  line-height: 1.2 !important;
+  font-size: 12px !important; /* opcional */
+}
+
+
+td.mat-cell {
+  padding: 0px !important;
+  border-bottom-width: 1px;
+  border-bottom-style: solid;
+   line-height: 1.1 !important;
+  height: auto !important;
+  min-height: 0 !important;
+}
+
+tr.mat-header-row {
+  height: 30px;
+}
+
+::ng-deep .mat-row {
+  height: 20px !important;
+  min-height: 0 !important;
+}
+
+
+:host ::ng-deep .cdk-overlay-pane {
+    z-index: 2001 !important;
+}
+
+
+.spinner-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 600px; /* o lo que necesites */
+}

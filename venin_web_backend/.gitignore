@@ -1,0 +1,164 @@
+# ============================================================
+# Python
+# ============================================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+eggs/
+parts/
+var/
+sdist/
+develop-eggs/
+.installed.cfg
+lib/
+lib64/
+wheels/
+share/python-wheels/
+MANIFEST
+
+# ============================================================
+# Virtual Environment
+# ============================================================
+venv/
+env/
+.venv/
+.env/
+ENV/
+env.bak/
+venv.bak/
+.fabrimac_api_venv
+fabrimac_api_venv/
+
+# ============================================================
+# Django
+# ============================================================
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+
+# Media y archivos subidos por usuarios
+media/*xlsx
+
+# Archivos estáticos recolectados
+staticfiles/
+
+# ============================================================
+# Variables de entorno y configuración sensible
+# ============================================================
+.env
+.env.*
+!.env.example
+*.env
+secrets.py
+
+# ============================================================
+# Base de datos
+# ============================================================
+*.sqlite3
+*.db
+backup/
+
+# ============================================================
+# IDEs y editores
+# ============================================================
+# VS Code
+.vscode/
+*.code-workspace
+
+# PyCharm / JetBrains
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+# Vim / Neovim
+*.swp
+*.swo
+*~
+
+# ============================================================
+# Sistema operativo
+# ============================================================
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+
+# Linux
+*~
+.fuse_hidden*
+.directory
+.Trash-*
+
+# ============================================================
+# Testing y cobertura
+# ============================================================
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
+nosetests.xml
+test-results/
+
+# ============================================================
+# Mypy / Type checking
+# ============================================================
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.pyre/
+
+# ============================================================
+# Jupyter Notebooks
+# ============================================================
+.ipynb_checkpoints/
+*.ipynb
+
+# ============================================================
+# Reportes generados
+# ============================================================
+media/reportes/
+
+# ============================================================
+# Otros
+# ============================================================
+*.bak
+*.tmp
+*.temp
+node_modules/
+.claude/
+
+# ============================================================
+# .Zips
+# ============================================================
+app_venin_web_new1/**/*.zip
+management/commands/**/*.zip
+*.zip

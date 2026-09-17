@@ -1,0 +1,99 @@
+<div class="container content-area relative">
+    <div class="page-header m-1">
+        <h4 class="page-title">Aprobaciones</h4>
+    </div>
+    <div class="container-fluid">
+        <mat-card class="aprobaciones-container">
+            <!-- Filtros y búsqueda -->
+            <div class="filters" fxLayout="column" fxLayout.gt-sm="row" fxLayoutGap="10px">
+                <mat-form-field class="compact-select" fxFlex="none">
+                    <mat-label>Mostrar</mat-label>
+                    <mat-select (selectionChange)="GetAprobaciones()" [(value)]="filtro.top">
+                        <mat-option *ngFor="let opt of [10, 20, 50, 100, 1000, 9999]" [value]="opt">
+                            {{ opt }}
+                        </mat-option>
+                    </mat-select>
+                </mat-form-field>
+
+                <mat-form-field>
+                    <mat-label>Orden</mat-label>
+                    <mat-select (selectionChange)="OrdenarItems()" [(value)]="filtro.scale">
+                        <mat-option value="ASC">Primeros</mat-option>
+                        <mat-option value="DESC">Últimos</mat-option>
+                    </mat-select>
+                </mat-form-field>
+
+                <mat-form-field>
+                    <mat-label>Tipo documento</mat-label>
+                    <mat-select (selectionChange)="OrdenarItems()" [(value)]="filtro.tipo_doc">
+                        <mat-option *ngFor="let doc of tiposDocumento" [value]="doc.content_type_id">{{ doc.nombre }}</mat-option>
+                      </mat-select>
+                </mat-form-field>
+
+                <mat-form-field class="search-field">
+                    <mat-label>Buscar</mat-label>
+                    <input matInput [(ngModel)]="filtro.estado" (keyup)="SearchAprobaciones()"
+                        placeholder="Estado de la aprobación">
+                    <button mat-button matSuffix mat-icon-button (click)="SearchAprobaciones()">
+                        <mat-icon>search</mat-icon>
+                    </button>
+                </mat-form-field>
+            </div>
+
+            <!-- Contenedor responsivo para la tabla -->
+            <div class="table-container">
+                <mat-table #table [dataSource]="aprobaciones" matSort>
+
+                    <!-- Columnas -->
+                    <ng-container matColumnDef="documento">
+                        <mat-header-cell *matHeaderCellDef> Documento </mat-header-cell>
+                        <mat-cell *matCellDef="let aprobacion"> {{ aprobacion.documento_info.serie + ' - '+
+                            aprobacion.documento_info.numero }} </mat-cell>
+                    </ng-container>
+
+                    <ng-container matColumnDef="estado">
+                        <mat-header-cell *matHeaderCellDef> Estado </mat-header-cell>
+                        <mat-cell *matCellDef="let aprobacion"> {{ aprobacion.estado }} </mat-cell>
+                    </ng-container>
+
+                    <ng-container matColumnDef="fecha_aprobacion">
+                        <mat-header-cell *matHeaderCellDef> Fecha Aprobación </mat-header-cell>
+                        <mat-cell *matCellDef="let aprobacion"> {{ aprobacion.fecha_aprobacion | date:'short' }}
+                        </mat-cell>
+                    </ng-container>
+
+                    <ng-container matColumnDef="acciones">
+                        <mat-header-cell *matHeaderCellDef> Acciones </mat-header-cell>
+                        <mat-cell *matCellDef="let aprobacion">
+                            <button mat-icon-button [matMenuTriggerFor]="menu">
+                                <mat-icon>more_vert</mat-icon>
+                            </button>
+                            <mat-menu #menu="matMenu">
+                                <button mat-menu-item (click)="verDocumento(aprobacion)">
+                                    <mat-icon>visibility</mat-icon> Ver
+                                </button>
+                                <button mat-menu-item (click)="aprobar(aprobacion.id)">
+                                    <mat-icon>check_circle</mat-icon> Aprobar
+                                </button>
+                                <button mat-menu-item (click)="rechazar(aprobacion.id)">
+                                    <mat-icon>cancel</mat-icon> Rechazar
+                                </button>
+                            </mat-menu>
+                        </mat-cell>
+                    </ng-container>
+
+
+                    <mat-header-row *matHeaderRowDef="displayedColumns"></mat-header-row>
+                    <mat-row *matRowDef="let row; columns: displayedColumns;"></mat-row>
+                </mat-table>
+            </div>
+
+            <!-- Paginación -->
+            <mat-paginator [length]="totalAprobaciones" [pageSize]="15" [pageSizeOptions]="[15, 25, 50]"
+                (page)="changePage($event)">
+            </mat-paginator>
+        </mat-card>
+    </div>
+</div>
+
+<app-add-factura></app-add-factura>

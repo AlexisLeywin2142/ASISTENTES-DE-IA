@@ -1,0 +1,84 @@
+<div class="container content-area relative ">
+    <div class="page-header ">
+
+        <h4 class="page-title ">Características</h4>
+    </div>
+    <div class="container-fluid">
+        <mat-card class="caracteristicas-container">
+            <!-- Filtros y búsqueda -->
+            <div class="filters" fxLayout="column" fxLayout.gt-sm="row" fxLayoutGap="10px">
+                <mat-form-field>
+                    <mat-label>Mostrar</mat-label>
+                    <mat-select (selectionChange)="GetCaracteristicas()" [(value)]="filtro.top">
+                        <mat-option *ngFor="let opt of [10, 20, 50, 100, 1000, 99999]" [value]="opt">{{ opt
+                            }}</mat-option>
+                    </mat-select>
+                </mat-form-field>
+
+                <mat-form-field>
+                    <mat-label>Orden</mat-label>
+                    <mat-select (selectionChange)="OrdenarItems()" [(value)]="filtro.scale">
+                        <mat-option value="ASC">Primeros</mat-option>
+                        <mat-option value="DESC">Últimos</mat-option>
+                    </mat-select>
+                </mat-form-field>
+
+                <mat-form-field class="search-field">
+                    <mat-label>Buscar</mat-label>
+                    <input matInput [(ngModel)]="filtro.nombre" (keyup)="SearchCaracteristica()"
+                        placeholder="Nombre de la caracteristica">
+                    <button mat-button matSuffix mat-icon-button (click)="SearchCaracteristica()">
+                        <mat-icon>search</mat-icon>
+                    </button>
+                </mat-form-field>
+
+                <button mat-raised-button class="btn-verde" (click)="openAddDialog()">
+                    <mat-icon>add</mat-icon> Nueva caracteristica
+                </button>
+            </div>
+
+            <!-- Contenedor responsivo para la tabla -->
+            <div class="table-container">
+                <mat-table #table [dataSource]="caracteristicas" matSort>
+
+                    <!-- Columnas -->
+                    <ng-container matColumnDef="nombre">
+                        <mat-header-cell *matHeaderCellDef> Nombre </mat-header-cell>
+                        <mat-cell *matCellDef="let caracteristica"> {{ caracteristica.nombre }} </mat-cell>
+                    </ng-container>
+
+                    <ng-container matColumnDef="campo">
+                        <mat-header-cell *matHeaderCellDef> Campo </mat-header-cell>
+                        <mat-cell *matCellDef="let caracteristica"> {{ caracteristica.campo }} </mat-cell>
+                    </ng-container>
+
+                    <ng-container matColumnDef="Tipo Dato">
+                        <mat-header-cell *matHeaderCellDef> Tipo Dato </mat-header-cell>
+                        <mat-cell *matCellDef="let caracteristica"> {{ caracteristica.tipo_dato }} </mat-cell>
+                    </ng-container>
+
+                    <ng-container matColumnDef="acciones">
+                        <mat-header-cell *matHeaderCellDef> Acciones </mat-header-cell>
+                        <mat-cell *matCellDef="let caracteristica">
+                            <button mat-icon-button color="primary" (click)="openEditDialog(caracteristica)">
+                                <mat-icon>edit</mat-icon>
+                            </button>
+                            <!-- <button mat-icon-button color="warn" (click)="deleteCaracteristica(caracteristica)">
+                                <mat-icon>delete</mat-icon>
+                            </button> -->
+                        </mat-cell>
+                    </ng-container>
+
+                    <mat-header-row *matHeaderRowDef="displayedColumns"></mat-header-row>
+                    <mat-row *matRowDef="let row; columns: displayedColumns;"></mat-row>
+                </mat-table>
+            </div>
+
+            <!-- Paginación -->
+            <mat-paginator [length]="totalCaracteristicas" [pageSize]="15" [pageSizeOptions]="[15, 25, 50]"
+                (page)="changePage($event)">
+            </mat-paginator>
+        </mat-card>
+
+    </div>
+</div>

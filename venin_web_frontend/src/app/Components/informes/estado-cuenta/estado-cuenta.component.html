@@ -1,0 +1,146 @@
+
+<!--Modal adquisicion data-backdrop="static" data-keyboard="false"-->
+<button *ngIf='isShow' #btnshow data-toggle="modal" data-target="#estadocuentamodal" data-backdrop="static" data-keyboard="false" class='d-none' ></button>
+<style>.modal{background: rgba(47, 47, 47, 0.52);}</style>
+<div [style.z-index]='zindex'  *ngIf='isShow' class="modal fade" id="estadocuentamodal" tabindex="-1" role="dialog" aria-labelledby="exampleModalCenterTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered " role="document">
+        <div class="modal-content">
+            <app-loading></app-loading>
+            <div class="modal-header border-bottom-0">
+                <h5 class="modal-title" id="exampleModalLongTitle">Estado de cuenta</h5>
+              
+                <button #btnclose (click)='close()' type="button" class="close"  aria-label="Close" data-dismiss="modal"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <hr class='line w-100 m-0' style='border-radius: 0px'>
+            <div class="modal-body bg-white ">
+                <app-info ></app-info>
+                
+                <app-alert></app-alert>
+                <div class="container  ">
+    
+                    <div class="container-fluid">
+                        <div class="row-fluid">
+                            <div class="d-flex flex-md-column align-items-center justify-content-center ">
+                                <div class="row mb-4">
+                                    <div class="col-12">
+                                        
+                                        <app-alert></app-alert>
+                                        <label class="my-2">Tipo de informe</label>
+                                        <select class="form-control my-2" [(ngModel)]="tipoinforme" name="" id="">
+                                            <option value="0">Estado de cuenta individual.</option>
+                                            <option value="1">Estado de cuenta individual: Todos los clientes.</option>
+                                            <option value="2">Lista general de clientes por cobrar.</option>
+                                        </select>
+                                        <div *ngIf="tipoinforme=='0'" >
+                                            <label class="my-2" for="">Elegir Cliente</label>
+                                            <ng-select style="border: 1px solid #8781d3; min-height: 38px;" [(ngModel)]='filtro.idcliente' class='my-2' [items]="clientes"  bindLabel="nombre" bindValue='idcliente' placeholder="Ingrese el nombre del cliente"  ></ng-select>
+                                        </div>
+                                        
+                                    </div>
+                                    <div class="col-12 my-5">
+                                        <div class="row d-flex justify-content-around">
+                                            <button (click)="imprimirDoc()" class="btn btn-azure">Ver PDF</button>
+                                            <button *ngIf="tipoinforme == '2' " (click)="GenerarExcel()" style="background-color: #1C693F; color: aliceblue;" class="btn">Generar Excel</button>
+                                            <button *ngIf="tipoinforme == '0' " (click)="SendEstadoCuenta()" style="background-color: #1C693F; color: aliceblue;" class="btn">Enviar correo </button>
+                                            <button *ngIf="tipoinforme == '1' " (click)="EnviarCorreo()" style="background-color: #1C693F; color: aliceblue;" class="btn">Enviar correo a todos</button>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                            </div>
+                        </div>
+                    </div>
+                    <!-- ROW-1 CLOSED -->
+                </div>
+
+            </div>
+            <div class="d-none">
+                <table id="creditosacobrar" class="table mb-1 border border-2" style="table-layout: auto; width: 100%;">
+                    <thead>
+                        <tr>
+                            <th class='producto'><button class="text-black text-uppercase text-start "><strong>Cliente</strong></button> </th>
+                            <th class='producto'><button class="text-black text-uppercase text-start"><strong>Fecha</strong></button> </th>
+                            <th class='producto text-nowrap'><button class="text-black text-uppercase"><strong>Tipo doc</strong></button>
+                            </th>
+                            <th class='producto'><button class="text-black text-uppercase"><strong>Serie</strong></button> </th>
+                            <th class='producto'><button class="text-black text-uppercase"><strong>Numero</strong></button> </th>
+                            <th class='producto'><button class="text-black text-uppercase"><strong>Fecha vencimiento</strong></button> </th>
+                            <th class='producto'><button class="text-black text-uppercase"><strong>Dias vencidos</strong></button> </th>
+                            <th class='producto'><button class="text-black text-uppercase"><strong>Moneda</strong></button> </th>
+                            <th class='producto'><button class="text-black text-uppercase"><strong>Saldo Pendiente</strong></button> </th>
+                            <th class='producto'><button class="text-black text-uppercase"><strong>Producto</strong></button> </th>
+                            <th class='producto'><button class="text-black text-uppercase"><strong>Cantidad</strong></button> </th>
+                            <th class='producto'><button class="text-black text-uppercase"><strong>Unidad</strong></button> </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr *ngFor="let item of listacreditos ">
+                            <td class="producto text-start" style="min-width: 200px;">{{item.apellidos}}</td>
+                            <td class="producto text-center">{{item.fecha}}</td>
+                            <td class="producto text-center">{{item.documen}}</td>
+                            <td class="producto text-center">{{item.serie}}</td>
+                            <td class="producto text-center">{{item.numero}}</td>
+                            <td class="producto text-start text-nowrap">{{item.fvcto}}</td>
+                            <td class="producto text-center">{{GetDiasVencidos(item.fvcto)}}</td>
+                            <td class="producto text-center">{{item.moneda}}</td>
+                            <td class="precio text-nowrap">{{item.saldo}}</td>
+                            <td class="producto text-nowrap">{{item.producto.nombre}}</td>
+                            <td class="producto text-center text-nowrap">{{item.producto.cantidad}}</td>
+                            <td class="producto text-nowrap">{{item.producto.unidad}}</td>
+                        </tr>
+                        <tr>
+                            <td class="producto"></td>
+                            <td class="producto"></td>
+                            <td class="producto"></td>
+                            <td class="producto"></td>
+                            <td class="producto"></td>
+                            <td class="producto"></td>
+                            <td class="producto"></td>
+                            <td class="total">TOTAL</td>
+                            <td class="sumatotal text-nowrap">{{ totalcreditos | number:'1.2'}}</td>
+                            <td class="producto"></td>
+                        </tr>
+                    </tbody>
+                </table>
+                <table id="ECfacturas" class="tabla-facturas">
+                    <thead>
+                        <tr>
+                            <th>N° de Factura</th>
+                            <th>Doc.</th>
+                            <th>Fecha</th>
+                            <th>Fecha de Vencimiento</th>
+                            <th>Importe S/.</th>
+                            <th>Días Vencidos</th>
+                            <th>Ubicación</th>
+                            <th>Producto</th>
+                            <th>Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr *ngFor="let factu of estadoCuenta?.facturas">
+                            <td>{{factu.serie + ' - ' +factu.numero}}</td>
+                            <td>{{factu.documen}}</td>
+                            <td>{{factu.fecha}}</td>
+                            <td>{{factu.fvcto}}</td>
+                            <td>{{factu.saldo}}</td>
+                            <td>{{GetDiasVencidos(factu.fvcto)}}</td>
+                            <td>{{estadoCuenta?.ubicacion}}</td>
+                            <td>{{factu.producto}}</td>
+                            <td>{{IsVencido(factu.fvcto)}}</td>
+                            
+                        </tr>
+                        <tr>
+                            <td></td>
+                            <td></td>
+                            <td  style="text-align: right;"><strong>Deuda Total:</strong></td>
+                            <td><strong>{{GetTotal(estadoCuenta?.facturas) | number:'1.2'}}</strong></td>
+                        </tr>
+                    </tbody>
+                    <tfoot>
+                        
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

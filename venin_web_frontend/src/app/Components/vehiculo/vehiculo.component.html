@@ -1,0 +1,148 @@
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+
+<div class="container content-area relative">
+    <div class="page-header">
+        <h4 class="page-title">Vehículos</h4>
+    </div>
+    <div class="row">
+        <div class="col-lg-12">
+            <div class="card">
+
+                <div class="card-body">
+                    <div class="text-wrap">
+                        <div class="col-12">
+                            <div class="row ">
+                                <div class="form-group w-100 mb-2">
+                                    <div class="input-group">
+                                        <select (change)='Getvehiculos()' class='form-control mr-1 pl-1 pr-1'
+                                            style='height: auto!important;max-width: 70px;'>
+                                            <option value='10'>10</option>
+                                            <option value='20'>20</option>
+                                            <option value='50'>50</option>
+                                            <option value='100' selected>100</option>
+                                            <option value='1000'>1000</option>
+                                            <option value='99999'>cargar todo</option>
+                                        </select>
+                                        <select (change)='OrdenarItems()' [(ngModel)]='orden'
+                                            class='form-control mr-1 pl-1 pr-1'
+                                            style='height: auto!important;max-width: 120px;'>
+                                            <option value='ASC'>Primeros</option>
+                                            <option value='DESC'>Ultimos</option>
+                                        </select>
+                                        <input style='max-width: 100px;' type="text" [disabled]='true'
+                                            class="form-control mr-1 pl-1 pr-1 search-label" value='Buscar'>
+
+                                        <input (keyup)='SearchVehiculo()' [(ngModel)]='filtro.placa'
+                                            type="text" class="form-control"
+                                            placeholder="buscar por numero de placa">
+                                        <div class="input-group-append">
+                                            <button (click)='SearchVehiculo()'
+                                                class="btn btn-success  mr-1 pl-2 pr-1">
+                                                <i class="fa fa-search"></i>
+                                            </button>
+                                            <!--[routerLink]="['/programacion/new']"-->
+                                            <a (click)='ShowNewVehiculo();'
+                                                class="btn btn-verde mr-1 pl-2 pr-2 text-white">
+                                                <i class="bi bi-plus fa-lg"></i> Nuevo Vehiculo</a>
+                                            <button type="button" class="btn btn-blue dropdown-toggle d-none"
+                                                data-toggle="dropdown" aria-expanded="true">
+                                                <span class="caret"></span>
+                                                <span class="sr-only">Toggle Dropdown</span>
+                                            </button>
+                                            <ul class="dropdown-menu " role="menu" x-placement="bottom-start"
+                                                style="position: absolute; transform: translate3d(65px, 38px, 0px); top: 0px; left: 0px; will-change: transform;">
+                                                <li class="dropdown-plus-title">
+                                                    Mas Opciones
+                                                    <b class="fa fa-angle-up"></b>
+                                                </li>
+                                                <li><a href="#"><i class="fa fa-info-circle"></i> Ver más
+                                                        Información</a></li>
+                                                <li><a href="#"><i class="ti-pencil"></i> Editar/Modificar Elemento</a>
+                                                </li>
+                                                <li><a href="#"><i class="ti-trash"></i> Quitar/Eliminar Elemento</a>
+                                                </li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <app-loading></app-loading>
+                            <app-nothing></app-nothing>
+                            <table class="table mb-1">
+                                <thead>
+                                    <tr>
+                                        <th class='table-header1'>Placa</th>
+                                        <th class='table-header1'>Certifica</th>
+                                        <th class='table-header1'>Conf vehicular</th>
+                                        <th class='table-header1'>Color</th>
+                                        <th class='table-header1'>Año</th>
+                                        <th class='table-header1' style="min-width: 112px; ">Opciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr
+                                        *ngFor="let item of vehiculos | paginate: { itemsPerPage: 8, currentPage: pgcliente }; let i = index">
+                                        <td>{{item.placa}}</td>
+                                        <td>{{item.certifica}}</td>
+                                        <td>{{item.confvehi}}</td>
+                                        <td>{{item.color}}</td>
+                                        <td>{{item.anio}}</td>
+                                        <td class='p-1' style="min-width: 112px;">
+                                            <div class="btn-group show" fxLayoutAlign="center center" fxLayoutGap="4px">
+                                                <!--button (click)='ShowEditVehiculo(item)' type="button"
+                                                    class="btn btn-icon  btn-teal"><i class="ti-pencil"></i></button!-->
+                                                <button
+                                                    (click)='ShowEditVehiculo(item)'
+                                                    type="button" class="btn btn-success btn-sm">
+                                                    <i class="fa fa-pencil fa-sm"></i>
+                                                </button>
+                                                <!--button (click)='ShowDeleteVehiculo(item)' type="button"
+                                                    class="btn btn-icon btn-instagram"><i class="ti-trash"></i></button!-->
+
+                                                <button type="button" class="btn btn-danger btn-sm"
+                                                    (click)='ShowDeleteVehiculo(item)'>
+                                                    <i class="fa fa-trash fa-sm" style="color: white;"></i>
+                                                </button>
+                                                <button type="button" class="btn btn-indigo dropdown-toggle d-none"
+                                                    data-toggle="dropdown" aria-expanded="true">
+                                                    <span class="caret"></span>
+                                                    <span class="sr-only">Toggle Dropdown</span>
+                                                </button>
+                                                
+                                                <ul class="dropdown-menu " role="menu" x-placement="bottom-start"
+                                                    style="position: absolute; transform: translate3d(65px, 38px, 0px); top: 0px; left: 0px; will-change: transform;">
+                                                    <li class="dropdown-plus-title">
+                                                        Mas Opciones
+                                                        <b class="fa fa-angle-up"></b>
+                                                    </li>
+                                                    <li><a href="#"><i class="fa fa-info-circle"></i> Ver más
+                                                            Información</a></li>
+                                                    <li><a href="#"><i class="ti-pencil"></i> Editar/Modificar
+                                                            Elemento</a></li>
+                                                    <li><a href="#"><i class="ti-trash"></i> Quitar/Eliminar
+                                                            Elemento</a> </li>
+                                                </ul>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="col-12">
+                            <div class="row  text-center pt-2  border position-relative">
+                                <label class="ml-1 mt-auto mb-auto position-absolute"
+                                    style='top:calc(100%/2 - 21px/2)'>Total Registro : {{vehiculos.length}}</label>
+                                <pagination-controls style='margin: auto;'
+                                    (pageChange)="pgcliente = $event"></pagination-controls>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div><!-- COL END -->
+    </div>
+    <!-- ROW-1 CLOSED -->
+</div>
+<app-add-vehiculo></app-add-vehiculo>

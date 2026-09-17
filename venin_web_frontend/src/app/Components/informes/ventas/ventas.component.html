@@ -1,0 +1,356 @@
+<!--Modal adquisicion data-backdrop="static" data-keyboard="false"-->
+<button *ngIf='isShow' #btnshow data-toggle="modal" data-target="#infventasmodal" class='d-none'></button>
+<style>
+    .modal {
+        background: rgba(47, 47, 47, 0.52);
+    } 
+
+    hr.line {
+        /* Eliminamos cualquier borde previo */
+        border: none !important;
+        
+        /* Aplicamos solo el borde superior naranja */
+        border-top: 5px solid #f39c12 !important; 
+        
+        /* Eliminamos sombras o rellenos que puedan dar color verde */
+        box-shadow: none !important;
+        background-color: transparent !important;
+        
+        /* Aseguramos visibilidad total */
+        opacity: 1 !important;
+        height: 0px; /* Al ser un hr, el grosor lo da el border-top */
+    }
+</style>
+<div *ngIf='isShow' class="modal fade" id="infventasmodal" tabindex="-1" role="dialog"
+    aria-labelledby="exampleModalCenterTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered " role="document">
+        <div class="modal-content">
+            <app-loading></app-loading>
+            <div class="modal-header border-bottom-0">
+                <h5 class="modal-title" id="exampleModalLongTitle">Margen de Utilidad</h5>
+
+                <button #btnclose (click)='close()' type="button" class="close" aria-label="Close"
+                    data-dismiss="modal"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <hr class='line w-100 m-0' style='border-radius: 0px; color: #f39c12;'>
+            <div class="modal-body bg-white ">
+                <app-info></app-info>
+                <app-alert></app-alert>
+                <div class="container  ">
+
+                    <div class="container-fluid">
+                        <div class="row-fluid">
+                            <div class="d-flex flex-md-column align-items-center justify-content-center ">
+                                <div class="row mb-4">
+                                    <div class="col-12">
+                                        <label class="" for="">Del periodo: </label>
+                                        <input [(ngModel)]="rangofechas.fecini" class="form-control col-12 my-2"
+                                            type="date">
+                                        <label class="my-2" for="">al periodo: </label>
+                                        <input [(ngModel)]="rangofechas.fecfin" class="form-control col-12 my-2"
+                                            type="date">
+                                        <label class="my-2" for="">Elegir cliente</label>
+                                        <ng-select style="border: 1px solid #8781d3; min-height: 38px;"
+                                            [(ngModel)]='rangofechas.nombre' class='my-2' [items]="listclientes"
+                                            bindLabel="nombre" bindValue='nombre'
+                                            placeholder="Ingrese el nombre de un cliente"></ng-select>
+                                        <label class="my-2">Tipo de informe</label>
+                                        <select class="form-control my-2" [(ngModel)]="tipoinforme" name="" id="">
+                                            <option value="0">Detallado venta</option>
+                                            <option value="1">Detallado venta producto</option>
+                                            <option value="2">Reporte ventas diarias</option>
+                                            <option value="3">Reporte ventas diarias caja</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-12 my-5">
+                                        <div class="row d-flex justify-content-around">
+                                            <button (click)="imprimirVenta()" class="btn btn-azure">Ver PDF</button>
+                                            <button (click)="GenerarExcel()"
+                                                style="background-color: #1C693F; color: aliceblue;"
+                                                class="btn">Descargar Excel</button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                            </div>
+                        </div>
+                    </div>
+                    <!-- ROW-1 CLOSED -->
+                </div>
+
+            </div>
+            <div class="d-none">
+                <div class="ticket-base">
+                    <div class="informe mt-2" id='ticket' #pagina>
+
+                        <header id="header" class="print-header">
+                            <div class="row">
+                                <div class="col-8" style="line-height: 0;">
+                                    <img [src]="empresa?.logo" alt="Logo Empresa" width="150px"
+                                        style="max-width: 100px; margin: 10px;">
+                                    <p>{{empresa?.razonsocial}}</p>
+                                    <p>{{empresa?.ruc}}</p>
+                                </div>
+                                <div class="col-3 d-flex">
+                                    <p class="align-self-end pb-1 text-nowrap text-gray">Impresion: {{fechaHoraActual |
+                                        date:
+                                        'dd-MM-yyyy HH:mm'}}</p>
+                                </div>
+                            </div>
+                            <p class="centrado negrita subrayado">INFORME DE VENTAS</p>
+                            <div class="d-flex">
+                                <p class="empresa mr-auto">Del periodo {{rangofechas.fecini | date:'dd-MM-yyyy'}} al
+                                    periodo
+                                    {{rangofechas.fecfin | date:'dd-MM-yyyy'}}</p>
+                                <p class="empresa">Generado el dia {{today | date:'dd-MM-yyyy HH:mm'}}</p>
+                            </div>
+                        </header>
+
+                        <hr class="mb-4 mt-1">
+                        <!-- <table id="ventas" class="table mb-1 border border-2" style="table-layout: auto; width: 100%;">
+
+                            <thead>
+                                <tr>
+                                    <th class='producto'><button class="text-black text-uppercase  negrita text-start">Fecha</button>
+                                    </th>
+                                    <th class='producto text-nowrap'><button class="text-black  negrita text-uppercase">Tipo doc</button> </th>
+                                    <th class='producto'><button class="text-black text-uppercase negrita ">Serie</button> </th>
+                                    <th class='producto'><button class="text-black text-uppercase negrita ">Numero</button> </th>
+                                    <th class='producto'><button class="text-black text-uppercase negrita ">Razon social</button> </th>
+                                    <th class='producto'><button class="text-black text-uppercase negrita ">Estado</button> </th>
+                                    <th class='producto'><button class="text-black text-uppercase negrita ">Moneda</button> </th>
+                                    <th class='producto'><button class="text-black text-uppercase negrita ">Tipo de cambio</button> </th>
+                                    <th class='producto'><button class="text-black text-uppercase negrita ">Total</button> </th>
+                                    <th class='producto'><button class="text-black text-uppercase negrita ">Tarjetas</button> </th>
+                                    <th class='producto'><button class="text-black text-uppercase negrita ">Efectivo</button> </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr *ngFor="let item of facturas ">
+                                    <td class="producto text-center">{{item.fecha}}</td>
+                                    <td class="producto text-center">{{item.documen}}</td>
+                                    <td class="producto text-center">{{item.serie}}</td>
+                                    <td class="producto text-center">{{item.numero}}</td>
+                                    <td class="producto text-start" style="min-width: 200px;">{{item.apellidos}}</td>
+                                    <td class="producto text-center">{{item.estado}}</td>
+                                    <td class="producto text-center">{{item.moneda}}</td>
+                                    <td class="producto text-center">{{item.tcambio}}</td>
+                                    <td class="precio text-nowrap">{{item.total}}</td>
+                                    <td class="precio text-nowrap">{{item.tarjetachq}}</td>
+                                    <td class="precio text-nowrap">{{item.efectivo}}</td>
+                                </tr>
+                                <tr>
+                                    <td class="total">TOTAL</td>
+                                    <td class="producto"></td>
+                                    <td class="producto"></td>
+                                    <td class="producto"></td>
+                                    <td class="producto"></td>
+                                    <td class="producto"></td>
+                                    <td class="producto"></td>
+                                    <td class="producto"></td>
+                                    <td class="sumatotal text-nowrap">{{totalventas | number:'1.2'}}</td>
+                                    <td class="sumatotal text-nowrap">{{totaltarjetas | number:'1.2'}}</td>
+                                    <td class="sumatotal text-nowrap">{{totalefectivo | number:'1.2'}}</td>
+                                </tr>
+                            </tbody>
+                        </table> -->
+
+                        <table id="ventas" class="table mb-1 border border-2" style="table-layout: auto; width: 100%;">
+                            <thead>
+                                <tr>
+                                    <th class="producto"><button
+                                            class="text-black text-uppercase negrita text-start">Fecha</button></th>
+                                    <th class="producto text-center"><button
+                                            class="text-black negrita text-uppercase">Tipo doc</button></th>
+                                    <th class="producto text-center"><button
+                                            class="text-black text-uppercase negrita">Serie</button></th>
+                                    <th class="producto text-center"><button
+                                            class="text-black text-uppercase negrita">Número</button></th>
+                                    <th class="producto text-start"><button
+                                            class="text-black text-uppercase negrita">Razón social</button></th>
+                                    <th class="producto text-center"><button
+                                            class="text-black text-uppercase negrita">Estado</button></th>
+                                    <th class="producto text-center"><button
+                                            class="text-black text-uppercase negrita">Moneda</button></th>
+                                    <th class="producto text-center"><button
+                                            class="text-black text-uppercase negrita">Tipo de cambio</button></th>
+                                    <th class="producto text-end"><button
+                                            class="text-black text-uppercase negrita">Total</button></th>
+
+                                    <!-- Columnas dinámicas de métodos de pago -->
+                                    <th *ngFor="let fp of formapagos" class="producto text-end">
+                                        <button class="text-black text-uppercase negrita">{{ fp.descripcion }}</button>
+                                    </th>
+
+                                    <!-- Columnas extra -->
+                                    <th class="producto text-end"><button
+                                            class="text-black text-uppercase negrita">Gravado</button></th>
+                                    <th class="producto text-end"><button
+                                            class="text-black text-uppercase negrita">Inafecto</button></th>
+                                    <th class="producto text-end"><button class="text-black text-uppercase negrita">No
+                                            gravado</button></th>
+                                    <th class="producto text-end"><button
+                                            class="text-black text-uppercase negrita">IGV</button></th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                <!-- Filas de facturas -->
+                                <tr *ngFor="let item of facturas">
+                                    <td class="producto text-center">{{ item.fecha }}</td>
+                                    <td class="producto text-center">{{ item.documen }}</td>
+                                    <td class="producto text-center">{{ item.serie }}</td>
+                                    <td class="producto text-center">{{ item.numero }}</td>
+                                    <td class="producto text-start" style="min-width: 200px;">{{ item.apellidos }}</td>
+                                    <td class="producto text-center">{{ item.estado }}</td>
+                                    <td class="producto text-center">{{ item.moneda }}</td>
+                                    <td class="producto text-center">{{ item.tcambio }}</td>
+
+
+
+                                    <!-- Celdas extra -->
+                                    <td class="precio text-end">{{ item.valorvta | number:'1.2-2' }}</td>
+                                    <td class="precio text-end">{{ item.impinafec | number:'1.2-2' }}</td>
+                                    <td class="precio text-end">{{ item.impnogrv | number:'1.2-2' }}</td>
+                                    <td class="precio text-end">{{ item.igvt | number:'1.2-2' }}</td>
+
+                                    <td class="precio text-end">{{ item.total | number:'1.2-2' }}</td>
+                                    <!-- Celdas dinámicas de métodos de pago -->
+                                    <td class="precio text-nowrap" *ngFor="let f of formapagos">
+  {{ (
+      f.codigo === '10'
+        ? (item.efectivo || 0)
+        : (f.codigo === item.tarjeta ? (item.tarjetachq || 0) : 0)
+    ) | number:'1.2' }}
+</td>
+                                </tr>
+
+                                <!-- Fila de totales al final -->
+                                <tr>
+                                    <td class="text-end"><strong>TOTAL SOLES</strong></td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>                           <!-- Totales extra -->
+                                    <td class="sumatotal text-end">{{ totalValorvtaSoles | number:'1.2-2' }}</td>
+                                    <td class="sumatotal text-end">{{ totalImpinafecSoles | number:'1.2-2' }}</td>
+                                    <td class="sumatotal text-end">{{ totalImpnogrvSoles | number:'1.2-2' }}</td>
+                                    <td class="sumatotal text-end">{{ totalIgvSoles | number:'1.2-2' }}</td>
+                                    <td class="sumatotal text-end">{{ totalVentasSoles | number:'1.2-2' }}</td>
+                                    <!-- Totales dinámicos de métodos de pago -->
+                                    <td *ngFor="let fp of formapagos" class="sumatotal text-end">
+                                        {{ (totalesPorPago[fp.codigo]?.PEN || 0) | number:'1.2-2' }}
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="text-end"><strong>TOTAL DOLARES</strong></td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>                           <!-- Totales extra -->
+                                    <td class="sumatotal text-end">{{ totalValorvtaDolares | number:'1.2-2' }}</td>
+                                    <td class="sumatotal text-end">{{ totalImpinafecDolares | number:'1.2-2' }}</td>
+                                    <td class="sumatotal text-end">{{ totalImpnogrvDolares | number:'1.2-2' }}</td>
+                                    <td class="sumatotal text-end">{{ totalIgvDolares | number:'1.2-2' }}</td>
+                                    <td class="sumatotal text-end">{{ totalVentasDolares | number:'1.2-2' }}</td>
+                                    <!-- Totales dinámicos de métodos de pago -->
+                                    <td *ngFor="let fp of formapagos" class="sumatotal text-end">
+                                        {{ (totalesPorPago[fp.codigo]?.USD || 0) | number:'1.2-2' }}
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <table id="ventasdetallado" class="table mb-1 border border-2"
+                            style="table-layout: auto; width: 100%;">
+                            <thead>
+                                <tr>
+
+                                    <th class='producto'><button
+                                            class="text-black text-uppercase negrita">Fecha</button> </th>
+                                    <th class='producto'><button class="text-black text-uppercase negrita">Tipo
+                                            doc</button> </th>
+                                    <th class='producto'><button
+                                            class="text-black text-uppercase negrita">Serie</button> </th>
+                                    <th class='producto'><button
+                                            class="text-black text-uppercase negrita">Numero</button> </th>
+                                    <th class='producto'><button
+                                            class="text-black text-uppercase negrita">Estado</button> </th>
+                                    <th class='producto' style="width: 120px;"><button
+                                            class="text-black text-uppercase negrita">Codigo</button> </th>
+                                    <th class='producto'><button
+                                            class="text-black text-uppercase negrita">Producto</button> </th>
+                                    <th class='producto'><button
+                                            class="text-black text-uppercase negrita">Unidad</button> </th>
+                                    <th class='producto'><button
+                                            class="text-black text-uppercase negrita">Cantidad</button> </th>
+                                    <th class='producto'><button
+                                            class="text-black text-uppercase negrita">Precio</button> </th>
+                                    <th class='producto'><button
+                                            class="text-black text-uppercase negrita">Moneda</button> </th>
+                                    <th class='producto'><button
+                                            class="text-black text-uppercase negrita">Total</button> </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr *ngFor="let item of detfactus ">
+                                    <td class="producto">{{item.idfactura.fecha}}</td>
+                                    <td class="producto text-center">{{item.idfactura.documen}}</td>
+                                    <td class="producto text-center">{{item.idfactura.serie}}</td>
+                                    <td class="producto text-center">{{item.idfactura.numero}}</td>
+                                    <td class="producto text-center">{{item.idfactura.estado}}</td>
+                                    <td class="direccion">{{item.idproduct.codigo}}</td>
+                                    <td class="direccion">{{item.idproduct.nombre}}</td>
+                                    <td class="producto text-center">{{item.unidad}}</td>
+                                    <td class="precio">{{item.cantidad}}</td>
+                                    <td class="precio">{{item.preuni | number:'1.2'}}</td>
+                                    <td class="precio text-center">{{item.idfactura.moneda}}</td>
+                                    <td class="precio">{{item.impnetoct}}</td>
+                                    <td class="precio">{{item.idfactura.referencia}}</td>
+                                </tr>
+                                <tr>
+                                    <td class="total">TOTAL SOLES</td>
+                                    <td class="producto"></td>
+                                    <td class="producto"></td>
+                                    <td class="producto"></td>
+                                    <td class="producto"></td>
+                                    <td class="producto"></td>
+                                    <td class="producto"></td>
+                                    <td class="producto"></td>
+                                    <td class="precio"></td>
+                                    <td class="precio"></td>
+                                    <td class="sumatotal">{{sumatotalSoles | number:'1.2'}}</td>
+                                </tr>
+                                <tr>
+                                    <td class="total">TOTAL DOLARES</td>
+                                    <td class="producto"></td>
+                                    <td class="producto"></td>
+                                    <td class="producto"></td>
+                                    <td class="producto"></td>
+                                    <td class="producto"></td>
+                                    <td class="producto"></td>
+                                    <td class="producto"></td>
+                                    <td class="precio"></td>
+                                    <td class="precio"></td>
+                                    <td class="sumatotal">{{sumatotalDolares | number:'1.2'}}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <footer class="print-footer">
+                            <p>Página 1 de N</p>
+                        </footer>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<app-print-ventas-diarias></app-print-ventas-diarias>
+<app-reporte-ventas-caja></app-reporte-ventas-caja>

@@ -1,0 +1,678 @@
+<mat-dialog-content class="mat-typography dialog-content">
+    <div [formGroup]="compraForm" *ngIf="!guardando; else loadingTemplate">
+
+        <h2 mat-dialog-title class="mb-3">Nueva compra</h2>
+        <mat-tab-group animationDuration="0ms" class="compra-tabs">
+            <mat-tab label="Detalles de compra">
+                <!-- Contenido actual del formulario aquí -->
+                <hr class="my-3">
+                <!-- Fila 1 -->
+                <div class="compact-form-row">
+                    <!-- Fecha Ingreso -->
+                    <mat-form-field appearance="outline" class="compact-field date-field">
+                        <mat-label>F. Ingreso</mat-label>
+                        <input matInput formControlName="fectra" type="date">
+                    </mat-form-field>
+
+                    <!-- Fecha Emisión -->
+                    <mat-form-field appearance="outline" class="compact-field date-field">
+                        <mat-label>Fecha Emisión</mat-label>
+                        <input matInput formControlName="fecemi" type="date">
+                    </mat-form-field>
+
+                    <!-- Días Crédito -->
+                    <mat-form-field appearance="outline" class="compact-field tiny-field">
+                        <mat-label>Días Cred.</mat-label>
+                        <input matInput formControlName="diasletras">
+                    </mat-form-field>
+
+                    <!-- Fecha Vto -->
+                    <mat-form-field appearance="outline" class="compact-field date-field">
+                        <mat-label>Fecha Vcto</mat-label>
+                        <input matInput formControlName="fvcto" type="date">
+                    </mat-form-field>
+
+                    <!-- Condición Comercial -->
+                    <mat-form-field appearance="outline" class="compact-field condicion-field">
+                        <mat-label>Condición</mat-label>
+                        <mat-select formControlName="pago">
+                            <mat-option value="CON">Contado</mat-option>
+                            <mat-option value="CRE">Crédito</mat-option>
+                        </mat-select>
+                    </mat-form-field>
+
+                    <!-- Fecha Cancelación -->
+                    <mat-form-field appearance="outline" class="compact-field date-field">
+                        <mat-label>Fecha Cancel.</mat-label>
+                        <input matInput formControlName="feccan" type="date">
+                    </mat-form-field>
+
+                    <!-- Referencia -->
+                    <mat-form-field appearance="outline" class="compact-field referencia-field">
+                        <mat-label>Referencia</mat-label>
+                        <input matInput formControlName="referencia">
+                    </mat-form-field>
+                </div>
+
+                <div [formGroup]="proveedorForm" class="compact-form-row">
+
+                    <!-- RUC Proveedor -->
+                    <mat-form-field appearance="outline" class="compact-field ruc-field">
+                        <mat-label>RUC Proveedor</mat-label>
+                        <input matInput formControlName="ruc">
+                        <button matSuffix mat-icon-button (click)="GetCliente()">
+                            <mat-icon>search</mat-icon>
+                        </button>
+                    </mat-form-field>
+
+                    <!-- Tipo Documento -->
+                    <mat-form-field appearance="outline" class="compact-field doc-type-field">
+                        <mat-label>Tipo Doc</mat-label>
+                        <mat-select formControlName="tipodoc">
+                            <mat-option *ngFor="let tipo of tipodocs" [value]="tipo.codigo.toString()">
+                                {{tipo.nombre}}
+                            </mat-option>
+                        </mat-select>
+                    </mat-form-field>
+
+                    <!-- Razón Social -->
+                    <mat-form-field appearance="outline" class="compact-field razon-field">
+                        <mat-label>Razón Social</mat-label>
+                        <input matInput formControlName="razonsocial">
+                    </mat-form-field>
+
+                    <!-- Dirección -->
+                    <mat-form-field appearance="outline" class="compact-field direccion-field">
+                        <mat-label>Dirección</mat-label>
+                        <input matInput formControlName="direccion">
+                    </mat-form-field>
+
+                    <!-- Teléfono -->
+                    <mat-form-field appearance="outline" class="compact-field phone-field">
+                        <mat-label>Teléfono</mat-label>
+                        <input matInput formControlName="telefono">
+                    </mat-form-field>
+
+                    <!-- Email -->
+                    <mat-form-field appearance="outline" class="compact-field email-field">
+                        <mat-label>Email</mat-label>
+                        <input matInput formControlName="email">
+                    </mat-form-field>
+
+                    <!-- Contacto -->
+                    <mat-form-field appearance="outline" class="compact-field contacto-field">
+                        <mat-label>Contacto</mat-label>
+                        <input matInput formControlName="contacto">
+                    </mat-form-field>
+
+                </div>
+
+                <!-- Fila 3 -->
+                <div class="compact-form-row">
+                    <!-- Documento Referencia -->
+                    <mat-form-field appearance="outline" class="compact-field doc-ref-field">
+                        <mat-label>Doc. Ref.</mat-label>
+                        <mat-select formControlName="documento" (selectionChange)="validisnota()">
+                            <mat-option value="FAC">Factura</mat-option>
+                            <mat-option value="BOL">Boleta</mat-option>
+                            <mat-option value="NCR">N. Crédito</mat-option>
+                            <mat-option value="NDB">N. Débito</mat-option>
+                        </mat-select>
+                    </mat-form-field>
+
+                    <!-- Serie -->
+                    <mat-form-field appearance="outline" class="compact-field serie-field">
+                        <mat-label>Serie</mat-label>
+                        <input matInput formControlName="serie">
+                    </mat-form-field>
+
+                    <!-- Número -->
+                    <mat-form-field appearance="outline" class="compact-field numero-field">
+                        <mat-label>Número</mat-label>
+                        <input matInput formControlName="numero">
+                    </mat-form-field>
+
+                    <div class="documento-subtitle">
+                        Documento relacionado
+                    </div>
+
+
+                    <!-- Código Doc -->
+                    <mat-form-field appearance="outline" class="compact-field codigo-field">
+                        <mat-label>Cód. Doc</mat-label>
+                        <input matInput formControlName="ncrdoc" [disabled]="!isnota">
+                    </mat-form-field>
+
+                    <!-- Serie Cod -->
+                    <mat-form-field appearance="outline" class="compact-field serie-cod-field">
+                        <mat-label>Serie </mat-label>
+                        <input matInput formControlName="ncrser" [disabled]="!isnota">
+                    </mat-form-field>
+
+                    <!-- Número Cod -->
+                    <mat-form-field appearance="outline" class="compact-field numero-cod-field">
+                        <mat-label>Núm. Cod</mat-label>
+                        <input matInput formControlName="ncrnum" [disabled]="!isnota">
+                    </mat-form-field>
+
+                    <!-- Fecha Emisión -->
+                    <mat-form-field appearance="outline" class="compact-field fecha-emision-field">
+                        <mat-label>F. Emisión</mat-label>
+                        <input matInput formControlName="ncrfecha" type="date" [disabled]="!isnota">
+                        <button matSuffix mat-icon-button (click)="ShowSearchFactura()" [disabled]="!isnota">
+                            <mat-icon>search</mat-icon>
+                        </button>
+                    </mat-form-field>
+                </div>
+
+                <div class="compact-form-row">
+                    <mat-accordion class="max-width-auto">
+                        <mat-expansion-panel>
+                            <mat-expansion-panel-header>
+                                <mat-panel-title>Guias de Remisión</mat-panel-title>
+                            </mat-expansion-panel-header>
+                            <div class="guias-container">
+                                <div class="guias-actions mb-4">
+                                    <button mat-raised-button class="btn btn-sm mb-2 btn-succes" style="color: white;" (click)="addGuia()">
+                                        <mat-icon>add</mat-icon> Agregar
+                                    </button>
+                                    <button mat-raised-button color="warn" (click)="deleteGuia()" class="ml-2">
+                                        <mat-icon>delete</mat-icon> Eliminar
+                                    </button>
+                                </div>
+                                <div formArrayName="guias">
+                                    <table mat-table [dataSource]="guiasDataSource" class="mat-elevation-z1">
+
+                                        <ng-container matColumnDef="tipoguia">
+                                            <th mat-header-cell *matHeaderCellDef>Tipo de Doc.</th>
+                                            <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                                <input maxlength="3" matInput formControlName="tipoguia" />
+                                            </td>
+                                        </ng-container>
+
+                                        <ng-container matColumnDef="fecha">
+                                            <th mat-header-cell *matHeaderCellDef>Fecha</th>
+                                            <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                                <input matInput type="date" formControlName="fecha" />
+                                            </td>
+                                        </ng-container>
+
+                                        <ng-container matColumnDef="serie">
+                                            <th mat-header-cell *matHeaderCellDef>Serie</th>
+                                            <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                                <input matInput formControlName="serie" />
+                                            </td>
+                                        </ng-container>
+
+                                        <ng-container matColumnDef="numero">
+                                            <th mat-header-cell *matHeaderCellDef>Número</th>
+                                            <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                                <input matInput formControlName="numero" />
+                                            </td>
+                                        </ng-container>
+
+                                        <tr mat-header-row *matHeaderRowDef="guiasColumns"></tr>
+                                        <tr mat-row *matRowDef="let row; columns: guiasColumns;"></tr>
+                                    </table>
+                                </div>
+
+
+                            </div>
+                        </mat-expansion-panel>
+                    </mat-accordion>
+                </div>
+
+                <hr class="my-3">
+
+                <div class="compact-form-row">
+                    <!-- Moneda -->
+                    <mat-form-field appearance="outline" class="total-moneda-field">
+                        <mat-label>Moneda</mat-label>
+                        <mat-select formControlName="moneda">
+                            <mat-option *ngFor="let moneda of monedas" [value]="moneda.codigo">
+                                {{moneda.simbolo}}
+                            </mat-option>
+                        </mat-select>
+                    </mat-form-field>
+
+                    <!-- Tipo de Cambio -->
+                    <mat-form-field appearance="outline" class="total-tcambio-field">
+                        <mat-label>T. Cambio</mat-label>
+                        <input matInput formControlName="tcambio" type="number">
+                        <button matSuffix mat-icon-button (click)="getTipocambio()">
+                            <mat-icon>search</mat-icon>
+                        </button>
+                    </mat-form-field>
+
+                    <!-- No Gravado -->
+                    <mat-form-field appearance="outline" class="total-numeric-field">
+                        <mat-label>No Grav.</mat-label>
+                        <input matInput formControlName="nogravado" type="number">
+                    </mat-form-field>
+
+                    <!-- Valor Compra -->
+                    <mat-form-field appearance="outline" class="total-numeric-field">
+                        <mat-label>V. Compra</mat-label>
+                        <input matInput formControlName="valorcom" type="number">
+                    </mat-form-field>
+
+                    <!-- IGV -->
+                    <mat-form-field appearance="outline" class="total-numeric-field">
+                        <mat-label>IGV</mat-label>
+                        <input matInput formControlName="igv" type="number">
+                    </mat-form-field>
+
+                    <!-- Total -->
+                    <mat-form-field appearance="outline" class="total-numeric-field">
+                        <mat-label>Total</mat-label>
+                        <input matInput formControlName="total" type="number">
+                    </mat-form-field>
+
+                    <!-- Percepción % -->
+                    <mat-form-field appearance="outline" class="total-numeric-field">
+                        <mat-label>Percep. %</mat-label>
+                        <input matInput formControlName="tasapercepcion" type="number">
+                    </mat-form-field>
+
+                    <!-- Percepción -->
+                    <mat-form-field appearance="outline" class="total-numeric-field">
+                        <mat-label>Percep.</mat-label>
+                        <input matInput formControlName="percepcion" type="number">
+                    </mat-form-field>
+
+                    <!-- SubTotal -->
+                    <mat-form-field appearance="outline" class="total-numeric-field">
+                        <mat-label>SubTotal</mat-label>
+                        <input matInput formControlName="totalper" type="number">
+                    </mat-form-field>
+                </div>
+
+                <hr class="my-3">
+                <div class="table-container">
+                    <div class="table-header">
+                        <button mat-raised-button class="btn btn-sm mb-2 btn-succes" style="color: white;" (click)="ShowNewDetcompra()">
+                            <mat-icon>add</mat-icon> Adicionar
+                        </button>
+                    </div>
+
+                    <div class="mat-table-container">
+                        <app-loading></app-loading>
+                        <app-nothing></app-nothing>
+
+                        <table mat-table [dataSource]="detallesDataSource" class="mat-elevation-z1 full-width-table resizable-table"
+                            formArrayName="detalles">
+                            <ng-container matColumnDef="acciones">
+                                <th mat-header-cell *matHeaderCellDef><div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    <button mat-icon-button color="warn" (click)="removeDetalle(i)">
+                                        <mat-icon>delete</mat-icon>
+                                    </button>
+                                </td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="item">
+                                <th mat-header-cell *matHeaderCellDef>Item<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    <input matInput formControlName="item" readonly>
+                                </td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="codigo">
+                                <th mat-header-cell *matHeaderCellDef>Código<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    <input matInput formControlName="codigo" readonly>
+                                </td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="articulo">
+                                <th mat-header-cell *matHeaderCellDef>Artículo<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                <td style="min-width: 250px;" mat-cell *matCellDef="let row; let i = index"
+                                    [formGroupName]="i">
+                                    <textarea title="nombre" matInput formControlName="nombre" readonly></textarea>
+                                </td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="marca">
+                                <th mat-header-cell *matHeaderCellDef>Marca<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    <input matInput formControlName="marca" readonly>
+                                </td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="unidad">
+                                <th mat-header-cell *matHeaderCellDef>Unidad<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    <input matInput formControlName="unidad" readonly>
+                                </td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="cantidad">
+                                <th mat-header-cell *matHeaderCellDef>Cantidad<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    <input matInput formControlName="cantidad" (input)="calcular(i)"
+                                        [appLimitarDecimales]="3">
+                                </td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="flete">
+                                <th mat-header-cell *matHeaderCellDef>Flete<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    <input matInput formControlName="flete" [appLimitarDecimales]="3">
+                                </td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="otros">
+                                <th mat-header-cell *matHeaderCellDef>Otros<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    <input matInput formControlName="otros" [appLimitarDecimales]="3">
+                                </td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="precio">
+                                <th mat-header-cell *matHeaderCellDef>Valor Unit.<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    <input matInput formControlName="precio" (input)="calcular(i)"
+                                        [appLimitarDecimales]="6">
+                                </td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="subtotal1">
+                                <th mat-header-cell *matHeaderCellDef>Val venta<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    <input matInput formControlName="subtotal1" readonly>
+                                </td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="igv">
+                                <th mat-header-cell *matHeaderCellDef>% IGV<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    <input matInput formControlName="igv" (input)="calcular(i)"
+                                        [appLimitarDecimales]="2">
+                                </td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="igv_unit">
+                                <th mat-header-cell *matHeaderCellDef>IGV<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    <input matInput formControlName="igv_unit" readonly>
+                                </td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="precioreal">
+                                <th mat-header-cell *matHeaderCellDef>Precio Unit.<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    <input matInput formControlName="precioreal" (input)="actualizarDesdePrecioReal(i)"
+                                        [appLimitarDecimales]="6">
+                                </td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="subtotal2">
+                                <th mat-header-cell *matHeaderCellDef>Total<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    <input matInput formControlName="subtotal2" readonly>
+                                </td>
+                            </ng-container>
+
+                            <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+                            <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+                        </table>
+
+                    </div>
+                </div>
+            </mat-tab>
+
+            <mat-tab label="Otros documentos">
+                <!-- Contenido de la segunda pestaña -->
+                <div class="table-container">
+                    <div class="table-header mt-2"
+                        style="display: flex; justify-content: space-between; align-items: center;">
+                        <button mat-raised-button color="primary" (click)="agregarDocumento()">
+                            <mat-icon>add</mat-icon> Agregar Documento
+                        </button>
+
+                        <button mat-raised-button color="accent" (click)="updateSumaTotalesOtros()">
+                            <mat-icon>refresh</mat-icon> Prorratear Otros
+                        </button>
+                    </div>
+
+                    <div class="mat-table-container">
+                        <!--Editables   -->
+                        <!-- <table mat-table [dataSource]="documentosDataSource" class="mat-elevation-z1 full-width-table"
+                            formArrayName="detallesDoc">
+
+                            <ng-container matColumnDef="proveedor">
+                                <th mat-header-cell *matHeaderCellDef>Proveedor</th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    <input matInput formControlName="proveedor">
+                                </td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="tipodoc">
+                                <th mat-header-cell *matHeaderCellDef>Tipo Doc</th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    <input matInput formControlName="tipodoc">
+                                </td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="documento">
+                                <th mat-header-cell *matHeaderCellDef>Documento</th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    <input matInput formControlName="documento">
+                                </td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="fecemi">
+                                <th mat-header-cell *matHeaderCellDef>F. Emisión</th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    <input matInput formControlName="fecemi" type="date">
+                                </td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="moneda">
+                                <th mat-header-cell *matHeaderCellDef>Moneda</th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    <mat-select formControlName="moneda">
+                                        <mat-option *ngFor="let m of monedas"
+                                            [value]="m.codigo">{{m.simbolo}}</mat-option>
+                                    </mat-select>
+                                </td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="valvta">
+                                <th mat-header-cell *matHeaderCellDef>Val. Venta</th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    <input matInput formControlName="valvta" type="number">
+                                </td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="igv">
+                                <th mat-header-cell *matHeaderCellDef>IGV</th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    <input matInput formControlName="igv" type="number" readonly>
+                                </td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="igvi">
+                                <th mat-header-cell *matHeaderCellDef>IGV Importe</th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    <input matInput formControlName="igvi" type="number" readonly>
+                                </td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="total">
+                                <th mat-header-cell *matHeaderCellDef>Total</th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    <input matInput formControlName="total" type="number" readonly>
+                                </td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="totalsoles">
+                                <th mat-header-cell *matHeaderCellDef>Total S/</th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    <input matInput formControlName="totalsoles" type="number" readonly>
+                                </td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="tcambio">
+                                <th mat-header-cell *matHeaderCellDef>T. Cambio</th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    <input matInput formControlName="tcambio" type="number">
+                                </td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="tipocosto">
+                                <th mat-header-cell *matHeaderCellDef>Tipo Costo</th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    <mat-select formControlName="tipocosto">
+                                        <mat-option value="Directo">Directo</mat-option>
+                                        <mat-option value="Indirecto">Indirecto</mat-option>
+                                    </mat-select>
+                                </td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="acciones">
+                                <th mat-header-cell *matHeaderCellDef></th>
+                                <td mat-cell *matCellDef="let row; let i = index">
+                                    <button mat-icon-button color="warn" (click)="eliminarDocumento(i)">
+                                        <mat-icon>delete</mat-icon>
+                                    </button>
+                                </td>
+                            </ng-container>
+
+                            <tr mat-header-row *matHeaderRowDef="displayedDocColumns"></tr>
+                            <tr mat-row *matRowDef="let row; columns: displayedDocColumns;"></tr>
+
+                        </table> -->
+
+                        <table mat-table [dataSource]="documentosDataSource" class="mat-elevation-z1 full-width-table"
+                            formArrayName="detallesDoc">
+
+                            <!-- Proveedor -->
+                            <ng-container matColumnDef="proveedor">
+                                <th mat-header-cell *matHeaderCellDef>Proveedor</th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    {{ row.get('nomproveedor')?.value }}
+                                </td>
+                            </ng-container>
+
+                            <!-- Tipo Doc -->
+                            <ng-container matColumnDef="tipodoc">
+                                <th mat-header-cell *matHeaderCellDef>Tipo Doc</th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    {{ row.get('tipodoc')?.value }}
+                                </td>
+                            </ng-container>
+
+                            <!-- Documento -->
+                            <ng-container matColumnDef="documento">
+                                <th mat-header-cell *matHeaderCellDef>Documento</th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    {{ row.get('documento')?.value }}
+                                </td>
+                            </ng-container>
+
+                            <!-- Fec. Emisión -->
+                            <ng-container matColumnDef="fecemi">
+                                <th mat-header-cell *matHeaderCellDef>F. Emisión</th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    {{ row.get('fecemi')?.value }}
+                                </td>
+                            </ng-container>
+
+                            <!-- Moneda -->
+                            <ng-container matColumnDef="moneda">
+                                <th mat-header-cell *matHeaderCellDef>Moneda</th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    {{ row.get('moneda')?.value }}
+                                </td>
+                            </ng-container>
+
+                            <!-- Val. Venta -->
+                            <ng-container matColumnDef="valvta">
+                                <th mat-header-cell *matHeaderCellDef>Val. Venta</th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    {{ row.get('valvta')?.value | number:'1.2':'en-US' }}
+                                </td>
+                            </ng-container>
+
+                            <!-- IGV -->
+                            <ng-container matColumnDef="igv">
+                                <th mat-header-cell *matHeaderCellDef>IGV</th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    {{ row.get('igv')?.value | number:'1.2':'en-US' }}
+                                </td>
+                            </ng-container>
+
+                            <!-- IGV Importe -->
+                            <ng-container matColumnDef="igvi">
+                                <th mat-header-cell *matHeaderCellDef>IGV Importe</th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    {{ row.get('igvi')?.value | number:'1.2':'en-US' }}
+                                </td>
+                            </ng-container>
+
+                            <!-- Total -->
+                            <ng-container matColumnDef="total">
+                                <th mat-header-cell *matHeaderCellDef>Total</th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    {{ row.get('total')?.value | number:'1.2':'en-US' }}
+                                </td>
+                            </ng-container>
+
+                            <!-- Total S/ -->
+                            <ng-container matColumnDef="totalsoles">
+                                <th mat-header-cell *matHeaderCellDef>Total S/</th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    {{ row.get('totalsoles')?.value | number:'1.2':'en-US' }}
+                                </td>
+                            </ng-container>
+
+                            <!-- T. Cambio -->
+                            <ng-container matColumnDef="tcambio">
+                                <th mat-header-cell *matHeaderCellDef>T. Cambio</th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    {{ row.get('tcambio')?.value | number:'1.2':'en-US' }}
+                                </td>
+                            </ng-container>
+
+                            <!-- Tipo Costo -->
+                            <ng-container matColumnDef="tipocosto">
+                                <th mat-header-cell *matHeaderCellDef>Tipo Costo</th>
+                                <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                                    {{ row.get('tipocosto')?.value }}
+                                </td>
+                            </ng-container>
+
+                            <!-- Acciones -->
+                            <ng-container matColumnDef="acciones">
+                                <th mat-header-cell *matHeaderCellDef></th>
+                                <td mat-cell *matCellDef="let row; let i = index">
+                                    <button mat-icon-button color="warn" (click)="eliminarDocumento(i)">
+                                        <mat-icon>delete</mat-icon>
+                                    </button>
+                                </td>
+                            </ng-container>
+
+                            <tr mat-header-row *matHeaderRowDef="displayedDocColumns"></tr>
+                            <tr mat-row *matRowDef="let row; columns: displayedDocColumns;"></tr>
+                        </table>
+
+                    </div>
+                </div>
+            </mat-tab>
+        </mat-tab-group>
+    </div>
+    <ng-template #loadingTemplate>
+        <div class="spinner-container">
+            <mat-progress-spinner mode="indeterminate" diameter="40" strokeWidth="4"></mat-progress-spinner>
+        </div>
+    </ng-template>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end" class="dialog-actions">
+    <button mat-button mat-dialog-close [disabled]="guardando">Cancelar</button>
+    <button mat-raised-button class="btn btn-sm mb-2 btn-succes" style="color: white;" (click)="guardar()" [disabled]="guardando">Guardar</button>
+</mat-dialog-actions>
+
+<app-compras-detcompra></app-compras-detcompra>
+<app-search-factura></app-search-factura>

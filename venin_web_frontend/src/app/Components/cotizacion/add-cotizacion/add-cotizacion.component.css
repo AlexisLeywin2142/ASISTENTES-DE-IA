@@ -1,0 +1,110 @@
+table.tablecredit {
+    /* Ajusta el tamaño de la fuente */
+    border-collapse: collapse;
+}
+
+table.tablecredit td.empty-cell {
+    padding: 10px;
+    /* Doble padding si la celda está vacía */
+}
+
+table.tablecredit th,
+table.tablecredit td {
+    font-size: 9px !important;
+    padding: 5px;
+    /* Ajusta el padding para hacer las celdas más pequeñas */
+    /*border: 1px solid #000; /* Añade bordes a las celdas */
+    text-align: left;
+    /* Alineación del texto */
+}
+
+
+.custom-alignment {
+    align-items: center;
+  }
+
+  @media (max-width: 576px) {
+    .custom-alignment {
+      align-items: flex-start;
+    }
+  }
+
+table.tabledetalle {
+    /* Ajusta el tamaño de la fuente */
+    border-collapse: collapse;
+}
+
+table.tabledetalle td.empty-cell {
+    padding: 14px;
+    /* Doble padding si la celda está vacía */
+}
+
+table.tabledetalle th,
+table.tabledetalle td {
+    white-space: nowrap;
+    width:100%;
+    font-size: 11px !important;
+    padding: 4px;
+    text-align: left;
+}
+
+table.tabledetalle td input{
+    /*white-space: nowrap;*/
+    width:100%;
+    padding: 0;
+}
+
+.rotate-180 {
+    transform: rotate(180deg);
+    transition: transform 0.3s ease; 
+  }
+
+input.calculo{
+    font-size: 12px !important;
+    padding-right: 5%;
+    padding-left: 5%;
+}
+
+table.tabledetalle td input {
+    width: 100%;
+    padding: 0;
+    min-width: 0; 
+    box-sizing: border-box; 
+}
+
+.table-responsive {
+    overflow-x: auto !important;
+    overflow-y: auto !important;
+}
+
+.resizable-table {
+    table-layout: fixed;
+    width: max-content !important; 
+    min-width: 100%; 
+}
+
+.resizable-table th {
+    position: relative;
+    user-select: none;
+    min-width: 80px; 
+    padding-right: 10px; 
+    white-space: normal;
+    word-wrap: break-word;
+    text-align: center;
+    vertical-align: middle;
+}
+
+.resizable-table th .resizer {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 6px;
+    cursor: col-resize;
+    z-index: 10;
+}
+
+.resizable-table th .resizer:hover,
+.resizable-table th .resizer.resizing {
+    background-color: #007bff;
+}

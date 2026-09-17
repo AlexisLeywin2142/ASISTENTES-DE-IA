@@ -1,0 +1,75 @@
+/* Estilo para el diálogo */
+.mat-dialog-container {
+    border-radius: 8px;
+    padding: 16px;
+    max-width: 600px;
+    width: 100%;
+}
+
+/* Encabezado del diálogo */
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #e0e0e0;
+    padding-bottom: 8px;
+}
+
+.modal-header h2 {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: bold;
+}
+
+.close-button {
+    color: #757575;
+}
+
+/* Cuerpo del diálogo */
+.modal-body {
+    max-height: 400px;
+    overflow-y: auto;
+    margin-top: 10px;
+}
+
+/* Tabla */
+table {
+    width: 100%;
+    border-spacing: 0;
+    border-collapse: collapse;
+}
+
+th {
+    text-align: left;
+    padding: 10px;
+    background: #f5f5f5;
+    font-weight: bold;
+}
+
+td {
+    padding: 10px;
+    border-bottom: 1px solid #e0e0e0;
+}
+
+tr:hover {
+    background: #f1f1f1;
+}
+
+/* Pie del diálogo */
+.modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 16px;
+}
+
+/* Botón de acción */
+button {
+    text-transform: uppercase;
+    font-weight: 500;
+}
+
+/* Ajuste de botones en la tabla */
+button[mat-button] {
+    font-size: 0.875rem;
+    padding: 5px 10px;
+}

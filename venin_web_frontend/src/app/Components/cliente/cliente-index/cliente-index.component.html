@@ -1,0 +1,144 @@
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+
+<div class="container content-area relative">
+    <div class="page-header">
+        <h4 class="page-title">Clientes</h4>
+        <ol class="breadcrumb d-none">
+            <li class="breadcrumb-item"><a>Clientes</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Inicio</li>
+        </ol>
+    </div>
+    <div class="row">
+        <div class="col-lg-12">
+            <div class="card">
+
+                <div class="card-body">
+                    <div class="text-wrap">
+                        <div class="col-12">
+                            <div class="row pl-3">
+                                <div class="form-group w-100 mb-2">
+                                    <div class="row d-flex flex-wrap">
+                                        <div class="col-6 col-md-1 mb-2 px-1">
+                                            <select (change)='GetCliente()' [(ngModel)]='search.top' class='form-control' style='height: auto!important;'>
+                                                <option value='10'>10</option>
+                                                <option value='20'>20</option>
+                                                <option value='50'>50</option>
+                                                <option value='100' selected>100</option>
+                                                <option value='1000'>1000</option>
+                                                <option value='99999'>cargar todo</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-6 col-md-2 mb-2 px-1">
+                                            <select (change)='GetCliente()' [(ngModel)]='search.scale' class='form-control' style='height: auto!important;'>
+                                                <option value='ASC'>Primeros</option>
+                                                <option value='DESC'>Ultimos</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-3 col-md-1 mb-2 px-1">
+                                            <input style='max-width: 100px;' type="text" [disabled]='true' class="form-control search-label" value='Buscar'>
+                                        </div>
+                                        <div class="col-9 col-md-6 input-group px-0 mb-2">
+                                            <input (keyup)='searchCliente()' [(ngModel)]='busqueda' type="text" class="form-control" placeholder="buscar por nombre o numero de documento">
+                                            <button (click)='searchCliente()' class="btn btn-success">
+                                                <i class="fa fa-search"></i>
+                                            </button>
+                                        </div>
+                                        <div class="col-12 col-md-auto mb-2">
+                                            <a (click)='ShowNewCliente();'class="btn btn-verde text-white w-100"><i class="bi bi-plus fa-lg"></i> Nuevo Cliente</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <app-loading></app-loading>
+                            <app-nothing></app-nothing>
+                            <table class="table mb-1">
+                                <thead>
+                                    <tr>
+                                        <th class='table-header1'>Tipo</th>
+                                        <th class='table-header1'>Documento</th>
+                                        <th class='table-header1'>Nombre R. Social</th>
+                                        <th class='table-header1'>Teléfono</th>
+                                        <th class='table-header1'>Correo</th>
+                                        <th class='table-header1'>Dirección</th>
+                                        <th class='table-header1' style="min-width: 112px; ">Opciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr
+                                        *ngFor="let item of clientes | paginate: { itemsPerPage: 8, currentPage: pgcliente, id:'tablaClientes'}; let i = index">
+                                        <td>{{item.tipodocide}}</td>
+                                        <td>{{item.documento}}</td>
+                                        <td>{{item.nombre}}</td>
+                                        <td>{{item.telefono != '' ? item.telefono : 'S/N'}}</td>
+                                        <td>{{item.email}}</td>
+                                        <td>{{item.direccion}}</td>
+                                        <td class='p-1' style="min-width: 112px;">
+                                            
+                                            <!--<div class="input-group">
+                                               <div  class="input-group-append w-100">
+                                                   <button class="btn btn-primary dropdown-toggle text-truncate ssh-dropdown-toggle text-left w-100 pl-3" type="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"><i class="fa fa-ellipsis-v"></i> Opciones Edición</button>
+                                                   <div class="dropdown-menu ">
+                                                       <a (click)='ShowInfo(item.n)' class="dropdown-item" ><i class="fa fa-info"></i> Ver Información</a>
+                                                       <a (click)='ShowNewProgramacion(item.n)' class="dropdown-item" ><i class="fa fa-edit"  ></i> Editar Programación</a>
+                                                       <a (click) ="ShowDelete(item.n)" class="dropdown-item" ><i class="fa fa-trash-o" ></i> Eliminar Programación</a>
+                                                       <a (click)='ShowSetGuiasremicion(item.n)' data-toggle="modal" data-target="#mdguiarem"  class="dropdown-item" ><i class="fa fa-file-code-o" ></i> Guías de Remición</a>
+                                                       <a (click)='ShowSeguimiento(item.n)'  class="dropdown-item" ><i class="fa fa-calendar-times-o" ></i> Seguimiento de Viaje</a>
+                                                   </div>
+                                               </div>
+                                           </div>-->
+                                            <div class="btn-group show" fxLayoutAlign="center center" fxLayoutGap="4px">
+                                                <!--button (click)='ShowEditCliente(item.idcliente)' type="button"
+                                                    class="btn btn-icon  btn-teal"><i class="ti-pencil"></i></button!-->
+                                                <button
+                                                    (click)='ShowEditCliente(item.idcliente)'
+                                                    type="button" class="btn btn-success btn-sm">
+                                                    <i class="fa fa-pencil fa-sm"></i>
+                                                </button>
+                                                <!--button (click)='ShowDeleteCliente(item)' type="button"
+                                                    class="btn btn-icon btn-instagram"><i class="ti-trash"></i></button!-->
+                                                <button type="button" class="btn btn-danger btn-sm"
+                                                    (click)='ShowDeleteCliente(item)'>
+                                                    <i class="fa fa-trash fa-sm" style="color: white;"></i>
+                                                </button>
+                                                <button type="button" class="btn btn-indigo dropdown-toggle d-none"
+                                                    data-toggle="dropdown" aria-expanded="true">
+                                                    <span class="caret"></span>
+                                                    <span class="sr-only">Toggle Dropdown</span>
+                                                </button>
+                                                <ul class="dropdown-menu " role="menu" x-placement="bottom-start"
+                                                    style="position: absolute; transform: translate3d(65px, 38px, 0px); top: 0px; left: 0px; will-change: transform;">
+                                                    <li class="dropdown-plus-title">
+                                                        Mas Opciones
+                                                        <b class="fa fa-angle-up"></b>
+                                                    </li>
+                                                    <li><a href="#"><i class="fa fa-info-circle"></i> Ver más
+                                                            Información</a></li>
+                                                    <li><a href="#"><i class="ti-pencil"></i> Editar/Modificar
+                                                            Elemento</a></li>
+                                                    <li><a href="#"><i class="ti-trash"></i> Quitar/Eliminar
+                                                            Elemento</a> </li>
+                                                </ul>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="col-12">
+                            <div class="row  text-center pt-2  border position-relative">
+                                <label class="ml-1 mt-auto mb-auto position-absolute"
+                                    style='top:calc(100%/2 - 21px/2)'>Total Registro : {{total}}</label>
+                                <pagination-controls id="tablaClientes" style='margin: auto;'
+                                    (pageChange)="pgcliente = $event"></pagination-controls>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div><!-- COL END -->
+    </div>
+    <!-- ROW-1 CLOSED -->
+</div>
+<app-cliente-edit></app-cliente-edit>

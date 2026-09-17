@@ -1,0 +1,99 @@
+
+<div class="container  ">
+    
+    <div class="container-fluid">
+        <div class="page-header m-1">
+
+            <h4 class="page-title">Informe compras economico</h4>
+            
+        </div>
+        <div class="card" >
+            <div class="card-header">
+                <h5 class="h4 mt-2">Compras Detallado</h5>
+            </div>
+            <div class="card-body ">
+                
+                <!-- Inicio de tabla detalles -->
+                <div class="row-fluid">
+                    <div class="table-responsive table-bordered table-wrapper">
+                        <app-loading></app-loading>
+                        <app-nothing ></app-nothing>
+                        <table class="table mb-1 border border-2" style="table-layout: auto; width: 100%;">
+                            <thead>
+                                <tr>
+                                    <th class='table-header text-gray'><button class=" text-uppercase">Fecha</button> </th>
+                                    <th class='table-header text-gray'><button class=" text-uppercase">Tipo doc</button> </th>
+                                    <th class='table-header text-gray'><button class=" text-uppercase">Serie</button> </th>
+                                    <th class='table-header text-gray'><button class=" text-uppercase">Numero</button> </th>
+                                    <th class='table-header text-gray'><button class=" text-uppercase">Estado</button> </th>
+                                    <th class='table-header text-gray'><button class=" text-uppercase">Moneda</button> </th>
+                                    <th class='table-header text-gray'><button class=" text-uppercase">Total</button> </th>
+                                    <th class='table-header text-gray'><button class=" text-uppercase">Tarjetas</button> </th>
+                                    <th class='table-header text-gray'><button class=" text-uppercase">Efectivo</button> </th>
+                                </tr>
+                            </thead>
+                            <tbody >
+                                <tr *ngFor="let item of compras " >
+                                    <td style="text-align: start;" >{{item.feccan}}</td>
+                                    <td class='text-center'>{{item.documento}}</td>
+                                    <td>{{item.serie}}</td>
+                                    <td>{{item.numero}}</td>
+                                    <td>{{item.estado}}</td>
+                                    <td>{{item.moneda}}</td>
+                                    <td style="text-align: end;">{{item.total}}</td>
+                                    <td style="text-align: end;">{{item.tarjetachq}}</td>
+                                    <td style="text-align: end;">{{item.efectivo}}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="col-12">
+                        <div class="row">
+                            <table class="table mb-1 mr-2 text-center border border-2" style="table-layout: fixed; width: 100%;">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Total</th>
+                                        <th></th>
+                                        <th></th>
+                                        <th></th>
+                                        <th></th>
+                                        <th></th>
+                                        <th scope="col">{{totalventas}}</th>
+                                        <th scope="col">{{totaltarjetas | number}}</th>
+                                        <th scope="col">{{totalefectivo}}</th>
+                                    </tr>
+                                </thead>
+                            </table>
+                        </div>
+                        <div class="row text-center pt-2  border position-relative">
+                            <select class='form-control mr-1 pl-1 pr-1' style='height: auto!important;max-width: 70px;'>
+                                <option value='10'>10</option>
+                                <option value='20'>20</option>
+                                <option value='50'>50</option>
+                                <option value='100' selected>100</option>
+                                <option value='1000'>1000</option>
+                                <option value='99999'>cargar todo</option>
+                            </select>
+                            <select class='form-control mr-1 pl-1 pr-1' style='height: auto!important;max-width: 120px;'>
+                                    <option  value='ASC'>Primeros</option>
+                                    <option  value='DESC'>Ultimos</option>
+                            </select>
+                            <pagination-controls style='margin: auto;'></pagination-controls>
+                            <label class="mt-auto mb-auto " style='top:calc(100%/2 - 21px/2)'> </label>
+                        </div>
+                    </div>
+                </div>
+                <!-- menu de operaciones -->
+                <!-- <div class="row-fluid d-flex w-100 justify-content-center my-4">
+                    <button (click)="GuardarCompra()" class="btn btn-success mr-2"><i class="fa fa-plus"></i></button>
+                    <button class="btn btn-teal mr-2"><i class="fa fa-edit"></i></button>
+                    <button class="btn btn-primary mr-2"><i class="fa fa-search"></i></button>
+                    <button class="btn btn-white border border-5"><i class="fa fa-print"></i></button>
+                </div> -->
+            </div>
+        </div>
+    </div>
+    <app-compras-detcompra></app-compras-detcompra>
+    <app-articulo-dialog></app-articulo-dialog>
+    <!-- ROW-1 CLOSED -->
+</div>

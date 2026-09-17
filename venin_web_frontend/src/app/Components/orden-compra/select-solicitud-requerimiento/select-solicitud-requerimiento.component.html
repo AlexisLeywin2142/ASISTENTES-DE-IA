@@ -1,0 +1,47 @@
+<mat-dialog-content>
+    <div class="modal-header">
+        <h2 mat-dialog-title>Solicitudes Aprobadas</h2>
+        <button mat-icon-button (click)="close()" class="close-button">
+            <mat-icon>close</mat-icon>
+        </button>
+    </div>
+
+    <div class="modal-body">
+        <table mat-table [dataSource]="solicitudesAprobadas" class="mat-elevation-z1">
+            <!-- Columna Número de Solicitud -->
+            <ng-container matColumnDef="numero">
+                <th mat-header-cell *matHeaderCellDef> Serie - numero </th>
+                <td mat-cell *matCellDef="let solicitud"> {{ solicitud.serie +' - '+ solicitud.numero }} </td>
+            </ng-container>
+
+            <!-- Columna Proveedor -->
+            <ng-container matColumnDef="proveedor">
+                <th mat-header-cell *matHeaderCellDef> Proveedor </th>
+                <td mat-cell *matCellDef="let solicitud"> {{ solicitud.proveedor }} </td>
+            </ng-container>
+
+            <!-- Columna Fecha -->
+            <ng-container matColumnDef="fecha">
+                <th mat-header-cell *matHeaderCellDef> Fecha </th>
+                <td mat-cell *matCellDef="let solicitud"> {{ solicitud.fecha | date:'dd/MM/yyyy' }} </td>
+            </ng-container>
+
+            <!-- Columna Acciones -->
+            <ng-container matColumnDef="acciones">
+                <th mat-header-cell *matHeaderCellDef> Acciones </th>
+                <td mat-cell *matCellDef="let solicitud">
+                    <button mat-button color="primary" (click)="seleccionarSolicitud(solicitud)">
+                        Seleccionar
+                    </button>
+                </td>
+            </ng-container>
+
+            <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+            <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+        </table>
+    </div>
+
+    <div class="modal-footer">
+        <button mat-button (click)="close()">Cerrar</button>
+    </div>
+</mat-dialog-content>

@@ -1,0 +1,110 @@
+<div (mouseenter)='mouseenter()' class="ticket-base" hidden>
+    <div class="ticket mt-2" id='ticket' #pagina>
+        <p class="centrado negrita">{{cabecera.fac_nombrecom}}</p>
+        <p class="direccion negrita" [innerHTML]='cabecera.fac_direccion'></p>
+        <!-- <p class="centrado ">RUC: {{cabecera.fac_ruc}}</p> -->
+        <div class="linea"></div>
+        <p class="centrado negrita">NOTA DE PEDIDO</p>
+        <p class="centrado negrita">{{cabecera.serie}} - {{cabecera.numero}}</p>
+        <div class="linea"></div>
+        <div class="d-flex w-100">
+            <label class="ml-0 text-black negrita">Vendedor:</label>
+            <label class="ml-auto text-black negrita">{{cabecera.fac_personal}}</label>
+        </div>
+        <div class="linea"></div>
+        <!-- <div class="d-flex w-100">
+            <label class="ml-0 text-black negrita">PEDIDO</label>
+            <label class="ml-auto text-black negrita"> {{cabecera.idfactura}}</label>
+        </div> -->
+        <!-- <div class="d-flex  mb-2">
+            <label class="ml-0 text-black">Fecha: {{cabecera.fac_fecha}}</label>
+            <label class="ml-auto text-black">Hora: {{cabecera.fac_hora}}</label>
+        </div> -->
+        <div class="linea"></div>
+        <div class="d-flex w-100 ">
+            <span class="ml-0 text-black negrita">Cliente:</span>
+            <span class="ml-auto text-black negrita">{{cabecera.cli_nombre}}</span>
+        </div>
+        <div class="d-flex w-100 ">
+            <label class="ml-0 text-black negrita">Dirección:</label>
+            <p class="cliente-direccion mb-2 ml-auto negrita">{{cabecera.cli_direccion}}</p>
+        </div>
+        <div class="d-flex w-100 ">
+            <label class="ml-0 text-black "><span class='negrita'>N° DNI:</span> </label>
+            <span class="ml-auto text-black negrita">{{cabecera.cli_ruc}}</span>
+        </div>
+        <div class="d-flex w-100">
+            <label class="ml-0 text-black negrita">Fecha de emision:</label>
+            <label class="ml-auto text-black negrita"> {{cabecera.fac_fecha | date:'dd-MM-yyyy'}} </label>
+        </div>
+        
+        
+        <table id="detalles" class='table-bordered'>
+            <thead>
+                <tr>
+                    <th class="cantidad">CAN</th>
+                    <th class="precio">UNI</th>
+                    <th class="producto">DESCRIPCIÓN</th>
+                    <th class="unidad">P.U.</th>
+                    
+                    <th class="precio">TOTAL</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr *ngFor="let item of detalle ; let i = index">
+                    <td class="cantidad negrita">{{item.det_cantidad | number :'1.0'}}</td>
+                    <td class="unidad negrita">{{truncarNombre(item.det_unidad)}}</td>
+                    <td class="producto negrita">{{item.det_descripcion}}</td>
+                    
+                    <td class="precio negrita">{{item.det_moneda}}{{item.det_preuni | number: '1.2'}}</td>
+                    <td class="precio negrita">{{item.det_moneda}}{{item.det_impnetoct | number: '1.2'}}</td>
+                </tr>
+            </tbody>
+        </table>
+        <div class="linea"></div>
+        <div class="d-flex w-100 ">
+            <label class="ml-0 text-black negrita">OP. Gravado:</label>
+            <label class="ml-auto text-black negrita">{{cabecera?.fac_mon == "PEN" ? 'S/':'$'}}  {{cabecera.fac_valorvta | number: '1.2'}}</label>
+        </div>
+        <div class="d-flex w-100 ">
+            <label class="ml-0 text-black negrita">% Igv: 18.00</label>
+            <label class="ml-auto text-black negrita"></label>
+        </div>
+        <div class="d-flex w-100 ">
+            <label class="ml-0 text-black negrita">Valor IGV:</label>
+            <label class="ml-auto text-black negrita">{{cabecera?.fac_mon == "PEN" ? 'S/':'$'}}  {{cabecera.fac_igvt | number: '1.2'}}</label>
+        </div>
+        <div class="d-flex w-100 ">
+            <label class="ml-0 text-black total negrita">Importe Total:</label>
+            <label class="ml-auto text-black total negrita">{{cabecera?.fac_mon == "PEN" ? 'S/':'$'}}  {{cabecera.fac_total | number: '1.2'}}</label>
+        </div>
+        <div class="linea"></div>
+        <div class="d-none w-100 ">
+            <label class="ml-0 text-black negrita">Medio de pago:</label>
+            <label class="ml-auto text-black negrita">{{cabecera.fac_banco | number: '1.2'}}</label>
+        </div>
+        <div class="d-none w-100">
+            <label class="ml-0 text-black negrita">Total efectivo:</label>
+            <label class="ml-auto text-black negrita">{{cabecera?.fac_mon == "PEN" ? 'S/':'$'}} {{cabecera.fac_efectivo | number: '1.2'}}</label>
+        </div>
+        <div class="d-none w-100">
+            <label class="ml-0 text-black negrita">Total tarjeta:</label>
+            <label class="ml-auto text-black negrita">{{cabecera?.fac_mon == "PEN" ? 'S/':'$'}} {{cabecera.fac_tarjeta | number: '1.2'}}</label>
+        </div>
+        <div class="linea"></div>
+        <p class="consulta mt-2"></p>
+        <p class="consulta d-none">
+            Autorizado mediante RESOLUCIÓN DE INTENDENCIA<br>
+N° 034-005-0006315/SUNAT
+        </p>
+        <p class="centrado mt-2 negrita">GRACIAS POR SU PREFERENCIA</p>
+        
+    </div>
+    <div class="" style=" position: fixed; bottom: 10px; right: 10px; ">
+        <button (click)='generarTicket()' class="btn btn-primary btn-block ml-auto mr-auto"><i class="fa fa-print"></i> Imprimir</button>
+    </div>
+    <div class="" style=" position: fixed; bottom: 10px; left: 10px; ">
+        <button (click)='back()' class="btn btn-danger btn-block ml-auto mr-auto"><i class="fa fa-arrow-circle-left"></i> Atras</button>
+    </div>
+</div>
+

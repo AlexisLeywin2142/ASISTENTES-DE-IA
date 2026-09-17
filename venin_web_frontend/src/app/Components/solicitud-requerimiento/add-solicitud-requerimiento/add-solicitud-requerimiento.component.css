@@ -1,0 +1,167 @@
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.close-button {
+    margin-left: auto;
+}
+
+.modal-body {
+    background: white;
+    padding: 16px;
+}
+
+.modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    background: #f2f8f9;
+    padding: 8px;
+}
+
+.detail-header-container {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+
+.full-width {
+    width: 100%;
+}
+
+
+.header-section {
+    display: grid;
+    grid-gap: 0px 16px;
+}
+
+.header-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 0px 16px;
+}
+
+.infobase-row {
+    display: grid;
+    /* Aquí definimos que el primer campo (Solicitante) ocupe el doble que el segundo */
+    grid-template-columns: 4fr 1fr 1fr 2fr;
+    gap: 0px 16px;
+}
+
+.solicitante-row {
+    display: grid;
+    /* Aquí definimos que el primer campo (Solicitante) ocupe el doble que el segundo */
+    grid-template-columns: 4fr 1fr 1fr;
+    gap: 0px 16px;
+}
+
+.full-width {
+    grid-column: 1 / -1;
+}
+
+.solicitante-row .mat-form-field-wrapper {
+    margin-bottom: -1em;
+}
+
+.infobase-row .mat-form-field-wrapper {
+    margin-bottom: -1em;
+}
+
+.header-row .mat-form-field-wrapper {
+    margin-bottom: -1em;
+}
+
+table {
+    width: 100%;
+    overflow-x: auto;
+    display: block;
+}
+
+th,
+td {
+    white-space: nowrap;
+}
+
+
+th {
+    text-align: left;
+    /* Alinear los encabezados a la izquierda */
+    padding: 10px;
+    /* Espaciado en los headers */
+}
+
+td {
+    padding: 5px 10px;
+    /* Espaciado entre celdas */
+}
+
+
+
+.mat-column-producto {
+    width: 200px;
+    /* Ajusta el ancho según necesites */
+    min-width: 200px;
+    max-width: 300px;
+}
+
+
+@media (max-width: 1200px) {
+
+    .infobase-row,
+    .header-row {
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        /* Opcional: reduce el espacio entre columnas y filas */
+    }
+
+    .solicitante-row {
+        grid-template-columns: 4fr 1fr 1fr;
+        gap: 8px;
+        /* Opcional: reduce el espacio entre columnas y filas */
+    }
+}
+
+@media (max-width: 600px) {
+
+    .infobase-row,
+    .solicitante-row,
+    .header-row {
+        grid-template-columns: 1fr;
+        gap: 8px;
+        /* Opcional: reduce el espacio entre columnas y filas */
+    }
+
+    th,
+    td {
+        font-size: 12px;
+    }
+}
+
+
+::ng-deep .cdk-overlay-container {
+    z-index: 2000 !important;
+}
+
+:host ::ng-deep .cdk-overlay-pane {
+    z-index: 2001 !important;
+}
+
+.texto-negro {
+    color: #6b6a6a !important;
+    -webkit-text-fill-color: #6b6a6a !important;
+}
+
+.texto-mayusculas {
+    text-transform: uppercase !important;
+}
+
+.spinner-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 600px; /* o lo que necesites */
+}

@@ -1,0 +1,49 @@
+
+<div class="d-none">
+
+    <table id="detallessalidas">
+        <thead>
+            <tr>
+                <th>Item</th>
+                <th>Producto</th>
+                <th>Unidad</th>
+                <th>Ult Costo</th>
+                <th>Cantidad Salida</th>
+                <th>Total Materia Prima S/</th>
+                <th>Mermas</th>
+                <th>Total S/ Merma</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr *ngFor="let item of detallessalida ; let i = index">
+                <td>{{i + 1}}</td>
+                <td>{{item.idproduct.nombre}}</td>
+                <td>{{item.unidad}}</td>
+                <td>{{item.cantidad | number: '1.0'}}</td>
+            </tr>
+        </tbody>
+    </table>
+    <table id="detallesingresos">
+        <thead>
+            <tr>
+                <th>Item</th>
+                <th>Producto</th>
+                <th>Unidad</th>
+                <th>Orden de Produccion</th>
+                <th>Produccion</th>
+                <th>Fecha</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr *ngFor="let item of detallesingreso ; let i = index">
+                <td>{{i + 1}}</td>
+                <td>{{item.idproduct.nombre}}</td>
+                <td>{{item.unidad}}</td>
+                <td>{{item.orden | number: '1.0'}}</td>
+                <td>{{item.produccion | number: '1.0'}}</td>
+                <td>{{item.fecha | date:'dd-MM-yyyy'}}</td>
+            </tr>
+        </tbody>
+    </table>
+
+</div>

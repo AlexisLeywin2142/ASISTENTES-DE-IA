@@ -1,0 +1,88 @@
+<!--ventana agregar nuevo tramo data-backdrop="static" data-keyboard="false"-->
+<style>
+    .modal {
+        background: rgba(47, 47, 47, 0.52);
+    }
+
+    .sms-content {
+        height: calc(100% - 68px) !important;
+    }
+</style>
+<button *ngIf='isShow' #btnshowtransport data-toggle="modal" data-target="#btnshowtransport" class='d-none'></button>
+<div *ngIf='isShow' class="modal fade" id="btnshowtransport" tabindex="-1" role="dialog"
+    aria-labelledby="exampleModalCenterTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-md" style="max-width:auto; overflow-y: auto;" role="document">
+        <div class="modal-content">
+            <div class="modal-header border-bottom-0">
+                <h5 class="modal-title" id="exampleModalLongTitle">Nuevo Conductor</h5>
+                <button #btnclose (click)="close()" type="button" class="close" aria-label="Close"
+                    data-dismiss="modal"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <hr class='w-100 m-0' style='border-radius: 0px'>
+            <div class="modal-body bg-white py-2 px-1">
+                <app-loading #artloading></app-loading>
+                <app-info #artinfo></app-info>
+                <div class="container" [formGroup]="ChoferForm">
+                    <div class="d-flex mb-3">
+                        <div class="d-flex flex-column mr-2 ">
+                            <label class="text-nowrap " for="">Tipo doc</label>
+                            <select formControlName="tipo_doc" class="form-control" name="" id="">
+                                <option value="1">DNI</option>
+                                <option value="6">RUC</option>
+                            </select>
+                        </div>
+                        <div class="d-flex flex-column mr-2 w-30">
+                            <label class="text-nowrap " for="">Nombres</label>
+                            <input formControlName="nombre" type="text" class="form-control"
+                                [ngClass]="getValidationClass('serie')">
+                        </div>
+                        <div class="d-flex flex-column mr-2 w-30">
+                            <label class="text-nowrap " for="">Apellidos</label>
+                            <input formControlName="apellidos" type="text" class="form-control"
+                                [ngClass]="getValidationClass('serie')">
+                        </div>
+                        <div class="d-flex flex-column mr-2">
+                            <label class="text-nowrap" for="">Documento</label>
+                            <div class="input-group">
+                                <input formControlName="dni" type="text" class="form-control"
+                                    [ngClass]="getValidationClass('serie')">
+                                <!-- <button (click)="SearchConductor()" class="btn btn-primary"><i
+                                        class="fa fa-search"></i></button> -->
+                            </div>
+
+
+                        </div>
+                    </div>
+                    <!-- linea 2 -->
+                    <div class="d-flex mb-3">
+                        <div class="d-flex flex-column mr-2 w-50">
+                            <label class="text-nowrap " for="">Licencia</label>
+                            <input formControlName="licencia" type="text" class="form-control"
+                                [ngClass]="getValidationClass('serie')">
+                        </div>
+                        <div class="d-flex flex-column mr-2 w-50 ">
+                            <label class="text-nowrap " for="">Vehiculo</label>
+                            <div class="input-group">
+                                <!-- <input formControlName="idvehiculo" type="text" class="form-control"
+                                [ngClass]="getValidationClass('serie')"> -->
+
+                                <ng-select formControlName="idvehiculo" [ngClass]="getValidationClass('serie')"
+                                    [items]="vehiculos" bindLabel="placa" bindValue="idvehiculo"></ng-select>
+                                <button (click)="showaddvehiculo()" class="btn btn-blue"><i class="fa fa-plus"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer d-flex" style='background: #f2f8f9;'>
+
+                <button (click)="Guardar()" mat-raised-button class="btn btn-sm mb-2 btn-succes " style="color: white;">
+                    Guardar
+                </button>
+
+            </div>
+        </div>
+    </div>
+</div>
+<app-add-vehiculo></app-add-vehiculo>

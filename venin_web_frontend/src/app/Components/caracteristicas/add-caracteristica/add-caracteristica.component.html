@@ -1,0 +1,28 @@
+<div class="container-fluid">
+	<mat-card>
+		<h2>Agregar Característica</h2>
+
+		<form [formGroup]="caracteristicaForm" (ngSubmit)="enviarCaracteristica()">
+			<mat-form-field>
+				<input matInput placeholder="Nombre de la Característica" formControlName="nombre" required>
+			</mat-form-field>
+
+			<mat-form-field>
+				<mat-select placeholder="Tipo de Dato" formControlName="tipo_dato" required>
+					<mat-option value="TEXTO">Texto</mat-option>
+					<mat-option value="NUMERICO">Número</mat-option>
+				</mat-select>
+			</mat-form-field>
+
+			<mat-form-field>
+				<mat-select placeholder="Campo" formControlName="campo" required>
+					<mat-option value="cond_pago">Condicion de pago</mat-option>
+					<mat-option value="total">Total</mat-option>
+					<mat-option value="moneda">Moneda</mat-option>
+				</mat-select>
+			</mat-form-field>
+
+			<button mat-raised-button class="btn btn-sm mb-2 btn-succes " style="color: white;" type="submit">Guardar Característica</button>
+		</form>
+	</mat-card>
+</div>

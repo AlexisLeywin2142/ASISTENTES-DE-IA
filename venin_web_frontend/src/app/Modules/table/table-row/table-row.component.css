@@ -1,0 +1,19 @@
+.pedido-cliente{
+    color: blue;
+    font-weight: 600;
+}
+.pedido-card-item{
+    padding-top: 5px;
+    padding-bottom: 5px;
+    display: flex;
+}
+.pedido-card-item:hover{
+    background-color: #b9e3ff;
+    cursor: pointer;
+}
+.pedido-sub{
+    color: rgb(34, 34, 34);
+}
+.pedido-sub span{
+    color: black;
+}

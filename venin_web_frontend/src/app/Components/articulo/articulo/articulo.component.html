@@ -1,0 +1,230 @@
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+<div class="container content-area relative">
+    <div class="page-header">
+        <div fxLayout="row" fxLayoutAlign="space-between center" class="w-100">
+            <h4 class="page-title">Artículos</h4>
+            <div class="user-info ml-auto text-white">
+                <button *ngIf="usuario.aprobador" mat-raised-button class="btn-verde" (click)="ShowNewArticulo()">
+                    <mat-icon>add</mat-icon> Nuevo Artículo
+                </button>
+            </div>
+        </div>
+    </div>
+    <div class="container-fluid">
+        <mat-card class="articulos-container">
+
+            <!-- Botón Nuevo Artículo -->
+            <!-- <div class="mb-3" fxLayout="row" fxLayoutAlign="end">
+                <button mat-raised-button color="primary" (click)="ShowNewArticulo()" fxLayoutAlign="end">
+                    <mat-icon>add_circle</mat-icon>
+                    Nuevo Artículo
+                </button>
+            </div> -->
+            <hr class="my-2">
+            <!-- Filtros responsive -->
+            <div class="filters" fxLayout="column" fxLayout.gt-sm="row" fxLayoutGap="10px">
+                <mat-form-field class="compact-select" fxFlex="0 0 80px">
+                    <mat-label>Mostrar</mat-label>
+                    <mat-select (selectionChange)="GetArticulo()" [(value)]="search.top">
+                        <mat-option *ngFor="let opt of [10, 20, 50, 100, 1000, 9999]" [value]="opt">
+                            {{ opt }}
+                        </mat-option>
+                    </mat-select>
+                </mat-form-field>
+
+                
+                <mat-form-field class="filter-field search-field" fxFlex.gt-sm="15%">
+                    <mat-label>Código</mat-label>
+                    <input matInput [(ngModel)]="search.codigo" (keyup.enter)="GetArticulo()"
+                        placeholder="Buscar por código">
+                    <button mat-icon-button matSuffix (click)="GetArticulo()">
+                        <mat-icon>search</mat-icon>
+                    </button>
+                </mat-form-field>
+
+                <mat-form-field class="filter-field compact-select" fxFlex.gt-sm="13%">
+                    <mat-label>Clase</mat-label>
+                    <mat-select [(ngModel)]="search.clase" (selectionChange)="GetSubClase()">
+                        <mat-option [value]="null">Todo</mat-option>
+                        <mat-option *ngFor="let c of clases" [value]="c.idclase | stringToNumber">
+                            {{ c.nombre }}
+                        </mat-option>
+                    </mat-select>
+                </mat-form-field>
+
+                <mat-form-field class="filter-field compact-select" fxFlex.gt-sm="13%">
+                    <mat-label>Sub Clase</mat-label>
+                    <mat-select [(ngModel)]="search.subclase" (selectionChange)="GetSubGrupo()">
+                        <mat-option [value]="null">Todo</mat-option>
+                        <mat-option *ngFor="let s of subclases" [value]="s.idsubcla | stringToNumber">
+                            {{ s.nombre }}
+                        </mat-option>
+                    </mat-select>
+                </mat-form-field>
+
+                <mat-form-field class="filter-field compact-select" fxFlex.gt-sm="13%">
+                    <mat-label>Sub Grupo</mat-label>
+                    <mat-select [(ngModel)]="search.subgrupo" (selectionChange)="GetArticulo()">
+                        <mat-option [value]="null">Todo</mat-option>
+                        <mat-option *ngFor="let g of subgrupos" [value]="g.idgrupo | stringToNumber">
+                            {{ g.nombre }}
+                        </mat-option>
+                    </mat-select>
+                </mat-form-field>
+
+                <mat-form-field class="filter-field search-field" fxFlex.gt-sm="31%">
+                    <mat-label>Nombre</mat-label>
+                    <input matInput [(ngModel)]="search.nombre" (keyup.enter)="GetArticulo()"
+                        placeholder="Buscar por nombre">
+                    <button mat-icon-button matSuffix (click)="GetArticulo()">
+                        <mat-icon>search</mat-icon>
+                    </button>
+                </mat-form-field>
+            </div>
+
+
+            <!-- Tabla -->
+            <div class="table-container" *ngIf="!cargando; else loadingTemplate">
+                <table mat-table [dataSource]="dataSource" matSort matSortActive="codigo" matSortDirection="asc"
+                    class="mat-elevation-z2">
+
+                    <!-- Código -->
+                     <ng-container matColumnDef="imagen">
+                        <th mat-header-cell *matHeaderCellDef>IMG</th>
+                        <td mat-cell *matCellDef="let item">
+                            <img *ngIf="item.imagen_1" [src]="item.imagen_1" 
+                                (click)="abrirGaleria(item)"
+                                style="width: 40px; height: 40px; object-fit: cover; cursor: pointer; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">
+                            <span *ngIf="!item.imagen_1" class="text-muted"><i class="fa fa-picture-o"></i></span>
+                        </td>
+                    </ng-container>
+                    <ng-container matColumnDef="codigo">
+                        <th mat-header-cell *matHeaderCellDef mat-sort-header >CÓDIGO</th>
+                        <td mat-cell *matCellDef="let item">{{ item.codigo }}</td>
+                    </ng-container>
+
+                    <!-- Nombre -->
+                    <ng-container matColumnDef="nombre">
+                        <th mat-header-cell *matHeaderCellDef mat-sort-header>DESCRIPCIÓN</th>
+                        <td mat-cell *matCellDef="let item">{{ item.nombre }}</td>
+                    </ng-container>
+
+                    <!-- Unidad -->
+                    <ng-container matColumnDef="unidad">
+                        <th mat-header-cell *matHeaderCellDef>Unidad</th>
+                        <td mat-cell *matCellDef="let item">{{ item.unidad.unidad }}</td>
+                    </ng-container>
+
+                    <!-- Marca -->
+                    <ng-container matColumnDef="marca">
+                        <th mat-header-cell *matHeaderCellDef>Marca</th>
+                        <td mat-cell *matCellDef="let item">{{ item.marca }}</td>
+                    </ng-container>
+
+                    <!-- Modelo -->
+                    <ng-container matColumnDef="modelo">
+                        <th mat-header-cell *matHeaderCellDef>Modelo</th>
+                        <td mat-cell *matCellDef="let item">{{ item.modelo }}</td>
+                    </ng-container>
+
+                    <!-- Saldo -->
+                    <ng-container matColumnDef="saldo">
+                        <th mat-header-cell *matHeaderCellDef>Saldo</th>
+                        <td mat-cell *matCellDef="let item">
+                            {{ idsucursal === 1 ? item.saldo00001 :
+                            idsucursal === 2 ? item.saldo00002 :
+                            idsucursal === 3 ? item.saldo00003 :
+                            idsucursal === 4 ? item.saldo00004 :
+                            idsucursal === 5 ? item.saldo00005 :
+                            idsucursal === 6 ? item.saldo00006 :
+                            idsucursal === 7 ? item.saldo00007 :
+                            idsucursal === 8 ? item.saldo00008 :
+                            idsucursal === 9 ? item.saldo00009 :
+                            '' }}
+                        </td>
+                    </ng-container>
+
+                    <!-- Tipo -->
+                    <ng-container matColumnDef="tipo">
+                        <th mat-header-cell *matHeaderCellDef>Tipo</th>
+                        <td mat-cell *matCellDef="let item">{{ item.tipo }}</td>
+                    </ng-container>
+
+                    <!-- Opciones -->
+                    <!--ng-container matColumnDef="opciones">
+                        <th mat-header-cell *matHeaderCellDef>Opciones</th>
+                        <td mat-cell *matCellDef="let item">
+                            <button [disabled]="!usuario.aprobador" mat-icon-button color="primary" (click)="ShowEditArticulo(item)">
+                                <mat-icon>edit</mat-icon>
+                            </button>
+                            <button [disabled]="!usuario.aprobador" mat-icon-button color="warn" (click)="DeleteArticulo(item)">
+                                <mat-icon>delete</mat-icon>
+                            </button>
+                        </td>
+                    </ng-container!-->
+                    <ng-container matColumnDef="opciones">
+                        <th mat-header-cell *matHeaderCellDef class="text-center"> Opciones </th>
+
+                        <td mat-cell *matCellDef="let item" class="text-center">
+                            <div fxLayout="row" fxLayoutAlign="center center" fxLayoutGap="4px">
+                                <button
+                                    (click)="ShowEditArticulo(item)"
+                                    type="button" class="btn btn-success btn-sm"
+                                    [disabled]="!usuario.aprobador">
+                                    <i class="fa fa-pencil fa-sm"></i>
+                                </button>
+                                <button type="button" class="btn btn-danger btn-sm"
+                                    (click)="DeleteArticulo(item)"
+                                    [disabled]="!usuario.aprobador">
+                                <i class="fa fa-trash fa-sm" style="color: white;"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </ng-container>
+
+                    <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+                    <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+                </table>
+            </div>
+
+            <!-- Paginación -->
+            <mat-paginator [length]="total" [pageSize]="15" [pageSizeOptions]="[15,25,50,100]" showFirstLastButtons>
+            </mat-paginator>
+
+            <ng-template #loadingTemplate>
+                <div class="spinner-container">
+                    <mat-progress-spinner mode="indeterminate" diameter="40" strokeWidth="4"></mat-progress-spinner>
+                </div>
+            </ng-template>
+        </mat-card>
+    </div>
+    <!-- ROW-1 CLOSED -->
+</div>
+
+<!-- Modal Galería de Imágenes -->
+<div class="modal fade" id="modalGaleriaArticulo" tabindex="-1" role="dialog" aria-hidden="true" style="background: rgba(0,0,0,0.8); z-index: 9999;">
+    <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+        <div class="modal-content bg-transparent border-0">
+            <div class="modal-header border-0">
+                <button type="button" class="close text-white" (click)="cerrarGaleria()" style="opacity: 1; font-size: 2rem; outline: none; border: none; background: transparent;">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body text-center p-0 relative">
+                <img *ngIf="galeriaImagenes.length > 0" [src]="galeriaImagenes[imagenActualIndex]" class="img-fluid" style="max-height: 70vh; border-radius: 8px;">
+                
+                <!-- Controles Prev/Next -->
+                <button *ngIf="galeriaImagenes.length > 1" (click)="prevImagen()" class="btn btn-dark" style="position: absolute; top: 50%; left: 0; transform: translateY(-50%);">
+                    <i class="fa fa-chevron-left"></i>
+                </button>
+                <button *ngIf="galeriaImagenes.length > 1" (click)="nextImagen()" class="btn btn-dark" style="position: absolute; top: 50%; right: 0; transform: translateY(-50%);">
+                    <i class="fa fa-chevron-right"></i>
+                </button>
+            </div>
+            <div class="modal-footer justify-content-center border-0 text-white">
+                <p class="m-0 h5" *ngIf="galeriaImagenes.length > 1">{{ imagenActualIndex + 1 }} / {{ galeriaImagenes.length }}</p>
+            </div>
+        </div>
+    </div>
+</div>
+<app-articulo-edit></app-articulo-edit>

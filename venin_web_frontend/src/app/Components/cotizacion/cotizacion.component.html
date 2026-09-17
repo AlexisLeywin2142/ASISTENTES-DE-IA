@@ -1,0 +1,181 @@
+<div class=" content-area relative ml-2 mr-2">
+    <div class="page-header m-1">
+
+        <div fxLayout="row" fxLayoutAlign="space-between center" class="w-100">
+            <h4 class="page-title">Cotizaciones</h4>
+            <div class="user-info ml-auto text-white">
+                <button mat-raised-button class="btn-verde" (click)="showaddcotizacion()">
+                    Nueva Cotizacion
+                </button>
+            </div>
+        </div>
+    </div>
+    <div class="container-fluid">
+        <div class="card">
+            <div class="card-body">
+                <div class="container-fluid">
+                    <div class="row">
+                        <div class="col-12 col-md-9">
+                            <div class="row mb-3">
+                                <div class="col-12 col-sm-6 col-md-2 mb-2">
+                                    <label for="filtroTipo">Filtrar por:</label>
+                                    <select id="filtroTipo" (change)="reiniciarFiltro()" [(ngModel)]='tipo_filtro'
+                                        class="form-control">
+                                        <option value="0">Cliente</option>
+                                        <option value="2">Serie y numero</option>
+                                        <option value="3">Estado</option>
+                                    </select>
+                                </div>
+
+                                <ng-container *ngIf="tipo_filtro == 0">
+                                    <div class="col-12 col-sm-6 col-md-3 mb-2">
+                                        <label for="clienteSelect">Cliente:</label>
+                                        <ng-select id="clienteSelect" [items]="clientes" [(ngModel)]="filtro.idcliente"
+                                            bindValue="idcliente" bindLabel="nombre" class="w-100"></ng-select>
+                                    </div>
+                                </ng-container>
+
+                                <ng-container *ngIf="tipo_filtro == 2">
+                                    <div class="col-12 col-sm-6 col-md-2 mb-2">
+                                        <label for="serieInput">Serie:</label>
+                                        <input id="serieInput" [(ngModel)]="filtro.serie" type="text"
+                                            class="form-control" placeholder="Serie">
+                                    </div>
+                                    <div class="col-12 col-sm-6 col-md-2 mb-2">
+                                        <label for="numeroInput">Numero:</label>
+                                        <input id="numeroInput" [(ngModel)]="filtro.numero" type="text"
+                                            class="form-control" placeholder="Numero">
+                                    </div>
+                                </ng-container>
+
+                                <ng-container *ngIf="tipo_filtro == 3">
+                                    <div class="col-12 col-sm-6 col-md-2 mb-2">
+                                        <label for="estadoSelect">Estado:</label>
+                                        <select id="estadoSelect" [(ngModel)]="filtro.estado" class="form-control">
+                                            <option value="CJE">Canjeado</option>
+                                            <option value="EMI">Emitido</option>
+                                            <option value="ANU">Anulado</option>
+                                            <option value="">Todos</option>
+                                        </select>
+                                    </div>
+                                </ng-container>
+                                <div class="col-12 col-sm-6 col-md-2 mb-2">
+                                    <label for="fecini">Periodo inicial</label>
+                                    <input id="fecini" [(ngModel)]="filtro.fecini" type="date" class="form-control">
+                                </div>
+                                <div class="col-12 col-sm-6 col-md-2 mb-2">
+                                    <label for="fecfin">al</label>
+                                    <input id="fecfin" [(ngModel)]="filtro.fecfin" type="date" class="form-control">
+                                </div>
+                                <div class="col-12 col-md-1 mb-2 align-self-end">
+                                    <button (click)="mostrarFiltro()" class="btn btn-naranja w-100">Filtrar</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-3">
+                            <!-- Fila de botones de acción -->
+                            <!-- <div class="row justify-content-start align-items-end">
+                                <div class="col-12 col-sm-6 mb-2">
+                                    <button (click)="showaddcotizacion()" class="btn btn-gray w-100">Nueva Cotizacion</button>
+                                </div>
+                            </div> -->
+                        </div>
+                    </div>
+                </div>
+
+
+                <hr class="py-1">
+                <div class="row">
+                    <div class="table-responsive w-100">
+                        <app-loading></app-loading>
+                        <app-nothing></app-nothing>
+                        <table class="table mb-1 ">
+                            <thead>
+                                <tr>
+                                    <th class=''><button
+                                            class=" text-uppercase text-nowrap">ID</button></th>
+                                    <th class=''><button
+                                            class=" text-uppercase text-nowrap">Cliente</button> </th>
+                                    <th class=''><button
+                                            class=" text-uppercase text-nowrap">RUC</button></th>
+                                    <th class=''><button
+                                            class=" text-uppercase text-nowrap">Documento</button></th>
+                                    <th class=''><button
+                                            class=" text-uppercase text-nowrap">Serie</button></th>
+                                    <th class=''><button
+                                            class=" text-uppercase text-nowrap">Numero</button></th>
+                                    <th class=''><button
+                                            class=" text-uppercase text-nowrap">Fecha</button></th>
+                                    <th class=''><button
+                                            class=" text-uppercase text-nowrap">Vencimiento</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Condicion
+                                            de pago</button></th>
+                                    <th class=''><button
+                                            class=" text-uppercase text-nowrap">Estado</button></th>
+                                    <th class=''><button
+                                            class=" text-uppercase text-nowrap">Moneda</button></th>
+                                    <th class=''><button
+                                            class=" text-uppercase text-nowrap">Total</button></th>
+                                    <th class=''
+                                        style="min-width: 112px;"
+                                        aria-readonly="true">Opciones</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr
+                                    *ngFor="let item of cotizaciones | paginate: { itemsPerPage: 15, currentPage: pagarticulo }; ">
+                                    <td>{{item.idcotiza}}</td>
+                                    <td class='text-truncate'>{{item.apellidos}}</td>
+                                    <td>{{item.ruc}}</td>
+                                    <td>{{item.documen}}</td>
+                                    <td>{{item.serie}}</td>
+                                    <td>{{item.numero}}</td>
+                                    <td class="text-nowrap">{{item.fecha | date:'dd-MM-yyyy'}}</td>
+                                    <td>{{item.fvcto}}</td>
+                                    <td>{{item.clasepago}}</td>
+                                    <td><span class="{{item.estado == 'ANU'?'text-danger':'text-black'}}">{{item.estado}}</span></td>
+                                    <td>{{item.moneda}}</td>
+                                    <td>{{item.total}}</td>
+                                    <td class='p-1' style="min-width: 112px;">
+                                        <div class="btn-group btn-group-sm">
+                                            <button (click)="showviewcotizacion(item)" type="button"
+                                                class="btn btn-icon btn-success btn-sm"><i class="fa fa-pencil"></i></button>
+                                            <button (click)="print(item,'A4')" type="button"
+                                                class="btn btn-icon btn-teal btn-sm"><i class="fa fa-print"></i></button>
+                                            <button type="button" class="btn btn-indigo btn-sm dropdown-toggle "
+                                                data-toggle="dropdown" aria-expanded="true">
+                                                <span class="caret"></span>
+                                                <span class="sr-only">Toggle Dropdown</span>
+                                            </button>
+                                            <ul class="dropdown-menu " role="menu" x-placement="bottom-start"
+                                                style="position: absolute; transform: translate3d(65px, 38px, 0px); top: 0px; left: 0px; will-change: transform;">
+                                                <li class="dropdown-plus-title">
+                                                    Mas Opciones
+                                                    <b class="fa fa-angle-up"></b>
+                                                </li>
+                                                <!-- <li><a (click)="Send(item)"><i class="fa fa-info-circle"></i> Envio a Nubefact</a></li>
+                                                <li><a (click)="showanularfactura(item)"><i
+                                                            class="fa fa-info-circle"></i> Baja de documento</a></li> -->
+                                            </ul>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="col-12">
+                        <div class="row  text-center pt-2  border position-relative">
+                            <pagination-controls style='margin: auto;'
+                                (pageChange)="pagarticulo = $event"></pagination-controls>
+                            <label class="mt-auto mb-auto " style='top:calc(100%/2 - 21px/2)'>Total Registro :
+                                {{cotizaciones.length}}</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- ROW-1 CLOSED -->
+     <app-add-cotizacion></app-add-cotizacion>
+</div>
+<app-print-cotizacion-a4></app-print-cotizacion-a4>

@@ -1,0 +1,22 @@
+<table id="ventasdiarias"  style="visibility: hidden; position: absolute;" >
+  <thead>
+    <tr>
+      <th class="producto text-center">Vendedor</th>
+      <th class="producto text-center">Cantidad</th>
+      <th *ngFor="let col of columnas" class="producto text-center">
+        {{ getTituloColumna(col) }}
+      </th>
+      <th class="producto text-center">Total</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr *ngFor="let item of detfactus">
+      <td class="producto text-center">{{ item.vendedor_nombre }}</td>
+      <td class="producto text-center">{{ item.cantidad_total }}</td>
+      <td *ngFor="let col of columnas" class="producto text-center">
+        {{ item[col] !== undefined ? item[col] : 0 }}
+      </td>
+      <td class="producto text-center">{{ item.total }}</td>
+    </tr>
+  </tbody>
+</table>

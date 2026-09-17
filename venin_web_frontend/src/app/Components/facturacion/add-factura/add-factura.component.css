@@ -1,0 +1,196 @@
+/* --- Estilos del Modal y Estructura --- */
+.modal {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.card-custom {
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  border: none;
+}
+
+.sms-content {
+  height: calc(100% - 68px) !important;
+}
+
+/* --- Tipografía y Etiquetas --- */
+label {
+  font-size: 0.85rem;
+  color: #444;
+  margin-bottom: 3px;
+  display: block;
+}
+
+/* --- Botones --- */
+.btn-verde {
+  background-color: #28a745 !important;
+  border-color: #28a745 !important;
+  color: white !important;
+  border-radius: 4px;
+  transition: all 0.2s ease;
+}
+
+.btn-verde:hover {
+  background-color: #218838 !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  transform: translateY(-1px);
+}
+
+/* --- Tablas (General) --- */
+table.tabledetalle, 
+table.tablecredit {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+table.tabledetalle thead th,
+table.tablecredit thead th {
+  color: #495057;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+/* --- Tabla de Detalles --- */
+table.tabledetalle th,
+table.tabledetalle td {
+  white-space: nowrap;
+  font-size: 11px !important;
+  padding: 6px 4px;
+  border: 1px solid #dee2e6;
+  vertical-align: middle;
+}
+
+table.tabledetalle td input {
+  width: 100%;
+  padding: 2px 5px;
+  border: 1px solid transparent;
+  background: transparent;
+}
+
+table.tabledetalle td input:focus {
+  background: #fff;
+  outline: 0;
+  box-shadow: inset 0 1px 1px rgba(0,0,0,.075);
+}
+
+/* --- Tabla de Créditos (Cuotas) --- */
+table.tablecredit th,
+table.tablecredit td {
+  font-size: 10px !important;
+  padding: 4px;
+  border: 1px solid #dee2e6;
+}
+
+table.tablecredit td.empty-cell,
+table.tabledetalle td.empty-cell {
+  padding: 12px;
+  background-color: #fdfdfd;
+}
+
+/* --- Inputs de Cálculo y Totales --- */
+input.calculo {
+  background-color: #f8f9fa !important;
+  font-weight: bold;
+  color: sblack !important; 
+  text-align: right;
+  border: 1px solid #ced4da;
+  font-size: 12px !important;
+  padding: 4px 8px !important;
+}
+
+/* --- Utilidades --- */
+.custom_textarea {
+  resize: vertical;
+  min-height: 32px;
+  font-size: 11px !important;
+  border: 1px solid #dee2e6;
+  border-radius: 4px;
+  padding: 4px;
+  width: 100%;
+  background: #fff;
+}
+
+.custom-alignment {
+  align-items: center;
+}
+
+.rotate-180 {
+  transform: rotate(180deg);
+  transition: transform 0.3s ease;
+}
+
+/* --- Angular Material Tables (Aprobaciones) --- */
+.tabla-aprobaciones {
+  width: 100%;
+  border: 1px solid #dee2e6;
+}
+
+.mat-header-cell {
+  background-color: #f8f9fa !important;
+  font-weight: bold !important;
+  color: #333 !important;
+  font-size: 12px !important;
+  padding: 8px !important;
+}
+
+.mat-cell {
+  font-size: 12px !important;
+  padding: 6px 8px !important;
+  border-bottom: 1px solid #eee;
+}
+
+.mat-row {
+  height: auto !important;
+  min-height: 35px !important;
+}
+
+.mat-row:hover {
+  background-color: #f5f5f5;
+}
+
+/* --- Media Queries --- */
+@media (max-width: 576px) {
+  .custom-alignment {
+    align-items: flex-start;
+  }
+  
+  .mat-cell, .mat-header-cell {
+    font-size: 11px !important;
+  }
+}
+.table-responsive {
+    overflow-x: auto !important;
+    overflow-y: auto !important;
+}
+
+.resizable-table {
+    table-layout: fixed;
+    width: max-content !important; 
+    min-width: 100%; 
+}
+
+.resizable-table th {
+    position: relative;
+    user-select: none;
+    min-width: 80px; 
+    padding-right: 10px;
+    white-space: normal;
+    word-wrap: break-word;
+    text-align: center;
+    vertical-align: middle;
+}
+
+.resizable-table th .resizer {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 6px;
+    cursor: col-resize;
+    z-index: 10;
+}
+
+.resizable-table th .resizer:hover,
+.resizable-table th .resizer.resizing {
+    background-color: #007bff;
+}

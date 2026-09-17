@@ -1,0 +1,116 @@
+<div (mouseenter)='mouseenter()' class="ticket-base">
+    <div class="informe mt-2" id='ticket' #pagina>
+        <div class="estado-cuenta">
+            <div class="logo centrado">
+                <img [src]="empresa?.logo" alt="Logo Empresa" width="150px" style="max-width: 150px;">
+            </div>
+            <hr>
+
+            <div class="row">
+                <div class="col-6 espaciado-reducido">
+                    <h5><strong>{{estadoCuenta?.nombre}}</strong></h5>
+                    <p>{{estadoCuenta?.direccion}}</p>
+                    <!-- <p>LIMA – LIMA – LIMA</p> -->
+                    <p>PERU</p>
+                </div>
+                <div class="col-6">
+                    <table class="table table-bordered">
+                        <tr>
+                            <td><strong>Fecha:</strong></td>
+                            <td>{{fechaHoraActual | date:'dd-mm-yyyy'}}</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Parma:</strong></td>
+                            <td>{{estadoCuenta?.idcliente}}</td>
+                        </tr>
+                        <tr>
+                            <td><strong>RUC:</strong></td>
+                            <td>{{estadoCuenta?.documento}}</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Contacto:</strong></td>
+                            <td>{{estadoCuenta?.contacto}}</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Teléfono:</strong></td>
+                            <td>{{estadoCuenta?.telefono}}</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Email:</strong></td>
+                            <td>{{estadoCuenta?.email}}</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Vendedor:</strong></td>
+                            <td>{{estadoCuenta?.facturas[0]?.vendedor}}</td>
+                        </tr>
+                    </table>
+
+                </div>
+            </div>
+
+            <p><strong>ESTADO DE CUENTA AL {{fechaHoraActual | date:'dd-mm-yyyy'}}</strong></p>
+
+            <table id="ECfacturas" class="tabla-facturas">
+                <thead>
+                    <tr>
+                        <th>N° de Factura</th>
+                        <th>Fecha</th>
+                        <th>Fecha de Vencimiento</th>
+                        <th>Importe S/.</th>
+                        <th>Días Vencidos</th>
+                        <th>Ubicación</th>
+                        <th>Producto</th>
+                        <th>Estado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr *ngFor="let factu of estadoCuenta?.facturas">
+                        <td>{{factu.numero}}</td>
+                        <td>{{factu.fecha}}</td>
+                        <td>{{factu.fvcto}}</td>
+                        <td>{{factu.saldo}}</td>
+                        <td>{{GetDiasVencidos(factu.fvcto)}}</td>
+                        <td>{{estadoCuenta?.ubicacion}}</td>
+                        <td>{{factu.producto}}</td>
+                        <td>{{IsVencido(factu.fvcto)}}</td>
+                        
+                    </tr>
+                    <tr>
+                        <td></td>
+                        <td></td>
+                        <td  style="text-align: right;"><strong>Deuda Total:</strong></td>
+                        <td><strong>{{GetTotal(estadoCuenta?.facturas) | number:'1.2'}}</strong></td>
+                    </tr>
+                </tbody>
+                <tfoot>
+                    
+                </tfoot>
+            </table>
+
+            <div class="deuda-resumen espaciado-reducido" style="width: 50%; padding: 5px;">
+                <p style="margin: 2px 0;"><strong>DEUDA VENCIDA AL 03/10/2024:</strong> {{deudaVencida | number:'1.2'}}
+                </p>
+                <p style="margin: 2px 0;"><strong>DEUDA POR VENCER AL 03/10/2024:</strong> {{deudaPorVencer |
+                    number:'1.2'}}</p>
+                <p style="margin: 2px 0;"><strong>TOTAL DEUDA:</strong> {{deudaVencida + deudaPorVencer | number:'1.2'}}
+                </p>
+            </div>
+
+            <div class="deuda-resumen espaciado-reducido"
+                style="width: 45%; margin: auto; margin-top: 150px; padding: 5px;">
+                <p style="margin: 2px 0;"><strong>{{empresa?.razonsocial}}</strong></p>
+                <p style="margin: 2px 0;"><strong>{{empresa?.banco}}</strong></p>
+                <p style="margin: 2px 0;"><strong>CTA. CTE.</strong> {{empresa?.cuenta}}</p>
+                <p style="margin: 2px 0;"><strong>CCI.</strong> {{empresa?.cci}}</p>
+            </div>
+        </div>
+        <div class="" style=" position: fixed; bottom: 10px; right: 10px; ">
+            <button (click)='printerEstadoCuenta()' class="btn btn-primary btn-block ml-auto mr-auto"><i class="fa fa-print"></i>
+                Imprimir</button>
+        </div>
+        <div class="" style=" position: fixed; bottom: 10px; left: 10px; ">
+            <button id="backButton" (click)='back()' class="btn btn-danger btn-block ml-auto mr-auto"><i
+                    class="fa fa-arrow-circle-left"></i> Atras</button>
+        </div>
+    </div>
+</div>

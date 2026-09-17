@@ -1,0 +1,31 @@
+<div (mouseenter)='mouseenter()' class="ticket-base" hidden>
+   
+        <table id="detalles" class='table-bordered'>
+            <thead>
+                <tr>
+                    <th class="cantidad">CAN</th>
+                    <th class="precio">UNI.</th>
+                    <th class="producto">DESCRIPCIÓN</th>
+                    <th class="unidad" style="padding: 0px;">P.U.</th>
+                    
+                    <th class="precio">TOTAL</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr *ngFor="let item of detalle ; let i = index">
+                    <td class="cantidad negrita">{{item.det_cantidad | number :'1.0'}}</td>
+                    <td class="unidad negrita">{{truncarNombre(item.det_unidad)}}</td>
+                    <td class="producto negrita">{{item.det_descripcion}}</td>
+                    
+                    <td class="precio negrita">{{item.det_moneda}}{{item.det_preuni | number: '1.2'}}</td>
+                    <td class="precio negrita">{{item.det_moneda}}{{item.det_impnetoct | number: '1.2'}}</td>
+                </tr>
+            </tbody>
+        </table>
+        <div class="col-2" style="border: 2px solid; border-radius: 10px; border-color: gray; margin-top: 15px; padding: 0px;margin-right: auto;">
+            <qrcode id="qrboleta" class="centrado" [qrdata]="qr" [width]="100" [errorCorrectionLevel]="'M'"></qrcode>
+
+        </div>
+        
+</div>
+

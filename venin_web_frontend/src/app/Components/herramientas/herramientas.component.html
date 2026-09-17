@@ -1,0 +1,76 @@
+<!--Modal adquisicion data-backdrop="static" data-keyboard="false"-->
+<button *ngIf='isShow' #btnshow data-toggle="modal" data-target="#config_sistema" data-backdrop="static"
+    data-keyboard="false" class='d-none'></button>
+<style>
+    .modal {
+        background: rgba(47, 47, 47, 0.52);
+    } 
+
+    hr.line {
+        border: none !important;
+        border-top: 5px solid #f39c12 !important; 
+        box-shadow: none !important;
+        background-color: transparent !important;
+        opacity: 1 !important;
+        height: 0px; 
+    }
+</style>
+<div *ngIf='isShow' class="modal fade" id="config_sistema" tabindex="-1" role="dialog"
+    aria-labelledby="exampleModalCenterTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl" role="document">
+        <div class="modal-content">
+            <app-loading></app-loading>
+            <div class="modal-header border-bottom-0">
+                <h5 class="modal-title">Herramientas</h5>
+                <button #btnclose (click)='close()' type="button" class="close" data-dismiss="modal">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <hr class='line w-100 m-0'>
+
+            <div class="modal-body bg-white">
+                <app-info></app-info>
+                <app-alert></app-alert>
+
+                <div class="container-fluid">
+                    <div class="row mb-3 align-items-center">
+                        <div class="col-sm-4 text-sm-right">
+                            <label class="mb-0 font-weight-bold">Tipo de Operación:</label>
+                        </div>
+                        <div class="col-sm-8">
+                            <select [(ngModel)]="opcion" class="form-control" name="opcion" id="opcion">
+                                <option value="0">Actualizar Saldos Físicos</option>
+                                <option value="1">Actualizar Costos Guias</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row mb-4 align-items-center">
+                        <div class="col-sm-4 text-sm-right">
+                            <label class="mb-0 font-weight-bold">Sucursal:</label>
+                        </div>
+                        <div class="col-sm-8">
+                            <ng-select [(ngModel)]="sucursal" [items]="sucursales" bindLabel="nombre"
+                                bindValue="idsucursal" placeholder="Seleccione sucursal">
+                            </ng-select>
+                        </div>
+                    </div>
+
+                    <label *ngIf="opcion == '1'" class="" for="">Del periodo: </label>
+                    <input *ngIf="opcion == '1'" [(ngModel)]="rangofechas.fecini" class="form-control col-12 my-2" type="date">
+                    <label *ngIf="opcion == '1'" class="my-2" for="">al periodo: </label>
+                    <input *ngIf="opcion == '1'" [(ngModel)]="rangofechas.fecfin" class="form-control col-12 my-2" type="date">
+
+                    <hr>
+
+                    <div class="row">
+                        <div class="col-12 d-flex justify-content-end">
+                            <button (click)="Procesar()" class="btn btn-success mr-auto">Procesar</button>
+                            <button class="btn btn-danger" (click)="close()" data-dismiss="modal">Cerrar</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

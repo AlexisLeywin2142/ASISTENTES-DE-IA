@@ -1,0 +1,68 @@
+<!--ventana agregar nuevo tramo data-backdrop="static" data-keyboard="false"-->
+<style>
+    .modal {
+        background: rgba(47, 47, 47, 0.52);
+    }
+
+    .sms-content {
+        height: calc(100% - 68px) !important;
+    }
+</style>
+<button *ngIf='isShow' #btnshowvehi data-toggle="modal" data-target="#btnshowvehi" class='d-none'></button>
+<div *ngIf='isShow' class="modal fade" id="btnshowvehi" tabindex="-1" role="dialog"
+    aria-labelledby="exampleModalCenterTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl" style="max-width:auto; overflow-y: auto;" role="document">
+        <div class="modal-content">
+            <div class="modal-header border-bottom-0">
+                <h5 class="modal-title" id="exampleModalLongTitle">Nuevo Vehiculo</h5>
+                <button #btnclose (click)="close()" type="button" class="close" aria-label="Close"
+                    data-dismiss="modal"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <hr class='w-100 m-0' style='border-radius: 0px'>
+            <div class="modal-body bg-white py-2 px-4">
+                <app-loading #artloading></app-loading>
+                <app-info #artinfo></app-info>
+                <div class="container" [formGroup]="VehiculoForm">
+                    <div class="d-flex mb-3">
+                        <div class="d-flex flex-column mr-2 ">
+                            <label class="text-nowrap " for="">Placa</label>
+                            <input formControlName="placa" type="text" class="form-control"
+                                [ngClass]="getValidationClass('serie')">
+                        </div>
+                        <div class="d-flex flex-column mr-2 w-60">
+                            <label class="text-nowrap " for="">Certificado</label>
+                            <input formControlName="certifica" type="text" class="form-control"
+                                [ngClass]="getValidationClass('serie')">
+                        </div>
+                    </div>
+                    <!-- linea 2 -->
+                    <div class="d-flex mb-3">
+                        <div class="d-flex flex-column mr-2 w-75">
+                            <label class="text-nowrap " for="">Configuracion Vehicular</label>
+                            <input formControlName="confvehi" type="text" class="form-control"
+                                [ngClass]="getValidationClass('serie')">
+                        </div>
+                        <div class="d-flex flex-column mr-2 ">
+                            <label class="text-nowrap " for="">Color</label>
+                            <input formControlName="color" type="text" class="form-control"
+                                [ngClass]="getValidationClass('serie')">
+                        </div>
+                        <div class="d-flex flex-column mr-2">
+                            <label class="text-nowrap" for="">Año</label>
+                            <input formControlName="anio" type="text" class="form-control"
+                                [ngClass]="getValidationClass('serie')">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer d-flex" style='background: #f2f8f9;'>
+
+                <button (click)="Guardar()" mat-raised-button class="btn btn-sm mb-2 btn-succes " style="color: white;">
+                    Guardar
+                </button>
+
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,68 @@
+.table-header {
+    background: #e3e1f9 !important;
+    border: 1px solid #564ec1;
+}
+
+/* articulos.component.scss */
+
+/* Card principal */
+.articulos-container {
+    padding: 1rem;
+    overflow-x: hidden;
+    max-width: 100%;
+}
+
+/* Contenedor tabla */
+.table-container {
+    width: 100%;
+    overflow-x: auto;
+    margin-top: 1rem;
+}
+
+/* Filtros */
+.filters {
+    margin-bottom: 1rem;
+}
+
+/* Cada campo de filtro */
+.filter-field {
+    min-width: 120px;
+}
+
+/* Selects más compactos */
+.compact-select {
+    min-width: 100px;
+}
+
+/* El campo de búsqueda ocupa más en pantallas grandes */
+.search-field {
+    flex: 1 1 auto;
+    min-width: 180px;
+}
+
+/* Ajustes responsivos extra */
+@media (max-width: 599px) {
+    .filters {
+        flex-direction: column !important;
+    }
+
+    .filter-field {
+        width: 100%;
+    }
+
+    mat-paginator {
+        justify-content: center;
+    }
+}
+
+.table-container,
+.mat-table {
+    width: 100% !important;
+}
+
+.spinner-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 200px; /* o lo que necesites */
+}

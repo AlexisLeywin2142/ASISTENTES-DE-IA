@@ -1,0 +1,206 @@
+<div class=" content-area relative ml-2 mr-2">
+    <div class="page-header m-1">
+
+        <div fxLayout="row" fxLayoutAlign="space-between center" class="w-100">
+            <h4 class="page-title">Solicitudes de requerimiento</h4>
+            <div class="user-info ml-auto text-white">
+                <button mat-raised-button class="btn-verde" (click)="nuevaSolicitudForm()">
+                    Nueva Solicitud de Requerimiento
+                </button>
+            </div>
+        </div>
+    </div>
+    <div class="container-fluid">
+        <mat-card>
+            <mat-card-content>
+                <div fxLayout="row wrap" fxLayoutAlign="start center" fxLayoutGap="8px" class="filter-container">
+                    <!-- Filtros -->
+                    <mat-form-field appearance="outline" fxFlex="150px">
+                        <mat-label>Filtrar por:</mat-label>
+                        <mat-select [(ngModel)]="tipo_filtro" (selectionChange)="reiniciarFiltro()">
+                            <mat-option [value]="0">Cliente</mat-option>
+                            <mat-option [value]="1">Documento</mat-option>
+                            <mat-option [value]="2">Serie y número</mat-option>
+                            <mat-option [value]="3">Estado</mat-option>
+                        </mat-select>
+                    </mat-form-field>
+                
+                    <ng-container *ngIf="tipo_filtro === 0">
+                        <mat-form-field appearance="outline" fxFlex="200px">
+                            <mat-label>Cliente</mat-label>
+                            <mat-select [(ngModel)]="filtro.idcliente">
+                                <mat-option *ngFor="let cliente of clientes" [value]="cliente.idcliente">
+                                    {{ cliente.nombre }}
+                                </mat-option>
+                            </mat-select>
+                        </mat-form-field>
+                    </ng-container>
+                
+                    <ng-container *ngIf="tipo_filtro === 1">
+                        <mat-form-field appearance="outline" fxFlex="200px">
+                            <mat-label>Tipo de documento</mat-label>
+                            <mat-select [(ngModel)]="filtro.documen">
+                                <mat-option value="BOL">Boleta de Venta</mat-option>
+                                <mat-option value="FAC">Factura</mat-option>
+                                <mat-option value="NCR">Nota de Crédito</mat-option>
+                                <mat-option value="NDB">Nota de Débito</mat-option>
+                                <mat-option value="">Todos</mat-option>
+                            </mat-select>
+                        </mat-form-field>
+                    </ng-container>
+                
+                    <ng-container *ngIf="tipo_filtro === 2">
+                        <mat-form-field appearance="outline" fxFlex="150px">
+                            <mat-label>Serie</mat-label>
+                            <input matInput [(ngModel)]="filtro.serie" placeholder="Serie">
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" fxFlex="150px">
+                            <mat-label>Número</mat-label>
+                            <input matInput [(ngModel)]="filtro.numero" placeholder="Número">
+                        </mat-form-field>
+                    </ng-container>
+                
+                    <ng-container *ngIf="tipo_filtro === 3">
+                        <mat-form-field appearance="outline" fxFlex="150px">
+                            <mat-label>Estado</mat-label>
+                            <mat-select [(ngModel)]="filtro.estado">
+                                <mat-option value="PEN">Pendiente</mat-option>
+                                <mat-option value="ANU">Anulado</mat-option>
+                                <mat-option value="CAN">Cancelado</mat-option>
+                                <mat-option value="">Todos</mat-option>
+                            </mat-select>
+                        </mat-form-field>
+                    </ng-container>
+                
+                    <mat-form-field appearance="outline" fxFlex="200px">
+                        <mat-label>Periodo inicial</mat-label>
+                        <input matInput [(ngModel)]="filtro.fecini" type="date">
+                    </mat-form-field>
+                    <mat-form-field appearance="outline" fxFlex="200px">
+                        <mat-label>Al</mat-label>
+                        <input matInput [(ngModel)]="filtro.fecfin" type="date">
+                    </mat-form-field>
+                
+                    <!-- Botones de acción -->
+                    <div fxLayout="row wrap" fxLayoutAlign="space-between center" fxFlex class="button-group mb-4">
+                        <button mat-raised-button class="btn-naranja" (click)="mostrarFiltro()">Filtrar</button>
+                        <!-- <button mat-raised-button color="primary" (click)="nuevaSolicitudForm()">
+                            Nueva Solicitud de Requerimiento
+                        </button> -->
+                    </div>
+                </div>
+                <hr style="width: 100%; margin: 8px 0; border: none; border-top: 1px  #ccc;">
+                <div class="table-container mat-elevation-z1">
+                    <table mat-table [dataSource]="dataSource" matSort class="w-100">
+        
+                        <!-- ID Solicitud -->
+                        <ng-container matColumnDef="idsolicitud">
+                            <th mat-header-cell *matHeaderCellDef mat-sort-header>ID</th>
+                            <td mat-cell *matCellDef="let element">{{ element.idsolicitud }}</td>
+                        </ng-container>
+        
+                        <!-- Número -->
+                        <ng-container matColumnDef="numero">
+                            <th mat-header-cell *matHeaderCellDef mat-sort-header>Número</th>
+                            <td mat-cell *matCellDef="let element">{{ element.numero }}</td>
+                        </ng-container>
+        
+                        <!-- Fecha -->
+                        <ng-container matColumnDef="fecha">
+                            <th mat-header-cell *matHeaderCellDef mat-sort-header>Fecha</th>
+                            <td mat-cell *matCellDef="let element">{{ element.fecha | date:'dd/MM/yyyy' }}</td>
+                        </ng-container>
+        
+                        <!-- Solicitante -->
+                        <ng-container matColumnDef="solicitante">
+                            <th mat-header-cell *matHeaderCellDef mat-sort-header>Solicitante</th>
+                            <td mat-cell *matCellDef="let element">{{ element.solicitante }}</td>
+                        </ng-container>
+        
+                        <!-- Área Solicitante
+                        <ng-container matColumnDef="area_solicitante">
+                            <th mat-header-cell *matHeaderCellDef mat-sort-header>Área Solicitante</th>
+                            <td mat-cell *matCellDef="let element">{{ element.area_solicitante }}</td>
+                        </ng-container> -->
+        
+                        <!-- Motivo -->
+                        <ng-container matColumnDef="motivo">
+                            <th mat-header-cell *matHeaderCellDef mat-sort-header>Motivo</th>
+                            <td mat-cell *matCellDef="let element">{{ element.motivo }}</td>
+                        </ng-container>
+        
+                        <!-- Estado -->
+                        <ng-container matColumnDef="estado">
+                            <th mat-header-cell *matHeaderCellDef mat-sort-header>Estado</th>
+                            <td mat-cell *matCellDef="let element" class="text-uppercase">{{ element.estado_liberacion }}</td>
+                        </ng-container>
+        
+                        <!-- Serie -->
+                        <ng-container matColumnDef="serie">
+                            <th mat-header-cell *matHeaderCellDef mat-sort-header>Serie</th>
+                            <td mat-cell *matCellDef="let element">{{ element.serie }}</td>
+                        </ng-container>
+        
+                        <!-- Moneda -->
+                        <ng-container matColumnDef="moneda">
+                            <th mat-header-cell *matHeaderCellDef mat-sort-header>Moneda</th>
+                            <td mat-cell *matCellDef="let element">{{ element.moneda }}</td>
+                        </ng-container>
+        
+                        <!-- Tipo de Cambio (tcambio) -->
+                        <ng-container matColumnDef="tcambio">
+                            <th mat-header-cell *matHeaderCellDef mat-sort-header>Tipo Cambio</th>
+                            <td mat-cell *matCellDef="let element">{{ element.tcambio }}</td>
+                        </ng-container>
+        
+                               
+                        <!-- Referencia -->
+                        <ng-container matColumnDef="referencia">
+                            <th mat-header-cell *matHeaderCellDef mat-sort-header>Referencia</th>
+                            <td mat-cell *matCellDef="let element">{{ element.referencia }}</td>
+                        </ng-container>
+        
+                        <!-- Total -->
+                        <ng-container matColumnDef="total">
+                            <th mat-header-cell *matHeaderCellDef mat-sort-header>Total</th>
+                            <td mat-cell *matCellDef="let element">{{ element.total }}</td>
+                        </ng-container>
+        
+                        <!-- Acciones -->
+                        <ng-container matColumnDef="acciones">
+                            <th mat-header-cell *matHeaderCellDef class="text-center"> Acciones </th>
+    
+                            <td mat-cell *matCellDef="let element" class="text-center">
+                                <div fxLayout="row" fxLayoutAlign="center center" fxLayoutGap="4px">
+                                    <button
+                                        (click)="editSolicitudForm(element.idsolicitud)"
+                                        type="button" class="btn btn-success btn-sm">
+                                        <i class="fa fa-pencil fa-sm"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-teal btn-sm"
+                                        (click)="printSolReqerimiento(element)"
+                                        aria-haspopup="true" aria-expanded="false"
+                                        style="padding: .25rem .5rem;">
+                                        <i class="fa fa-print fa-sm"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </ng-container>
+        
+                        <!-- Header y Filas -->
+                        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+                        <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+        
+                    </table>
+        
+                    <mat-paginator [pageSizeOptions]="[15, 25, 50]" showFirstLastButtons></mat-paginator>
+                </div>
+            </mat-card-content>
+            
+        </mat-card>
+
+    </div>
+    <!-- ROW-1 CLOSED -->
+
+</div>
+<app-reporte-sol-requerimiento></app-reporte-sol-requerimiento>

@@ -1,0 +1,73 @@
+
+<!--Modal adquisicion data-backdrop="static" data-keyboard="false"-->
+<button *ngIf='isShow' #btnshow data-toggle="modal" data-target="#mdpedido" data-backdrop="static" data-keyboard="false" class='d-none' ></button>
+<style>.modal{background: rgba(47, 47, 47, 0.52);}</style>
+<div [style.z-index]='zindex'  *ngIf='isShow' class="modal fade" id="mdpedido" tabindex="-1" role="dialog" aria-labelledby="exampleModalCenterTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered " role="document">
+        <div class="modal-content">
+            <div class="modal-header border-bottom-0">
+                <h5 class="modal-title" id="exampleModalLongTitle"> Pedidos pendientes</h5>
+              
+                <button #btnclose (click)='close()' type="button" class="close"  aria-label="Close" data-dismiss="modal"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <hr class='line w-100 m-0' style='border-radius: 0px'>
+            <div class="modal-body bg-white ">
+                <ul class="nav nav-tabs border-0" id="myTab" role="tablist">
+                    <li *ngIf='false' class="nav-item"> <a class="nav-link active" id="lic-tab" data-toggle="tab" href="#lic-home" role="tab" aria-controls="home" aria-selected="true"><i class="fa fa-list"></i> Vista Principal</a></li>
+                    <li *ngIf='false' class="nav-item"> <a  class="nav-link active show" id="licnew-tab" data-toggle="tab" href="#lic-new" role="tab" aria-controls="profile" aria-selected="false"><i class="fa  {{pagina== 2 ? isEdit ? 'fa-edit':'fa-plus-circle' : ''}}"></i> {{pagina== 2 ? isEdit ? 'Editar':'Agregar' : ''}}</a></li>
+                </ul>
+                <!--vista general-->
+                <div class="col-12">
+                    <div class="row ">
+                        <div class="form-group w-100 mb-1 mt-1">
+                            <div class="input-group">
+                                <label  class="form-control mr-1 pl-1 pr-1 search-label" style='max-width: 100px;'>Buscar</label>
+                                <input (keyup.enter)='GetData()' [(ngModel)]='search' type="text" class="form-control" placeholder="Buscar por nombre" >
+                                <div class="input-group-append"> <button (click)='GetData()' class="btn btn-success pl-2 pr-1">  <i class="fa fa-search"></i> </button> </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="tab-content  position-relative p-0 " id="myTabContent">
+                    <div *ngIf='pagina == 1' class="tab-pane fade show active border-0" id="lic-home" role="tabpanel" aria-labelledby="lic-tab" style='min-height: 300px;'>
+                        <app-info ></app-info>
+                        <app-loading></app-loading>
+                        <div *ngIf='!showdelete' class="text-wrap">
+                            <div class="table-responsive position-relative" style='min-height: 421px;'>
+                                <table class=" mb-1">
+                                    <thead>
+                                        <tr>
+                                            <th style="min-width: 100px;"><i class="ti-key"></i> descripcion</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr *ngFor="let item of pedidos | paginate: { itemsPerPage: 8, currentPage: pagpddg,id:'pgcatprod' }; let i = index">
+                                            <td class='p-0'>
+                                                <app-table-row index='{{item.n}}' (event)='select($event)'  cliente='{{item.ruc}} - {{item.apellidos}}' documen='{{item.idfactura}}' hora='{{item.hora}}'></app-table-row>
+                                            </td>
+                                        </tr>
+                                        <!--<tr *ngFor="let item of pedidos | paginate: { itemsPerPage: 8, currentPage: pagcatalog,id:'pgcatprod' }; let i = index">
+                                            
+                                            <td class='pt-1 pb-1 align-middle'></td>
+                                        </tr>-->
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="col-12">
+                                <div class="row  text-center pt-2  border position-relative">
+                                    <label class="ml-1 mt-auto mb-auto position-absolute" style='top:calc(100%/2 - 21px/2)'>Total Registro </label>
+                                    <pagination-controls style='margin: auto;' (pageChange)="pagpddg = $event" id='pgcatprod'></pagination-controls>
+                                </div>
+                            </div>
+                        </div>
+                        
+                    </div>
+                    <!--agregar-->
+                    <div *ngIf='pagina == 2' class="tab-pane fade show active" id="lic-new" role="tabpanel" aria-labelledby="licnew-tab">
+                        
+                    </div>
+                </div> 
+            </div>
+        </div>
+    </div>
+</div>

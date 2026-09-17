@@ -1,0 +1,69 @@
+<div hidden>
+    <table id="ordencompra">
+        <thead>
+            <tr>
+                <th class="text-center">ITEM</th>
+                <th class="text-center">Cantidad</th>
+                <th class="text-center">DESCRIPCION</th>
+                <th class="text-center">P/U</th>
+                <th class="text-center">IMPORTE TOTAL</th>
+            </tr>
+        </thead>
+        <!-- <tr *ngFor="let item of detalles ; let i = index">
+                <td>{{i + 1}}</td>
+                <td>{{item.idproduct.nombre}}</td>
+                <td>{{item.cantidad | number: '1.0'}}</td>
+                <td>{{item.unidad }}</td>
+                <td>{{item.valorunit | number: '1.2'}}</td>
+                <td>{{item.texto }}</td>
+                <td>{{item.impneto | number: '1.2'}}</td>
+            </tr>
+            <tr >
+                <td>Total</td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td>{{solrequerimiento?.total | number:'1.2'}}</td>
+            </tr> -->
+        <tbody>
+            <tr *ngFor="let item of detalles; let i = index">
+                <td>{{i+1}}</td>
+                <td>{{item.idproduct.nombre}}</td>
+                <td>{{item.cantidad | number: '1.0'}}</td>
+                <td>{{item.unidad }}</td>
+                <td>{{item.valorunit | number: '1.2'}}</td>
+                <td>{{item.texto }}</td>
+                <td>{{item.impneto | number: '1.2'}}</td>
+            </tr>
+            
+            <tr>
+                <td class="vacio"></td>
+                <td class="vacio"></td>
+                <td class="vacio"></td>
+                <td class="vacio"></td>
+                <td class="vacio"></td>
+                <td class="text-right">SUBTOTAL:</td>
+                <td class="text-right">{{ordencompra?.valvta | number: '1.2'}}</td>
+            </tr>
+            <tr>
+                <td class="vacio"></td>
+                <td class="vacio"></td>
+                <td class="vacio"></td>
+                <td class="vacio"></td>
+                <td class="vacio"></td>
+                <td  class="text-right">IGV 18%:</td>
+                <td class="text-right">{{ordencompra?.igvi | number: '1.2'}}</td>
+            </tr>
+            <tr>
+                <td class="vacio" colspan="5">
+                    <p class="text-center">SON: {{ordencompra?.total_str}}</p>
+                </td>
+                <td class="text-right">TOTAL:</td>
+                <td class="text-right">{{ordencompra?.total | number: '1.2'}}</td>
+            </tr>
+            
+        </tbody>
+    </table>
+</div>

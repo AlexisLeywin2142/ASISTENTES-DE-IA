@@ -1,0 +1,77 @@
+<div (mouseenter)='mouseenter()' (mouseleave)='mouseleave()'
+    class="row p-3 detalle-card-item {{detalle.articulo.atributo == '1' ? 'art-sinfac':''}}">
+    <div class="col-5 col-sm-5">
+        <div class="row h-100">
+            <div class="col-12">
+                <label class="detalle-descripcion mt-auto mb-auto">
+                    {{detalle.articulo.nombre}}
+                </label>
+            </div>
+            <div class="col-12">
+                <label class="detalle-sub">Marca : <span>{{detalle.articulo.marca}}</span></label>
+            </div>
+            <div class="col-12">
+                <label class="detalle-sub">Modelo : <span>{{detalle.articulo.modelo}}</span></label>
+            </div>
+            <div class="col-12">
+                <label class="detalle-sub">Unidad : <span>{{detalle.unidad}}</span></label>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="col-6 col-sm-5 d-flex flex-column flex-sm-row">
+        <div class="row mt-auto mb-auto">
+            <div class="col-12 d-flex">
+                <label class="detalle-sub" *ngIf="!ishover" [ngClass]="{ 'text-danger': esPrecioInvalido() }">
+                    Precio :
+                    <span>{{ detalle.preuni }}</span>
+                    <!-- Icono de alerta opcional -->
+                    <i *ngIf="esPrecioInvalido()" class="fa fa-exclamation-triangle ml-1"
+                        title="Precio menor al mínimo ({{ detalle.preciomin }})"></i>
+                </label>
+
+                <!-- Versión editable -->
+                <div class="form-group mb-1" *ngIf="ishover">
+                    <div class="input-group mb-0">
+                        <div class="input-group-append">
+                            <label class="btn pl-1 pr-1 btn-secondary">PU</label>
+                        </div>
+                        <input (keyup)="precio_changed()" [(ngModel)]="detalle.preuni" type="text" class="form-control"
+                            [ngClass]="{ 'is-invalid': esPrecioInvalido() }" placeholder="P. Uni" />
+                    </div>
+                    <div *ngIf="esPrecioInvalido()" class="invalid-feedback d-block mt-1">
+                        No puede ser menor a {{ detalle.preciomin }}
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 d-flex flex-column flex-sm-row">
+                <label class="detalle-sub {{ishover ? 'd-none':''}}">Cantidad :
+                    <span>{{detalle.cantidad}}</span></label>
+                <div class="form-group mb-0 {{ishover ? '':'d-none'}}">
+                    <div class="input-group mb-0">
+                        <div class="input-group-append">
+                            <label class="btn pl-1 pr-1 btn-secondary">CT</label>
+                        </div>
+                        <input [ngClass]="{'bg-danger text-dark font-weight-bold': detalle.esCantidadInvalida}" (blur)='cantidad_changed()' (keyup)='cantidad_changed()' [(ngModel)]='detalle.cantidad' type="text"
+                            class="form-control" placeholder="Cant." [appLimitarDecimales]="3">
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-sm-auto d-flex flex-column flex-sm-row">
+                <div class="row mt-auto mb-auto">
+                    <div class="col-12">
+                        <label class="detalle-sub">Sub Total : <span> {{detalle.impnetoct}}</span></label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-1 col-sm-2 pl-0 pr-0 d-flex flex-column flex-sm-row">
+        <div class="row w-100 text-center my-auto">
+            <button (click)='deleted()' class="btn btn-danger mt-auto mb-auto p-1"><i
+                    class="fa fa-close text-white fs-16"></i></button>
+        </div>
+    </div>
+</div>

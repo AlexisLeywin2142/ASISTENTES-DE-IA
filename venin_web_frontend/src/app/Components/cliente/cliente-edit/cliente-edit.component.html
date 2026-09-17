@@ -1,0 +1,195 @@
+<!--ventana agregar nuevo tramo data-backdrop="static" data-keyboard="false"-->
+<style>
+    .modal {
+        background: rgba(47, 47, 47, 0.52);
+    }
+
+    .sms-content {
+        height: calc(100% - 68px) !important;
+    }
+
+    hr.line {
+        border: none !important;
+        border-top: 5px solid #f39c12 !important; 
+        box-shadow: none !important;
+        background-color: transparent !important;
+        opacity: 1 !important;
+        height: 0px; 
+    }
+</style>
+<button *ngIf='isShow' #btnshowcli data-toggle="modal" data-target="#mdeditcliente" class='d-none'></button>
+<div *ngIf='isShow' class="modal fade" id="mdeditcliente" tabindex="-1" role="dialog"
+    aria-labelledby="exampleModalCenterTitle" aria-hidden="true" data-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header border-bottom-0">
+                <h5 class="modal-title" id="exampleModalLongTitle">{{lbltitulo}}</h5>
+                <button #btnclosecli type="button" class="close" aria-label="Close" data-dismiss="modal"><span
+                        aria-hidden="true">&times;</span></button>
+            </div>
+            <hr class='line w-100 m-0' style='border-radius: 0px'>
+            <div class="modal-body bg-white p-0">
+
+                <app-loading #cliloading></app-loading>
+                <app-info #cliinfo></app-info>
+                <!--agregar-->
+                <div class="col-12">
+                    <div class="row mt-2">
+                        <div class="col-lg-2 pr-1">
+                            <div class="form-group mb-2">
+                                <label>Tipo Documento </label>
+                                <div class="input-group">
+                                    <ng-select [(ngModel)]='cliente.tipodocide' [loading]='wait.tipodocumento'
+                                        (change)='setMaxLengthDoc()' class='' [items]="tipodocumentos"
+                                        bindLabel="nombre" bindValue='codigo' placeholder="Tipo Documento"></ng-select>
+                                    <!-- <select (change)='setMaxLengthDoc()' [(ngModel)]= 'cliente.tipodocide' name="" id="">
+                                            <option *ngFor="let tipo of tipodocumentos" value="{{tipo.codigo}}" [selected]="tipo.codigo==cliente.tipodocide?true:false">{{tipo.nombre}}</option>
+                                        </select> -->
+                                    <div class="input-group-append d-none">
+                                        <button class="btn btn-success"><i
+                                                class="fa fa-plus-circle text-white"></i></button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-4  pl-1 pr-1">
+                            <div class="form-group mb-2">
+                                <label>N° Documento </label>
+                                <div class="input-group">
+                                    <input [disabled]='disabled_documento()' [(ngModel)]='cliente.documento' type="text"
+                                        class="form-control" placeholder="N° Documento" [maxlength]="mldocumento">
+                                    <div class="input-group-append ">
+                                        <button [disabled]='disabled_btnvalidate()' *ngIf='isbtnvalida'
+                                            (click)='searchClientBD()' class="btn btn-success mr-1"><i
+                                                class="fa fa-check-circle text-white"></i> Validar</button>
+                                        <button *ngIf='isbtnsunat' (click)='searchSunat()' class="btn btn-primary"><i
+                                                class="fa fa-search text-white"></i> Buscar Sunat</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-6 pl-1">
+                            <div class="form-group mb-2">
+                                <label>Nombre/R. Social </label>
+                                <div class="input-group">
+                                    <input [disabled]="disabled_form()" [(ngModel)]='cliente.nombre' type="text"
+                                        class="form-control" placeholder="Nombre / R. Social">
+                                </div>
+                            </div>
+                        </div>
+                        <!-- <div class="col-lg-10 ">
+                                <div class="form-group mb-2">
+                                    <label>Direccíón </label>
+                                    <div class="input-group">
+                                        <input [disabled]="disabled_form()" [(ngModel)]= 'cliente.direccion' type="text" class="form-control" placeholder="Dirección"  [maxlength]="100">
+                                    </div>
+                                </div>
+                            </div> -->
+                        <!-- Dirección + botón agregar -->
+                        <div class="col-lg-10 col-md-12">
+                            <div class="form-group mb-2">
+                                <label>Dirección</label>
+                                <div class="input-group">
+                                    <input [(ngModel)]="cliente.direccion" type="text" class="form-control"
+                                        placeholder="Dirección" maxlength="100">
+                                    <div class="input-group-append">
+                                        <button type="button" class="btn btn-success" (click)="addDireccion()">
+                                            <i class="fa fa-plus"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Campos adicionales (solo si hay) -->
+                        <div class="col-md-6 mb-2"
+                            *ngFor="let dir of cliente.direcciones; let i = index; trackBy: trackByDireccion">
+                            <div class="input-group">
+                                <input [(ngModel)]="dir.direccion" type="text" class="form-control"
+                                    placeholder="Dirección adicional">
+                                <div class="input-group-append">
+                                    <button type="button" class="btn btn-danger" (click)="removeDireccion(i)">
+                                        <i class="fa fa-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div *ngIf="cliente_estado" class="col-lg-2 ">
+                            <div class="form-group mb-2">
+                                <label>Estado </label>
+                                <p>{{cliente_estado}}</p>
+                            </div>
+                        </div>
+                        <div class="col-lg-6">
+                            <div class="form-group mb-2">
+                                <label>Correo Electrónico </label>
+                                <div class="input-group">
+                                    <input [disabled]="disabled_form()" [(ngModel)]='cliente.email' type="email"
+                                        class="form-control" placeholder="Email">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-lg-6">
+                            <div class="form-group mb-2">
+                                <label>N° Teléfono </label>
+                                <div class="input-group">
+                                    <input [disabled]="disabled_form()" [(ngModel)]='cliente.telefono' type="number"
+                                        class="form-control" placeholder="N° Teléfono">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-6">
+                            <div class="form-group mb-2">
+                                <label>Correo Adicional 1 </label>
+                                <div class="input-group">
+                                    <input [disabled]="disabled_form()" [(ngModel)]='cliente.email1' type="text"
+                                        class="form-control" placeholder="Email adicional 1">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-6">
+                            <div class="form-group mb-2">
+                                <label>Correo Adicional 2 </label>
+                                <div class="input-group">
+                                    <input [disabled]="disabled_form()" [(ngModel)]='cliente.email2' type="text"
+                                        class="form-control" placeholder="Email adicional 2">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-6">
+                            <div class="form-group mb-2">
+                                <label>Contacto </label>
+                                <div class="input-group">
+                                    <input [disabled]="disabled_form()" [(ngModel)]='cliente.contacto' type="text"
+                                        class="form-control" placeholder="Contacto">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-6">
+                            <div class="form-group mb-2">
+                                <label>Ubicacion </label>
+                                <div class="input-group">
+                                    <ng-select [items]="zonas" bindLabel="descrip_ubigeo" bindValue="descrip_ubigeo"
+                                        [(ngModel)]='cliente.nomubigeo'></ng-select>
+
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+                <app-alert></app-alert>
+
+            </div>
+            <div class="modal-footer d-flex" style='background: #aec0c4;'>
+                <button mat-raised-button class="btn btn-sm mb-2 btn-danger " style="color: white;" data-dismiss="modal"> Cerrar
+                </button>
+                <button [disabled]='disabled_btndireccion()' (click)='SaveItem()' 
+                mat-raised-button class="btn btn-sm mb-2 btn-succes " style="color: white;">
+                Guardar Cliente </button>
+            </div>
+        </div>
+    </div>
+</div>

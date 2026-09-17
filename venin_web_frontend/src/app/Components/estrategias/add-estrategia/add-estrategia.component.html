@@ -1,0 +1,120 @@
+<h2 mat-dialog-title>Crear Estrategia de Liberación</h2>
+
+<mat-dialog-content class="dialog-content">
+  <form [formGroup]="estrategiaForm" (ngSubmit)="enviarFormulario()">
+    <div fxLayout="column" fxLayoutGap="8px">
+
+      <!-- Primera fila: Nombre -->
+      <mat-form-field appearance="outline" fxFlex>
+        <input matInput placeholder="Nombre de la Estrategia" formControlName="nombre" required>
+      </mat-form-field>
+
+      <!-- Segunda fila: Tipo de Documento y Prioridad -->
+      <div fxLayout="row" fxLayoutGap="8px" fxLayout.xs="column">
+        <mat-form-field appearance="outline" fxFlex>
+          <mat-label>Tipo de Documento</mat-label>
+          <mat-select formControlName="tipo_doc" required>
+            <mat-option *ngFor="let doc of tiposDocumento" [value]="doc.content_type_id">{{ doc.nombre }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" fxFlex>
+          <mat-label>Prioridad</mat-label>
+          <mat-select placeholder="Prioridad" formControlName="prioridad" required>
+            <mat-option [value]="3">Alta</mat-option>
+            <mat-option [value]="2">Media</mat-option>
+            <mat-option [value]="1">Baja</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+
+      <!-- Descripción -->
+      <mat-form-field appearance="outline" fxFlex>
+        <textarea matInput placeholder="Descripción" formControlName="descripcion"></textarea>
+      </mat-form-field>
+
+      <!-- Características -->
+      <h3>Características</h3>
+      <button mat-button color="primary" (click)="agregarCaracteristica(); $event.preventDefault();">
+        <mat-icon>add</mat-icon> Agregar Característica
+      </button>
+
+      <div formArrayName="caracteristicas">
+        <div *ngFor="let caracteristica of caracteristicas.controls; let i = index" [formGroupName]="i">
+          <mat-card class="caracteristica-card" style="margin-bottom: 8px;">
+            <mat-form-field appearance="outline" fxFlex>
+              <mat-select placeholder="Seleccionar Característica" formControlName="idcaracteristica" required
+                (selectionChange)="cargarValoresCaracteristica(i, $event.value)">
+                <mat-option *ngFor="let c of caracteristicasDisponibles" [value]="c.idcaracteristica">
+                  {{ c.nombre }} ({{ c.tipo_dato }})
+                </mat-option>
+              </mat-select>
+            </mat-form-field>
+
+            <h4>Valores</h4>
+            <button mat-button color="primary" (click)="agregarValor(i); $event.preventDefault();">
+              <mat-icon>add</mat-icon> Agregar Valor
+            </button>
+
+            <div formArrayName="valores">
+              <div *ngFor="let valor of getValores(i).controls; let j = index" [formGroupName]="j"
+                class="valor-container">
+                <mat-form-field appearance="outline" fxFlex>
+                  <mat-select placeholder="Operador" formControlName="operador" required>
+                    <mat-option *ngFor="let operador of operadores" [value]="operador">{{ operador }}</mat-option>
+                  </mat-select>
+                </mat-form-field>
+
+                <mat-form-field appearance="outline" fxFlex>
+                  <input matInput placeholder="Valor" formControlName="valor" required>
+                </mat-form-field>
+
+                <button mat-icon-button color="warn" (click)="eliminarValor(i, j)">
+                  <mat-icon>delete</mat-icon>
+                </button>
+              </div>
+            </div>
+
+            <button mat-button color="warn" (click)="eliminarCaracteristica(i)">
+              <mat-icon>delete</mat-icon> Eliminar Característica
+            </button>
+          </mat-card>
+        </div>
+      </div>
+
+      <!-- Niveles de Aprobación -->
+      <h3>Niveles de Aprobación</h3>
+      <button mat-button color="primary" (click)="agregarNivel(); $event.preventDefault();">
+        <mat-icon>add</mat-icon> Agregar Nivel
+      </button>
+
+      <div formArrayName="niveles">
+        <div *ngFor="let nivel of niveles.controls; let i = index" [formGroupName]="i">
+          <mat-card class="nivel-card" style="margin-bottom: 8px;">
+            <mat-form-field appearance="outline" fxFlex>
+              <mat-select placeholder="Seleccionar Aprobador" formControlName="idaprobador" required>
+                <mat-option *ngFor="let aprobador of aprobadoresDisponibles" [value]="aprobador.id">
+                  {{ aprobador.nombre }} - {{ aprobador.cargo }}
+                </mat-option>
+              </mat-select>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" fxFlex>
+              <input matInput placeholder="Orden" formControlName="orden" type="number" required>
+            </mat-form-field>
+
+            <button mat-icon-button color="warn" (click)="eliminarNivel(i)">
+              <mat-icon>delete</mat-icon>
+            </button>
+          </mat-card>
+        </div>
+      </div>
+
+    </div>
+  </form>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button (click)="cerrarDialogo()">Cancelar</button>
+  <button mat-raised-button class="btn btn-sm mb-2 btn-succes " style="color: white;" type="submit" (click)="enviarFormulario()">Guardar</button>
+</mat-dialog-actions>

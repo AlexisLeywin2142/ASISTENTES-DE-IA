@@ -1,0 +1,77 @@
+<div class=" content-area relative ml-2 mr-2">
+    <div class="page-header m-1">
+
+        <h4 class="page-title ">Estrategias de Liberación</h4>
+    </div>
+    <div class="container-fluid">
+        <mat-card class="estrategias-container">
+            <!-- Filtros y búsqueda -->
+            <div class="filters" fxLayout="column" fxLayout.gt-sm="row" fxLayoutGap="10px">
+                <mat-form-field>
+                    <mat-label>Mostrar</mat-label>
+                    <mat-select (selectionChange)="GetEstrategias()" [(value)]="filtro.top">
+                        <mat-option *ngFor="let opt of [10, 20, 50, 100, 1000, 99999]" [value]="opt">{{ opt
+                            }}</mat-option>
+                    </mat-select>
+                </mat-form-field>
+
+                <mat-form-field>
+                    <mat-label>Orden</mat-label>
+                    <mat-select (selectionChange)="OrdenarItems()" [(value)]="filtro.scale">
+                        <mat-option value="ASC">Primeros</mat-option>
+                        <mat-option value="DESC">Últimos</mat-option>
+                    </mat-select>
+                </mat-form-field>
+
+                <mat-form-field class="search-field">
+                    <mat-label>Buscar</mat-label>
+                    <input matInput [(ngModel)]="filtro.nombre" (keyup)="SearchEstrategia()"
+                        placeholder="Nombre de la estrategia">
+                    <button mat-button matSuffix mat-icon-button (click)="SearchEstrategia()">
+                        <mat-icon>search</mat-icon>
+                    </button>
+                </mat-form-field>
+
+                <button mat-raised-button class="btn-verde" (click)="openAddDialog()">
+                    <mat-icon>add</mat-icon> Nueva Estrategia
+                </button>
+            </div>
+
+            <!-- Contenedor responsivo para la tabla -->
+            <div class="table-container">
+                <mat-table #table [dataSource]="estrategias" matSort>
+              
+                  <!-- Columnas -->
+                  <ng-container matColumnDef="nombre">
+                    <mat-header-cell *matHeaderCellDef mat-sort-header> NOMBRE </mat-header-cell>
+                    <mat-cell *matCellDef="let estrategia"> {{ estrategia.nombre }} </mat-cell>
+                  </ng-container>
+              
+                  <ng-container matColumnDef="descripcion">
+                    <mat-header-cell *matHeaderCellDef> Descripción </mat-header-cell>
+                    <mat-cell *matCellDef="let estrategia"> {{ estrategia.descripcion }} </mat-cell>
+                  </ng-container>
+              
+                  <ng-container matColumnDef="acciones">
+                    <mat-header-cell *matHeaderCellDef> Acciones </mat-header-cell>
+                    <mat-cell *matCellDef="let estrategia">
+                      <button mat-icon-button (click)="openEditDialog(estrategia)">
+                        <mat-icon class="edit-icon">edit</mat-icon>
+                      </button>
+                    </mat-cell>
+                  </ng-container>
+              
+                  <mat-header-row *matHeaderRowDef="displayedColumns"></mat-header-row>
+                  <mat-row *matRowDef="let row; columns: displayedColumns;"></mat-row>
+                </mat-table>
+              </div>
+              
+
+            <!-- Paginación -->
+            <mat-paginator [length]="totalEstrategias" [pageSize]="15" [pageSizeOptions]="[15, 25, 50]"
+                (page)="changePage($event)">
+            </mat-paginator>
+        </mat-card>
+
+    </div>
+</div>

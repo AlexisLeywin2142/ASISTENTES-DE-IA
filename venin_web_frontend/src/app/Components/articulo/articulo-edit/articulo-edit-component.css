@@ -1,0 +1,11 @@
+.modal-dialog{
+    width: 100%;
+    max-width: 99%;
+    height: 98.5%;
+    margin: auto!important;
+    margin-top: 0.5%!important;
+}
+.modal-content{
+    height: 100%;
+}
+

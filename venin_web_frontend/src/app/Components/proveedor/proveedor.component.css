@@ -1,0 +1,53 @@
+.content-area {
+  padding: 15px;
+}
+
+.content-area {
+  padding: 15px;
+}
+
+.page-header {
+  margin-bottom: 20px;
+}
+
+.filter-container {
+  margin-bottom: 15px;
+}
+
+.table-container {
+  overflow-x: auto;
+  border-radius: 4px;
+  margin-bottom: 20px;
+}
+
+.table-container mat-table {
+  width: 100%;
+}
+
+.table-container mat-table mat-header-row {
+  background-color: #f5f5f5;
+}
+
+.table-container mat-table mat-row,
+.table-container mat-table mat-header-row {
+  min-height: 40px;
+}
+
+.table-container mat-table mat-cell,
+.table-container mat-table mat-header-cell {
+  padding: 0 10px;
+}
+
+
+.mat-paginator {
+  background-color: transparent;
+}
+
+.text-muted {
+  color: #6c757d;
+}
+
+.display-1 {
+  font-size: 3rem;
+  opacity: 0.5;
+}

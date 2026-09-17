@@ -1,0 +1,57 @@
+/* Estilos generales */
+.aprobaciones-container {
+    padding: 16px;
+    max-width: 100%;
+  }
+  
+  /* Contenedor flexible de filtros */
+  .filters {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  
+  /* Filtros alineados en pantallas grandes */
+  @media (min-width: 600px) {
+    .filters {
+      flex-direction: row;
+      align-items: center;
+    }
+  }
+  
+  /* Contenedor responsivo para la tabla */
+  .table-container {
+    width: 100%;
+    overflow-x: auto;
+    margin-top: 10px;
+  }
+  
+  /* Ajustar la búsqueda en móviles */
+  .search-field {
+    flex: 1;
+    min-width: 150px;
+  }
+  
+  /* Ajuste de la tabla */
+  mat-table {
+    width: 100%;
+    min-width: 500px; /* Evita que se colapse demasiado */
+  }
+  
+  /* Paginación con espacio */
+  mat-paginator {
+    margin-top: 16px;
+  }
+
+    
+  .mat-header-cell {
+    background-color: #326590 !important;
+    color: white !important;
+    text-transform: uppercase;
+  }
+  
+  .mat-sort-header-arrow,
+  .mat-sort-header-arrow .mat-sort-header-indicator {
+    color: white !important;
+    fill: white !important;
+  }

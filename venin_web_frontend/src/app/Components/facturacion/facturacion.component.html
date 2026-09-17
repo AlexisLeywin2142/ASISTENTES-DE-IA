@@ -1,0 +1,269 @@
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+<div class=" content-area relative ml-2 mr-2">
+    <div class="page-header m-1">
+
+        <div fxLayout="row" fxLayoutAlign="space-between center" class="w-100">
+            <h4 class="page-title">Comprobantes electrónicos</h4>
+            <div class="user-info ml-auto text-white">
+                <button mat-raised-button class="btn-verde" (click)="showfrmfactura()">
+                    Nueva Factura / Boleta
+                </button>
+            </div>
+        </div>
+    </div>
+    <div class="container-fluid">
+        <div class="card">
+            <div class="card-body">
+                <div class="container-fluid">
+                    <div class="row">
+                        <div class="col-12 col-md-9">
+                            <div class="row mb-3">
+                                <div class="col-12 col-sm-6 col-md-2 mb-2">
+                                    <label for="filtroTipo">Filtrar por:</label>
+                                    <select id="filtroTipo" (change)="reiniciarFiltro()" [(ngModel)]='tipo_filtro'
+                                        class="form-control">
+                                        <option value="0">Cliente</option>
+                                        <option value="1">Documento</option>
+                                        <option value="2">Serie y número</option>
+                                        <option value="3">Estado</option>
+                                        <option value="4">Envio a Nubefact</option>
+                                    </select>
+                                </div>
+
+                                <ng-container *ngIf="tipo_filtro == 0">
+                                    <div class="col-12 col-sm-6 col-md-3 mb-2">
+                                        <label for="clienteSelect">Cliente:</label>
+                                        <ng-select id="clienteSelect" [items]="clientes" [(ngModel)]="filtro.idcliente"
+                                            bindValue="idcliente" bindLabel="nombre" class="w-100"></ng-select>
+                                    </div>
+                                </ng-container>
+
+                                <ng-container *ngIf="tipo_filtro == 1">
+                                    <div class="col-12 col-sm-6 col-md-2 mb-2">
+                                        <label for="documentoSelect">Tipo de documento:</label>
+                                        <select id="documentoSelect" [(ngModel)]="filtro.documen" class="form-control">
+                                            <option value="BOL">BOLETA DE VENTA</option>
+                                            <option value="FAC">FACTURA</option>
+                                            <option value="">TODOS</option>
+                                        </select>
+                                    </div>
+                                </ng-container>
+
+                                <ng-container *ngIf="tipo_filtro == 2">
+                                    <div class="col-12 col-sm-6 col-md-2 mb-2">
+                                        <label for="serieInput">Serie:</label>
+                                        <input id="serieInput" [(ngModel)]="filtro.serie" type="text"
+                                            class="form-control" placeholder="Serie">
+                                    </div>
+                                    <div class="col-12 col-sm-6 col-md-2 mb-2">
+                                        <label for="numeroInput">Numero:</label>
+                                        <input id="numeroInput" [(ngModel)]="filtro.numero" type="text"
+                                            class="form-control" placeholder="Numero">
+                                    </div>
+                                </ng-container>
+
+                                <ng-container *ngIf="tipo_filtro == 3">
+                                    <div class="col-12 col-sm-6 col-md-2 mb-2">
+                                        <label for="estadoSelect">Estado:</label>
+                                        <select id="estadoSelect" [(ngModel)]="filtro.estado" class="form-control">
+                                            <option value="PEN">Pendiente</option>
+                                            <option value="ANU">Anulado</option>
+                                            <option value="CAN">Cancelado</option>
+                                            <option value="">Todos</option>
+                                        </select>
+                                    </div>
+                                </ng-container>
+                                <ng-container *ngIf="tipo_filtro == 4">
+                                    <div class="col-12 col-sm-6 col-md-2 mb-2">
+                                        <label for="estadoSelect">Estado:</label>
+                                        <select id="estadoSelect" [(ngModel)]="filtro.respuesta" class="form-control">
+                                            <option value='__icontains:{"tipo_de_comprobante":'>Enviados</option>
+                                            <option value="__EMPTY_OR_NULL__">No enviados</option>
+                                            <option value="__icontains:{'errors':">Fallidos</option>
+                                        </select>
+                                    </div>
+                                </ng-container>
+                                <div class="col-12 col-sm-6 col-md-2 mb-2">
+                                    <label for="fecini">Periodo inicial</label>
+                                    <input id="fecini" [(ngModel)]="filtro.fecini" type="date" class="form-control">
+                                </div>
+                                <div class="col-12 col-sm-6 col-md-2 mb-2">
+                                    <label for="fecfin">al</label>
+                                    <input id="fecfin" [(ngModel)]="filtro.fecfin" type="date" class="form-control">
+                                </div>
+                                <div class="col-12 col-md-1 mb-2 align-self-end">
+                                    <button (click)="mostrarFiltro()" class="btn btn-naranja w-100">Filtrar</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-3">
+                            <div class="row justify-content-start align-items-end">
+                                <!-- <div class="col-12 col-sm-6 mb-2">
+                                    <button (click)="showfrmfactura()" class="btn btn-gray w-100">Nueva Factura
+                                        Boleta</button>
+                                </div> -->
+                                <!-- <div class="col-12 col-sm-6 mb-2">
+                                    <button (click)="showfrmnotacred()" class="btn btn-gray w-100">Nueva Nota de
+                                        Credito</button>
+                                </div> -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+
+                <hr class="py-1">
+                <div class="row">
+                    <div class="table-responsive w-100 " style="min-height: 150px;">
+                        <app-loading></app-loading>
+                        <app-nothing></app-nothing>
+                        <table class="table mb-1 ">
+                            <thead>
+                                <tr>
+                                    <th class="text-center"><button class="text-uppercase text-nowrap border-0 bg-transparent w-100">ID</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Cliente</button> </th>
+                                    <th class="text-center"><button class="text-uppercase text-nowrap border-0 bg-transparent w-100">RUC</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Documento</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Serie</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Número</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">F. Emisión</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">F. Vencimiento</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Condición de pago</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Estado</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Moneda</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Total</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Respuesta</button></th>
+                                    <th class=''
+                                        style="min-width: 112px; "
+                                        aria-readonly="true">Opciones</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr
+                                    *ngFor="let item of facturas | paginate: { itemsPerPage: 15, currentPage: pagarticulo,id:'pagfacturacion' }; let i = index ">
+                                    <td class="text-center">{{item.idfactura}}</td>
+                                    <td class='text-truncate'>{{item.apellidos}}</td>
+                                    <td class="text-center">{{item.ruc}}</td>
+                                    <td class="text-center">
+                                        <span class="badge-custom {{getDocColor(item.documen)}}">
+                                            {{item.documen}}
+                                        </span>
+                                    </td>
+                                    <td class="text-center">{{item.serie}}</td>
+                                    <td class="text-center">{{item.numero}}</td>
+                                    <td class="text-center">{{ item.fecha ? (item.fecha | date:'dd-MM-yyyy') : '-' }}</td>
+                                    <td class="text-center">{{item.fvcto ? (item.fecha | date:'dd-MM-yyyy') : '-'}}</td>
+                                    <td class="text-center">{{item.clasepago}}</td>
+                                    <td class="text-center">
+                                        <span class="badge-custom {{getEstadoColor(item.estado)}}">
+                                            {{item.estado}}
+                                        </span>
+                                    </td>
+
+                                    <td class="text-center">
+                                        <span class="badge-custom {{getMonedaColor(item.moneda)}}">
+                                            {{item.moneda}}
+                                        </span>
+                                    </td>
+                                    <td>{{item.total}}</td>
+                                    <!--td style="max-width: 200px;"><textarea name="" id="">{{item.respuesta}}</textarea>
+                                    </td!-->
+                                    <td class="text-center">
+
+                                        <ng-container *ngIf="item.respuesta && (item.respuesta.includes('tipo_de_comprobante') || item.respuesta.includes('enlace_del_pdf'))">
+                                            <span class="badge-status ok" title="Comprobante aceptado en NubeFact">
+                                                OK
+                                            </span>
+                                        </ng-container> 
+
+                                        <ng-container *ngIf="item.respuesta && !item.respuesta.includes('tipo_de_comprobante') && !item.respuesta.includes('enlace_del_pdf')">
+                                            <span class="badge-status error" [title]="item.respuesta">
+                                                ERROR
+                                            </span> 
+                                        </ng-container> 
+
+                                        <ng-container *ngIf="!item.respuesta || item.respuesta.trim() === ''">
+                                            <span class="badge-status pendiente">
+                                                -
+                                            </span>
+                                        </ng-container>
+
+                                    </td>
+                                    <td class='p-1' style="min-width: 112px;">
+                                        <div class="btn-group btn-group-sm" role="group">
+                                            <button
+                                                (click)="item.documen=='NCR'?showViewNotaCredito(item):showViewfactura(item)"
+                                                type="button" class="btn btn-success btn-sm"
+                                                [disabled]="!usuario.aprobador && !item.habilitado">
+                                                <i class="fa fa-pencil fa-sm"></i>
+                                            </button>
+
+                                            <div class="btn-group" role="group">
+                                                <button type="button" class="btn btn-teal btn-sm dropdown-toggle"
+                                                    data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"
+                                                    style="padding: .25rem .5rem;">
+                                                    <i class="fa fa-print fa-sm"></i>
+                                                </button>
+                                                <ul class="dropdown-menu">
+                                                    <li><a class="dropdown-item small" (click)="print(item,'A4')">A4</a>
+                                                    </li>
+                                                    <li><a class="dropdown-item small"
+                                                            (click)="print(item,'ticket')">ticket</a></li>
+                                                </ul>
+                                            </div>
+
+                                            <div class="btn-group" role="group">
+                                                <button type="button" class="btn btn-indigo btn-sm dropdown-toggle"
+                                                    data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"
+                                                    style="padding: .25rem .5rem;">
+                                                    <i class="fa fa-ellipsis-v fa-sm"></i>
+                                                </button>
+                                                <ul class="dropdown-menu">
+                                                    <li class="dropdown-header small">Más Opciones</li>
+                                                    <li><a class="dropdown-item small" (click)="Send(item)"><i
+                                                                class="fa fa-info-circle fa-sm"></i> Envío a
+                                                            Nubefact</a></li>
+                                                    <li *ngIf="usuario.aprobador">
+                                                        <a class="dropdown-item small" (click)="habilitar(item)"><i
+                                                                class="fa fa-info-circle fa-sm"></i> Habilitar
+                                                            edición</a>
+                                                    </li>
+                                                    <li *ngIf="usuario.aprobador">
+                                                        <a class="dropdown-item small"
+                                                            (click)="showanularfactura(item)"><i
+                                                                class="fa fa-info-circle fa-sm"></i> Baja de
+                                                            documento</a>
+                                                    </li>
+                                                </ul>
+                                            </div>
+
+                                        </div>
+
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="col-12">
+                        <div class="row  text-center pt-2  border position-relative">
+                            <pagination-controls id="pagfacturacion" style='margin: auto;'
+                                (pageChange)="pagarticulo = $event"></pagination-controls>
+                            <label class="mt-auto mb-auto " style='top:calc(100%/2 - 21px/2)'>Total Registro :
+                                {{facturas.length}}</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <app-add-factura></app-add-factura>
+    <app-anular-factura></app-anular-factura>
+    <app-add-nota-credito></app-add-nota-credito>
+    <app-print-factura-a4></app-print-factura-a4>
+    <app-print-nota-credito-a4></app-print-nota-credito-a4>
+    <app-print-boleta-a4></app-print-boleta-a4>
+    <app-print-pedido-a4></app-print-pedido-a4>
+    <app-print-boleta></app-print-boleta>
+    <app-print-factura></app-print-factura>
+    <app-print-pedido></app-print-pedido>
+</div>

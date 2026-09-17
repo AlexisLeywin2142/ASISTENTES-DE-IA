@@ -1,0 +1,85 @@
+<div (mouseenter)='mouseenter()' class="ticket-base">
+    <div class="informe mt-2" id='ticket' #pagina>
+        <div class="row">
+            <div class="col-8" style="line-height: 0;">
+                <img [src]="empresa?.logo" alt="Logo Empresa" width="150px" style="max-width: 100px; margin: 10px;">
+                <p>{{empresa?.razonsocial}}</p>
+                <p>{{empresa?.ruc}}</p>
+            </div>
+            <div class="col-3 d-flex">
+                <p class="align-self-end pb-1">Impresion: {{fechaHoraActual | date: 'dd-MM-yyyy HH:mm'}}</p>
+            </div>
+        </div>
+        <p class="centrado negrita subrayado">CREDITOS POR COBRAR</p>
+        <hr>
+        <!-- <p class="empresa">{{cabecera.fac_empresa}}</p>
+        <p class="direccion" [innerHTML]='cabecera.fac_direccion'></p> -->
+        <!-- <p class="centrado ">RUC: {{cabecera.fac_ruc}}</p> -->
+        <!-- <div class="linea"></div> -->
+        <div class="container ">
+            
+            <div class="d-flex">
+                
+            <p class="empresa">Obtenido al:  {{fechaHoraActual | date:'dd-MM-yyyy'}}</p>
+            </div>
+            <hr class="mb-4 mt-1">
+            <table id="creditosacobrar" class="table mb-1 border border-2" style="table-layout: auto; width: 100%;">
+                <thead>
+                    <tr>
+                        <th class='producto'><button class="text-black text-uppercase text-start "><strong>Cliente</strong></button> </th>
+                        <th class='producto'><button class="text-black text-uppercase text-start"><strong>Fecha</strong></button> </th>
+                        <th class='producto text-nowrap'><button class="text-black text-uppercase"><strong>Tipo doc</strong></button>
+                        </th>
+                        <th class='producto'><button class="text-black text-uppercase"><strong>Serie</strong></button> </th>
+                        <th class='producto'><button class="text-black text-uppercase"><strong>Numero</strong></button> </th>
+                        <th class='producto'><button class="text-black text-uppercase"><strong>Fecha vencimiento</strong></button> </th>
+                        <th class='producto'><button class="text-black text-uppercase"><strong>Dias vencidos</strong></button> </th>
+                        <th class='producto'><button class="text-black text-uppercase"><strong>Moneda</strong></button> </th>
+                        <th class='producto'><button class="text-black text-uppercase"><strong>Saldo Pendiente</strong></button> </th>
+                        <th class='producto'><button class="text-black text-uppercase"><strong>Producto</strong></button> </th>
+                        <th class='producto'><button class="text-black text-uppercase"><strong>Cantidad</strong></button> </th>
+                        <th class='producto'><button class="text-black text-uppercase"><strong>Unidad</strong></button> </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr *ngFor="let item of facturas ">
+                        <td class="producto text-start" style="min-width: 200px;">{{item.apellidos}}</td>
+                        <td class="producto text-center">{{item.fecha}}</td>
+                        <td class="producto text-center">{{item.documen}}</td>
+                        <td class="producto text-center">{{item.serie}}</td>
+                        <td class="producto text-center">{{item.numero}}</td>
+                        <td class="producto text-start text-nowrap">{{item.fvcto}}</td>
+                        <td class="producto text-center">{{GetDiasVencidos(item.fvcto)}}</td>
+                        <td class="producto text-center">{{item.moneda}}</td>
+                        <td class="precio text-nowrap">{{item.saldo}}</td>
+                        <td class="producto text-nowrap">{{item.producto.nombre}}</td>
+                        <td class="producto text-center text-nowrap">{{item.producto.cantidad}}</td>
+                        <td class="producto text-nowrap">{{item.producto.unidad}}</td>
+                    </tr>
+                    <tr>
+                        <td class="producto"></td>
+                        <td class="producto"></td>
+                        <td class="producto"></td>
+                        <td class="producto"></td>
+                        <td class="producto"></td>
+                        <td class="producto"></td>
+                        <td class="producto"></td>
+                        <td class="total">TOTAL</td>
+                        <td class="sumatotal text-nowrap">{{ Total | number:'1.2'}}</td>
+                        <td class="producto"></td>
+                    </tr>
+                </tbody>
+            </table>
+
+
+            <div class="" style=" position: fixed; bottom: 10px; right: 10px; ">
+                <button (click)='print()' class="btn btn-primary btn-block ml-auto mr-auto"><i class="fa fa-print"></i>
+                    Imprimir</button>
+            </div>
+            <div class="" style=" position: fixed; bottom: 10px; left: 10px; ">
+                <button id="backButton" (click)='back()' class="btn btn-danger btn-block ml-auto mr-auto"><i
+                        class="fa fa-arrow-circle-left"></i> Atras</button>
+            </div>
+            <hr>
+        </div>
+    </div>

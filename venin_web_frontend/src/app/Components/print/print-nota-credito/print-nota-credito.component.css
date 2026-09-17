@@ -1,0 +1,151 @@
+
+td,
+th,
+tr,
+table {
+    border-top: 1px solid black;
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 12px;
+}
+
+td.producto,
+th.producto {
+    width: 75px;
+    max-width: 75px;
+    font-size: 8px;
+}
+td.unidad,
+th.unidad {
+    font-size: 8px;
+    width: 30px;
+    max-width: 30px;
+}
+td.cantidad,
+th.cantidad {
+    font-size: 8px;
+    width: 25px;
+    max-width: 25px;
+    word-break: break-all;
+    
+}
+.text-black{
+    color: black;
+}
+td.precio,
+th.precio {
+    width: 40px;
+    max-width: 40px;
+    word-break: break-all;
+    text-align: right;
+    font-size: 8px;
+}
+th.cantidad,th.producto,th.cantidad,th.precio,th.unidad{
+    font-size: 8px!important;
+    text-align: center!important;
+    font-weight: 600;
+    padding-top: 10px;
+    padding-bottom: 10px;
+}
+
+.centrado {
+    text-align: center;
+    align-content: center;
+    margin-bottom: 1px;
+}
+.empresa{
+    text-align: center;
+    align-content: center;
+    margin-bottom: 1px;
+    font-size: 10px;
+}
+.direccion{
+    text-align: center;
+    align-content: center;
+    margin-bottom: 1px;
+    font-size: 8px;
+}
+.ticket {
+    width: 72mm;
+    max-width: 72mm;
+    font-size: 10px;
+    padding: 10px;
+    padding-right: 40px;
+
+}
+.ticket-base{
+    position: fixed;
+    width: 100%;
+    top: 0px;
+    left: 0px;
+    background: white;
+    z-index: 32432432;
+    height: auto; /* Cambiar a auto para permitir que el largo sea dinámico */
+    display: block; /* Cambiar de flex a block */
+    overflow-y: visible; /* Eliminar el scroll interno */
+}
+img {
+    max-width: inherit;
+    width: inherit;
+}
+
+.horizontalMenucontainer{
+    height: 100%!important;
+}
+.linea{
+    width: 100%;
+    height: 1px;
+    background: black;
+}
+.total{
+    font-size: 12px;
+    font-weight: 600;
+}
+.consulta{
+    font-size: 11.5px;
+    margin-bottom: 0px;
+    text-align: center;
+}
+.cliente-direccion{
+    font-size: 8px;
+    text-align: justify;
+    margin-bottom: 0px;
+}
+.cliente-nombre{
+    font-size: 8px;
+    text-align: justify;
+    margin-bottom: 0px;
+}
+
+.negrita{
+    font-weight: 600;
+}
+
+@media print {
+    @page {
+      size: 80mm auto;  /* Ancho de ticket */
+      margin: 0;        /* Sin márgenes */
+    }
+    
+    body {
+      width: 80mm;      /* Ajusta el contenido al ancho del ticket */
+      margin: 0;
+      padding: 0;
+    }
+  
+    /* Asegúrate de que no se impriman otros elementos de la página */
+    body * {
+      visibility: hidden;
+    }
+  
+    #ticket, #ticket * {
+      visibility: visible;
+    }
+  
+    #ticket {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 80mm;
+    }
+  }

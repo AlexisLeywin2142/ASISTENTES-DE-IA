@@ -1,0 +1,125 @@
+<mat-dialog-content class="dialog-content">
+    <div class="d-flex justify-content-between">
+        <h5 class="modal-title" id="exampleModalLongTitle">Nueva Salida</h5>
+        <button (click)="close()" type="button" class="close" aria-label="Close" data-dismiss="modal"><span
+                aria-hidden="true">&times;</span></button>
+    </div>
+    <hr class='w-100 m-0' style='border-radius: 0px'>
+    <app-loading #loading></app-loading>
+    <app-info #artinfo></app-info>
+    <!--agregar-->
+    <div class="container p-4">
+        <div class="row">
+            <!-- linea 1 -->
+            <div class="row mb-3 align-items-start">
+                <!-- Fecha -->
+                <div class="col-12 col-md-2 mb-2">
+                    <label for="fecha">Fecha</label>
+                    <input id="fecha" [(ngModel)]="salida.fecha" class="form-control" type="date" [readonly]="isedit">
+                </div>
+
+                <!-- Hora -->
+                <div class="col-12 col-md-2 mb-2">
+                    <label for="hora">Hora</label>
+                    <input id="hora" [(ngModel)]="salida.hora" class="form-control" type="time" [readonly]="isedit">
+                </div>
+
+                <!-- Moneda -->
+                <div class="col-12 col-md-2 mb-2">
+                    <label for="moneda">Moneda</label>
+                    <select (change)="getTipocambio()" id="moneda" [(ngModel)]="salida.moneda" class="form-control"
+                        [disabled]="isedit">
+                        <option *ngFor="let moneda of monedas" [value]="moneda.codigo">
+                            {{ moneda.simbolo }}
+                        </option>
+                    </select>
+                </div>
+
+                <!-- Tipo de cambio -->
+                <div class="col-12 col-md-3 mb-2">
+                    <label for="tcambio">Tipo de cambio</label>
+                    <input id="tcambio" [(ngModel)]="salida.tcambio" class="form-control" type="text"
+                        [appLimitarDecimales]="3" [readonly]="isedit">
+                </div>
+
+                <!-- Estado -->
+                <div class="col-12 col-md-3 mb-2">
+                    <label for="estado">Estado</label>
+                    <input id="estado" [(ngModel)]="salida.estado" class="form-control" type="text" readonly>
+                </div>
+            </div>
+            <!-- linea 2: cliente -->
+            <div class="d-flex mt-3 w-100 ">
+                <h4 for="" class="h3">Entidad</h4>
+            </div>
+            <div class="row mb-3 align-items-start w-100">
+                <!-- RUC -->
+                <div class="col-12 col-md-4 mb-2">
+                    <label for="ruc">RUC</label>
+                    <div class="input-group">
+                        <input id="ruc" [(ngModel)]="salida.ruc" class="form-control" type="text">
+                        <button class="btn btn-blue fa fa-search" (click)="searchEntidad()"></button>
+                    </div>
+                </div>
+
+                <!-- Razón social -->
+                <div class="col-12 col-md-6 mb-2">
+                    <label for="razon">Razón social</label>
+                    <input id="razon" [(ngModel)]="salida.razonsocial" class="form-control" type="text">
+                </div>
+
+                <!-- Tipo doc -->
+                <div class="col-12 col-md-2 mb-2">
+                    <label for="tipoDoc">Tipo doc</label>
+                    <select id="tipoDoc" [(ngModel)]="salida.tipodoc" class="form-control">
+                        <option *ngFor="let tipo of tipodocumentos" [value]="tipo.codigo">
+                            {{ tipo.nombre }}
+                        </option>
+                    </select>
+                </div>
+            </div>
+            <!-- linea 3  -->
+            <div class="row gx-2 gy-2 align-items-start">
+                <!-- Concepto ocupa más espacio -->
+                <div class="col-12 col-sm-12 col-md-4 col-lg-6">
+                    <label for="concepto">Concepto</label>
+                    <input id="concepto" [(ngModel)]="salida.concepto" class="form-control" type="text" maxlength="100">
+                </div>
+
+
+                <!-- Medio de pago -->
+                <div class="col-6 col-sm-4 col-md-3 col-lg-3">
+                    <label for="medioPago">Medio de Pago</label>
+                    <select [(ngModel)]="salida.formapago" class="form-control" name="" id="" disabled>
+                        <option *ngFor="let item of formapagos" [value]="item.codigo">{{item.nombre}}</option>
+                    </select>
+                </div>
+
+                <!-- Nº de operación -->
+                <!-- <div class="col-6 col-sm-4 col-md-2 col-lg-2">
+                    <label for="voucher">Nro. de Operación</label>
+                    <input id="voucher" [(ngModel)]="salida.voucher" class="form-control" type="text">
+                </div> -->
+
+                <!-- Total -->
+                <div class="col-6 col-sm-4 col-md-3 col-lg-3">
+                    <label for="total">Total</label>
+                    <input id="total" [(ngModel)]="salida.total" class="form-control" type="text"
+                        [appLimitarDecimales]="2">
+                </div>
+            </div>
+
+        </div>
+    </div>
+    <app-alert></app-alert>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end" class="dialog-actions">
+    <button mat-button mat-dialog-close mat-raised-button class="btn btn-sm mb-2 btn-danger " style="color: white;">Cancelar</button>
+    <button (click)="Save()" mat-raised-button class="btn btn-sm mb-2 btn-succes " style="color: white;">
+        Guardar
+    </button>
+</mat-dialog-actions>
+
+<app-compras-detcompra></app-compras-detcompra>
+<app-search-factura></app-search-factura>

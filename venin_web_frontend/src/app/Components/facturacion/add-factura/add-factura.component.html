@@ -1,0 +1,818 @@
+    <!--ventana agregar nuevo tramo data-backdrop="static" data-keyboard="false"-->
+    <style>
+        .modal {
+            background: rgba(47, 47, 47, 0.52);
+        }
+
+        .sms-content {
+            height: calc(100% - 68px) !important;
+        }
+    </style>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <button *ngIf='isShow' #btnshowFactura data-toggle="modal" data-target="#frmfactura" class='d-none'></button>
+    <div *ngIf='isShow' class="modal fade" id="frmfactura" tabindex="-1" role="dialog"
+        aria-labelledby="exampleModalCenterTitle" aria-hidden="true" data-backdrop="static">
+        <div class="modal-dialog modal-dialog-centered modal-lg" style="max-width:min-content; overflow-y: auto;"
+            role="document">
+            <div class="modal-content">
+                <app-loading #artloading></app-loading>
+                <div class="modal-header border-bottom-0">
+                    <h5 class="modal-title" id="exampleModalLongTitle">Nuevo Comprobante Electrónico</h5>
+                    <button #btnclose (click)="close()" type="button" class="close" aria-label="Close"
+                        data-dismiss="modal"><span aria-hidden="true">&times;</span></button>
+                </div>
+                <hr class='w-100 m-0' style='border-radius: 0px'>
+                <div class="modal-body bg-white p-0">
+
+
+                    <app-info #artinfo></app-info>
+                    <!--agregar-->
+                    <div class="container">
+                        <div class="row align-items-center">
+                            <div class="col-12 col-sm-7 mt-2 pr-1">
+                                <div class="d-flex flex-column flex-sm-row custom-alignment mb-2">
+                                    <label class="mr-2 text-nowrap">Fecha de emisión</label>
+                                    <input [(ngModel)]='factura.fecha' class="form-control mr-2" type="date">
+                                    <label class="mr-2 text-nowrap">Tipo de operación</label>
+                                    <select [(ngModel)]='factura.tipo_ope' name="" id="" class="form-control">
+                                        <option *ngFor="let tipo of tipotransacciones" value="{{tipo.codigo}}">
+                                            {{tipo.descripcion}}</option>
+                                    </select>
+                                </div>
+
+                                <div class="d-flex flex-column flex-sm-row custom-alignment text-dar">
+                                    <label class=" mr-2">Moneda</label>
+                                    <select [(ngModel)]='factura.moneda' name="" id="" class="form-control mr-2 w-60">
+                                        <option *ngFor="let moneda of monedas" value={{moneda.codigo}}>{{moneda.codigo}}
+                                        </option>
+                                    </select>
+                                    <label class="mr-2 text-nowrap">Tipo de cambio</label>
+                                    <input [(ngModel)]='factura.tcambio' class="form-control mr-2" type="text">
+                                    <label class="text-nowrap mr-2">O/C</label>
+                                    <input [(ngModel)]='factura.pedido' class="form-control mr-2" type="text">
+                                </div>
+                            </div>
+                            <div class="col-12 col-sm-3 pr-0">
+                                <label for="estado">Estado: {{factura.estado}}</label>
+                                <div class="d-flex align-items-center">
+                                    <!-- <label class="mr-auto" for="">PrepararData()</label> -->
+                                    <p class=" text-nowrap">{{ fechaHoraActual | date: 'yyyy-MM-dd HH:mm:ss' }}</p>
+                                </div>
+                                <div class="d-flex mt-1">
+                                    <select (change)="onTipoDocumentoChange()" [(ngModel)]='factura.documen' name="tipo_doc"
+                                        id="tipo_doc" class="form-control w-auto" [disabled]="!isenabled">
+                                        <option value="BOL" selected>BOLETA</option>
+                                        <option value="FAC">FACTURA</option>
+                                        <option value="PED">PEDIDO</option>
+                                    </select>
+                                    <input [(ngModel)]='factura.serie' (ngModelChange)="onSerieManualChange()" type="text"
+                                        class="form-control w-80">
+                                    <input value="{{factura.numero}}" type="text" class="form-control calculo" disabled>
+                                </div>
+                            </div>
+                            <div class="col-12 col-sm-2 mt-2">
+                                <label for="">Referencia</label>
+                                <textarea [(ngModel)]='factura.referencia' name="" id="" class="form-control"></textarea>
+                            </div>
+                        </div>
+                        <hr class="mt-3 mb-1">
+                        <!-- cliente linea 1 -->
+                        <div class="row px-3">
+                            <h4 class="h5 mr-2 my-2">Cliente</h4>
+                            <!--button (click)="showaddcliente()" class="btn btn-sm btn-primary"><strong>Nuevo
+                                    Cliente</strong><i class="fa fa-plus ml-2"> </button!-->
+                            <button mat-raised-button class="btn btn-sm mb-2 btn-succes py-0 mr-auto my-2 px-3" style="color: white; border-radius: 50px;"(click)="showaddcliente()">
+                                <i class="bi bi-plus fa-lg "></i> Agregar cliente</button>
+                        </div>
+                        <div class="row col-12 align-items-start px-0">
+
+                            <!-- subcolumna 1 -->
+                            <div class="d-flex col-12  flex-column px-0">
+                                <div class="d-flex flex-column flex-sm-row custom-alignment">
+                                    <div class="d-flex flex-column col-12 col-sm-5">
+                                        <label class="">RUC</label>
+                                        <div class="input-group">
+                                            <input [(ngModel)]='cliente.documento' class="form-control" type="text">
+                                            <div class="input-group-append">
+                                                <button (click)="GetCliente()" type="button"
+                                                    class="btn btn-sm btn-blue px-3"><i class="fa fa-search"></i></button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="d-flex flex-column col-12 col-sm-5">
+                                        <label class="">Razón social</label>
+                                        <div class="input-group">
+                                            <input [(ngModel)]='cliente.nombre' class="form-control" type="text"
+                                                [ngClass]="{'is-invalid': submitted && !cliente.idcliente}">
+                                            <div class="input-group-append">
+                                                <button (click)="mostrarcliente()" type="button"
+                                                    class="btn btn-sm btn-blue px-3"><i class="fa fa-search"></i></button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="d-flex flex-column col-12 col-sm-2">
+                                        <label class="">Placa</label>
+                                        <input [(ngModel)]='factura.placa' class="form-control" type="text">
+                                    </div>
+                                </div>
+                                <div class="d-flex flex-column flex-sm-row custom-alignment">
+                                    <div class="d-flex flex-column  col-sm-2">
+                                        <label class="">Tipo doc</label>
+                                        <select [(ngModel)]='cliente.tipodocide' class="form-control" type="text">
+                                            <option *ngFor="let tipo of tipodocumentos" value="{{tipo.codigo}}">
+                                                {{tipo.nombre}}</option>
+                                        </select>
+                                    </div>
+                                    <div class="d-flex flex-column  col-sm-5">
+                                        <label class="">Dirección</label>
+                                        <div class="input-group">
+                                            <input [(ngModel)]='factura.direccion' class="form-control" type="text">
+                                            <div class="input-group-append" *ngIf="cliente.direcciones?.length > 0">
+                                                <button class="btn btn-primary dropdown-toggle" type="button"
+                                                    data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                                </button>
+                                                <div class="dropdown-menu dropdown-menu-right custom-dropdown-menu">
+                                                    <button class="dropdown-item text-truncate"
+                                                        *ngFor="let dir of cliente.direcciones"
+                                                        (click)="seleccionarDireccion(dir.direccion)">
+                                                        {{ dir.direccion }}
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                    </div>
+                                    <div class="d-flex flex-column col-sm-2">
+                                        <label class="">Telefono</label>
+                                        <input [(ngModel)]='cliente.telefono' class="form-control" type="text">
+                                    </div>
+                                    <div class="d-flex flex-column col-sm-3">
+                                        <label class="">Email</label>
+                                        <input [(ngModel)]='cliente.email' class="form-control" type="text">
+                                    </div>
+                                </div>
+                                <div class="d-flex flex-column flex-sm-row custom-alignment">
+                                    <div class="d-flex flex-column  col-sm-7">
+                                        <label for="">Respuesta</label>
+                                        <textarea [(ngModel)]='factura.respuesta' name="" id="" class="form-control w-100"
+                                            style="height: 45px;" readonly></textarea>
+                                    </div>
+                                    <div class="d-flex  col-sm-4">
+                                        <div class="d-flex col-md-3 flex-column">
+                                            <label for="">Serie</label>
+                                            <input [(ngModel)]="factura.cotserie" class="form-control px-1" type="text">
+                                        </div>
+                                        <div class="d-flex col-md-3 flex-column">
+                                            <label for="">Número</label>
+                                            <input [(ngModel)]="factura.cotnumero" class="form-control px-1" type="text">
+                                        </div>
+                                        <!--div class="d-flex col-md-6 flex-column">
+                                            <button (click)="searchCotizacion()" class="btn btn-primary justify-self-center">Agregar Cotizacion</button>
+                                        </div!-->
+                                        <div class="d-flex col-md-6 flex-column">
+                                            <button mat-raised-button class="btn btn-sm mb-2 btn-succes py-0 mr-auto my-2 px-3" style="color: white; border-radius: 50px;" (click)="searchCotizacion()">
+                                                Agregar Cotización
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div *ngIf="cliente_estado" class="d-flex flex-column col-sm-1">
+                                        <label for="">Estado</label>
+                                        <p>{{cliente_estado}}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- fin linea 2 -->
+                        <!-- linea 3 -->
+                        <hr class="my-2">
+                        <div class="row col-12">
+                            <div class="d-flex flex-column col-12">
+                                <button (click)="AddDetfactu()" mat-raised-button class="btn btn-sm mb-2 btn-succes py-0 mr-auto my-2 px-3" style="color: white; border-radius: 50px;">
+                                    <i class="bi bi-plus fa-lg "></i> Agregar Fila
+                                </button>
+                                <div class="table-responsive" style="height: 160px; overflow-x: auto;">
+                                    <table (change)="CalcularSumas()" class="table tabledetalle table-bordered resizable-table">
+                                        <thead>
+                                            <tr>
+                                                <th><div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                                
+                                                <th>Item<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                                
+                                                <th>Codigo<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                                
+                                                <th>Producto<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                                
+                                                <th>Unidad<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                                
+                                                <th>Cantidad<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                                
+                                                <th>Texto<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                                
+                                                <th>Valor <br> Unitario<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                                
+                                                <th>% Dscto<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                                
+                                                <th>Precio<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                                
+                                                <th>Total Dscto<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                                
+                                                <th>Total <br> sin IGV<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                                
+                                                <th>IGV<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                                
+                                                <th>Total<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                                
+                                                <th>Unitario<br> Gratuito<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                                
+                                                <th>Afecto<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                                
+                                                <th>ICBP<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                                
+                                                <th>Anticipo<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                                
+                                                <th>Anticipo<br> Serie<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                                
+                                                <th>Anticipo<br> Numero<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr *ngFor="let item of detfactus; let i = index ">
+                                                <td><button (click)="DeleteDetfactu(i)" class="btn btn-sm btn-danger"><i
+                                                            class="fa fa-trash"></i></button></td>
+                                                <td><input value="{{i+1}}" type="text" readonly>
+                                                </td>
+                                                <td><input [(ngModel)]="item.articulo.codigo" type="text" readonly>
+                                                </td>
+                                                <td style="min-width: 200px;"><textarea title="{{item.articulo.nombre}}"
+                                                        class="custom_textarea" [(ngModel)]="item.articulo.nombre"
+                                                        type="text" readonly></textarea>
+                                                </td>
+                                                <td><input [(ngModel)]="item.unidad" type="text" readonly>
+                                                </td>
+                                                <td
+                                                    [ngClass]="{'bg-danger text-dark font-weight-bold': item.esCantidadInvalida}">
+                                                    <input [(ngModel)]="item.cantidad" [appLimitarDecimales]="3"
+                                                        (ngModelChange)="UpdateDetfactu(i, 'cantidad', $event)" type="text">
+                                                </td>
+                                                <td><input [(ngModel)]="item.descrip"
+                                                        (ngModelChange)="UpdateDetfactu(i, 'descrip', $event)" type="text">
+                                                </td>
+                                                <td><input [(ngModel)]="item.valorunit"
+                                                        (ngModelChange)="UpdateDetfactu(i, 'valorunit', $event)" type="text"
+                                                        [appLimitarDecimales]="6">
+                                                </td>
+                                                <td><input [(ngModel)]="item.descuento"
+                                                        (ngModelChange)="UpdateDetfactu(i, 'descuento', $event)" type="text"
+                                                        [appLimitarDecimales]="2">
+                                                </td>
+                                                <td [ngClass]="{'bg-danger text-dark': esPrecioInvalidoItem(item),'font-weight-bold': esPrecioInvalidoItem(item)}"
+                                                    [title]="esPrecioInvalidoItem(item)? 'Precio (' + item.preuni + ') menor al mínimo (' + item.preciomin + ')': '' ">
+                                                    <div class="input-group">
+                                                        <input [(ngModel)]="item.preuni" (click)="selectAll($event)"
+                                                            (ngModelChange)="UpdateDetfactu(i, 'preuni', $event)"
+                                                            type="text" [appLimitarDecimales]="6"
+                                                            [ngClass]="{ 'is-invalid': esPrecioInvalidoItem(item) }" />
+                                                    </div>
+                                                </td>
+                                                <td><input [(ngModel)]="item.totdscto" type="text" readonly>
+                                                </td>
+                                                <td><input [(ngModel)]="item.impneto" type="text" readonly>
+                                                </td>
+                                                <td style="min-width: 90px;"><input [(ngModel)]="item.igvi" type="text"
+                                                        readonly>
+                                                </td>
+                                                <td style="min-width: 90px;"><input [(ngModel)]="item.impnetoct" type="text"
+                                                        readonly>
+                                                </td>
+                                                <td><input [(ngModel)]="item.valgratui" type="text" readonly>
+                                                </td>
+                                                <td><input [(ngModel)]="item.afectoigv"
+                                                        (ngModelChange)="UpdateDetfactu(i, 'afectoigv', $event)" type="text"
+                                                        readonly>
+                                                </td>
+                                                <td><input [(ngModel)]="item.impto_cbp" type="text" readonly>
+                                                </td>
+
+                                                <td><select [(ngModel)]="item.anticipo"
+                                                        (ngModelChange)="onAnticipoChange(item)"
+                                                        type="text"><!-- \[disabled]="factura.tipo\_ope != '4' " -->
+                                                        <option [ngValue]="true">Sí</option>
+                                                        <option [ngValue]="false">No</option>
+                                                    </select>
+                                                </td>
+                                                <td><input [(ngModel)]="item.anticipo_serie" type="text"
+                                                        [readOnly]="!item.anticipo">
+                                                </td>
+                                                <td><input [(ngModel)]="item.anticipo_numero" type="text"
+                                                        [readOnly]="!item.anticipo">
+                                                </td>
+                                            </tr>
+                                            <tr>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                            </tr>
+                                            <tr>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                            </tr>
+                                            <tr>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                                <td class="empty-cell"></td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                        <hr class="my-2">
+                        <div class="row col-12">
+                            <div class="d-flex my-3 py-1">
+                                <div class="d-flex flex-column mr-2 w-9">
+                                    <label class="mr-2">Gravado</label>
+                                    <input class="form-control calculo" type="text" [(ngModel)]="factura.valorvta" disabled>
+                                </div>
+                                <div class="d-flex flex-column mr-2 w-9">
+                                    <label class="mr-2">Inafecto</label>
+                                    <input class="form-control calculo" type="text" [(ngModel)]="factura.impinafec"
+                                        disabled>
+                                </div>
+                                <div class="d-flex flex-column mr-2 w-9">
+                                    <label class="mr-2">Exonerado</label>
+                                    <input class="form-control calculo" type="text" [(ngModel)]="factura.impnogrv" disabled>
+                                </div>
+                                <div class="d-flex flex-column mr-2 w-9">
+                                    <label class="mr-2">Descuento</label>
+                                    <input class="form-control calculo" type="text" [(ngModel)]="factura.totaldscto"
+                                        disabled>
+                                </div>
+                                <div class="d-flex flex-column mr-2 w-9">
+                                    <label class="mr-2">Gratuito</label>
+                                    <input class="form-control calculo" type="text" [(ngModel)]="factura.totgratui"
+                                        disabled>
+                                </div>
+                                <div class="d-flex flex-column mr-2 w-7">
+                                    <label class="mr-2 text-nowrap">% IGV</label>
+                                    <input class="form-control calculo" type="text" [(ngModel)]="factura.igv" disabled>
+                                </div>
+                                <div class="d-flex flex-column mr-2 w-9">
+                                    <label class="mr-2">IGV</label>
+                                    <input class="form-control calculo" type="text" [(ngModel)]="factura.igvt" disabled>
+                                </div>
+                                <div class="d-flex flex-column mr-2 w-9">
+                                    <label class="mr-2">IMPORTE</label>
+                                    <input class="form-control calculo" type="text" [(ngModel)]="factura.total" disabled>
+                                </div>
+                                <div class="d-flex flex-column mr-2 w-9">
+                                    <label class="mr-2">ICBPER</label>
+                                    <input class="form-control calculo" type="text" [(ngModel)]="factura.tot_icbp" disabled>
+                                </div>
+                                <div class="d-flex flex-column mr-2 w-9">
+                                    <label class="text-dark mr-2">TOTAL</label>
+                                    <input class="form-control calculo" type="text" [(ngModel)]="factura.totalfactu"
+                                        disabled>
+                                </div>
+
+                            </div>
+                        </div>
+                        <hr class="my-2">
+                        <div class="row col-12">
+                            <div class="container-fluid">
+                                <!-- Acordion de items desplegables -->
+                                <div class="accordion" id="accordionExample">
+                                    <div class="accordion-item">
+                                        <h2 class="accordion-header my-2" id="creditoHeading">
+                                            <button (click)="toggleAccordion(0)" class="accordion-button" type="button"
+                                                data-bs-toggle="collapse" data-bs-target="#credito" aria-expanded="true"
+                                                aria-controls="credito">
+                                                CREDITO
+                                                <i #icon0 class="fa fa-angle-down" style="color: #007bff"></i>
+                                            </button>
+                                        </h2>
+                                        <div id="credito" class="accordion-collapse collapse" aria-labelledby="Heading"
+                                            data-bs-parent="#accordionExample">
+                                            <div class="accordion-body">
+                                                <div
+                                                    class="d-flex col-12 pl-md-0 flex-column flex-sm-row custom-alignment mt-2">
+                                                    <div class="d-flex flex-column  col-md-2">
+                                                        <label class="">Condi. Comercial</label>
+                                                        <select [(ngModel)]='factura.clasepago' class="form-control" name=""
+                                                            id="">
+                                                            <option value='CON' selected>Contado</option>
+                                                            <option value='CRE'>Crédito</option>
+                                                        </select>
+                                                    </div>
+                                                    <div *ngIf="factura.clasepago=='CRE'"
+                                                        class="d-flex flex-column  col-md-2">
+                                                        <label class="text-nowrap">Dias</label>
+                                                        <input (keyup)="CalcularDias()" [(ngModel)]='factura.diasletras'
+                                                            class="form-control" type="text" id="">
+                                                    </div>
+                                                    <div *ngIf="factura.clasepago=='CRE'"
+                                                        class="d-flex flex-column  col-md-2">
+                                                        <label class="">Vencimiento</label>
+                                                        <input [(ngModel)]='factura.fvcto' class="form-control" type="date"
+                                                            id="">
+                                                    </div>
+                                                    <!-- <div class="d-flex flex-column w-25">
+                                                            <label class="" >fecha Can.</label>
+                                                            <input [(ngModel)]='cliente.razonsocial' class="form-control" type="text" id="cliente" #inptprove>
+                                                        </div> -->
+                                                    <div class="d-flex col-md-6">
+                                                        <div class="d-flex flex-column mt-2 col-8 col-sm-9  ">
+                                                            <div *ngIf="factura.clasepago=='CRE'" class="table-responsive"
+                                                                style="height: 100px;">
+                                                                <table class="tablecredit table table-bordered">
+                                                                    <thead>
+                                                                        <tr>
+                                                                            <th>Nro. Cuota</th>
+                                                                            <th>Fecha</th>
+                                                                            <th>Total</th>
+                                                                            <th></th>
+                                                                        </tr>
+                                                                    </thead>
+                                                                    <tbody>
+                                                                        <tr *ngFor="let item of cuotas; let i = index">
+                                                                            <td><input [(ngModel)]="item.nrocuota"
+                                                                                    (ngModelChange)="UpdateCuota(i, 'nrocuota', $event)"
+                                                                                    type="text"></td>
+                                                                            <td><input [(ngModel)]="item.fechapgo"
+                                                                                    (ngModelChange)="UpdateCuota(i, 'fechapgo', $event)"
+                                                                                    type="date">
+                                                                            </td>
+                                                                            <td><input [(ngModel)]="item.total"
+                                                                                    (ngModelChange)="UpdateCuota(i, 'total', $event)"
+                                                                                    type="text">
+                                                                            </td>
+                                                                            <td class="text-center">
+                                                                                <button type="button"
+                                                                                    class="btn btn-danger btn-sm"
+                                                                                    (click)="removeCuota(i)"
+                                                                                    title="Eliminar cuota">
+                                                                                    <i class="fa fa-trash"></i>
+                                                                                </button>
+                                                                            </td>
+                                                                        </tr>
+                                                                        <tr>
+                                                                            <td class="empty-cell"> </td>
+                                                                            <td class="empty-cell"> </td>
+                                                                            <td class="empty-cell"> </td>
+                                                                        </tr>
+                                                                        <tr>
+                                                                            <td class="empty-cell"> </td>
+                                                                            <td class="empty-cell"> </td>
+                                                                            <td class="empty-cell"> </td>
+                                                                        </tr>
+                                                                        <tr>
+                                                                            <td class="empty-cell"> </td>
+                                                                            <td class="empty-cell"> </td>
+                                                                            <td class="empty-cell"> </td>
+                                                                        </tr>
+                                                                    </tbody>
+                                                                </table>
+                                                            </div>
+                                                        </div>
+                                                        <div *ngIf="factura.clasepago=='CRE'"
+                                                            class="d-flex flex-column col-4 col-sm-3  ">
+                                                            <button (click)="AddCuota()"
+                                                                class="btn btn-sm mb-2 btn-primary">Adicionar</button>
+                                                            <button (click)="DeleteCuota()"
+                                                                class="btn btn-sm btn-primary">Suprimir</button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <hr class="my-2">
+                                    <div class="accordion-item">
+                                        <h2 class="accordion-header my-2" id="detraccionHeading">
+                                            <button (click)="toggleAccordion(1)" class="accordion-button" type="button"
+                                                data-bs-toggle="collapse" data-bs-target="#detraccion" aria-expanded="true"
+                                                aria-controls="detraccion">
+                                                DETRACCIONES
+                                                <i #icon1 class="fa fa-angle-down" style="color: #007bff"></i>
+                                            </button>
+                                        </h2>
+                                        <div id="detraccion" class="accordion-collapse collapse"
+                                            aria-labelledby="detraccionHeading" data-bs-parent="#accordionExample">
+                                            <div class="accordion-body">
+                                                <div class="d-flex flex-column flex-sm-row custom-alignment">
+                                                    <div class="d-flex flex-column col-12 col-md-3 mr-2">
+                                                        <label for="">Bien Detraccion</label>
+                                                        <ng-select [(ngModel)]='factura.dtr_cod_bien' class=''
+                                                            [items]="tipdetraccion" bindLabel="nombre" bindValue='codigo'
+                                                            (change)="onDetraccionChange($event)"></ng-select>
+                                                    </div>
+                                                    <div class="d-flex flex-column col-12 col-md-2 mr-2">
+                                                        <label for="">% Detraccion</label>
+                                                        <input [(ngModel)]='factura.dtr_porcien' class="form-control"
+                                                            type="text">
+                                                    </div>
+                                                    <div class="d-flex flex-column col-12 col-md-2 mr-2">
+                                                        <label for="">Monto Detraccion</label>
+                                                        <input [(ngModel)]='factura.dtr_monto' class="form-control"
+                                                            type="text">
+                                                    </div>
+                                                    <div class="d-flex flex-column col-12 col-md-3">
+                                                        <label for="">Medio Pago Detraccion</label>
+                                                        <ng-select [(ngModel)]='factura.dtr_mediopago' class=''
+                                                            [items]="tipooperaciones" bindLabel="nombre"
+                                                            bindValue='codigo'></ng-select>
+                                                    </div>
+                                                </div>
+
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <hr class="my-2">
+                                    <div class="accordion-item my-1">
+                                        <h2 class="accordion-header my-2" id="retencionesHeading">
+                                            <button (click)="toggleAccordion(2)" class="accordion-button collapsed"
+                                                type="button" data-bs-toggle="collapse" data-bs-target="#retenciones"
+                                                aria-expanded="false" aria-controls="retenciones">
+                                                RETENCIONES
+                                                <i #icon2 class="fa fa-angle-down" style="color: #007bff"></i>
+                                            </button>
+                                        </h2>
+                                        <div id="retenciones" class="accordion-collapse collapse"
+                                            aria-labelledby="retencionesHeading" data-bs-parent="#accordionExample">
+                                            <div class="accordion-body">
+                                                <div class="d-flex flex-column flex-sm-row custom-alignment w-60">
+                                                    <label class="text-nowrap mr-2" for="">Tipo retención</label>
+                                                    <select (change)="CalcularRetenciones()"
+                                                        [(ngModel)]='factura.retporcien' class="form-control mr-2" name=""
+                                                        id="">
+                                                        <option value="1">3%</option>
+                                                        <option value="2">6%</option>
+                                                        <option [value]=null>0</option>
+                                                    </select>
+                                                    <label class="text-nowrap mr-2" for="">Total retención</label>
+                                                    <input [(ngModel)]='factura.tot_reten' class="form-control" type="text"
+                                                        readonly>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <hr class="my-2">
+                                    <div class="accordion-item">
+                                        <h2 class="accordion-header my-2" id="guiasremHeading">
+                                            <button (click)="toggleAccordion(3)" class="accordion-button collapsed"
+                                                type="button" data-bs-toggle="collapse" data-bs-target="#guiasrem"
+                                                aria-expanded="false" aria-controls="guiasrem">
+                                                GUIAS DE REMISION
+                                                <i #icon3 class="fa fa-angle-down" style="color: #007bff"></i>
+                                            </button>
+                                        </h2>
+                                        <div id="guiasrem" class="accordion-collapse collapse"
+                                            aria-labelledby="guiasremHeading" data-bs-parent="#accordionExample">
+                                            <div class="accordion-body">
+                                                <div class="d-flex flex-column my-1">
+                                                    <!-- Formulario guias -->
+                                                    <div class="d-flex align-items-center">
+                                                        <label class="justify-self-end" for="">Buscar Guia</label>
+                                                        <div class="d-flex col-md-1 flex-column">
+                                                            <label for="">Serie</label>
+                                                            <input [(ngModel)]="filtroguia.serie" class="form-control px-1"
+                                                                type="text">
+                                                        </div>
+                                                        <div class="d-flex col-md-1 flex-column">
+                                                            <label for="">Numero</label>
+                                                            <input [(ngModel)]="filtroguia.numero" class="form-control px-1"
+                                                                type="text">
+                                                        </div>
+                                                        <button (click)="BuscarGuia()"
+                                                            class="btn btn-blue align-self-end"><i class="fa fa-search"></i></button>
+                                                    </div>
+                                                    <!-- Tabla de guias -->
+                                                    <div class="d-flex col-12 pl-md-0 align-items-center mt-2">
+                                                        <div class="d-flex flex-column mt-2 mr-2 w-50">
+                                                            <div class="table-responsive" style="height: 100px;">
+                                                                <div class="table-responsive" style="height: 100px;">
+                                                                    <table class="tablecredit table table-bordered">
+                                                                        <thead>
+                                                                            <tr>
+                                                                                <th class="text-center">Serie guia</th>
+                                                                                <th class="text-center">Nro. Guia</th>
+                                                                                <th></th>
+                                                                            </tr>
+                                                                        </thead>
+                                                                        <tbody>
+                                                                            <tr *ngFor="let item of guias; let i = index">
+                                                                                <td><input [(ngModel)]="item.serie"
+                                                                                        (ngModelChange)="UpdateGuia(i, 'serie', $event)"
+                                                                                        type="text">
+                                                                                </td>
+                                                                                <td><input [(ngModel)]="item.numero"
+                                                                                        (ngModelChange)="UpdateGuia(i, 'numero', $event)"
+                                                                                        type="text">
+                                                                                </td>
+                                                                                <td>
+                                                                                    <!-- Botón de eliminar -->
+                                                                                    <button type="button"
+                                                                                        class="btn btn-danger btn-sm"
+                                                                                        (click)="removeGuia(i)"
+                                                                                        title="Eliminar guía">
+                                                                                        <i class="fa fa-trash"></i>
+                                                                                    </button>
+                                                                                </td>
+                                                                            </tr>
+                                                                            <tr>
+                                                                                <td class="empty-cell"> </td>
+                                                                                <td class="empty-cell"> </td>
+                                                                            </tr>
+                                                                            <tr>
+                                                                                <td class="empty-cell"> </td>
+                                                                                <td class="empty-cell"> </td>
+                                                                            </tr>
+                                                                            <tr>
+                                                                                <td class="empty-cell"> </td>
+                                                                                <td class="empty-cell"> </td>
+                                                                            </tr>
+                                                                        </tbody>
+                                                                    </table>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                        <div class="d-flex flex-column w-15">
+                                                            <button (click)=AddGuia()
+                                                                mat-raised-button class="btn btn-sm mb-2 btn-succes" style="color: white;">Agregar</button>
+                                                            <button (click)=DeleteGuia()
+                                                                class="btn btn-sm btn-danger">Eliminar</button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <hr *ngIf="!isenabled" class="my-2">
+                                    <div *ngIf="!isenabled" class="accordion-item">
+                                        <h2 class="accordion-header my-2" id="aprobacionesHeading">
+                                            <button (click)="toggleAccordion(4)" class="accordion-button collapsed"
+                                                type="button" data-bs-toggle="collapse" data-bs-target="#aprobaciones"
+                                                aria-expanded="false" aria-controls="aprobaciones">
+                                                Aprobaciones
+                                                <i #icon4 class="fa fa-angle-down" style="color: #007bff"></i>
+                                            </button>
+                                        </h2>
+                                        <div id="aprobaciones" class="accordion-collapse collapse"
+                                            aria-labelledby="aprobacionesHeading" data-bs-parent="#accordionExample">
+                                            <div class="accordion-body">
+                                                <div class="tabla-aprobaciones-container">
+                                                    <table mat-table [dataSource]="aprobaciones"
+                                                        class="tabla-aprobaciones mat-elevation-z8">
+
+                                                        <!-- Documento Column -->
+                                                        <ng-container matColumnDef="documento">
+                                                            <th mat-header-cell *matHeaderCellDef> Documento </th>
+                                                            <td mat-cell *matCellDef="let aprobacion"> {{
+                                                                aprobacion.documento_info.serie + '-'
+                                                                +aprobacion.documento_info.numero }} </td>
+                                                        </ng-container>
+
+                                                        <!-- Aprobador Column -->
+                                                        <ng-container matColumnDef="aprobador">
+                                                            <th mat-header-cell *matHeaderCellDef> Aprobador </th>
+                                                            <td mat-cell *matCellDef="let aprobacion"> {{
+                                                                aprobacion.aprobador.nombre }} </td>
+                                                        </ng-container>
+
+                                                        <!-- Estado Column -->
+                                                        <ng-container matColumnDef="estado">
+                                                            <th mat-header-cell *matHeaderCellDef> Estado </th>
+                                                            <td mat-cell *matCellDef="let aprobacion"> {{ aprobacion.estado
+                                                                }} </td>
+                                                        </ng-container>
+
+                                                        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+                                                        <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+
+                                                    </table>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+                        <hr class="my-2">
+                        <div class="row p-3">
+                            <h4 class="h5 mx-2 my-2">Forma de Pago: </h4>
+                            <div class="col-12 col-sm-6 col-md-4 col-lg-3 mb-2">
+                                <select name="" id="" [(ngModel)]="factura.tarjeta" (change)="onFormaPagoChange()" class="form-control"
+                                    [disabled]="esPedido()">
+                                    <option *ngFor="let item of formapagos" value="{{item.codigo}}">{{item.nombre}}</option>
+                                </select>
+                            </div>
+
+                            <div class="col-12 col-sm-3 col-md-4 col-lg-2 mb-2">
+                                <div class="d-flex">
+                                    <label class="mr-2">Efectivo</label>
+                                    <input (keydown)="restrictDecimals()" (change)="calcularOtroMetodo()"
+                                        class="form-control" [(ngModel)]="factura.efectivo" type="text">
+                                </div>
+                            </div>
+
+                            <div class="col-12 col-sm-3 col-md-4 col-lg-2 mb-2"
+                                *ngIf="factura.tarjeta != '13' && factura.tarjeta != '10' ">
+                                <div class="d-flex">
+                                    <label class="mr-2">Tarjeta</label>
+                                    <input (keydown)="restrictDecimals()" (change)="calcularEfectivo()" class="form-control"
+                                        [(ngModel)]="factura.tarjetachq" type="text">
+                                </div>
+                            </div>
+
+                            <div class="col-12 col-sm-6 col-md-4 col-lg-3 mb-2"
+                                *ngIf="factura.tarjeta != '13' && factura.tarjeta != '10' ">
+                                <div class="d-flex">
+                                    <label class="mr-2">N° de operacion</label>
+                                    <input class="form-control" [(ngModel)]="factura.voucher" type="text">
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                    <app-alert></app-alert>
+
+                </div>
+                <div class="modal-footer d-flex" style='background: #f2f8f9;'>
+                    <div *ngIf="iseditable">
+                        <a (click)="Guardar()" mat-raised-button class="btn btn-sm mb-2 btn-succes" style="color: white;" disabled=false>
+                            {{isenabled? 'Guardar':'Guardar'}}
+                        </a>
+                    </div>
+                    <!-- <button (click)="MostrarData()" class="btn btn-primary">
+                        Mostrar
+                    </button> -->
+
+                </div>
+            </div>
+        </div>
+    </div>
+    <app-cliente-dialog></app-cliente-dialog>
+    <app-cliente-edit></app-cliente-edit>
+    <app-clase></app-clase>
+    <app-sub-clase></app-sub-clase>
+    <app-sub-grupo></app-sub-grupo>
+    <app-catalogo-producto></app-catalogo-producto>
+    <app-dialog-afecto-igv></app-dialog-afecto-igv>
+    <app-unidad-medida></app-unidad-medida>
+    <app-articulo-dialog></app-articulo-dialog>
+    <app-select-cotizacion></app-select-cotizacion>

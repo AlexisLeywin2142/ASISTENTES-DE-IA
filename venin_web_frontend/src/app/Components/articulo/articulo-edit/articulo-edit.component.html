@@ -1,0 +1,422 @@
+<!--ventana agregar nuevo tramo data-backdrop="static" data-keyboard="false"-->
+<style>.modal{background: rgba(47, 47, 47, 0.52);} .sms-content{height: calc(100% - 68px)!important;}</style>
+<button *ngIf='isShow' #btnshowart data-toggle="modal" data-target="#mdnewarticulo"  class='d-none' data-backdrop="static"></button>
+<div *ngIf='isShow' class="modal fade" id="mdnewarticulo" tabindex="-1" role="dialog" aria-labelledby="exampleModalCenterTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header border-bottom-0">
+                <h5 class="modal-title" id="exampleModalLongTitle">{{lbltitulo}}</h5>
+                <button #btncloseart type="button" class="close"  aria-label="Close"  data-dismiss="modal"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <hr class='w-100 m-0' style='border-radius: 0px'>
+            <div class="modal-body bg-white p-0">
+
+                <app-loading #artloading ></app-loading>
+                    <app-info #artinfo ></app-info>
+                    <!--agregar-->
+                    <div class="col-12">
+                        <div class="row mt-2">
+                            <div class="col-lg-3">
+                                <div class="form-group mb-2">
+                                    <label>Seleccione Clase </label>
+                                    <div class="input-group">
+                                        <ng-select [loading]='waitclase' (change)='ChangeClase()'  [(ngModel)]= 'articulo.idclase.idclase'  class='' [items]="clases"  bindLabel="nombre" bindValue='idclase' placeholder="Clase"  ></ng-select>
+                                        <div class="input-group-append">
+                                            <button (click)='ShowClase();' class="btn btn-success"><i class="fa fa-plus-circle text-white"></i></button>
+                                        </div>
+                                    </div>
+                                    
+                                </div>
+
+                            </div>
+                            <div class="col-lg-3">
+                                <div class="form-group mb-2">
+                                    <label >Seleccione Sub Clase </label>
+                                    <div class="input-group">
+                                        <ng-select [loading]='waitsubclase' (change)='ChangeSubClase()' [(ngModel)]= 'articulo.idsubcla.idsubcla'  class='' [items]="subclases"  bindLabel="nombre" bindValue='idsubcla' placeholder="Sub Clase"  ></ng-select>
+                                        <div class="input-group-append">
+                                            <button (click)='ShowSubClase();' class="btn btn-success pl-2 pr-2"><i class="fa fa-plus-circle text-white"></i></button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-lg-3">
+                                <div class="form-group mb-2">
+                                    <label >Seleccione Sub Grupo </label>
+                                    <div class="input-group">
+                                        <ng-select  [loading]='waitsubgrupo' [(ngModel)]= 'articulo.clase3.idgrupo'  class='' [items]="subgrupos"  bindLabel="nombre" bindValue='idgrupo' placeholder="Sub Grupo"  ></ng-select>
+                                        <div class="input-group-append">
+                                            <button (click)='ShowSubGrupo();'  class="btn btn-success pl-2 pr-2"><i class="fa fa-plus-circle text-white"></i></button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-lg-3">
+                                <div class="form-group mb-2">
+                                    <label >Seleccione Unidad </label>
+                                    <div class="input-group">
+                                        <ng-select  [loading]='waitunidad' [(ngModel)]= 'articulo.unidad.idunidad'  class='' [items]="unidades"  bindLabel="unidad" bindValue='idunidad' placeholder="unidades"  ></ng-select>
+                                        <div class="input-group-append">
+                                            <button (click)='ShowUnidadMedida();'  class="btn btn-success pl-2 pr-2"><i class="fa fa-plus-circle text-white"></i></button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label for="exampleInputName1" >Código </label>
+                                    <div class="input-group">
+                                        <input (blur)="validar()"  [ngClass]="{'is-invalid': submitted && !validarCodigo(), 'is-valid': submitted && validarCodigo()}" [(ngModel)]= 'articulo.codigo' type="text" class="form-control" placeholder="Codigo">
+                                        <div  class="input-group-append">
+                                            <button (click)='GenereCodigo()' [disabled]='!VailidateCodeButton()' class="btn btn-succes pl-2 pr-2"><i class="fa fa-plus-circle"></i></button>
+                                        </div>
+                                        <div *ngIf="validarCodigo()" class="invalid-feedback">
+                                            Campo obligatorio.
+                                          </div>
+                                    </div>
+
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label for="exampleInputName1" >Código Barra</label>
+                                    <div class="input-group">
+
+                                        <input [(ngModel)]= 'articulo.codpro' type="text" class="form-control" placeholder="Código Barra">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label for="exampleInputName1" >Código Contable</label>
+                                    <div class="input-group">
+                                        <input [(ngModel)]= 'articulo.codsunat' type="text" class="form-control" placeholder="Código Sunat">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label for="exampleInputName1" >Código Fact elect. </label>
+                                    <div class="input-group">
+                                        <input [(ngModel)]= 'articulo.codigo_fe' type="text" class="form-control" placeholder="Código Fact. Elect" [disabled] ='true'>
+                                        <div class="input-group-append">
+                                            <button (click)='ShowCatalogoProducto()'  class="btn btn-blue pl-2 pr-2"><i class="fa fa-search"></i></button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-3">
+                                <div class="form-group mb-2">
+                                    <label class='form-label mt-0'>Tipo Producto </label>
+                                    <div class="input-group">
+                                        <ng-select  [(ngModel)]= 'articulo.tipo'  class='' [items]="tipoproductos"  bindLabel="nombre" bindValue='codigo' placeholder="Tipo de Producto"  ></ng-select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label for="exampleInputName1" >Afecto IGV </label>
+                                    <div class="input-group">
+                                        <ng-select (change)="validateAfectoIGV()"  [(ngModel)]= 'articulo.afectoigv'  class='' [items]="afectos"  bindLabel="descrip" bindValue='codigo' placeholder="Afecto IGV"  ></ng-select>
+                                        <div class="input-group-append d-none">
+                                            <button   class="btn btn-info pl-2 pr-2"><i class="fa fa-search"></i></button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group mb-2">
+                                    <label class='form-label mt-0'>Nombre o descripción de Producto</label>
+                                    <input (blur)="validar()"  [(ngModel)]= 'articulo.nombre' [ngClass]="{'is-invalid': submitted && !validarNombre(), 'is-valid': submitted && validarNombre()}"  type="text" class="form-control" placeholder="Nombre o descripción de Producto">
+                                    <div  *ngIf="!validarNombre()" class="invalid-feedback">
+                                    Campo Obligatorio.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-3">
+                                <div class="form-group mb-2">
+                                    <label class='form-label mt-0'>Marca</label>
+                                    <input [(ngModel)]= 'articulo.marca'  type="text" class="form-control" placeholder="Marca">
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-group mb-2">
+                                    <label class='form-label mt-0'>Modelo</label>
+                                    <input [(ngModel)]= 'articulo.modelo'  type="text" class="form-control" placeholder="Modelo">
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-group mb-2">
+                                    <label class='form-label mt-0'>Stock Mínimo</label>
+                                    <input [(ngModel)]= 'articulo.stockmin'  type="number" class="form-control" placeholder="Stock min">
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-group mb-2">
+                                    <label class='form-label mt-0'>Stock Máximo</label>
+                                    <input [(ngModel)]= 'articulo.stockmax'  type="number" class="form-control" placeholder="Stock max">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-3">
+                                <div class="form-group mb-2">
+                                    <label class='form-label mt-0'>Color</label>
+                                    <input [(ngModel)]= 'articulo.color'  type="text" class="form-control" placeholder="Color">
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-group mb-2">
+                                    <label class='form-label mt-0' >Tipo de Existencia</label>
+                                    <div class="input-group">
+                                        <ng-select  [(ngModel)]= 'articulo.tipo_exis'  class='' [items]="tipos_existencias"  bindLabel="descripcion" bindValue='cod' placeholder="Tipo de Existencia"  ></ng-select>
+                                        <div class="input-group-append d-none">
+                                            <button   class="btn btn-info pl-2 pr-2"><i class="fa fa-search"></i></button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="row">
+                                    <div class="col-md-4">
+                                        <div class="form-group mb-2">
+                                            <label class='form-label mt-0'>Peso Unitario</label>
+                                            <input [(ngModel)]= 'articulo.pesouni'  type="text" class="form-control" placeholder="Peso Unitario">
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <div class="form-group mb-2">
+                                            <label class='form-label mt-0'>Moneda de Compras</label>
+                                            <ng-select  [(ngModel)]= 'articulo.moncosto'  class='' [items]="monedas"  bindLabel="simbolo" bindValue='simbolo' placeholder="Moneda de compras"  ></ng-select>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <div class="form-group mb-2">
+                                            <label class='form-label mt-0'>Ultimo costo</label>
+                                            <input [(ngModel)]= 'articulo.ultcosto'  type="text" class="form-control" placeholder="Ultimo costo" >
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                            </div>
+                            <!-- <div class="col-md-3">
+                                <div class="form-group mb-2">
+                                    <label class='form-label mt-0'>Imagen</label>
+                                    <input [(ngModel)]= 'articulo.s_image'  type="file" class="form-control" placeholder="Imagen">
+                                </div>
+                            </div> -->
+                        </div>
+                        <div class="row mt-2">
+                            <div class="col-md-3">
+                                <div class="form-check mr-3">
+                                    <input class="form-check-input" type="checkbox" (change)="UpdateImpto_cbp($event)" [(ngModel)]="articulo.impto_cbp" name="impto_cbp" id="impto_cbp" [checked]="false">
+                                    <label class="form-check-label w-100 text-nowrap" for="impto_cbp">
+                                        Generar Impuesto a las bolsas de plástico.
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                        <hr class='my-3'>
+                        <div class='row'>
+                            <div class="col-12 d-flex">
+                                <h4 class='mt-2 mb-0 mr-auto'>Lista de precios</h4>
+                                <button (click)='genereprecio()' mat-raised-button class="btn btn-sm mb-2 btn-succes " style="color: white;">
+                                    <i class="bi bi-plus fa-lg "></i>
+                                    Agregar Precio</button>
+                            </div>
+                        </div>
+
+                        <hr class='mt-2 mb-2'>
+
+                        <div *ngIf='this.precios.length > 0' class="table-responsive" style="min-height: 200px;">
+                            <table class='table-bordered dbp-table'>
+                                <thead>
+                                    <th style='width: 100px;'>Lista</th>
+                                    <th style='width: 100px;'>Unidad</th>
+                                    <!-- <th style='width: 100px;'>Utilidad</th> -->
+                                    <th style='width: 100px;'>Moneda</th>
+                                    <th style='width: 100px;'>Val. Vta.</th>
+                                    <th style='width: 100px;'>% IGV</th>
+                                    <th style='width: 100px;'>Val. IGV</th>
+                                    <th style='width: 100px;'>Precio</th>
+                                    <th style='width: 100px;'>Precio minimo</th>
+                                    <th style='width: 100px;'>Codigo Barra</th>
+                                    <th style='max-width: 1px;width: 1px; text-align: center;'>Acción</th>
+                                </thead>
+                                <tbody>
+                                    <tr *ngFor='let item of precios ; let i = index' >
+                                        <td>
+                                            <div class="form-group mb-0">
+                                                <ng-select  [(ngModel)]= 'precios[i].idzona' class='' [items]="zonas"  bindLabel="descripcion" bindValue='idzona' placeholder="Zona"  ></ng-select>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div class="form-group mb-0">
+                                                <ng-select  [(ngModel)]= 'precios[i].unidad.idunidad'  class='' [items]="unidades"  bindLabel="unidad" bindValue='idunidad' placeholder="Unidades"  [appendTo]="'body'"  ></ng-select>
+                                            </div>
+                                        </td>
+                                        <!-- <td>
+                                            <div class="form-group mb-0">
+                                                <input [(ngModel)]= 'precios[i].utilidad' type="text" class="form-control" placeholder="Utilidad">
+                                            </div>
+                                        </td> -->
+                                        <td>
+                                            <div class="form-group mb-0">
+                                                <ng-select  [(ngModel)]= 'precios[i].moneda.idmoneda'  class='' [items]="monedas"  bindLabel="simbolo" bindValue='idmoneda' placeholder="Tipo de Moneda"  ></ng-select>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div class="form-group mb-0">
+                                                <input (keyup)='KeyupValVta(i)' (change)='ChangeValVta(i)' [(ngModel)]= 'precios[i].valvta' type="text" class="form-control" placeholder="Valor Vta.">
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div class="form-group mb-0">
+                                                <input [disabled]='true' value= '{{precios[i].igv}}' type="text" class="form-control" placeholder="% IGV">
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div class="form-group mb-0">
+                                                <input [disabled]='true' value= '{{precios[i].impuesto}}' type="text" class="form-control" placeholder="Impuesto">
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div class="form-group mb-0">
+                                                <input (change)='ChangePrecio(i)' (keyup)='KeyupPrecio(i)' [(ngModel)]= 'precios[i].preventa' type="text" class="form-control" placeholder="Preventa">
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div class="form-group mb-0">
+                                                <input [(ngModel)]= 'precios[i].preciomin' type="text" class="form-control" placeholder="Precio minimo">
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div class="form-group mb-0">
+                                                <input [(ngModel)]= 'precios[i].codbar' type="text" class="form-control" placeholder="Codigo Barra">
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div class="btn-group w-100">
+                                                <button (click)='DeleteItem(i)' class="btn btn-danger ml-auto mr-auto"><i class="fa fa-trash text-white"></i></button>
+                                            </div>
+                                        </td>
+
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <!-- SECCIÓN DE IMÁGENES -->
+                        <div class="row mt-3 mb-4">
+                            
+                            <!-- Imagen 1 -->
+                            <div class="col-md-4">
+                                <div class="border rounded p-2 text-center" style="background-color: #f8f9fa;">
+                                    <label class='form-label mt-0 mb-0' style="font-weight: 600; color: #495057;">Imagen 1 (Principal)</label>
+                                    <p class="text-muted" style="font-size: 11px; margin-bottom: 8px;">Peso máx: 1MB</p>
+
+                                    <!-- Caja de Previsualización -->
+                                    <div class="d-flex justify-content-center align-items-center mb-2" 
+                                        style="height: 130px; border: 2px dashed #ced4da; border-radius: 5px; background: #fff; overflow: hidden;">
+                                        <img *ngIf="articulo.imagen_1" [src]="articulo.imagen_1" style="max-height: 100%; max-width: 100%; object-fit: contain;">
+                                        <i *ngIf="!articulo.imagen_1" class="fa fa-picture-o text-muted" style="font-size: 3rem; opacity: 0.3;"></i>
+                                    </div>
+
+                                    <!-- Input Oculto -->
+                                    <input type="file" (change)="onFileChange($event, 1)" accept="image/*" class="d-none" #fileInput1>
+
+                                    <!-- Botones de Acción -->
+                                    <div class="d-flex justify-content-center" style="gap: 5px;">
+                                        <button type="button" class="btn btn-sm btn-blue text-white" (click)="fileInput1.click()" style="width: 100%;">
+                                            <i class="fa" [ngClass]="articulo.imagen_1 ? 'fa-refresh' : 'fa-upload'"></i> 
+                                            {{ articulo.imagen_1 ? 'Cambiar' : 'Seleccionar' }}
+                                        </button>
+                                        <button *ngIf="articulo.imagen_1" type="button" class="btn btn-sm btn-danger text-white" (click)="removerImagen(1)" title="Eliminar imagen">
+                                            <i class="fa fa-trash"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Imagen 2 -->
+                            <div class="col-md-4">
+                                <div class="border rounded p-2 text-center" style="background-color: #f8f9fa;">
+                                    <label class='form-label mt-0 mb-0' style="font-weight: 600; color: #495057;">Imagen 2 (Opcional)</label>
+                                    <p class="text-muted" style="font-size: 11px; margin-bottom: 8px;">Peso máx: 1MB</p>
+
+                                    <div class="d-flex justify-content-center align-items-center mb-2" 
+                                        style="height: 130px; border: 2px dashed #ced4da; border-radius: 5px; background: #fff; overflow: hidden;">
+                                        <img *ngIf="articulo.imagen_2" [src]="articulo.imagen_2" style="max-height: 100%; max-width: 100%; object-fit: contain;">
+                                        <i *ngIf="!articulo.imagen_2" class="fa fa-picture-o text-muted" style="font-size: 3rem; opacity: 0.3;"></i>
+                                    </div>
+
+                                    <input type="file" (change)="onFileChange($event, 2)" accept="image/*" class="d-none" #fileInput2>
+
+                                    <div class="d-flex justify-content-center" style="gap: 5px;">
+                                        <button type="button" class="btn btn-sm btn-blue text-white" (click)="fileInput2.click()" style="width: 100%;">
+                                            <i class="fa" [ngClass]="articulo.imagen_2 ? 'fa-refresh' : 'fa-upload'"></i> 
+                                            {{ articulo.imagen_2 ? 'Cambiar' : 'Seleccionar' }}
+                                        </button>
+                                        <button *ngIf="articulo.imagen_2" type="button" class="btn btn-sm btn-danger text-white" (click)="removerImagen(2)">
+                                            <i class="fa fa-trash"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Imagen 3 -->
+                            <div class="col-md-4">
+                                <div class="border rounded p-2 text-center" style="background-color: #f8f9fa;">
+                                    <label class='form-label mt-0 mb-0' style="font-weight: 600; color: #495057;">Imagen 3 (Opcional)</label>
+                                    <p class="text-muted" style="font-size: 11px; margin-bottom: 8px;">Peso máx: 1MB</p>
+
+                                    <div class="d-flex justify-content-center align-items-center mb-2" 
+                                        style="height: 130px; border: 2px dashed #ced4da; border-radius: 5px; background: #fff; overflow: hidden;">
+                                        <img *ngIf="articulo.imagen_3" [src]="articulo.imagen_3" style="max-height: 100%; max-width: 100%; object-fit: contain;">
+                                        <i *ngIf="!articulo.imagen_3" class="fa fa-picture-o text-muted" style="font-size: 3rem; opacity: 0.3;"></i>
+                                    </div>
+
+                                    <input type="file" (change)="onFileChange($event, 3)" accept="image/*" class="d-none" #fileInput3>
+
+                                    <div class="d-flex justify-content-center" style="gap: 5px;">
+                                        <button type="button" class="btn btn-sm btn-blue text-white" (click)="fileInput3.click()" style="width: 100%;">
+                                            <i class="fa" [ngClass]="articulo.imagen_3 ? 'fa-refresh' : 'fa-upload'"></i> 
+                                            {{ articulo.imagen_3 ? 'Cambiar' : 'Seleccionar' }}
+                                        </button>
+                                        <button *ngIf="articulo.imagen_3" type="button" class="btn btn-sm btn-danger text-white" (click)="removerImagen(3)">
+                                            <i class="fa fa-trash"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+                        <div class="row">
+                            <div class="col-md-3">
+
+                            </div>
+
+                        </div>
+                    </div>
+                    <app-alert></app-alert>
+
+            </div>
+            <div class="modal-footer d-flex" style='background: #f2f8f9;'>
+                
+                <button [disabled]='isaddprecio()'  (click)='SaveItem()' mat-raised-button class="btn btn-sm mb-2 btn-succes " style="color: white;" > Guardar </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<app-clase></app-clase>
+<app-sub-clase></app-sub-clase>
+<app-sub-grupo></app-sub-grupo>
+<app-catalogo-producto></app-catalogo-producto>
+<app-dialog-afecto-igv></app-dialog-afecto-igv>
+<app-unidad-medida></app-unidad-medida>

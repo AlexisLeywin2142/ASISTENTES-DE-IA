@@ -1,0 +1,522 @@
+<!--ventana agregar nuevo tramo data-backdrop="static" data-keyboard="false"-->
+<style>
+    .modal {
+        background: rgba(47, 47, 47, 0.52);
+    }
+
+    .sms-content {
+        height: calc(100% - 68px) !important;
+    }
+</style>
+<button *ngIf='isShow' #frmguia data-toggle="modal" data-target="#frmguia" class='d-none'></button>
+<div *ngIf='isShow' class="modal fade" id="frmguia" tabindex="-1" role="dialog"
+    aria-labelledby="exampleModalCenterTitle" aria-hidden="true" data-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-lg" style="max-width:auto; overflow-y: auto;" role="document">
+        <div class="modal-content">
+            <app-loading #artloading></app-loading>
+            <div class="modal-header border-bottom-0">
+                <h5 class="modal-title" id="exampleModalLongTitle">Nueva Guía Electrónica</h5>
+                <button #btnclose (click)="close()" type="button" class="close" aria-label="Close"
+                    data-dismiss="modal"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <hr class='w-100 m-0' style='border-radius: 0px'>
+            <div class="modal-body bg-white p-2">
+
+                <app-info #artinfo></app-info>
+                <div class="container" [formGroup]="miFormulario">
+                    <div class="row align-items-center ">
+                        <!-- linea1 -->
+                        <div class="form-row mb-3">
+                            <div class="col-12 col-md-2">
+                                <label class="text-nowrap" for="docum">Tipo Documento</label>
+                                <select formControlName="docum" name="docum" id="docum" class="form-control">
+                                    <option value="GRE">Guía remisión</option>
+                                    <option value="NDS">Nota de salida</option>
+                                </select>
+                            </div>
+
+                            <div class="col-12 col-md-1">
+                                <label for="serie">Serie</label>
+                                <select formControlName="serie" name="docum" id="docum" class="form-control"
+                                    style="padding: 0px 6px" [ngClass]="getValidationClass('serie')" disabled="true">
+                                    <option value="TT01">TT01</option>
+                                    <option value="TT02">TT02</option>
+                                    <option value="TT03">TT03</option>
+                                    <option value="TT05">TT05</option>
+                                    <option value="TT08">TT08</option>
+                                    <option value="TT09">TT09</option>
+                                    <option value="TT10">TT10</option>
+                                    <option value="TT20">TT20</option>
+                                    <option value="TT30">TT30</option>
+                                </select>
+                            </div>
+
+                            <div class="col-12 col-md-1">
+                                <label for="numero">Numero</label>
+                                <input formControlName="numero" type="text" class="form-control">
+                            </div>
+
+                            <div class="col-12 col-md-2">
+                                <label for="fecha">Fecha</label>
+                                <input formControlName="fecha" type="date" class="form-control"
+                                    [ngClass]="getValidationClass('fecha')">
+                            </div>
+
+                            <div class="col-12 col-md-2">
+                                <label for="fectras">Fecha traslado</label>
+                                <input formControlName="fectras" type="date" class="form-control"
+                                    [ngClass]="getValidationClass('fectras')">
+                            </div>
+
+                            <div class="col-12 col-md-2">
+                                <label for="fecha_de_entrega_al_transportista" class="text-truncate" style="max-width: 100%; display: block;" title="Entrega al transportista">Entrega Transp.</label>
+                                <input formControlName="fecha_de_entrega_al_transportista" type="date" class="form-control"
+                                    [ngClass]="getValidationClass('fecha_de_entrega_al_transportista')">
+                            </div>
+
+                            <div class="col-12 col-md-2">
+                                <label for="estado">Estado</label>
+                                <select formControlName="estado" name="" id="" class="form-control">
+                                    <option value="EMI">Emitido</option>
+                                    <option value="ANU">Anulado</option>
+                                </select>
+                            </div>
+
+                            <div class="col-12 col-md-2">
+                                <label for="tipo_ope">Operacion</label>
+                                <select formControlName="tipo_ope" name="" id="" class="form-control">
+                                    <option *ngFor="let ope of tipos_opera" [value]="ope.cod">{{ope.descripcion}}
+                                    </option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <hr class="my-2">
+                        <div formGroupName="idcliente" class="form-row mb-3 px-0 w-100">
+
+                            <div class="col-12 col-md-1">
+                                <label for="tipodocide">Tipo doc.</label>
+                                <select formControlName="tipodocide" id="tipodocide" class="form-control">
+                                    <option *ngFor="let item of tipodocumentos" [value]="item.codigo">{{item.nombre}}
+                                    </option>
+                                </select>
+                            </div>
+
+                            <div class="col-12 col-md-2">
+                                <label for="documento">Documento</label>
+                                <div class="input-group">
+                                    <input formControlName="documento" type="text" id="documento" class="form-control">
+                                    <button (click)="BuscarCliente()" class="btn btn-blue">
+                                        <i class="fa fa-search"></i>
+                                    </button>
+                                </div>
+
+                            </div>
+
+                            <div class="col-12 col-md-4">
+                                <label class="text-nowrap" for="nombre">Cliente Proveedor</label>
+                                <input formControlName="nombre" type="text" id="nombre" class="form-control">
+                            </div>
+
+                            <div class="col-12 col-md-5">
+                                <label for="direccion">Dirección</label>
+                                <div class="input-group">
+
+                                    <input formControlName="direccion" type="text" id="direccion"
+                                        class="form-control mr-2">
+                                    <button (click)="showaddcliente()" mat-raised-button class="btn btn-sm mb-2 btn-succes mr-2" style="color: white;">
+                                        <i class="fa fa-plus"></i>
+                                    </button>
+                                    <button (click)="Addcliente()" mat-raised-button class="btn btn-sm mb-2 btn-succes" style="color: white;"><span class="mr-1">
+                                        Nuevo Cliente</span><i class="fa fa-search-plus "></i> </button>
+
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- linea 3: Partida y llegada -->
+                        <div class="d-flex mb-3 flex-column w-100 ">
+                            <div class="container-fluid mx-0">
+                                <!-- Acordion de items desplegables -->
+                                <div class="accordion" id="accordionExample">
+                                    <div class="accordion-item">
+                                        <h2 class="accordion-header my-2" id="punto_part_llegadaHeading">
+                                            <button (click)="toggleAccordion(0)" class="accordion-button" type="button"
+                                                data-bs-toggle="collapse" data-bs-target="#punto_part_llegada"
+                                                aria-expanded="true" aria-controls="punto_part_llegada">
+                                                PUNTO DE PARTIDA Y LLEGADA
+                                                <i #icon0 class="fa fa-angle-down" style="color: #007bff"></i>
+                                            </button>
+                                        </h2>
+                                        <div id="punto_part_llegada" class="accordion-collapse collapse"
+                                            aria-labelledby="Heading" data-bs-parent="#accordionExample">
+                                            <div class="accordion-body">
+                                                <div class="d-flex mb-3 flex-column w-100 mx-1">
+                                                    <label for="" class="mr-3 text-nowrap text-left my-1">Punto de
+                                                        partida</label>
+                                                    <div class="d-flex align-items-center mb-3">
+                                                        <label for="" class="mr-3 text-nowrap">Ubigeo</label>
+                                                        <input formControlName="ptopt_ubig"
+                                                            [ngClass]="getValidationClass('ptopt_ubig')" type="text"
+                                                            class="form-control mr-2 w-20">
+                                                        <ng-select formControlName="ubigeopart" class="mr-2 w-80"
+                                                            [items]="ubigeos" bindLabel="nombreCompleto"
+                                                            (search)="OnUbigeoSearch($event)"
+                                                            bindValue="id_ubi"></ng-select>
+                                                    </div>
+                                                    <div class="d-flex">
+                                                        <label for="" class="mr-3 text-nowrap">Direccion</label>
+                                                        <input formControlName="dirptopar" type="text"
+                                                            class="form-control  w-70">
+                                                        <label for="" class="mx-2 text-nowrap">Cod. Est. Sunat</label>
+                                                        <input formControlName="cod_est_pto_par" type="text"
+                                                            class="form-control  w-10">
+                                                    </div>
+                                                </div>
+                                                <hr class="my-1">
+                                                <!-- linea2  -->
+                                                <div class="d-flex mb-3 flex-column w-100 mx-1">
+                                                    <label for="" class="mr-3 text-nowrap text-left my-1">Punto de
+                                                        llegada</label>
+                                                    <div class="d-flex align-items-center mb-3">
+                                                        <label for="" class="mr-3 text-nowrap">Ubigeo</label>
+                                                        <input formControlName="ptollg_ubig"
+                                                            [ngClass]="getValidationClass('ptollg_ubig')" type="text"
+                                                            class="form-control mr-2 w-20">
+                                                        <ng-select formControlName="ubigeolleg" class="mr-2 w-80"
+                                                            [items]="ubigeos" bindLabel="nombreCompleto"
+                                                            (search)="OnUbigeoSearch($event)"
+                                                            bindValue="id_ubi"></ng-select>
+                                                    </div>
+                                                    <div class="d-flex">
+                                                        <label for="" class="mr-3 text-nowrap">Direccion</label>
+                                                        <input formControlName="dirllegada" type="text"
+                                                            class="form-control  w-70">
+                                                        <label for="" class="mx-2 text-nowrap">Cod. Est. Sunat</label>
+                                                        <input formControlName="cod_est_pto_lle" type="text"
+                                                            class="form-control  w-10">
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <hr class="my-2">
+                                    <div class="accordion-item">
+                                        <h2 class="accordion-header my-2" id="transportistaHeading">
+                                            <button (click)="toggleAccordion(1)" class="accordion-button" type="button"
+                                                data-bs-toggle="collapse" data-bs-target="#transportista"
+                                                aria-expanded="true" aria-controls="transportista">
+                                                TRANSPORTISTA
+                                                <i #icon1 class="fa fa-angle-down" style="color: #007bff"></i>
+                                            </button>
+                                        </h2>
+                                        <div id="transportista" class="accordion-collapse collapse"
+                                            aria-labelledby="transportistaHeading" data-bs-parent="#accordionExample">
+                                            <div class="accordion-body">
+                                                <div formGroupName="idtrans" class="d-flex mb-3 w-100">
+                                                    <div class="d-flex flex-column mr-2 w-30">
+                                                        <label class="text-nowrap" for="">Transportista</label>
+                                                        <!-- <select formControlName="razonsocial" name="" id="" class="form-control">
+                                                            <option *ngFor="let item of transportistas" value="{{item.razonsocial}}">{{item.razonsocial}}</option>
+                                                        </select> -->
+                                                        <ng-select formControlName="razonsocial" class="mr-2"
+                                                            [items]="transportistas" bindLabel="razonsocial"
+                                                            bindValue="razonsocial"></ng-select>
+                                                    </div>
+                                                    <div class="d-flex flex-column mr-2 w-10">
+                                                        <label for="">Tipo doc.</label>
+                                                        <select formControlName="tipo_doc" name="" id=""
+                                                            class="form-control">
+                                                            <option *ngFor="let item of tipodocumentos"
+                                                                [value]="item.codigo">{{item.nombre}}</option>
+                                                        </select>
+                                                    </div>
+                                                    <div class="d-flex flex-column mr-2 w-35">
+                                                        <label for="">Documento</label>
+                                                        <div class="input-group">
+                                                            <input (change)="SetTransportista()" formControlName="ruc"
+                                                                type="text" name="" id="" class="form-control">
+                                                            <button (click)="BuscarTransportista()"
+                                                                mat-raised-button class="btn btn-sm mb-2 btn-succes align-self-end mr-2" style="color: white;">
+                                                                <i class="fa fa-search"></i></button>
+                                                        </div>
+
+                                                    </div>
+                                                    <div class="d-flex flex-column mr-2 w-40">
+                                                        <label for="">Razon Social</label>
+                                                        <input formControlName="razonsocial" type="text" name="" id=""
+                                                            class="form-control">
+                                                    </div>
+
+
+                                                    <button (click)="showaddtransportista()"
+                                                        mat-raised-button class="btn btn-sm mb-2 btn-succes align-self-end" style="color: white;">
+                                                        <i class="fa fa-plus"></i>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <hr class="my-2">
+                                    <div class="accordion-item my-1">
+                                        <h2 class="accordion-header my-2" id="conductorHeading">
+                                            <button (click)="toggleAccordion(2)" class="accordion-button collapsed"
+                                                type="button" data-bs-toggle="collapse" data-bs-target="#conductor"
+                                                aria-expanded="false" aria-controls="conductor">
+                                                CONDUCTOR
+                                                <i #icon2 class="fa fa-angle-down" style="color: #007bff"></i>
+                                            </button>
+                                        </h2>
+                                        <div id="conductor" class="accordion-collapse collapse"
+                                            aria-labelledby="conductorHeading" data-bs-parent="#accordionExample">
+                                            <div class="accordion-body">
+                                                <div class="d-flex mb-3 w-100">
+                                                    <div class="d-flex flex-column mr-2 w-15">
+                                                        <label class="text-nowrap" for="">Tipo doc.</label>
+                                                        <select formControlName="conduct_td" name="" id=""
+                                                            class="form-control">
+                                                            <option *ngFor="let item of tipodocumentos"
+                                                                [value]="item.codigo">{{item.nombre}}</option>
+                                                        </select>
+                                                    </div>
+                                                    <div class="d-flex flex-column mr-2 w-40">
+                                                        <label for="">Documento</label>
+                                                        <div class="input-group">
+                                                            <input formControlName="conduct_nr" type="text" name=""
+                                                                id="" class="form-control">
+                                                            <button (click)="BuscarConductor()"
+                                                                class="btn btn-blue align-self-end mr-2"><i
+                                                                    class="fa fa-search"></i></button>
+                                                        </div>
+
+                                                    </div>
+                                                    <div class="d-flex flex-column mr-2 w-40">
+                                                        <label class="" for="">Nombre</label>
+                                                        <ng-select formControlName="cond_nombre" class="mr-2"
+                                                            [items]="conductores" bindLabel="nombre"
+                                                            bindValue="nombre"></ng-select>
+                                                    </div>
+                                                    <div class="d-flex flex-column mr-2 w-40">
+                                                        <label for="">Apellidos</label>
+                                                        <input formControlName="cond_apellido" type="text" name="" id=""
+                                                            class="form-control">
+                                                    </div>
+                                                    <div class="d-flex flex-column mr-2">
+                                                        <label for="">Licencia</label>
+                                                        <input formControlName="licencia" type="text" name="" id=""
+                                                            class="form-control">
+                                                    </div>
+                                                    <div class="d-flex flex-column mr-2">
+                                                        <label for="">Placa</label>
+                                                        <input formControlName="tra_pla" type="text" name="" id=""
+                                                            [ngClass]="getValidationClass('tra_pla')"
+                                                            class="form-control">
+                                                    </div>
+
+
+                                                    <button (click)="showaddconductor()"
+                                                        mat-raised-button class="btn btn-sm mb-2 btn-succes align-self-end" style="color: white;">
+                                                        <i class="fa fa-plus"></i>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <!-- Fin Acordion de items desplegables -->
+                            </div>
+                        </div>
+                        <!-- linea 3 -->
+                        <div class="d-flex">
+                            <div class="d-flex flex-column">
+                                <div class="d-flex mb-3 align-items-end">
+                                    <div class="d-flex flex-column mr-2 w-15">
+                                        <label for="">Peso bruto </label>
+                                        <input formControlName="pesobruto" type="text" class="form-control"
+                                            [appLimitarDecimales]="2">
+                                    </div>
+                                    <div class="d-flex flex-column mr-2 w-10">
+                                        <label for="">Unidad</label>
+                                        <select formControlName="unidad" name="" id="" class="form-control">
+                                            <option value="KGM">KGM</option>
+                                            <option value="TNE">TNE</option>
+                                        </select>
+                                    </div>
+                                    <div class="d-flex flex-column mr-2 w-8">
+                                        <label for="">N° bultos</label>
+                                        <input formControlName="num_bulto" type="text" class="form-control"
+                                            [appLimitarDecimales]="2">
+                                    </div>
+                                    <div class="d-flex flex-column mr-2 w-15">
+                                        <label for="">Tipo transporte.</label>
+                                        <select formControlName="tipo_trans" name="" id="" class="form-control">
+                                            <option value="01">Publico</option>
+                                            <option value="02">Privado</option>
+                                        </select>
+                                    </div>
+                                    <div class="d-flex flex-column mr-2 w-30">
+                                        <label for="">Motivo</label>
+                                        <select formControlName="motivo" name="" id="" class="form-control">
+                                            <option [value]="">Seleccione un motivo</option>
+                                            <option *ngFor="let motivo of motivos" [value]="motivo.codigo">
+                                                {{motivo.descrip}}</option>
+                                        </select>
+                                    </div>
+                                    <div class="d-flex flex-column mr-2 w-15">
+                                        <label for="">Sucursal destino</label>
+                                        <select formControlName="idsucursal_destino" name="" id="" class="form-control">
+                                            <option *ngFor="let item of sucursales" [value]="item.idsucursal">
+                                                {{item.nombre}}</option>
+                                            <option [ngValue]="null">Vacío</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="form-row mb-3">
+                                    <div class="col-12">
+                                        <label for="observacion">Observación</label>
+                                        <textarea formControlName="observa" id="observa" class="form-control" rows="1"
+                                            placeholder="Observacion"></textarea>
+                                    </div>
+                                </div>
+                                <div class="d-flex mb-3 align-items-end">
+                                    <div class="d-flex flex-column mr-2 w-40">
+                                        <label for="">Destinatario </label>
+                                        <input formControlName=destinatario_denom type="text" class="form-control">
+                                    </div>
+                                    <div class="d-flex flex-column mr-2 w-10">
+                                        <label for="">Tipo doc.</label>
+                                        <select formControlName=destinatario_tipo name="" id="" class="form-control">
+                                            <option *ngFor="let item of tipodocumentos" value="{{item.codigo}}">
+                                                {{item.nombre}}</option>
+                                        </select>
+                                    </div>
+                                    <div class="d-flex flex-column mr-2 w-15">
+                                        <label for="">Numero</label>
+                                        <input formControlName=destinatario_numero type="text" class="form-control">
+                                    </div>
+                                    <div class="d-flex flex-column mr-2 w-auto">
+                                        <button (click)="showfacturasmdl()" mat-raised-button class="btn btn-sm mb-2 btn-succes" style="color: white;">
+                                            Agregar Documento</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="d-flex flex-column w-40">
+                                <div class="d-flex flex-column mr-2">
+                                    <label for="">Respuesta</label>
+                                    <textarea formControlName="respuesta" class="form-control" name="" id=""
+                                        readonly></textarea>
+                                    <textarea formControlName="enlace_qr" class="form-control" name="" id=""
+                                        readonly></textarea>
+                                    <label for="">Documentos relacionados:</label>
+                                    <table>
+                                        <thead>
+                                            <tr>
+                                                <th>Tipo</th>
+                                                <th>Serie</th>
+                                                <th>Numero</th>
+                                                <th></th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr *ngFor="let item of documento_relacionado; let i = index ">
+                                                <td>{{item.tipo}}</td>
+                                                <td>{{item.serie}}</td>
+                                                <td>{{item.numero}}</td>
+                                                <td><button (click)="deletedocrelaci(i)"
+                                                        class="btn btn-sm btn-danger"><i
+                                                            class="fa fa-trash"></i></button></td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="d-flex flex-column  w-100">
+                            <button (click)="AddDetGuia()" 
+                                mat-raised-button class="btn btn-sm mb-2 btn-succes py-0 mr-auto my-2 px-3" style="color: white; border-radius: 50px;">
+                                <i class="bi bi-plus fa-lg "></i>Agregar Fila</button>
+                            <div class="table-responsive" style="height: 160px; ">
+                                <table class="table tabledetalle table-bordered resizable-table">
+                                    <thead>
+                                        <tr>
+                                            <th style="width: 70px; text-align: center;">Item<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                            <th style="width: 250px; text-align: center;">Productos<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                            <th style="width: 120px; text-align: center;">Codigo<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                            <th style="width: 110px; text-align: center;">Unidad<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                            <th style="width: 180px; text-align: center;">Observaciones<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                            <th style="width: 110px; text-align: center;">Entregado<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                            <th style="width: 90px; text-align: center;">Accion<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody formArrayName="items">
+                                        <tr *ngFor="let item of misItems.controls; let i = index " [formGroupName]="i">
+                                            <td><input formControlName="item" type="text" name="" id="" readonly></td>
+                                            <td><input formControlName="nombre" type="text" name="" id="" readonly></td>
+                                            <td><input formControlName="codigo" type="text" name="" id="" readonly></td>
+                                            <td><input formControlName="unidad" type="text" name="" id="" readonly></td>
+                                            <td><input formControlName="texto" type="text" name="" id=""></td>
+                                            <!-- <td><input formControlName="cantidad" type="text" name="" id="" readonly>
+                                            </td> -->
+                                            <td [ngClass]="{ 'td-invalida': item.get('esCantidadInvalida')?.value }"
+                                                [title]=" item.get('esCantidadInvalida')?.value ? 'Stock insuficiente' : '' ">
+                                                <input formControlName="cantidad" type="text" [appLimitarDecimales]="3">
+                                            </td>
+                                            <td>
+                                                <button type="button" class="btn btn-sm btn-danger"
+                                                    (click)="eliminarItem(i)"><i class="fa fa-trash"></i> </button>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td class="empty-cell"></td>
+                                            <td class="empty-cell"></td>
+                                            <td class="empty-cell"></td>
+                                            <td class="empty-cell"></td>
+                                            <td class="empty-cell"></td>
+                                            <td class="empty-cell"></td>
+                                            <td class="empty-cell"></td>
+                                        </tr>
+                                        <tr>
+                                            <td class="empty-cell"></td>
+                                            <td class="empty-cell"></td>
+                                            <td class="empty-cell"></td>
+                                            <td class="empty-cell"></td>
+                                            <td class="empty-cell"></td>
+                                            <td class="empty-cell"></td>
+                                            <td class="empty-cell"></td>
+                                        </tr>
+                                        <tr>
+                                            <td class="empty-cell"></td>
+                                            <td class="empty-cell"></td>
+                                            <td class="empty-cell"></td>
+                                            <td class="empty-cell"></td>
+                                            <td class="empty-cell"></td>
+                                            <td class="empty-cell"></td>
+                                            <td class="empty-cell"></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer d-flex" style='background: #f2f8f9;'>
+
+                <button (click)="Guardar()" mat-raised-button class="btn btn-sm mb-2 btn-succes" style="color: white;" [disabled]="isSaving">
+                    <i class="fa fa-spinner fa-spin mr-1" *ngIf="isSaving"></i>
+                    {{isedit ? 'Guardar' : 'Guardar'}}
+                </button>
+
+            </div>
+        </div>
+    </div>
+</div>
+<app-articulo-dialog></app-articulo-dialog>
+<app-cliente-dialog></app-cliente-dialog>
+<app-cliente-edit></app-cliente-edit>
+<app-add-conductor></app-add-conductor>
+<app-add-transportista></app-add-transportista>
+<app-search-factura></app-search-factura>

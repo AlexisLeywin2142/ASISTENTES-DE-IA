@@ -1,0 +1,158 @@
+<div  (mouseenter)='mouseenter()' class="ticket-base d-none">
+    <div class="informe mt-2" id='ticket' #pagina>
+        <!-- <p class="centrado negrita">ESTADO DE CUENTA</p> -->
+        <div class="d-flex">
+            <div class="w-65">
+                <p class="empresa negrita">{{guia?.nombre_empresa}}</p>
+                <p class="empresa" >{{guia?.direccion_empresa}}</p>
+                <p class="empresa ">{{guia?.telef_empresa}}</p>
+            </div>
+            <div class="w-35">
+                <div class="document-box">
+                    <p>RUC {{guia?.ruc_empresa}}</p>
+                    <p>GUÍA DE REMISIÓN
+                        REMITENTE
+                        ELECTRÓNICA</p>
+                    <p>{{guia?.serie}} - {{guia?.numero}}</p>
+                  </div>
+            </div>
+        </div>
+        <div class="linea"></div>
+
+        <table id="guia">
+            <thead>
+                <tr>
+                    <th colspan="3">DESTINATARIO</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td class="campo negrita">RUC:</td>
+                    <td class="valor"> {{guia?.idcliente?.documento}}</td>
+                </tr>
+                <tr>
+                    <td class="campo negrita">DENOMINACION:</td>
+                    <td class="valor"> {{guia?.idcliente?.nombre}}</td>
+                </tr>
+            </tbody>
+        </table>
+        <table>
+            <thead>
+                <tr>
+                    <th colspan="2">DATOS DEL TRASLADO</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td class="campo negrita">FECHA EMISIÓN:</td>
+                    <td class="valor"> {{guia?.fecha}}</td>
+                </tr>
+                <tr>
+                    <td class="campo negrita">FECHA DE ENTREGA DE BIENES AL
+                        TRANSPORTISTA:</td>
+                    <td class="valor"> {{guia?.fectras}}</td>
+                </tr>
+                <tr>
+                    <td class="campo negrita">MOTIVO DE TRASLADO:</td>
+                    <td class="valor"> {{guia?.motivo}}</td>
+                </tr>
+                <tr>
+                    <td class="campo negrita">MODALIDAD DE TRANSPORTE:</td>
+                    <td class="valor"> {{guia?.tipo_trans}}</td>
+                </tr>
+                <tr>
+                    <td class="campo negrita">PESO BRUTO TOTAL ({{guia?.unidad}}):</td>
+                    <td class="valor"> {{guia?.pesobruto}}</td>
+                </tr>
+                <tr>
+                    <td class="campo negrita">NÚMERO DE BULTOS:</td>
+                    <td class="valor"> {{guia?.num_bulto}}</td>
+                </tr>
+            </tbody>
+        </table>
+        <table>
+            <thead>
+                <tr>
+                    <th colspan="2">DATOS DEL TRANSPORTE</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td class="campo negrita">TRANSPORTISTA:</td>
+                    <td class="valor"> {{guia?.idtrans?.ruc}} - {{guia?.idtrans?.razonsocial}}</td>
+                </tr>
+                <tr>
+                    <td class="campo negrita">VEHÍCULO PRINCIPAL:</td>
+                    <td class="valor"> {{guia?.tra_pla}}</td>
+                </tr>
+                <tr>
+                    <td class="campo negrita">LICENCIA DE CONDUCIR DEL
+                        CONDUCTOR PRINCIPAL:</td>
+                    <td class="valor"> {{guia?.licencia}}</td>
+                </tr>
+            </tbody>
+        </table>
+        <table>
+            <thead>
+                <tr>
+                    <th colspan="2">DATOS DEL PUNTO DE PARTIDA Y PUNTO DE LLEGADA</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td class="campo negrita">PUNTO DE PARTIDA:</td>
+                    <td class="valor"> ({{guia?.ptopt_ubig}}) {{guia?.ubigeopart}} - {{guia?.dirptopar}}</td>
+                </tr>
+                <tr>
+                    <td class="campo negrita">PUNTO DE LLEGADA:</td>
+                    <td class="valor"> ({{guia?.ptollg_ubig}}) {{guia?.ubigeolleg}} - {{guia?.dirllegada}}</td>
+                </tr>
+            </tbody>
+        </table>
+        <table id="detguia">
+            <thead>
+                <tr>
+                    <th>Nro</th>
+                    <th>Cod</th>
+                    <th>Descripcion</th>
+                    <th>U/M</th>
+                    <th>Cantidad</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr *ngFor="let det of detallesguia">
+                    <td>{{detallesguia?.length}}</td>
+                    <td>{{det.idproduct.codigo}}</td>
+                    <td>{{det.idproduct.nombre}}</td>
+                    <td>{{det.unidad}}</td>
+                    <td>{{det.cantidad}}</td>
+                </tr>
+                <tr>
+                    <td class="vacio"></td>
+                    <td class="vacio"></td>
+                    <td class="vacio"></td>
+                    <td class="vacio"></td>
+                    <td class="vacio"></td>
+                </tr>
+                
+                
+                
+            </tbody>
+        </table>
+        <div class="d-flex">
+            <div class="w-65" style="border: 2px solid; border-radius: 10px; border-color: gray; margin-top: 15px; margin-right: 12px; padding: 3px; margin-left: auto;">
+                <p>Representación impresa de la GUÍA DE REMISIÓN REMITENTE ELECTRÓNICA. Autorizado mediante Resolución de Intendencia No.034-005-0005315</p>
+    
+            </div>
+            <div class="w-35" style="border: 2px solid; border-radius: 10px; border-color: gray; margin-top: 15px; padding: 0px;margin-right: auto;">
+                <qrcode class="centrado" [qrdata]="QR" [width]="100" [errorCorrectionLevel]="'M'"></qrcode>
+    
+            </div>
+        </div>
+        <div class="" style=" position: fixed; bottom: 10px; right: 10px; ">
+            <button (click)='printerGuia()' class="btn btn-primary btn-block ml-auto mr-auto"><i class="fa fa-print"></i> Imprimir</button>
+        </div>
+        <div class="" style=" position: fixed; bottom: 10px; left: 10px; ">
+            <button id="backButton" (click)='back()' class="btn btn-danger btn-block ml-auto mr-auto"><i class="fa fa-arrow-circle-left"></i> Atras</button>
+        </div>
+    </div>

@@ -1,0 +1,133 @@
+<!--Modal eliminar vehiculo data-backdrop="static" data-keyboard="false"-->
+<button *ngIf='isShow' #btnshow data-toggle="modal" data-target="#mdunidad" data-backdrop="static" data-keyboard="false" class='d-none' ></button>
+<style>
+    .modal {
+        background: rgba(47, 47, 47, 0.52);
+    } 
+
+    hr.line {
+        border: none !important;
+        border-top: 5px solid #f39c12 !important; 
+        box-shadow: none !important;
+        background-color: transparent !important;
+        opacity: 1 !important;
+        height: 0px; 
+    }
+</style>
+<div *ngIf='isShow' class="modal fade" id="mdunidad" tabindex="-1" role="dialog" aria-labelledby="exampleModalCenterTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+      <div class="modal-content">
+        <div class="modal-header border-bottom-0">
+          <h5 class="modal-title" id="exampleModalLongTitle">Unidades De Medida </h5>
+          <button #btnclose  type="button" class="close d-none" data-dismiss="modal"></button>
+          <button (click)='close()' type="button" class="close"  aria-label="Close">
+            <span aria-hidden="true">&times;</span>
+          </button>
+        </div>
+        <hr class='line w-100 m-0' style='border-radius: 0px'>
+        <div class="modal-body bg-white ">
+                <ul class="nav nav-tabs" id="myTab" role="tablist">
+                    <li *ngIf='false' class="nav-item"> <a class="nav-link active" id="lic-tab" data-toggle="tab" href="#lic-home" role="tab" aria-controls="home" aria-selected="true"><i class="fa fa-list"></i> Vista Principal</a></li>
+                    <li *ngIf='false' class="nav-item"> <a  class="nav-link active show" id="licnew-tab" data-toggle="tab" href="#lic-new" role="tab" aria-controls="profile" aria-selected="false"><i class="fa fa-plus-circle"></i> Agregar / Editar</a></li>
+                </ul>
+                <div class="tab-content   border position-relative" id="myTabContent">
+                    <app-loading ></app-loading>
+                    <app-info ></app-info>
+                    <!--vista general-->
+                    <div *ngIf='pagina == 1' class="tab-pane fade show active" id="lic-home" role="tabpanel" aria-labelledby="lic-tab">
+                        <div class="col-12 position-relative">
+                            <div class="row h-100">
+                                <div  class="col-12 border position-relative">
+                                    <div class="row">
+                                        <div class="col-5 text-truncate ssh-div-table-header">Nombre </div>
+                                        <div class="col-4 text-truncate ssh-div-table-header">Codigo </div>
+                                        <div class="col-3 text-truncate ssh-div-table-header">Comando </div>
+                                    </div>
+                                    <div class="ssh-table-body" style='height: 319px'>
+                                        <div class="row" *ngFor="let item of unidades | paginate: { itemsPerPage: 6, currentPage: pagunidadm,id:'certi' }; let i = index">
+                                            <div class="col-5 ssh-div-table-item" >
+                                                
+                                                <p  class="ssh-table-cell">{{item.unidad}}</p>
+                                            </div>
+                                            <div class="col-4 ssh-div-table-item" >
+                                                <p class="ssh-table-cell">{{item.codigo}}</p>
+                                            </div>
+                                            
+                                            <div class="col-3 ssh-div-table-item">
+                                                <!--button  (click)='ShowEditItem(item)' type="button" class="btn btn-icon  btn-radius btn-teal mr-1"><i class="ti-pencil text-white"></i></button!-->
+                                                <button
+                                                    (click)='ShowEditItem(item)' 
+                                                    type="button" class="btn btn-success btn-sm">
+                                                    <i class="fa fa-pencil fa-sm"  style="color: white;"></i>
+                                                </button>
+                                                <!--button  (click)='ShowDeleteItem(item)' type="button" class="btn btn-icon  btn-radius btn-danger"><i class="ti-trash text-white"></i></button!-->
+                                                <button type="button" class="btn btn-danger btn-sm"
+                                                    (click)='ShowDeleteItem(item)'>
+                                                    <i class="fa fa-trash fa-sm" style="color: white;"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row  text-center pt-2  border position-relative">
+                                        <label class="ml-1 mt-auto mb-auto position-absolute" style='top:calc(100%/2 - 21px/2)'></label>
+                                        <pagination-controls  style='margin: auto;'  (pageChange)="pagunidadm = $event"  id='certi' maxSize="9" directionLinks="true" responsive="true" previousLabel="Ant."  nextLabel="Sgt." screenReaderPaginationLabel="Pagination" screenReaderPageLabel="page"  >
+                                        </pagination-controls>
+                                    </div>
+                                    
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer d-flex pt-2 pb-2" style='background: #f2f8f9;'>
+                            <button  (click)='ShowNewItem()' class="btn btn-blue"> Agregar </button>
+                            <button (click)='close()' class="btn btn-success ml-auto"> Aceptar</button>
+                        </div>
+                    </div>
+                    <!--agregar-->
+                    <div *ngIf='pagina == 2' class="tab-pane fade show active" id="lic-new" role="tabpanel" aria-labelledby="licnew-tab">
+                        <div class="col-12">
+                            <div class="card">
+                                <div class="card-body p-0">             
+                                    <div class="form-group mt-2">
+                                        <label for="">Nombre de Unidad de Medida </label>
+                                        <input maxlength="10"  type="text" [(ngModel)]='unidad.unidad' class="form-control " placeholder="Unidad Medida">
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-8 pr-1">
+                                            <div class="form-group mt-2">
+                                                <label for="exampleInputName1" >Seleccione código  </label>
+                                                <div class="input-group">
+                                                    <ng-select [loading]='waitunidadsunat' [(ngModel)]= 'unidad.codigo'  class='' [items]="unidadsunats"  bindLabel="descripcion" bindValue='codigo' placeholder="Codigo Unidad"  ></ng-select>
+                                                    <div class="input-group-append d-none">
+                                                        <button   class="btn btn-info pl-2 pr-2"><i class="fa fa-search"></i></button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="col-4 pl-1">
+                                            <div class="form-group mt-2">
+                                                <label for="">Código  </label>
+                                                <input [disabled]='true' type="text" [(ngModel)]='unidad.codigo'  class="form-control" placeholder="Cod.">
+                                            </div>
+                                        </div>
+                                    </div>
+                                        
+                                    
+                                    
+                                    <div class="form-group mt-2">
+                                        <label for="">Equivalente</label>
+                                        <input  type="text" [(ngModel)]='unidad.equivale'  class="form-control" placeholder="Equivalente">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <app-alert></app-alert>
+                        <div class="modal-footer d-flex pt-2 pb-2" style='background: #f2f8f9;'>
+                            <button (click)='showTab(1)' class="btn btn-danger" type="button"><i class="fa fa-arrow-left text-white"></i> Volver </button>
+                            <button (click)='Save()'  class="btn btn-info ml-auto" type="button" ><i class="fa fa-save text-white"></i> Guardar </button>
+                        </div>
+                    </div>
+                </div>
+        </div>
+      </div>
+    </div>
+</div>

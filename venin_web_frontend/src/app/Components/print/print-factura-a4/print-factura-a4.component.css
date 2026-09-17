@@ -1,0 +1,270 @@
+
+td,
+th,
+tr,
+table {
+    border-top: 1px solid black;
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 12px;
+}
+
+td.producto,
+th.producto {
+    width: 75px;
+    max-width: 75px;
+    font-size: 10px;
+}
+td.unidad,
+th.unidad {
+    font-size: 9px;
+    width: 30px;
+    max-width: 30px;
+}
+td.cantidad,
+th.cantidad {
+    font-size: 9px;
+    width: 25px;
+    max-width: 25px;
+    word-break: break-all;
+    
+}
+.text-black{
+    color: black;
+}
+td.precio,
+th.precio {
+    width: 40px;
+    max-width: 40px;
+    word-break: break-all;
+    text-align: right;
+    font-size: 9px;
+}
+th.cantidad,th.producto,th.cantidad,th.precio,th.unidad{
+    font-size: 9px!important;
+    text-align: center!important;
+    font-weight: 600;
+    padding-top: 10px;
+    padding-bottom: 10px;
+}
+
+.centrado {
+    text-align: center;
+    align-content: center;
+    margin-bottom: 1px;
+}
+.empresa{
+    text-align: center;
+    align-content: center;
+    margin-bottom: 1px;
+    font-size: 10px;
+}
+.direccion{
+    text-align: center;
+    align-content: center;
+    margin-bottom: 1px;
+    font-size: 10px;
+}
+.ticket {
+    width: 210mm;
+    max-width: 210mm;
+    font-size: 12px;
+    padding: 10px;
+    padding-left: 35px;
+
+}
+.ticket-base{
+    position: fixed;
+    width: 100%;
+    top: 0px;
+    left: 0px;
+    background: white;
+    z-index: 32432432;
+    height: auto; /* Cambiar a auto para permitir que el largo sea dinámico */
+    display: block; /* Cambiar de flex a block */
+    overflow-y: visible; /* Eliminar el scroll interno */
+}
+img {
+    max-width: inherit;
+    width: inherit;
+}
+
+.horizontalMenucontainer{
+    height: 100%!important;
+}
+.linea{
+    width: 100%;
+    height: 1px;
+    background: black;
+}
+.total{
+    font-size: 12px;
+    font-weight: 600;
+}
+.consulta{
+    font-size: 11.5px;
+    margin-bottom: 0px;
+    text-align: center;
+}
+.cliente-direccion{
+    font-size: 10px;
+    text-align: justify;
+    margin-bottom: 0px;
+}
+.cliente-nombre{
+    font-size: 10px;
+    text-align: justify;
+    margin-bottom: 0px;
+}
+
+.negrita{
+    font-weight: 600;
+}
+
+
+.factura {
+    width: 210mm; /* Tamaño de una página A4 */
+    margin: 0 auto;
+    font-family: Arial, sans-serif;
+    font-size: 11px;
+    padding: 5mm;
+    padding-right: 15mm;
+}
+
+td,
+th,
+tr,
+table {
+    border: 0.5pt solid rgb(184, 184, 184);
+    border-collapse: separate; /* Permite que los bordes redondeados funcionen */
+    border-spacing: 0;
+    width: 100%;    
+    font-size: 16px;
+}
+
+.campo{
+    text-align: end;
+    width: 25%;
+}
+
+.valor{
+    text-align: start;
+    width: 75%;
+}
+
+th {
+    padding-left: 10px;
+}
+
+td.producto,
+th.producto {
+    width: 75px;
+    max-width: 150px;
+    font-size: 9px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+    
+}
+
+td,
+th {
+    width: 75px;
+    max-width: 75px;
+    font-size: 9px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+    
+}
+td.unidad,
+th.unidad {
+    width: 30px;
+    max-width: 30px;
+    font-size: 9px;
+}
+tr {
+    height: 10px !important; /* Ajusta el alto mínimo en pixeles */
+}  
+td.cantidad,
+th.cantidad {
+    width: 25px;
+    max-width: 25px;
+    word-break: break-all;
+}
+.text-black{
+    color: black;
+}
+td.precio,
+th.precio {
+    width: 40px;
+    max-width: 40px;
+    font-size: 9px;
+    word-break: break-all;
+    text-align: right;
+    padding-top: 2px;
+    padding-bottom: 2px;
+}
+th.cantidad,th.producto,th.cantidad,th.precio,th.unidad{
+    font-size: 9px!important;
+    text-align: center!important;
+    font-weight: 600;
+    padding-top: 8px;
+    padding-bottom: 8px;
+}
+
+td.vacio{
+    padding-top: 15px;
+    padding-bottom: 5px;
+}
+
+.document-box {
+    
+    padding: 5px;
+    margin: 5px;
+    border: 2px solid #d5dbd5; /* Borde suave */
+    border-radius: 10px; /* Esquinas redondeadas */
+    text-align: center; /* Centrar el texto */
+    font-family: Arial, sans-serif; /* Fuente básica */
+    box-shadow: 0px 0px 5px rgba(0, 0, 0, 0.2); /* Sombra para un efecto elevado */
+  }
+  
+  .document-box p {
+    margin: 4px 0; /* Espacio entre los párrafos */
+    font-weight: bold; /* Negrita para el texto */
+  }
+  
+  .document-box p:nth-child(1) {
+    font-size: 16px; /* Tamaño de fuente más grande para el RUC */
+  }
+  
+  .document-box p:nth-child(2), .document-box p:nth-child(3) {
+    font-size: 14px; /* Tamaño de fuente grande para el título */
+  }
+  
+  .document-box p:nth-child(4) {
+    font-size: 14px; /* Tamaño de fuente para el número del documento */
+  }
+
+  @media print {
+    /* Definir el tamaño de la página */
+    @page {
+      size: A4;
+      margin: 20mm;
+    }
+  
+    /* Ajustar los márgenes y eliminar elementos no necesarios */
+    body {
+      margin: 0;
+      padding: 0;
+    }
+  
+    /* Asegurar que no haya desbordamiento */
+    .container {
+      width: 100%;
+      page-break-inside: avoid; /* Evitar saltos de página en medio de un contenedor */
+    }
+  
+    /* Manejo de elementos cortados */
+    .page-break {
+      page-break-before: always;
+    }
+  }

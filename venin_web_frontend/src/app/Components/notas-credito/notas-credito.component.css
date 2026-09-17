@@ -1,0 +1,30 @@
+/* Estilo base para el badge ovalado */
+.badge-status {
+    display: inline-block;
+    padding: 2px 12px;
+    border-radius: 50px; /* Hace el efecto ovalado de la imagen */
+    font-size: 10px;
+    font-weight: bold;
+    color: white;
+    text-align: center;
+    min-width: 50px;
+    text-transform: uppercase;
+}
+
+/* Color Rojo para errores */
+.badge-status.error {
+    background-color: #e74c3c; /* Rojo */
+    border: 1px solid #c0392b;
+}
+
+/* Color Verde para exitosos */
+.badge-status.ok {
+    background-color: #27ae60; /* Verde */
+    border: 1px solid #1e8449;
+}
+
+/* Color Gris para pendientes */
+.badge-status.pendiente {
+    background-color: #95a5a6;
+    color: white;
+}

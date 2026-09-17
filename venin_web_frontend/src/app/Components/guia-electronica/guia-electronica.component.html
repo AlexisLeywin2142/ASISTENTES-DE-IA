@@ -1,0 +1,178 @@
+
+<div class=" content-area relative ml-2 mr-2">
+    <div class="page-header m-1">
+
+        <div fxLayout="row" fxLayoutAlign="space-between center" class="w-100">
+            <h4 class="page-title">Guias Electrónicas</h4>
+            <div class="user-info ml-auto text-white">
+                <button mat-raised-button class="btn-verde" (click)="showfrmnewguia()">
+                    Nueva Guia
+                </button>
+            </div>
+        </div>
+        
+    </div>
+    <div class="container-fluid">
+        <div class="card">
+            <div class="card-body">
+                <div class="container-fluid">
+                    <div class="row">
+                        <div class="col-12 col-md-9">
+                            <div class="row mb-3">
+                                
+                                <div class="col-12 col-sm-6 col-md-2 mb-2">
+                                    <label for="fecini">Periodo inicial</label>
+                                    <input id="fecini" [(ngModel)]="filtro.fecini" type="date" class="form-control">
+                                </div>
+                                <div class="col-12 col-sm-6 col-md-2 mb-2">
+                                    <label for="fecfin">al</label>
+                                    <input id="fecfin" [(ngModel)]="filtro.fecfin" type="date" class="form-control">
+                                </div>
+                                <div class="col-12 col-md-1 mb-2 align-self-end">
+                                    <button (click)="mostrarFiltro()" class="btn btn-naranja w-100">Filtrar</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-3">
+                            <!-- Fila de botones de acción -->
+                            <!-- <div class="row justify-content-start align-items-end">
+                                <div class="col-12 col-sm-6 mb-2">
+                                    <button (click)="showfrmnewguia()" class="btn btn-gray py-2 px-3">Nueva Guia</button>
+                                </div>
+                            </div> -->
+                        </div>
+                    </div>
+                </div>
+                <hr class="py-1">
+                <div class="row">
+                    <div class="table-responsive w-100">
+                        <app-loading></app-loading>
+                        <app-nothing ></app-nothing>
+                        <table class="table mb-1 ">
+                            <thead>
+                                <tr>
+                                    <th class=''><button class=" text-uppercase text-nowrap">ID</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Fecha</button> </th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Fecha traslado</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Serie</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Numero</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Cliente</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Punto de partida</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Punto de llegada</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Transporte</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Conductor</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">Respuesta</button></th>
+                                    <th class=''><button class=" text-uppercase text-nowrap">QR</button></th>
+                                    <th class='' style="min-width: 112px; " aria-readonly="true">Opciones</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr *ngFor="let item of guias | paginate: { itemsPerPage: 15, currentPage: pagarticulo, id:'tblguias' }; ">
+                                    <td>{{item.idguiar}}</td>
+                                    <td class='text-truncate'>{{item.fecha}}</td>
+                                    <td>{{item.fectras}}</td>
+                                    <td>{{item.serie}}</td>
+                                    <td>{{item.numero}}</td>
+                                    <td style="min-width: 250px;">{{item.idcliente.nombre}}</td>
+                                    <td class="text-nowrap">{{item.dirptopar}}</td>
+                                    <td>{{item.dirllegada}}</td>
+                                    <td style="min-width: 250px;">{{item.idtrans?.razonsocial}}</td>
+                                    <td>{{item.cond_nombre}}</td>
+                                    <!--td style="max-width: 200px;"><textarea name="" id="">{{item.respuesta}}</textarea></td!-->
+                                    <td>
+                                        <ng-container *ngIf="item.respuesta && item.respuesta.includes('errors')">
+                                            <span class="badge-status error">
+                                                ERROR
+                                            </span>
+                                        </ng-container>
+                                        
+                                        <ng-container *ngIf="item.respuesta && !item.respuesta.includes('errors')">
+                                            <span class="badge-status ok">
+                                                OK
+                                            </span>
+                                        </ng-container>
+
+                                        <ng-container *ngIf="!item.respuesta">
+                                            <span class="badge-status pendiente">
+                                                -
+                                            </span>
+                                        </ng-container>
+                                    </td>
+                                    <td class="col-qr-data" (click)="copiarAlPortapapeles(item.enlace_qr)">
+                                        <div class="contenedor-qr-texto clickable" title="Click para copiar enlace">
+                                            <i class="fa fa-copy mr-2" style="font-size: 16px; color: #564ec1;"></i>
+                                            <span>{{item.QR}}</span>
+                                        </div>
+                                    </td>
+                                    <td class="p-1 text-center" style="vertical-align: middle !important;">
+                                        <div class="d-flex justify-content-center align-items-center" style="gap: 6px; height: 30px;">
+                                            
+                                            <div class="btn-group btn-group-sm" role="group">
+                                                
+                                                <button (click)="VerGuia(item)" 
+                                                        type="button" 
+                                                        class="btn btn-success" 
+                                                        style="width: 32px; height: 28px; display: flex; align-items: center; justify-content: center;">
+                                                    <i class="fa fa-pencil" style="font-size: 13px;"></i>
+                                                </button>
+
+                                                <button (click)="print(item)" 
+                                                        type="button" 
+                                                        class="btn btn-teal" 
+                                                        style="width: 32px; height: 28px; display: flex; align-items: center; justify-content: center;">
+                                                    <i class="fa fa-print" style="font-size: 13px;"></i>
+                                                </button>
+
+                                                <div class="btn-group" role="group">
+                                                    <button type="button" 
+                                                            class="btn btn-indigo dropdown-toggle" 
+                                                            data-toggle="dropdown" 
+                                                            style="width: 25px; height: 28px; display: flex; align-items: center; justify-content: center; padding: 0;">
+                                                        <span class="caret"></span>
+                                                    </button>
+                                                    <ul class="dropdown-menu shadow-lg">
+                                                        <li class="dropdown-plus-title px-3 py-2"><b>Mas Opciones</b></li>
+                                                        <li>
+                                                            <a class="dropdown-item py-2" (click)="Send(item.idguiar)">
+                                                                <i class="fa fa-info-circle mr-2"></i> Envio a Nubefact
+                                                            </a>
+                                                        </li>
+                                                    </ul>
+                                                </div>
+
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="col-12">
+                        <div class="row  text-center pt-2  border position-relative">
+                            <!-- <select [(ngModel)]='search.top' class='form-control mr-1 pl-1 pr-1' style='height: auto!important;max-width: 70px;'>
+                                <option value='10'>10</option>
+                                <option value='20'>20</option>
+                                <option value='50'>50</option>
+                                <option value='100' selected>100</option>
+                                <option value='1000'>1000</option>
+                                <option value='99999'>cargar todo</option>
+                            </select>
+                            <select [(ngModel)]='search.scale' class='form-control mr-1 pl-1 pr-1' style='height: auto!important;max-width: 120px;'>
+                                    <option  value='ASC'>Primeros</option>
+                                    <option  value='DESC'>Ultimos</option>
+                            </select> -->
+                            <pagination-controls id="tblguias" style='margin: auto;' (pageChange)="pagarticulo = $event"></pagination-controls>
+                            <label class="mt-auto mb-auto " style='top:calc(100%/2 - 21px/2)'>Total Registro : {{guias.length}}</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- ROW-1 CLOSED -->
+    <app-add-guia></app-add-guia>
+    <app-anular-factura></app-anular-factura>
+    <app-add-nota-credito></app-add-nota-credito>
+    <app-print-guia></app-print-guia>
+</div>
+

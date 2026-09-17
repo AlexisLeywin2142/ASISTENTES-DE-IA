@@ -1,0 +1,218 @@
+<mat-dialog-content *ngIf="!guardando; else loadingTemplate">
+    <div class="modal-header">
+        <h2 mat-dialog-title>Solicitud de Requerimento</h2>
+        <button mat-icon-button (click)="close()" class="close-button">
+            <mat-icon>close</mat-icon>
+        </button>
+    </div>
+    <div class="modal-body">
+        <form [formGroup]="solicitudForm">
+            <!-- Sección de Cabecera -->
+            <div class="header-section" style="margin-bottom: 1rem;">
+                <div class="infobase-row">
+                    <mat-form-field appearance="outline">
+                        <mat-label>Fecha</mat-label>
+                        <input matInput formControlName="fecha" type="date">
+                    </mat-form-field>
+                    <mat-form-field appearance="outline">
+                        <mat-label>Serie</mat-label>
+                        <input matInput formControlName="serie" type="text" readonly>
+                    </mat-form-field>
+                    <mat-form-field appearance="outline">
+                        <mat-label>Número</mat-label>
+                        <input matInput formControlName="numero" type="text" readonly>
+                    </mat-form-field>
+                    <mat-form-field appearance="outline">
+                        <mat-label>Estado</mat-label>
+                        <input matInput formControlName="estado_liberacion" type="text"
+                            class="texto-negro texto-mayusculas">
+                    </mat-form-field>
+                </div>
+                <div class="solicitante-row">
+                    <div class="">
+                        <label for="">Solicitante</label>
+                        <ng-select [items]="listaSolicitantes" bindLabel="nombre" bindValue="nombre"
+                            placeholder="Buscar Solicitante" formControlName="solicitante"
+                            [loading]="loadingSolicitante" (search)="onSearch($event)"
+                            (change)="onSelectSolicitante($event)">
+                        </ng-select>
+                    </div>
+                    <mat-form-field appearance="outline">
+                        <mat-label>Tipo Doc. </mat-label>
+                        <mat-select formControlName="solicitante_tipodoc">
+                            <mat-option value="1">DNI</mat-option>
+                            <mat-option value="6">RUC</mat-option>
+                        </mat-select>
+                    </mat-form-field>
+                    <mat-form-field appearance="outline">
+                        <mat-label>Doc. Solicitante</mat-label>
+                        <input matInput formControlName="doc_solicitante" type="text">
+                    </mat-form-field>
+                    <!-- <button mat-icon-button color="primary" (click)="buscarSolicitante()">
+                        <mat-icon>search</mat-icon>
+                        Buscar
+                    </button> -->
+                </div>
+
+                <div class="header-row">
+                    <mat-form-field appearance="outline">
+                        <mat-label>Motivo</mat-label>
+                        <textarea matInput formControlName="motivo" rows="3"></textarea>
+                    </mat-form-field>
+                    <mat-form-field appearance="outline">
+                        <mat-label>Referencia</mat-label>
+                        <input matInput formControlName="referencia" type="text">
+                    </mat-form-field>
+                </div>
+                <div class="header-row">
+                    <mat-form-field appearance="outline">
+                        <mat-label>Moneda</mat-label>
+                        <mat-select formControlName="moneda" (valueChange)="onMonedaChange($event)">
+                            <mat-option *ngFor="let moneda of monedas"
+                                [value]="moneda.codigo">{{moneda.codigo}}</mat-option>
+                        </mat-select>
+                    </mat-form-field>
+                    <mat-form-field appearance="outline">
+                        <mat-label>Tipo de Cambio</mat-label>
+                        <input matInput formControlName="tcambio" type="number" step="0.001">
+                    </mat-form-field>
+                    <mat-form-field appearance="outline">
+                        <mat-label>Total</mat-label>
+                        <input matInput formControlName="total" type="number" step="0.01">
+                    </mat-form-field>
+                </div>
+            </div>
+
+            <!-- Sección de Detalles -->
+            <div class="detail-header-container">
+                <h3>Detalles del Documento</h3>
+                <button mat-raised-button class="btn btn-sm mb-2 btn-succes" style="color: white;" (click)="addDetalle()">Agregar Detalle</button>
+            </div>
+            <table *ngIf="detalles.length > 0" mat-table [dataSource]="dataSource" class="mat-elevation-z1"
+                formArrayName="detalles">
+                <!-- Columnas de la tabla -->
+                <ng-container matColumnDef="item">
+                    <th mat-header-cell *matHeaderCellDef> Item </th>
+                    <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                        <input matInput formControlName="item" type="text" [value]="i + 1" readonly="true">
+                    </td>
+                </ng-container>
+
+                <ng-container matColumnDef="producto">
+                    <th mat-header-cell *matHeaderCellDef class="mat-column-producto"> Producto </th>
+                    <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                        <input matInput formControlName="nombreproducto" type="text" readonly>
+                    </td>
+                </ng-container>
+
+                <ng-container matColumnDef="cantidad">
+                    <th mat-header-cell *matHeaderCellDef> Cantidad </th>
+                    <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                        <input matInput formControlName="cantidad" type="text" [appLimitarDecimales]="6"
+                            (input)='onInputChangeCantidad($event, i)'>
+                    </td>
+                </ng-container>
+
+                <ng-container matColumnDef="unidad">
+                    <th mat-header-cell *matHeaderCellDef> Unidad </th>
+                    <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                        <input matInput formControlName="unidad" type="text" readonly>
+                    </td>
+                </ng-container>
+
+                <ng-container matColumnDef="valorunit">
+                    <th mat-header-cell *matHeaderCellDef> Valor Unitario </th>
+                    <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                        <input matInput formControlName="valorunit" type="text" [appLimitarDecimales]="6"
+                            (input)='onInputChangeValorUnit($event, i)'>
+                    </td>
+                </ng-container>
+
+                <ng-container matColumnDef="texto">
+                    <th mat-header-cell *matHeaderCellDef style="width: 200px;"> Descripcion </th>
+                    <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                        <input matInput formControlName="texto" type="text">
+                    </td>
+                </ng-container>
+
+
+                <ng-container matColumnDef="impneto">
+                    <th mat-header-cell *matHeaderCellDef> Total </th>
+                    <td mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
+                        <input matInput formControlName="impneto" type="text" readonly>
+                    </td>
+                </ng-container>
+
+                <ng-container matColumnDef="acciones">
+                    <th mat-header-cell *matHeaderCellDef> Acciones </th>
+                    <td mat-cell *matCellDef="let row; let i = index">
+                        <button mat-icon-button color="warn" (click)="removeDetalle(i)">
+                            <mat-icon>delete</mat-icon>
+                        </button>
+                    </td>
+                </ng-container>
+
+
+                <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+                <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+            </table>
+            <hr style="width: 100%; margin: 8px 0; border: none; border-top: 1px  #ccc;">
+            <div *ngIf="aprobaciones.length > 0" class="">
+                <div class="detail-header-container">
+                    <h3>Aprobaciones</h3>
+                </div>
+                <div class="tabla-aprobaciones-container">
+                    <table mat-table [dataSource]="aprobaciones" class="tabla-aprobaciones mat-elevation-z1">
+
+                        <!-- Documento Column -->
+                        <ng-container matColumnDef="documento">
+                            <th mat-header-cell *matHeaderCellDef> Documento </th>
+                            <td mat-cell *matCellDef="let aprobacion"> {{
+                                aprobacion.documento_info.serie + '-'
+                                +aprobacion.documento_info.numero }} </td>
+                        </ng-container>
+
+                        <!-- Aprobador Column -->
+                        <ng-container matColumnDef="aprobador">
+                            <th mat-header-cell *matHeaderCellDef> Aprobador </th>
+                            <td mat-cell *matCellDef="let aprobacion"> {{
+                                aprobacion.aprobador.nombre }} </td>
+                        </ng-container>
+
+                        <!-- Estado Column -->
+                        <ng-container matColumnDef="estado">
+                            <th mat-header-cell *matHeaderCellDef> Estado </th>
+                            <td mat-cell *matCellDef="let aprobacion"> {{ aprobacion.estado
+                                }} </td>
+                        </ng-container>
+
+                        <!-- Fecha Aprobación Column -->
+                        <ng-container matColumnDef="fecha_aprobacion">
+                            <th mat-header-cell *matHeaderCellDef> Fecha Aprobación </th>
+                            <td mat-cell *matCellDef="let aprobacion">
+                                {{ aprobacion.fecha_aprobacion ?
+                                (aprobacion.fecha_aprobacion | date) : 'N/A' }}
+                            </td>
+                        </ng-container>
+
+                        <tr mat-header-row *matHeaderRowDef="AprobacionesColumns"></tr>
+                        <tr mat-row *matRowDef="let row; columns: AprobacionesColumns;"></tr>
+
+                    </table>
+                </div>
+            </div>
+        </form>
+    </div>
+    <div *ngIf="!isreadonly " class="modal-footer">
+        <button mat-raised-button class="btn btn-sm mb-2 btn-danger" style="color: white;" (click)="close()">Cancelar</button>
+        <button mat-raised-button class="btn btn-sm mb-2 btn-succes" style="color: white;" (click)="save()">Guardar</button>
+    </div>
+
+</mat-dialog-content>
+<ng-template #loadingTemplate>
+    <div class="spinner-container">
+        <mat-progress-spinner mode="indeterminate" diameter="40" strokeWidth="4"></mat-progress-spinner>
+    </div>
+</ng-template>
+
+<app-articulo-dialog></app-articulo-dialog>

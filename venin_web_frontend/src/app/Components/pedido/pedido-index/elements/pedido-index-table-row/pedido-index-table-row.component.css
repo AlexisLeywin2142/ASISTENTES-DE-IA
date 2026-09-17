@@ -1,0 +1,21 @@
+.detalle-card-item{
+    padding-top: 5px;
+    padding-bottom: 5px;
+    display: flex;
+}
+.detalle-card-item:hover{
+    background-color: #b9e3ff;
+    cursor: pointer;
+}
+.detalle-sub{
+    color: rgb(136 136 136);
+}
+.detalle-sub span{
+    color: #564ec1;
+    font-weight: 600;
+}
+.detalle-descripcion{
+    color: #564ec1;
+    font-weight: 600;
+    font-size: 13px;
+}

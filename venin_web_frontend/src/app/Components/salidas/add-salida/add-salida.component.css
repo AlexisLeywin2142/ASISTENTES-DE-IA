@@ -1,0 +1,7 @@
+/* Estilo para el contenido desplazable */
+mat-dialog-content {
+  overflow: auto;
+  padding: 16px;
+  min-height: 360px;
+  flex: 1 1 auto; /* Hace que crezca y ocupe el espacio disponible */
+}

@@ -1,0 +1,295 @@
+<!--ventana agregar nuevo tramo data-backdrop="static" data-keyboard="false"-->
+<style>
+    .modal {
+        background: rgba(47, 47, 47, 0.52);
+    }
+
+    .sms-content {
+        height: calc(100% - 68px) !important;
+    }
+</style>
+<button *ngIf='isShow' #btnshowCotizacion data-toggle="modal" data-target="#frmcotiza" class='d-none'></button>
+<div *ngIf='isShow' class="modal fade" id="frmcotiza" tabindex="-1" role="dialog"
+    aria-labelledby="exampleModalCenterTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg" style="max-width:min-content; overflow-y: auto;"
+        role="document">
+        <div class="modal-content">
+            <app-loading #loading></app-loading>
+            <div class="modal-header border-bottom-0">
+                <h5 class="modal-title" id="exampleModalLongTitle">Nueva Cotización</h5>
+                <button #btnclose (click)="close()" type="button" class="close" aria-label="Close"
+                    data-dismiss="modal"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <hr class='w-100 m-0' style='border-radius: 0px'>
+            <div class="modal-body bg-white p-0">
+
+
+                <app-info #artinfo></app-info>
+                <!--agregar-->
+                <div class="container">
+                    <div class="row align-items-center">
+                        <div class="col-12 col-sm-7 mt-2 pr-1">
+                            <div class="d-flex flex-column flex-sm-row custom-alignment mb-2">
+                                <label class="mr-2 text-nowrap">Fecha de emisión</label>
+                                <input [(ngModel)]='cotizacion.fecha' class="form-control mr-2" type="date"
+                                    [disabled]="!usuario.is_staff">
+                                <label class="mr-2 text-nowrap">Tipo de operación</label>
+                                <select [(ngModel)]='cotizacion.tipo_ope' name="" id="" class="form-control">
+                                    <option *ngFor="let tipo of tipotransacciones" value="{{tipo.codigo}}">
+                                        {{tipo.descripcion}}</option>
+                                </select>
+                            </div>
+
+                            <div class="d-flex flex-column flex-sm-row custom-alignment text-dar">
+                                <label class=" mr-2">Moneda</label>
+                                <select [(ngModel)]='cotizacion.moneda' name="" id="" class="form-control mr-2 w-60">
+                                    <option *ngFor="let moneda of monedas" value={{moneda.codigo}}>{{moneda.codigo}}
+                                    </option>
+                                </select>
+                                <label class="mr-2 text-nowrap">Tipo de cambio</label>
+                                <input [(ngModel)]='cotizacion.tcambio' class="form-control mr-2" type="text">
+                                <label class="text-nowrap mr-2">O/C</label>
+                                <input [(ngModel)]='cotizacion.pedido' class="form-control mr-2" type="text">
+                            </div>
+                        </div>
+                        <div class="col-12 col-sm-3 pr-0">
+                            <label for="estado">Estado: {{cotizacion.estado}}</label>
+                            <div class="d-flex align-items-center">
+                                <!-- <label class="mr-auto" for="">PrepararData()</label> -->
+                                <p class=" text-nowrap">{{ fechaHoraActual | date: 'yyyy-MM-dd HH:mm:ss' }}</p>
+                            </div>
+                            <div class="d-flex mt-1">
+                                <input [(ngModel)]='cotizacion.serie' type="text" class="form-control w-80" readonly>
+                                <input value="{{cotizacion.numero}}" type="text" class="form-control" disabled>
+                            </div>
+                        </div>
+                        <div class="col-12 col-sm-2 mt-2">
+                            <label for="">Referencia</label>
+                            <textarea [(ngModel)]='cotizacion.referencia' name="" id="" class="form-control"></textarea>
+                        </div>
+                    </div>
+                    <hr class="mt-3 mb-1">
+                    <!-- cliente linea 1 -->
+                    <div class="row px-3">
+                        <h4 class="h5 mr-2 my-2">Cliente</h4>
+                        <button (click)="showaddcliente()" mat-raised-button class="btn btn-sm mb-2 btn-succes " style="color: white;">
+                            Nuevo Cliente<i class="fa fa-plus ml-2"></i> </button>
+                    </div>
+                    <div class="row col-12 align-items-start px-0">
+
+                        <!-- subcolumna 1 -->
+                        <div class="d-flex col-12 flex-column px-0">
+                            <div class="d-flex flex-column flex-sm-row custom-alignment">
+                                <div class="d-flex flex-column col-12 col-sm-6">
+                                    <label class="">RUC</label>
+                                    <div class="input-group">
+                                        <input [(ngModel)]='cliente.documento' (ngModelChange)="onDocumentoChange($event)" class="form-control" type="text">
+                                        <div class="input-group-append">
+                                            <button (click)="GetCliente()" type="button"
+                                                class="btn btn-sm btn-blue px-3"><i
+                                                    class="fa fa-search"></i></button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="d-flex flex-column col-12 col-sm-6">
+                                    <label class="">Razon social</label>
+                                    <div class="input-group">
+                                        <input [(ngModel)]='cliente.nombre' class="form-control" type="text"
+                                            [ngClass]="{'is-invalid': submitted && !cliente.idcliente}">
+                                        <div class="input-group-append">
+                                            <button (click)="mostrarcliente()" type="button"
+                                                class="btn btn-sm btn-blue px-3"><i
+                                                    class="fa fa-search"></i></button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="d-flex flex-column flex-sm-row custom-alignment">
+                                <div class="d-flex flex-column  col-sm-2">
+                                    <label class="">Tipo doc</label>
+                                    <select [(ngModel)]='cliente.tipodocide' class="form-control" type="text">
+                                        <option *ngFor="let tipo of tipodocumentos" value="{{tipo.codigo}}">
+                                            {{tipo.nombre}}</option>
+                                    </select>
+                                </div>
+                                <div class="d-flex flex-column  col-sm-4">
+                                    <label class="">Direccion</label>
+                                    <input [(ngModel)]='cotizacion.direccion' class="form-control" type="text">
+                                </div>
+                                <div class="d-flex flex-column col-sm-3">
+                                    <label class="">Telefono</label>
+                                    <input [(ngModel)]='cliente.telefono' class="form-control" type="text">
+                                </div>
+                                <div class="d-flex flex-column col-sm-3">
+                                    <label class="">Email</label>
+                                    <input [(ngModel)]='cliente.email' class="form-control" type="text">
+                                </div>
+                            </div>
+                            <div class="d-flex flex-column flex-sm-row custom-alignment">
+                                <div class="d-flex flex-column  col-sm-3">
+                                    <label class="">Personal</label>
+                                    <select [(ngModel)]='cotizacion.idvende' class="form-control" type="text">
+                                        <option *ngFor="let tipo of listapersonal" value="{{tipo.idpersonal}}">
+                                            {{tipo.nombre}}</option>
+                                    </select>
+                                </div>
+                                <div class="d-flex flex-column  col-sm-2">
+                                    <label class="">Dias Entrega</label>
+                                    <input [(ngModel)]='cotizacion.validezdia' class="form-control" type="text">
+                                </div>
+                                <div class="d-flex flex-column col-sm-3">
+                                    <label class="">Fecha entrega</label>
+                                    <input [(ngModel)]='cotizacion.validezfec' class="form-control" type="date">
+                                </div>
+                                <div class="d-flex flex-column col-sm-3">
+                                    <label class="">Nota</label>
+                                    <input [(ngModel)]='cotizacion.nota' class="form-control" type="text">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- fin linea 2 -->
+                    <!-- linea 3 -->
+                    <hr class="my-2">
+                    <div class="row col-12">
+                        <div class="d-flex flex-column col-12">
+                            <button (click)="AddDetCotiza()" 
+                               mat-raised-button class="btn btn-sm mb-2 btn-succes py-0 mr-auto my-2 px-3" style="color: white; border-radius: 50px;">
+                                <i class="bi bi-plus fa-lg "></i> Agregar Fila</button>
+                            <div class="table-responsive" style="height: 160px;">
+                                <table (change)="CalcularSumas()" class="table tabledetalle table-bordered resizable-table">
+                                    <thead>
+                                        <tr>
+                                            <th><div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                            <th>Item<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                            <th>Codigo<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                            <th>Producto<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                            <th>Unidad<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                            <th>Cantidad<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                            <th>Texto<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                            <th>Valor <br> Unitario<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                            <th>% Dscto<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                            <th>Precio<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                            <th>Total Dscto<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                            <th>Total <br> sin IGV<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                            <th>IGV<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                            <th>Total<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                            <th>Unitario<br> Gratuito<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                            <th>Afecto<div class="resizer" (mousedown)="onResizeStart($event, $event.currentTarget.parentElement)"></div></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr *ngFor="let item of detallescotiza; let i = index ">
+                                            <td><button (click)="DeleteDetCotiza(i)" class="btn btn-sm btn-danger"><i class="fa fa-trash"></i></button></td>
+                                            <td><input value="{{i+1}}" type="text" readonly></td>
+                                            <td><input [(ngModel)]="item.articulo.codigo" type="text" readonly></td>
+                                            <td style="min-width: 140px;"><input [(ngModel)]="item.articulo.nombre" type="text" readonly></td>
+                                            <td><input [(ngModel)]="item.unidad" type="text" readonly></td>
+                                            <td><input [(ngModel)]="item.cantidad" (ngModelChange)="UpdateDetCotiza(i, 'cantidad', $event)" [appLimitarDecimales]="2" type="text"></td>
+                                            <td><input [(ngModel)]="item.descrip" (ngModelChange)="UpdateDetCotiza(i, 'descrip', $event)" type="text"></td>
+                                            <td><input [(ngModel)]="item.valorunit" [appLimitarDecimales]="3" (ngModelChange)="UpdateDetCotiza(i, 'valorunit', $event)" type="text"></td>
+                                            <td><input [(ngModel)]="item.descuento" (ngModelChange)="UpdateDetCotiza(i, 'descuento', $event)" type="text"></td>
+                                            <td><input [(ngModel)]="item.preuni" [appLimitarDecimales]="3" (ngModelChange)="UpdateDetCotiza(i, 'preuni', $event)" type="text"></td>
+                                            <td><input [(ngModel)]="item.totdscto" type="text" readonly></td>
+                                            <td><input [(ngModel)]="item.impneto" type="text" readonly></td>
+                                            <td style="min-width: 90px;"><input [(ngModel)]="item.igvi" type="text" readonly></td>
+                                            <td style="min-width: 90px;"><input [(ngModel)]="item.impnetoct" type="text" readonly></td>
+                                            <td><input [(ngModel)]="item.valgratui" type="text" readonly></td>
+                                            <td><input [(ngModel)]="item.afectoigv" (ngModelChange)="UpdateDetCotiza(i, 'afectoigv', $event)" readonly type="text"></td>
+                                        </tr>
+                                        <tr>
+                                            <td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td>
+                                        </tr>
+                                        <tr>
+                                            <td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    <hr class="my-2">
+                    <div class="row col-12">
+                        <div class="d-flex my-3 py-1">
+                            <div class="d-flex flex-column mr-2 w-9">
+                                <label class="mr-2">Gravado</label>
+                                <input class="form-control calculo" type="text" [(ngModel)]="cotizacion.valorvta"
+                                    disabled>
+                            </div>
+                            <div class="d-flex flex-column mr-2 w-9">
+                                <label class="mr-2">Inafecto</label>
+                                <input class="form-control calculo" type="text" [(ngModel)]="cotizacion.impinafec"
+                                    disabled>
+                            </div>
+                            <div class="d-flex flex-column mr-2 w-9">
+                                <label class="mr-2">Exonerado</label>
+                                <input class="form-control calculo" type="text" [(ngModel)]="cotizacion.impnogrv"
+                                    disabled>
+                            </div>
+                            <div class="d-flex flex-column mr-2 w-9">
+                                <label class="mr-2">Descuento</label>
+                                <input class="form-control calculo" type="text" [(ngModel)]="cotizacion.totaldscto"
+                                    disabled>
+                            </div>
+                            <div class="d-flex flex-column mr-2 w-9">
+                                <label class="mr-2">Gratuito</label>
+                                <input class="form-control calculo" type="text" [(ngModel)]="cotizacion.totgratui"
+                                    disabled>
+                            </div>
+                            <div class="d-flex flex-column mr-2 w-7">
+                                <label class="mr-2 text-nowrap">% IGV</label>
+                                <input class="form-control calculo" type="text" [(ngModel)]="cotizacion.igv" disabled>
+                            </div>
+                            <div class="d-flex flex-column mr-2 w-9">
+                                <label class="mr-2">IGV</label>
+                                <input class="form-control calculo" type="text" [(ngModel)]="cotizacion.igvt" disabled>
+                            </div>
+                            <div class="d-flex flex-column mr-2 w-9">
+                                <label class="mr-2">IMPORTE</label>
+                                <input class="form-control calculo" type="text" [(ngModel)]="cotizacion.total" disabled>
+                            </div>
+
+                        </div>
+                    </div>
+                    <hr class="my-2">
+                    <div class="row col-12 mb-3">
+                        <div class="d-flex flex-column  col-md-3">
+                            <label class="">Condi. Comercial</label>
+                            <select [(ngModel)]='cotizacion.clasepago' class="form-control" name="" id="">
+                                <option value='CON' selected>Contado</option>
+                                <option value='CRE'>Crédito</option>
+                            </select>
+                        </div>
+                        <div *ngIf="cotizacion.clasepago=='CRE'" class="d-flex flex-column  col-md-3">
+                            <label class="text-nowrap">Dias</label>
+                            <input [(ngModel)]='cotizacion.diasletras' class="form-control" type="text" id="">
+                        </div>
+                        <div *ngIf="cotizacion.clasepago=='CRE'" class="d-flex flex-column  col-md-3">
+                            <label class="">Vencimiento</label>
+                            <input [(ngModel)]='cotizacion.fvcto' class="form-control" type="date" id="">
+                        </div>
+
+                    </div>
+
+
+                </div>
+                <app-alert></app-alert>
+
+            </div>
+            <div class="modal-footer d-flex" style='background: #f2f8f9;'>
+                <a (click)="Guardar()" mat-raised-button class="btn btn-sm mb-2 btn-succes " style="color: white;" disabled=false>
+                    {{isenabled? 'Guardar':'Guardar'}}
+                </a>
+                <!-- <button (click)="MostrarData()" class="btn btn-primary">
+                    Mostrar
+                </button> -->
+
+            </div>
+        </div>
+    </div>
+</div>
+<app-cliente-dialog></app-cliente-dialog>
+<app-cliente-edit></app-cliente-edit>
+<app-catalogo-producto></app-catalogo-producto>
+<app-dialog-afecto-igv></app-dialog-afecto-igv>
+<app-articulo-dialog></app-articulo-dialog>
