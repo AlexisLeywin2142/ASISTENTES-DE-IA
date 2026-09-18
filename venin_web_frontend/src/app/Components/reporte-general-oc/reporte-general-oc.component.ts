@@ -62,15 +62,12 @@ export class ReporteGeneralOCComponent implements OnInit  {
     })
   }
 
-  // NUEVA FUNCIÓN: Generar Excel en el Frontend
   exportarExcel() {
     if (this.ordenes.length === 0) {
-      // Opcional: Mostrar alerta si no hay datos
       console.warn("No hay datos para exportar");
       return;
     }
 
-    // 1. Mapear los datos al formato de columnas exacto para el Excel
     const excelData = this.ordenes.map(item => ({
       'Serie': item.serie,
       'Número': item.numero,
@@ -91,7 +88,6 @@ export class ReporteGeneralOCComponent implements OnInit  {
     const wb: XLSX.WorkBook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Ordenes de Compra');
 
-    // 3. Ajustar el ancho de las columnas para mejor lectura
     ws['!cols'] = [
       { wch: 10 }, // Serie
       { wch: 12 }, // Número
@@ -107,7 +103,6 @@ export class ReporteGeneralOCComponent implements OnInit  {
       { wch: 15 }  // Total
     ];
 
-    // 4. Descargar el archivo
     const nombreArchivo = `Ordenes_Compra_${this.formatFecha(this.filtro.fecini, 'yyyyMMdd')}_al_${this.formatFecha(this.filtro.fecfin, 'yyyyMMdd')}.xlsx`;
     XLSX.writeFile(wb, nombreArchivo);
   }

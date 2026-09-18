@@ -156,16 +156,13 @@ export class UtilidadComponent implements OnInit {
     printerVentasCostos() {
     const doc = new jsPDF('landscape');
     
-    // Configuración de paleta de colores corporativa (Verde de tu UI)
     const colorPrimario: [number, number, number] = [28, 105, 63]; // #1C693F
     const colorGris: [number, number, number] = [100, 100, 100];
     const colorTotales: [number, number, number] = [230, 240, 235]; // Verde muy claro para el pie de tabla
     
-    // Función para el encabezado de página
     const addHeader = (data: any) => {
       const pageWidth = doc.internal.pageSize.width;
 
-      // 1. Logo o Nombre de la Empresa (Izquierda)
       if (this.empresa && this.empresa.logo) {
         try {
           doc.addImage(this.empresa.logo, 'PNG', 14, 10, 40, 12);
@@ -179,7 +176,6 @@ export class UtilidadComponent implements OnInit {
         doc.text(this.empresa.razonsocial, 14, 16);
       }
 
-      // 2. Título Principal (Derecha)
       doc.setFontSize(18);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(colorPrimario[0], colorPrimario[1], colorPrimario[2]);
@@ -196,7 +192,6 @@ export class UtilidadComponent implements OnInit {
       doc.line(14, 26, pageWidth - 14, 26);
     };
 
-    // Preparar columnas y filas
     const tableColumn = ['Código', 'Artículo', 'Unidad', 'Cantidad', 'P. Venta Prom', 'Total Venta', 'Costo Unitario', 'Total Costo', 'Margen Utilidad'];
     const tableRows = [];
 
@@ -224,7 +219,6 @@ export class UtilidadComponent implements OnInit {
       { content: this.data.numberFormat(this.totales.margen, 2), styles: { halign: 'right', textColor: colorPrimario } }
     ]];
 
-    // Dibujar Tabla
     (doc as any).autoTable({
       head: [tableColumn],
       body: tableRows,
@@ -309,7 +303,6 @@ export class UtilidadComponent implements OnInit {
         this.loading.show("Generando Excel...");
         
         try {
-            // 1. Obtenemos los datos del backend (misma función que usa el PDF)
             await this.GetDatosReporte();
             
             if (this.reporteUtilidad.length === 0) {
@@ -318,7 +311,6 @@ export class UtilidadComponent implements OnInit {
                 return;
             }
 
-            // 2. Mapear los datos al formato de columnas exacto para el Excel
             const excelData = this.reporteUtilidad.map(item => ({
                 'Código': item.codigo_art,
                 'Artículo': item.nombre_art,
@@ -331,7 +323,6 @@ export class UtilidadComponent implements OnInit {
                 'Margen Utilidad': Number(item.margen_utilidad)
             }));
 
-            // 3. Agregar la fila de totales al final
             excelData.push({
                 'Código': '',
                 'Artículo': 'TOTALES GENERALES',
@@ -344,12 +335,10 @@ export class UtilidadComponent implements OnInit {
                 'Margen Utilidad': Number(this.totales.margen)
             });
 
-            // 4. Crear la hoja de cálculo y el libro de trabajo
             const ws: XLSX.WorkSheet = XLSX.utils.json_to_sheet(excelData);
             const wb: XLSX.WorkBook = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, ws, 'Ventas y Costos');
 
-            // 5. Ajustar el ancho de las columnas para mejor lectura (Opcional)
             ws['!cols'] = [
                 { wch: 15 }, // Código
                 { wch: 45 }, // Artículo
@@ -362,7 +351,6 @@ export class UtilidadComponent implements OnInit {
                 { wch: 18 }  // Margen Utilidad
             ];
 
-            // 6. Forzar la descarga en el navegador
             const nombreArchivo = `Reporte_Utilidad_${this.formatFecha(this.rangofechas.fecini, 'yyyyMMdd')}_al_${this.formatFecha(this.rangofechas.fecfin, 'yyyyMMdd')}.xlsx`;
             XLSX.writeFile(wb, nombreArchivo);
 
