@@ -1,0 +1,3126 @@
+import re as _re
+import random as _random
+import time
+import unicodedata as _unicodedata
+import logging
+from datetime import date, datetime
+from decimal import Decimal
+from django.db import connection
+from django.contrib.auth.models import User
+from app_venin_web_new1.models import Personal
+
+from .config_loader import load_assistant_config
+from .schema_context import build_system_prompt, INTENT_PROMPT, DISENO_PROMPT, RESPUESTA_PROMPT
+from .gemini_client import call_gemini, GeminiClientError
+from .sql_guard import validate_and_sanitize_sql, SQLValidationError
+from .audit_logger import (log_query, crear_conversacion, get_conversacion_activa,
+                            actualizar_conversacion, get_log_by_id, update_log_files,
+                            guardar_o_actualizar_plantilla, buscar_plantilla,
+                            get_plantilla_by_id, listar_plantillas, get_ultimas_consultas,
+                            get_ultima_conv_cancelada)
+from .comun.deteccion import _TIME_KEYS
+from .comun.diseno import (diseno_por_defecto, construir_vista_previa,
+                           aplicar_operaciones, resumen_diseno,
+                           parsear_operaciones_python)
+from .comun.formatos import formatear_encabezado, formatear_celda
+from .comun.calculos import calcular_totales_y_kpis
+from .tipos.financiero import ReporteFinanciero
+from .tipos.inventario import ReporteInventario
+from .tipos.compras import ReporteCompras
+from .tipos.conteo import ReporteConteo
+from .tipos.clientes import ReporteClientes
+
+_TIPOS_REPORTE = {
+    "financiero": ReporteFinanciero,
+    "inventario": ReporteInventario,
+    "compras":    ReporteCompras,
+    "conteo":     ReporteConteo,
+    "clientes":   ReporteClientes,
+}
+
+logger = logging.getLogger(__name__)
+
+# ── Intent classification ─────────────────────────────────────────────────────
+_AFIRMATIVAS_RESPONDIDO = frozenset({
+    "sí", "si", "sip", "claro", "dale", "ok", "okay", "por favor",
+    "generar", "genera", "generalo", "genéralo", "quiero", "sí quiero",
+    "hazlo", "haz el reporte", "adelante", "perfecto", "hazme el reporte",
+    "sí genéralo", "si genéralo", "si genera", "sí genera",
+})
+_AFIRMATIVAS_VISTAPREVIA = frozenset({
+    "confirmo", "confirmar", "sí genéralo", "genéralo", "generar",
+    "generar reporte", "genera el reporte", "sí, genera", "sí genera",
+    "finalizar", "finalizarlo", "si finalizar", "sí finalizar",
+    "sí", "si", "dale", "ok", "adelante", "claro",
+})
+_CANCELAR = frozenset({
+    "no", "no gracias", "cancela", "cancelar", "no quiero", "no hace falta",
+    "olvídalo", "olvidalo", "no me interesa", "no, gracias",
+})
+_USAR_PLANTILLA = frozenset({
+    "el mismo", "igual", "mismo diseño", "mismo diseno",
+    "usa la plantilla", "usar la plantilla",
+    "sí", "si", "dale", "ok", "okay", "claro",
+})
+_NUEVO_DISENO = frozenset({
+    "nuevo", "uno nuevo", "otro diseño", "otro diseno",
+    "desde cero", "crear uno nuevo", "crear uno",
+})
+
+# ── Pedido explícito de reporte: se detecta en Python, sin llamar a Gemini ────
+# Las claves se comparan normalizadas con _qt (sin tildes) y en minúsculas.
+_REPORTE_KEYWORDS = (
+    "crear reporte", "crear un reporte", "quiero crear un reporte",
+    "hacer un reporte", "hazme un reporte", "necesito un reporte",
+    "generar un reporte", "genera un reporte", "quiero un reporte",
+    "un reporte de", "reporte de",
+)
+_REPORTE_CATEGORIAS_SING = {
+    "producto": "muéstrame los productos",
+    "venta": "muéstrame las ventas",
+    "compra": "muéstrame las compras",
+    "cliente": "muéstrame los clientes",
+    "inventario": "muéstrame el inventario",
+    "boleta": "muéstrame las boletas",
+    "factura": "muéstrame las facturas",
+    "comprobante": "muéstrame los comprobantes",
+}
+_RE_REPORTE_CATEGORIA = _re.compile(
+    r"^\s*(?:(?:quiero|necesito|hazme|hacer|generar|genera|crear|dame|mu[eé]strame)\s+)*"
+    r"(?:un\s+|una\s+)?reporte\s+de\s+"
+    r"(?P<categoria>productos?|ventas?|boletas?|facturas?|comprobantes?|compras?|clientes?|inventario)\b"
+    r"(?P<resto>.*)$",
+    _re.IGNORECASE,
+)
+_RE_CATEGORIA_SUELTA = _re.compile(
+    r"^\s*(?:(?:los|las|el|la)\s+)?"
+    r"(?P<categoria>productos?|ventas?|boletas?|facturas?|comprobantes?|compras?|clientes?|inventario)"
+    r"\s*[.!,]?\s*$",
+    _re.IGNORECASE,
+)
+
+# [PARTE 3] Stock bajo: palabras clave que activan regla fija Python
+_STOCK_BAJO_KEYS = (
+    "stock bajo", "stock crítico", "stock critico", "bajo stock",
+    "artículos críticos", "articulos criticos", "productos críticos", "productos criticos",
+    "artículos con stock", "articulos con stock", "productos con stock",
+    "stock mínimo", "stock minimo", "por debajo del mínimo", "por debajo del minimo",
+    "nivel crítico", "nivel critico", "bajo el mínimo", "bajo el minimo",
+    "falta stock", "sin stock", "agotados",
+)
+
+# Patrón para detectar columnas saldo en SQL generado por Gemini.
+_RE_SALDO_COL = _re.compile(r'\bsaldo(\d{5})\b', _re.IGNORECASE)
+
+# ── Comparación libre de dos períodos ────────────────────────────────────────
+_MESES_NOMBRE = [
+    "enero", "febrero", "marzo", "abril", "mayo", "junio",
+    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+]
+_MESES_ESP = {
+    "enero": 1, "febrero": 2, "marzo": 3, "abril": 4,
+    "mayo": 5, "junio": 6, "julio": 7, "agosto": 8,
+    "septiembre": 9, "octubre": 10, "noviembre": 11, "diciembre": 12,
+    "ene": 1, "feb": 2, "mar": 3, "abr": 4,
+    "may": 5, "jun": 6, "jul": 7, "ago": 8,
+    "sep": 9, "oct": 10, "nov": 11, "dic": 12,
+    # Typos comunes
+    "nobiembre": 11, "nobmbre": 11, "novembe": 11, "noviembre": 11,
+    "setiembre": 9, "setpiembre": 9,
+    "febreo": 2, "febreo": 2, "febrrero": 2,
+    "oocubre": 10, "ocutbre": 10, "ocubre": 10,
+}
+_SEMANA_NUM = {
+    "primera": 1, "segunda": 2, "tercera": 3, "cuarta": 4, "quinta": 5,
+    "1era": 1, "1ra": 1, "2da": 2, "3ra": 3, "3era": 3, "4ta": 4, "5ta": 5,
+}
+
+
+def _qt(s: str) -> str:
+    """Quita tildes y devuelve la cadena normalizada en minúsculas."""
+    return "".join(
+        c for c in _unicodedata.normalize("NFD", s)
+        if _unicodedata.category(c) != "Mn"
+    )
+
+
+def _parsear_periodo_libre(texto: str, today=None) -> "dict | None":
+    """
+    Parsea referencias de período como:
+      "primera semana de octubre"  → granularidad semana
+      "octubre" / "octubre 2025"   → granularidad mes
+      "2025" / "año 2025"          → granularidad año
+      "mes pasado" / "semana pasada"
+    Retorna { inicio, fin, label, granularidad } o None.
+    """
+    from datetime import date as _d, timedelta as _td
+    import calendar as _cal
+    if today is None:
+        today = _d.today()
+    t = _qt(texto.strip().lower())
+
+    # "semana pasada" / "semana anterior"
+    if "semana pasada" in t or "semana anterior" in t:
+        wd = today.weekday()
+        lunes = today - _td(days=wd + 7)
+        domingo = lunes + _td(days=6)
+        return {
+            "inicio": str(lunes), "fin": str(domingo),
+            "label": f"semana pasada ({lunes.strftime('%d/%m')}–{domingo.strftime('%d/%m')})",
+            "granularidad": "semana",
+        }
+
+    # "esta semana"
+    if t in ("esta semana", "semana actual"):
+        wd = today.weekday()
+        lunes = today - _td(days=wd)
+        domingo = lunes + _td(days=6)
+        return {
+            "inicio": str(lunes), "fin": str(domingo),
+            "label": f"esta semana ({lunes.strftime('%d/%m')}–{domingo.strftime('%d/%m')})",
+            "granularidad": "semana",
+        }
+
+    # "mes pasado" / "mes anterior"
+    if "mes pasado" in t or "mes anterior" in t:
+        m = today.month - 1 or 12
+        y = today.year if today.month > 1 else today.year - 1
+        ultimo = _cal.monthrange(y, m)[1]
+        return {
+            "inicio": str(_d(y, m, 1)), "fin": str(_d(y, m, ultimo)),
+            "label": f"{_MESES_NOMBRE[m - 1].capitalize()} {y}",
+            "granularidad": "mes",
+        }
+
+    # "este mes"
+    if t in ("este mes", "mes actual", "mes de este mes"):
+        m, y = today.month, today.year
+        ultimo = _cal.monthrange(y, m)[1]
+        return {
+            "inicio": str(_d(y, m, 1)), "fin": str(_d(y, m, ultimo)),
+            "label": f"{_MESES_NOMBRE[m - 1].capitalize()} {y}",
+            "granularidad": "mes",
+        }
+
+    # "primera|segunda|… semana de <mes> [<año>]"
+    for _sn, _snum in _SEMANA_NUM.items():
+        _pat = _re.search(
+            rf"\b{_re.escape(_sn)}\b\s+semana(?:\s+de)?\s+(\w+)(?:\s+(?:del?\s+)?(\d{{4}}))?",
+            t,
+        )
+        if _pat:
+            mes_txt = _qt(_pat.group(1))
+            anio = int(_pat.group(2)) if _pat.group(2) else today.year
+            mes_num = _MESES_ESP.get(mes_txt)
+            if not mes_num:
+                continue
+            ultimo = _cal.monthrange(anio, mes_num)[1]
+            d_ini = (_snum - 1) * 7 + 1
+            d_fin = min(_snum * 7, ultimo)
+            if d_ini > ultimo:
+                continue
+            mes_nom = _MESES_NOMBRE[mes_num - 1].capitalize()
+            _ORDINAL_LABEL = {1: "Primera", 2: "Segunda", 3: "Tercera", 4: "Cuarta", 5: "Quinta"}
+            orig_sn = _ORDINAL_LABEL.get(_snum, _sn.capitalize())
+            return {
+                "inicio": str(_d(anio, mes_num, d_ini)),
+                "fin":    str(_d(anio, mes_num, d_fin)),
+                "label":  f"{orig_sn} semana de {mes_nom} {anio} ({d_ini:02d}/{mes_num:02d}–{d_fin:02d}/{mes_num:02d})",
+                "label_corto": f"{orig_sn} semana de {mes_nom} {anio}",
+                "granularidad": "semana",
+            }
+
+    # Año: "2025" / "2026" / "año 2025"
+    _pat_anio = _re.match(r"^(?:(?:el\s+)?a[n\u00f1]o\s+)?(\d{4})$", t.strip())
+    if _pat_anio:
+        anio = int(_pat_anio.group(1))
+        if 2000 <= anio <= 2100:
+            from datetime import date as _d2
+            return {
+                "inicio": str(_d2(anio, 1, 1)), "fin": str(_d2(anio, 12, 31)),
+                "label": str(anio), "granularidad": "año",
+            }
+
+    # Mes: "<mes>" / "<mes> <año>" / "<mes> de <año>"
+    _pat_mes = _re.match(r"^(\w+)(?:\s+(?:de(?:l?\s+a[n\u00f1]o)?\s+)?(\d{4}))?$", t.strip())
+    if _pat_mes:
+        mes_txt = _qt(_pat_mes.group(1))
+        anio = int(_pat_mes.group(2)) if _pat_mes.group(2) else today.year
+        mes_num = _MESES_ESP.get(mes_txt)
+        if mes_num:
+            ultimo = _cal.monthrange(anio, mes_num)[1]
+            mes_nom = _MESES_NOMBRE[mes_num - 1].capitalize()
+            return {
+                "inicio": str(_d(anio, mes_num, 1)),
+                "fin":    str(_d(anio, mes_num, ultimo)),
+                "label":  f"{mes_nom} {anio} (01/{mes_num:02d}–{ultimo:02d}/{mes_num:02d})",
+                "label_corto": f"{mes_nom} {anio}",
+                "granularidad": "mes",
+            }
+
+    return None
+
+
+def _parsear_con_contexto_a(texto: str, per_a: dict, today=None) -> "dict | None":
+    """
+    Intenta parsear 'texto' como período incompleto usando el contexto de per_a.
+    Ej: 'la tercera' + per_a semana de octubre → 3ra semana de octubre.
+    Ej: 'noviembre' + per_a mes de octubre 2026 → noviembre 2026.
+    """
+    from datetime import date as _d
+    import calendar as _cal
+    if today is None:
+        today = _d.today()
+    t = _qt(texto.strip().lower())
+    gran_a = per_a.get("granularidad")
+
+    if gran_a == "semana":
+        # Extract month/year from per_a['inicio'] (YYYY-MM-DD)
+        ini_parts = per_a["inicio"].split("-")
+        anio_a, mes_a = int(ini_parts[0]), int(ini_parts[1])
+        mes_nom_a = _MESES_NOMBRE[mes_a - 1]
+        # Try to find a week number in texto
+        for _sn, _snum in _SEMANA_NUM.items():
+            if _re.search(rf"\b{_re.escape(_sn)}\b", t):
+                return _parsear_periodo_libre(f"{_sn} semana de {mes_nom_a} {anio_a}", today)
+        # Maybe texto is just a number like "3" or "3ra"
+        _m_num = _re.search(r"\b(\d)\b", t)
+        if _m_num:
+            n = int(_m_num.group(1))
+            if 1 <= n <= 5:
+                sn_key = {1: "primera", 2: "segunda", 3: "tercera", 4: "cuarta", 5: "quinta"}[n]
+                return _parsear_periodo_libre(f"{sn_key} semana de {mes_nom_a} {anio_a}", today)
+
+    elif gran_a == "mes":
+        ini_parts = per_a["inicio"].split("-")
+        anio_a = int(ini_parts[0])
+        # Try to parse texto as a month name, inheriting year from A
+        mes_txt = _qt(t.strip())
+        mes_num = _MESES_ESP.get(mes_txt)
+        if mes_num:
+            ultimo = _cal.monthrange(anio_a, mes_num)[1]
+            mes_nom = _MESES_NOMBRE[mes_num - 1].capitalize()
+            return {
+                "inicio": str(_d(anio_a, mes_num, 1)),
+                "fin":    str(_d(anio_a, mes_num, ultimo)),
+                "label":  f"{mes_nom} {anio_a} (01/{mes_num:02d}–{ultimo:02d}/{mes_num:02d})",
+                "label_corto": f"{mes_nom} {anio_a}",
+                "granularidad": "mes",
+            }
+
+    elif gran_a == "año":
+        ini_parts = per_a["inicio"].split("-")
+        anio_a = int(ini_parts[0])
+        # Try to parse texto as another year
+        _m_yr = _re.match(r"^(\d{4})$", t.strip())
+        if _m_yr:
+            anio_b = int(_m_yr.group(1))
+            if 2000 <= anio_b <= 2100:
+                return {
+                    "inicio": str(_d(anio_b, 1, 1)), "fin": str(_d(anio_b, 12, 31)),
+                    "label": str(anio_b), "label_corto": str(anio_b), "granularidad": "año",
+                }
+
+    return None
+
+
+def _detectar_comparacion_libre(pregunta: str, today=None) -> "dict | None":
+    """
+    Detecta "compara X con Y" / "X vs Y" / "cuadro comparativo entre X e Y".
+    Soporta elipsis: si el período B está incompleto, hereda contexto de A.
+    Retorna { inicio_a, fin_a, label_a, inicio_b, fin_b, label_b, granularidad } o None.
+    """
+    from datetime import date as _d
+    if today is None:
+        today = _d.today()
+    t = _qt(pregunta.strip().lower())
+    partes = None
+
+    # PRIMERO patrones específicos de varios palabras (evitan que "comparativ\w*" sea capturado por el patrón genérico)
+    # "cuadro comparativo entre X y Y" / "comparativo de X y Y" / "diferencia entre X y Y"
+    if not partes:
+        _m = _re.search(
+            r"(?:cuadro\s+comparativ\w+|comparativ\w+|diferencia)\s+(?:entre|de)\s+(.+?)\s+(?:y|e|con|vs\.?)\s+(.+)",
+            t,
+        )
+        if _m:
+            partes = (_m.group(1).strip(), _m.group(2).strip())
+
+    # "comparacion entre X y Y" / "comparacion de X y Y"
+    if not partes:
+        _m = _re.search(
+            r"comparacion\s+(?:entre|de)\s+(.+?)\s+(?:y|e|con|vs\.?)\s+(.+)",
+            t,
+        )
+        if _m:
+            partes = (_m.group(1).strip(), _m.group(2).strip())
+
+    # "compara[r]/conpara X con Y" / "compara X y Y"
+    if not partes:
+        _m = _re.search(r"(?:compar[ae]\w*|conpara)\s+(.+?)\s+(?:con|y)\s+(?:la\s+|el\s+|los\s+)?(.+)", t)
+        if _m:
+            partes = (_m.group(1).strip(), _m.group(2).strip())
+
+    # "X vs Y" / "X versus Y"
+    if not partes:
+        _m = _re.search(r"(.+?)\s+(?:vs\.?|versus)\s+(.+)", t)
+        if _m:
+            partes = (_m.group(1).strip(), _m.group(2).strip())
+
+    if not partes:
+        return None
+
+    _per_a = _parsear_periodo_libre(partes[0], today)
+    if not _per_a:
+        return None
+
+    _per_b = _parsear_periodo_libre(partes[1], today)
+    # Ellipsis: B incompleto — heredar contexto de A
+    if not _per_b:
+        _per_b = _parsear_con_contexto_a(partes[1], _per_a, today)
+    if not _per_b:
+        return None
+
+    _lbl_a = _per_a.get("label_corto") or _per_a["label"]
+    _lbl_b = _per_b.get("label_corto") or _per_b["label"]
+    return {
+        "inicio_a": _per_a["inicio"], "fin_a": _per_a["fin"],
+        "label_a": _per_a["label"], "label_corto_a": _lbl_a,
+        "inicio_b": _per_b["inicio"], "fin_b": _per_b["fin"],
+        "label_b": _per_b["label"], "label_corto_b": _lbl_b,
+        "granularidad": _per_a["granularidad"],
+    }
+
+
+def _build_stock_bajo_sql(sucursal_id, is_admin, sucursales=None):
+    """
+    Construye el SQL para artículos con stock bajo, usando la columna saldoNNNNN
+    correcta según la sucursal del usuario. Admin suma todas las sucursales dinámicamente.
+    """
+    if is_admin:
+        if sucursales:
+            suc_ids = [int(s["id"]) for s in sucursales if s.get("id")]
+        else:
+            try:
+                with connection.cursor() as _cur:
+                    _cur.execute("SELECT idsucursal FROM sucursal ORDER BY idsucursal")
+                    suc_ids = [row[0] for row in _cur.fetchall()]
+            except Exception:
+                suc_ids = [1]
+        if not suc_ids:
+            suc_ids = [1]
+        saldo_expr = "(" + " + ".join(f"a.saldo{sid:05d}" for sid in suc_ids) + ")"
+    else:
+        suc_int = int(sucursal_id) if sucursal_id else 1
+        saldo_expr = f"a.saldo{suc_int:05d}"
+
+    return (
+        "SELECT a.codigo, a.nombre,"
+        " CASE CAST(a.unidad AS UNSIGNED)"
+        "  WHEN 1 THEN 'UND' WHEN 2 THEN 'BOLSA' WHEN 3 THEN 'KG'"
+        "  WHEN 4 THEN 'GLN' WHEN 5 THEN 'LIT' ELSE a.unidad END AS unidad,"
+        f" {saldo_expr} AS stock,"
+        " COALESCE(NULLIF(a.stockmin,0), 11) AS stock_minimo,"
+        f" GREATEST(COALESCE(NULLIF(a.stockmin,0), 11) - {saldo_expr}, 0) AS faltan,"
+        " CASE"
+        f"  WHEN {saldo_expr} <= COALESCE(NULLIF(a.stockmin,0), 11) THEN 'CRITICO'"
+        "  ELSE 'ALERTA'"
+        " END AS nivel_stock,"
+        " COALESCE(a.ultcosto, a.valvta, 0) AS costo,"
+        " a.valvta AS precio_venta"
+        " FROM articulos a"
+        f" WHERE {saldo_expr} > 0"
+        f"  AND {saldo_expr} <= COALESCE(NULLIF(a.stockmin,0), 11) * 1.5"
+        " ORDER BY"
+        f"  CASE WHEN {saldo_expr} <= COALESCE(NULLIF(a.stockmin,0), 11) THEN 0 ELSE 1 END,"
+        "  faltan DESC, a.codigo"
+        " LIMIT 500"
+    )
+
+
+def _sanitizar_sql_stock(sql, sucursal_id, is_admin, context, pregunta, system_prompt, modelo_usado):
+    """
+    Para usuarios no-admin: detecta columnas saldoNNNNN incorrectas en el SQL generado
+    por Gemini. Si encuentra una de otra sucursal, rechaza y reintenta Gemini una vez.
+    Retorna (sql_correcto, None) si OK, o (None, mensaje_error) si no se pudo corregir.
+    """
+    if is_admin or not sucursal_id:
+        return sql, None
+
+    suc_int = int(sucursal_id)
+    col_correcta = f"{suc_int:05d}"
+    col_correcta_full = f"saldo{col_correcta}"
+
+    matches = _RE_SALDO_COL.findall(sql)
+    wrong_cols = [m for m in matches if m != col_correcta]
+    if not wrong_cols:
+        return sql, None
+
+    logger.warning(
+        "[AUDIT_STOCK] SQL rechazado — usuario=%s sucursal_id=%s columnas incorrectas=%s | sql=%.300s",
+        context["username"], sucursal_id, wrong_cols, sql,
+    )
+    log_query(
+        user_id=context["user_id"],
+        username=context["username"],
+        sucursal_id=context["sucursal_id"],
+        pregunta=pregunta,
+        sql_generado=sql[:500],
+        estado="ERROR_SECURITY",
+        mensaje_error=f"SQL stock con columna incorrecta: saldo{wrong_cols[0]}",
+        modelo_usado=modelo_usado,
+    )
+
+    _retry_pregunta = (
+        pregunta
+        + f"\n[CORRECCIÓN OBLIGATORIA]: Debes usar a.{col_correcta_full} como columna de stock."
+        f" El usuario pertenece a la sucursal {sucursal_id}."
+        f" NO uses ninguna otra columna saldoNNNNN."
+    )
+    try:
+        _retry_resp = call_gemini(system_prompt, _retry_pregunta, temperature=0.0)
+        _retry_resp.pop("_modelo_usado", None)
+        _retry_sql = (_retry_resp.get("sql") or "").strip()
+        if _retry_sql:
+            _retry_matches = _RE_SALDO_COL.findall(_retry_sql)
+            _retry_wrong = [m for m in _retry_matches if m != col_correcta]
+            if not _retry_wrong:
+                logger.info(
+                    "[AUDIT_STOCK] Reintento OK — usuario=%s columna: %s",
+                    context["username"], col_correcta_full,
+                )
+                return _retry_sql, None
+            logger.error(
+                "[AUDIT_STOCK] Reintento falló de nuevo — usuario=%s columna incorrecta: %s",
+                context["username"], _retry_wrong,
+            )
+    except Exception as _e_retry:
+        logger.error("[AUDIT_STOCK] Reintento Gemini falló: %s", _e_retry)
+
+    return None, "No puedo consultar stock de otra sucursal."
+
+
+def _fallback_tipo(pregunta: str, conv: dict = None) -> str:
+    """
+    Fallback Python para clasificar intención cuando Gemini falla en ENTENDER.
+    Usa las reglas fijas originales. Retorna tipo del nuevo esquema:
+    'consulta' | 'generar_reporte' | 'cancelar' | 'usar_plantilla_fallback'
+    """
+    norm = pregunta.strip().lower().rstrip(".")
+    # Issue 10: "quiero hacer un reporte, me equivoqué" must NOT be treated as cancel
+    _norm_no_acc = _unicodedata.normalize("NFD", norm)
+    _norm_no_acc = "".join(c for c in _norm_no_acc if _unicodedata.category(c) != "Mn")
+    if "reporte" in _norm_no_acc and any(w in _norm_no_acc for w in ("equivoque", "me confundi", "queria")):
+        return "generar_reporte"
+    if norm in _CANCELAR:
+        return "cancelar"
+    if conv:
+        estado_conv = conv.get("estado", "")
+        plantilla_id = conv.get("plantilla_id")
+        if estado_conv == "respondido":
+            if plantilla_id and norm in _USAR_PLANTILLA:
+                return "usar_plantilla_fallback"
+            if plantilla_id and norm in _NUEVO_DISENO:
+                return "generar_reporte"
+            if norm in _AFIRMATIVAS_RESPONDIDO:
+                return "generar_reporte"
+        if estado_conv == "vista_previa":
+            if norm in _AFIRMATIVAS_VISTAPREVIA:
+                return "generar_reporte"
+    return "consulta"
+
+
+def _generar_preguntas_relacionadas(pregunta: str, columnas: list, categoria: str,
+                                    context: dict = None) -> list:
+    """Genera hasta 3 preguntas de seguimiento según categoría.
+    Para no-admin filtra menciones de sucursales ajenas del texto sugerido."""
+    p = pregunta.lower()
+    # Issue 8: "vendidos/más vendidos/ventas de" → financiero regardless of categoria
+    _VENTA_KEYS = ("vendido", "vendidos", "mas vendido", "más vendido", "ventas de", "ventas del")
+    if any(k in p for k in _VENTA_KEYS):
+        categoria = "financiero"
+
+    MES_ANTERIOR = {
+        "enero": "diciembre", "febrero": "enero", "marzo": "febrero",
+        "abril": "marzo", "mayo": "abril", "junio": "mayo",
+        "julio": "junio", "agosto": "julio", "septiembre": "agosto",
+        "octubre": "septiembre", "noviembre": "octubre", "diciembre": "noviembre",
+    }
+    MESES = list(MES_ANTERIOR.keys())
+    mes_actual = next((m for m in MESES if m in p), None)
+    sufijo_mes = f" de {mes_actual}" if mes_actual else ""
+
+    def _base(texto):
+        b = _re.sub(r"\b(por dia|por semana|por mes|diario|semanal|mensual)\b", "", texto).strip()
+        return _re.sub(r"\s{2,}", " ", b)
+
+    sugerencias = []
+
+    if categoria == "inventario":
+        sugerencias = [
+            "Stock bajo",
+            "Stock por marca",
+            f"Top 5 productos con más stock{sufijo_mes}".capitalize(),
+        ]
+    elif categoria == "financiero":
+        es_semana = any(w in p for w in ("semana", " dia", "diario", "semanales", "semanal"))
+        if mes_actual:
+            mes_ant = MES_ANTERIOR[mes_actual]
+            sugerencias = [
+                f"Ventas de {mes_ant}",
+                f"Ventas de {mes_actual} por cliente",
+                f"Top 5 productos de {mes_actual}",
+            ]
+        elif es_semana:
+            sugerencias = [
+                "Ventas de la semana pasada",
+                "Ventas de esta semana por cliente",
+                "Top 5 productos de esta semana",
+            ]
+        else:
+            sugerencias = [
+                "Ventas del mes anterior",
+                "Ventas de este mes por cliente",
+                "Top 5 productos",
+            ]
+    elif categoria == "compras":
+        if mes_actual:
+            mes_ant = MES_ANTERIOR[mes_actual]
+            sugerencias = [
+                f"Compras de {mes_ant}",
+                f"Compras de {mes_actual} por proveedor",
+            ]
+        else:
+            sugerencias = [
+                "Compras del mes anterior",
+                "Compras de este mes por proveedor",
+            ]
+    else:
+        # Fallback genérico para clientes/conteo
+        if mes_actual:
+            mes_ant = MES_ANTERIOR[mes_actual]
+            sugerencias = [
+                f"Ventas de {mes_ant}",
+                f"Ventas de {mes_actual} por cliente",
+                f"Top 5 productos de {mes_actual}",
+            ]
+        else:
+            es_semana = any(w in p for w in ("semana", " dia", "diario", "semanales"))
+            if es_semana:
+                sugerencias = [
+                    "Ventas de la semana pasada",
+                    "Ventas de esta semana por cliente",
+                    "Top 5 productos de esta semana",
+                ]
+            else:
+                sugerencias = [
+                    "Ventas del mes anterior",
+                    "Ventas de este mes por cliente",
+                    "Top 5 productos",
+                ]
+
+    # Para no-admin: eliminar mención de sucursal ajena del texto de cada sugerencia
+    if context and not context.get("is_admin") and context.get("sucursal_nombre"):
+        _mi_suc = context["sucursal_nombre"].lower()
+        limpias = []
+        for s in sugerencias:
+            limpio = _re.sub(
+                r'(?:de|en|para|la)?\s*sucursal\s+\w+(?:\s+\w+)?',
+                lambda m: m.group(0) if _mi_suc in m.group(0).lower() else '',
+                s, flags=_re.IGNORECASE,
+            )
+            limpio = _re.sub(r'\s{2,}', ' ', limpio).strip()
+            limpias.append(limpio or s)
+        sugerencias = limpias
+
+    # Deduplicar y limitar a 3
+    seen, result = set(), []
+    for s in sugerencias:
+        s = s.strip()
+        if s and s.lower() not in seen:
+            seen.add(s.lower())
+            result.append(s)
+        if len(result) >= 3:
+            break
+    return result
+
+
+def _llamar_responder(pregunta: str, columns: list, rows: list, totales: dict) -> tuple:
+    """
+    PASO 3 – RESPONDER: llama a Gemini con RESPUESTA_PROMPT para generar una respuesta
+    natural en 1-3 frases junto con los flags mostrar_tabla y ofrecer_reporte.
+    PRIVACIDAD: Se envía a Gemini una muestra de máximo 20 filas para redactar la respuesta.
+    Los textos están cortados a 60 caracteres.
+    Retorna (respuesta: str, mostrar_tabla: bool, ofrecer_reporte: bool)
+    o (None, None, None) si Gemini falla (el llamador usa la plantilla Python como respaldo).
+    """
+    from .comun.formatos import formatear_encabezado
+    row_count = len(rows)
+    cols_info = ", ".join(f'{c} ({formatear_encabezado(c)})' for c in columns)
+    totales_str = ", ".join(
+        f'{k}: {v}' for k, v in (totales or {}).items() if isinstance(v, (int, float))
+    )
+    # PRIVACIDAD: muestra de máximo 20 filas, textos cortados a 60 chars
+    sample = rows[:20]
+    header_line = " | ".join(columns)
+    row_lines = []
+    for fila in sample:
+        cells = []
+        for val in fila:
+            s = str(val) if val is not None else ""
+            if len(s) > 60:
+                s = s[:57] + "..."
+            cells.append(s)
+        row_lines.append(" | ".join(cells))
+    muestra_str = header_line + "\n" + "\n".join(row_lines) if row_lines else header_line
+    # Conteos exactos de columnas categóricas calculados en Python (evita que Gemini cuente del muestra)
+    from collections import Counter as _Counter
+    _CATEG_KEYS_R = ("documen", "tipo", "estado", "nivel_stock", "clasepago")
+    _conteos_parts = []
+    for _ci_r, _cn_r in enumerate(columns):
+        _cl_r = _cn_r.lower()
+        if any(k in _cl_r for k in _CATEG_KEYS_R):
+            _vals_cat = [r[_ci_r] for r in rows if r[_ci_r] not in (None, "")]
+            if _vals_cat:
+                _cnt = _Counter(_vals_cat)
+                _cnt_str = ", ".join(f"{k}: {v}" for k, v in sorted(_cnt.items()))
+                _conteos_parts.append(f"{_cn_r}: {{{_cnt_str}}}")
+
+    mensaje = (
+        f'Pregunta del usuario: "{pregunta}"\n'
+        f'Total de filas: {row_count}\n'
+        f'Columnas: {cols_info}\n'
+    )
+    if totales_str:
+        mensaje += f'Totales numéricos: {totales_str}\n'
+    if _conteos_parts:
+        mensaje += (
+            f'Recuentos exactos por categoría'
+            f' (usa ESTOS números, no cuentes del muestra): {"; ".join(_conteos_parts)}\n'
+        )
+    mensaje += f'Muestra (hasta 20 filas, textos cortados a 60 chars):\n{muestra_str}'
+    try:
+        resp = call_gemini(RESPUESTA_PROMPT, mensaje)
+        resp.pop("_modelo_usado", None)
+        texto = (resp.get("respuesta") or "").strip()
+        if not texto:
+            return None, None, None
+        # Issue 8b: clean "55.0 unidades" → "55 unidades" in response text
+        texto = _re.sub(r'(\d+)\.0(\s)', r'\1\2', texto)
+        return (
+            texto,
+            bool(resp.get("mostrar_tabla", False)),
+            bool(resp.get("ofrecer_reporte", False)),
+        )
+    except Exception as _e:
+        logger.warning("RESPONDER: Gemini falló (%s), usando plantilla Python.", _e)
+        return None, None, None
+
+
+def _revalidar_y_ejecutar(sql: str, context: dict, max_rows: int):
+    """
+    Re-valida y re-ejecuta SQL de un log anterior.
+    Retorna (columns: list, rows: list) o lanza Exception.
+    """
+    validated = validate_and_sanitize_sql(
+        sql,
+        sucursal_id=context["sucursal_id"],
+        is_admin=context["is_admin"],
+        max_rows_limit=max_rows,
+    )
+    columns, rows = [], []
+    with connection.cursor() as cur:
+        cur.execute(validated)
+        if cur.description:
+            columns = [col[0] for col in cur.description]
+            for r in cur.fetchall():
+                rows.append([serialize_cell_value(v) for v in r])
+    return columns, rows
+
+
+def _aplicar_diseno_a_datos(diseno: dict, columnas: list, filas: list) -> tuple:
+    """
+    Transforma columnas y filas según el diseño guardado, listo para pasar a los generadores.
+    Retorna (columnas_finales, filas_finales, kwargs_extra).
+    kwargs_extra: titulo, encabezados, incluir_tabla, incluir_resumen, incluir_kpis, incluir_totales.
+    Las columnas_finales conservan sus NOMBRES INTERNOS para que formatear_celda y totales funcionen.
+    El dict 'encabezados' se usa solo para mostrar las cabeceras en PDF/Excel.
+    """
+    if not diseno:
+        return columnas, filas, {}
+
+    # Filtrar y ordenar columnas visibles
+    cols_vis = [c for c in (diseno.get("columnas") or columnas) if c in columnas]
+    if not cols_vis:
+        cols_vis = list(columnas)
+    indices = [columnas.index(c) for c in cols_vis]
+
+    # Proyectar filas
+    filas_vis = [[fila[i] for i in indices] for fila in filas]
+
+    # Ordenar
+    orden = diseno.get("orden")
+    if orden and isinstance(orden, dict):
+        col_ord = orden.get("columna")
+        desc    = orden.get("desc", False)
+        if col_ord in cols_vis:
+            idx_ord = cols_vis.index(col_ord)
+            try:
+                filas_vis = sorted(
+                    filas_vis,
+                    key=lambda r: (r[idx_ord] is None, r[idx_ord]),
+                    reverse=desc,
+                )
+            except TypeError:
+                pass
+
+    # Aplicar límite
+    limite = diseno.get("limite")
+    if limite and isinstance(limite, int) and 1 <= limite <= 500:
+        filas_vis = filas_vis[:limite]
+
+    # Flags de secciones — columnas conservan NOMBRES INTERNOS para que
+    # formatear_celda / totales / KPIs sigan funcionando correctamente.
+    encabezados = diseno.get("encabezados") or {}
+    secs = diseno.get("secciones") or {}
+    kwargs_extra = {
+        "titulo":          diseno.get("titulo", ""),
+        "encabezados":     encabezados,   # solo para display de cabeceras
+        "incluir_tabla":   secs.get("tabla",   True),
+        "incluir_resumen": secs.get("resumen", True),
+        "incluir_kpis":    secs.get("kpis",    True),
+        "incluir_totales": secs.get("totales", True),
+        "tipo_grafico":    diseno.get("tipo_grafico", ""),
+        "comparacion":     diseno.get("comparacion"),
+    }
+
+    return cols_vis, filas_vis, kwargs_extra
+
+
+def _generar_archivos_reporte(log: dict, context: dict, columns: list, rows: list,
+                               max_rows: int, diseno: dict = None) -> dict:
+    """
+    Genera los 4 archivos (Excel, PDF, Excel+gráfico, PDF+gráfico) para un log dado.
+    Actualiza el log con los nombres de archivo y devuelve un dict con urls y nombres.
+    """
+    from .generador import generar_reporte as _generar
+
+    # Apply design transformation if available
+    cols_final = columns
+    rows_final = rows
+    kwargs_diseno: dict = {}
+    if diseno:
+        cols_final, rows_final, kwargs_diseno = _aplicar_diseno_a_datos(diseno, columns, rows)
+
+    titulo_diseno = kwargs_diseno.pop("titulo", "") or ""
+    row_count   = len(rows_final)
+    categoria   = log.get("categoria") or ""
+    explicacion = titulo_diseno or log.get("explicacion") or ""
+    resumen     = log.get("resumen") or ""
+
+    base_kwargs = dict(
+        pregunta=log["pregunta"],
+        explicacion=explicacion,
+        columnas=cols_final,
+        filas=rows_final,
+        username=context["username"],
+        sucursal=context["sucursal_nombre"],
+        max_rows_alcanzado=(len(rows) >= max_rows),
+        resumen_ejecutivo=resumen,
+        **kwargs_diseno,
+    )
+    result = {}
+    for formato, grafico, k_url, k_nom in [
+        ("excel", False, "excel_url",        "excel_nombre"),
+        ("pdf",   False, "pdf_url",          "pdf_nombre"),
+        ("excel", True,  "excel_grafico_url", "excel_grafico_nombre"),
+        ("pdf",   True,  "pdf_grafico_url",   "pdf_grafico_nombre"),
+    ]:
+        try:
+            d = _generar(categoria, formato, incluir_grafico=grafico, **base_kwargs)
+            result[k_url] = d.get("url")
+            result[k_nom] = d.get("filename")
+        except Exception as _e:
+            logger.error("Error generando %s grafico=%s para log_id=%s: %s",
+                         formato, grafico, log.get("id"), _e)
+            result[k_url] = None
+            result[k_nom] = None
+
+    update_log_files(
+        log_id=int(log["id"]),
+        excel_filename=result.get("excel_nombre"),
+        pdf_filename=result.get("pdf_nombre"),
+        excel_grafico_filename=result.get("excel_grafico_nombre"),
+        pdf_grafico_filename=result.get("pdf_grafico_nombre"),
+    )
+    return result
+
+
+_SUCURSAL_NOTICE_RE = __import__('re').compile(
+    r'^Solo tienes acceso a la Sucursal[^.]+\.\s*Se muestran los datos de tu sucursal\.\s*',
+    __import__('re').IGNORECASE,
+)
+
+
+def _limpiar_titulo_plantilla(titulo: str) -> str:
+    """Elimina el aviso de sucursal del inicio de un título de plantilla."""
+    if not titulo:
+        return titulo
+    return _SUCURSAL_NOTICE_RE.sub('', titulo).strip() or titulo
+
+
+def _aplicar_diseno_config(diseno_config, columnas: list, categoria: str, explicacion: str) -> dict:
+    """
+    Construye un diseño a partir del config enviado por el asistente guiado.
+    Aplica columnas, orden y título sobre el diseño por defecto.
+    """
+    diseno = diseno_por_defecto(categoria, columnas, explicacion)
+    if not diseno_config or not isinstance(diseno_config, dict):
+        return diseno
+    # Columnas
+    cols_pedidas = diseno_config.get("columnas") or []
+    cols_validas = [c for c in cols_pedidas if c in columnas]
+    if cols_validas:
+        diseno["columnas"] = cols_validas
+    cols_sel = diseno_config.get("columnas_seleccionadas") or []
+    cols_sel_validas = [c for c in cols_sel if c in columnas]
+    if cols_sel_validas:
+        diseno["columnas_seleccionadas"] = cols_sel_validas
+    # Orden
+    ord_cfg = diseno_config.get("orden")
+    if ord_cfg and isinstance(ord_cfg, dict):
+        col_ord = ord_cfg.get("columna")
+        if col_ord and col_ord in columnas:
+            diseno["orden"] = {"columna": col_ord, "desc": bool(ord_cfg.get("desc", False))}
+    # Título
+    titulo = str(diseno_config.get("titulo") or "").strip()[:120]
+    if titulo:
+        diseno["titulo"] = titulo
+    # Tipo de gráfico
+    tipo_grafico = str(diseno_config.get("tipo_grafico") or "ninguno").strip()
+    if tipo_grafico:
+        diseno["tipo_grafico"] = tipo_grafico
+    # Serie de comparación enviada por el wizard (números reales, longitud acotada).
+    _comp = diseno_config.get("comparacion")
+    if isinstance(_comp, dict):
+        try:
+            _labels = [str(x)[:12] for x in (_comp.get("labels") or [])][:60]
+            _actual = [float(x or 0) for x in (_comp.get("actual") or [])][:60]
+            _ant    = [float(x or 0) for x in (_comp.get("anterior") or [])][:60]
+            _n = min(len(_labels), len(_actual), len(_ant))
+            if _n >= 2:
+                diseno["comparacion"] = {
+                    "labels":   _labels[:_n],
+                    "actual":   _actual[:_n],
+                    "anterior": _ant[:_n],
+                    "label_a":  str(_comp.get("label_a") or "Periodo actual")[:40],
+                    "label_b":  str(_comp.get("label_b") or "Periodo anterior")[:40],
+                }
+        except (TypeError, ValueError):
+            pass
+    return diseno
+
+
+# ── Catálogo de columnas opcionales por categoría ──────────────────────────
+# Cada entrada: "key" = clave de salida, "clave_fila" = FK posibles en el resultado
+# principal (en orden de preferencia), "sql" = SELECT (fk, valor) con {ph} para IDs.
+_OPTIONAL_COLS: dict = {
+    "inventario": [
+        {
+            "key": "linea",
+            "clave_fila": ["idproduct", "codigo"],
+            "sql": (
+                "SELECT a.idproduct, l.nombre "
+                "FROM articulos a LEFT JOIN lineas l ON l.idlinea = a.idclase "
+                "WHERE a.idproduct IN ({ph})"
+            ),
+        },
+        {
+            "key": "subclase",
+            "clave_fila": ["idproduct", "codigo"],
+            "sql": (
+                "SELECT a.idproduct, s.nombre "
+                "FROM articulos a LEFT JOIN subclase s ON s.idsubcla = a.idsubcla "
+                "WHERE a.idproduct IN ({ph})"
+            ),
+        },
+        {
+            "key": "marca",
+            "clave_fila": ["idproduct", "codigo"],
+            "sql": "SELECT idproduct, marca FROM articulos WHERE idproduct IN ({ph})",
+        },
+        {
+            "key": "precio_venta",
+            "clave_fila": ["idproduct", "codigo"],
+            "sql": "SELECT idproduct, valvta FROM articulos WHERE idproduct IN ({ph})",
+        },
+    ],
+    "financiero": [
+        {
+            "key": "igv",
+            "clave_fila": ["idfactura"],
+            "sql": "SELECT idfactura, igvt FROM factura WHERE idfactura IN ({ph})",
+        },
+        {
+            "key": "vendedor",
+            "clave_fila": ["idfactura"],
+            "sql": (
+                "SELECT f.idfactura, p.nombre "
+                "FROM factura f LEFT JOIN personal p ON p.idpersonal = f.idvende "
+                "WHERE f.idfactura IN ({ph})"
+            ),
+        },
+        {
+            "key": "tipo_doc",
+            "clave_fila": ["idfactura"],
+            "sql": "SELECT idfactura, documen FROM factura WHERE idfactura IN ({ph})",
+        },
+    ],
+    "compras": [
+        {
+            "key": "ruc_proveedor",
+            "clave_fila": ["idprovee", "idproveedor"],
+            "sql": "SELECT idprovee, ruc FROM proveedor WHERE idprovee IN ({ph})",
+        },
+        {
+            "key": "telefono_proveedor",
+            "clave_fila": ["idprovee", "idproveedor"],
+            "sql": "SELECT idprovee, telefono FROM proveedor WHERE idprovee IN ({ph})",
+        },
+        {
+            "key": "num_productos",
+            "clave_fila": ["idcompra"],
+            "sql": (
+                "SELECT idcompra, COUNT(*) "
+                "FROM detcompra WHERE idcompra IN ({ph}) GROUP BY idcompra"
+            ),
+        },
+        {
+            "key": "igv_compra",
+            "clave_fila": ["idcompra"],
+            "sql": "SELECT idcompra, igv FROM compras WHERE idcompra IN ({ph})",
+        },
+    ],
+    "clientes": [
+        {
+            "key": "telefono_cliente",
+            "clave_fila": ["idcliente"],
+            "sql": "SELECT idcliente, telefono FROM clientes WHERE idcliente IN ({ph})",
+        },
+        {
+            "key": "direccion_cliente",
+            "clave_fila": ["idcliente"],
+            "sql": "SELECT idcliente, direccion FROM clientes WHERE idcliente IN ({ph})",
+        },
+        {
+            "key": "email_cliente",
+            "clave_fila": ["idcliente"],
+            "sql": "SELECT idcliente, email FROM clientes WHERE idcliente IN ({ph})",
+        },
+        {
+            "key": "ultima_compra",
+            "clave_fila": ["idcliente"],
+            "sql": (
+                "SELECT idcliente, MAX(fecha) "
+                "FROM factura WHERE idcliente IN ({ph}) GROUP BY idcliente"
+            ),
+        },
+        {
+            "key": "num_comprobantes",
+            "clave_fila": ["idcliente"],
+            "sql": (
+                "SELECT idcliente, COUNT(*) "
+                "FROM factura WHERE idcliente IN ({ph}) GROUP BY idcliente"
+            ),
+        },
+        {
+            "key": "total_comprado",
+            "clave_fila": ["idcliente"],
+            "sql": (
+                "SELECT idcliente, SUM(total) "
+                "FROM factura WHERE idcliente IN ({ph}) GROUP BY idcliente"
+            ),
+        },
+    ],
+}
+
+
+def _enriquecer_filas(categoria: str, columnas: list, filas: list,
+                      sucursal_id=None, is_admin: bool = False):
+    """
+    Enriquece las filas con columnas opcionales obtenidas de la BD y columnas derivadas.
+    Devuelve (columnas_ampliadas, filas_ampliadas, opcionales_keys).
+    Nunca lanza excepción: si falla cualquier enriquecimiento, omite esa columna y continúa.
+    Los IDs se pasan como parámetros al cursor para evitar inyección SQL.
+    """
+    new_cols = list(columnas)
+    new_filas = [list(fila) for fila in filas]
+    opcionales_keys = []
+
+    # ── A. Columnas derivadas (sin consulta BD) ───────────────────────────────
+    if categoria == "financiero":
+        if "total_vendido" in new_cols and "num_comprobantes" in new_cols:
+            i_tv = new_cols.index("total_vendido")
+            i_nc = new_cols.index("num_comprobantes")
+            datos = []
+            for fila in new_filas:
+                tv, nc = fila[i_tv], fila[i_nc]
+                if isinstance(tv, (int, float)) and isinstance(nc, (int, float)) and nc > 0:
+                    datos.append(round(tv / nc, 2))
+                else:
+                    datos.append(None)
+            for i, fila in enumerate(new_filas):
+                fila.append(datos[i])
+            new_cols.append("promedio_comprobante")
+            opcionales_keys.append("promedio_comprobante")
+
+        if "total_boletas" in new_cols and "total_vendido" in new_cols:
+            i_tb = new_cols.index("total_boletas")
+            i_tv = new_cols.index("total_vendido")
+            datos = []
+            for fila in new_filas:
+                tb, tv = fila[i_tb], fila[i_tv]
+                if isinstance(tb, (int, float)) and isinstance(tv, (int, float)) and tv > 0:
+                    datos.append(round(tb / tv * 100, 1))
+                else:
+                    datos.append(None)
+            for i, fila in enumerate(new_filas):
+                fila.append(datos[i])
+            new_cols.append("porcentaje_boletas")
+            opcionales_keys.append("porcentaje_boletas")
+
+    elif categoria == "compras":
+        _total_keys = [c for c in new_cols if any(k in c.lower() for k in ("total", "monto", "importe"))]
+        _count_keys = [c for c in new_cols if any(k in c.lower() for k in ("num_", "cantidad", "count", "compras"))]
+        if _total_keys and _count_keys:
+            i_tot = new_cols.index(_total_keys[0])
+            i_cnt = new_cols.index(_count_keys[0])
+            datos = []
+            for fila in new_filas:
+                tot, cnt = fila[i_tot], fila[i_cnt]
+                if isinstance(tot, (int, float)) and isinstance(cnt, (int, float)) and cnt > 0:
+                    datos.append(round(tot / cnt, 2))
+                else:
+                    datos.append(None)
+            for i, fila in enumerate(new_filas):
+                fila.append(datos[i])
+            new_cols.append("promedio_compra")
+            opcionales_keys.append("promedio_compra")
+
+    # ── B. Columnas de BD (enriquecimiento por FK) ────────────────────────────
+    catalog = _OPTIONAL_COLS.get(categoria, [])
+    if not catalog or not new_filas:
+        return new_cols, new_filas, opcionales_keys
+
+    logger.info("[ENRICH] categoria=%s cols_base=%s", categoria, new_cols)
+    for col_def in catalog:
+        col_key = col_def["key"]
+        if col_key in new_cols:
+            logger.info("[ENRICH] skip '%s': ya presente en resultado", col_key)
+            continue  # ya presente, no duplicar
+
+        # Buscar columna FK en el resultado actual
+        fk_col = next((c for c in col_def["clave_fila"] if c in new_cols), None)
+        if fk_col is None:
+            logger.info("[ENRICH] skip '%s': ninguna clave FK %s en resultado", col_key, col_def["clave_fila"])
+            continue
+
+        fk_idx = new_cols.index(fk_col)
+        ids = list({fila[fk_idx] for fila in new_filas
+                    if fila[fk_idx] is not None and fila[fk_idx] != ""})
+        if not ids:
+            logger.info("[ENRICH] skip '%s': FK '%s' sin valores no-nulos", col_key, fk_col)
+            continue
+
+        ph = ", ".join(["%s"] * len(ids))
+        sql = col_def["sql"].format(ph=ph)
+        try:
+            with connection.cursor() as cur:
+                cur.execute(sql, ids)
+                lookup = {row[0]: row[1] for row in cur.fetchall()}
+        except Exception as _e:
+            logger.warning("_enriquecer_filas/%s falló: %s", col_key, _e)
+            continue
+
+        for fila in new_filas:
+            fila.append(lookup.get(fila[fk_idx]))
+        new_cols.append(col_key)
+        opcionales_keys.append(col_key)
+
+    return new_cols, new_filas, opcionales_keys
+
+
+def get_user_context(user: User) -> dict:
+    """
+    Determina los permisos, pertenencia a grupos y sucursal asignada del usuario.
+    """
+    is_admin = user.is_superuser or user.groups.filter(name="Admin").exists()
+    sucursal_id = None
+    sucursal_nombre = ""
+
+    try:
+        personal = Personal.objects.select_related("idsucursal").filter(idusuario=user).first()
+        if personal and personal.idsucursal:
+            try:
+                _raw_suc_id = int(personal.idsucursal.idsucursal)
+                with connection.cursor() as _cv:
+                    _cv.execute("SELECT COUNT(*) FROM sucursal WHERE idsucursal = %s", [_raw_suc_id])
+                    if _cv.fetchone()[0] > 0:
+                        sucursal_id = _raw_suc_id
+                        sucursal_nombre = personal.idsucursal.nombre or f"Sucursal {sucursal_id}"
+                    else:
+                        logger.warning(
+                            "get_user_context: sucursal_id=%s no existe en tabla sucursal (usuario=%s)",
+                            _raw_suc_id, user.username,
+                        )
+            except (ValueError, TypeError) as _e_id:
+                logger.warning(
+                    "get_user_context: sucursal_id inválido para usuario %s: %s", user.username, _e_id,
+                )
+    except Exception as e:
+        logger.error("Error al obtener datos de personal para usuario %s: %s", user.username, e)
+
+    is_asistente_authorized = (
+        is_admin or
+        user.groups.filter(name="Asistente").exists() or
+        user.is_staff
+    )
+
+    return {
+        "user_id": user.id,
+        "username": user.username,
+        "is_admin": is_admin,
+        "sucursal_id": sucursal_id,
+        "sucursal_nombre": sucursal_nombre,
+        "is_authorized": is_asistente_authorized,
+    }
+
+
+def serialize_cell_value(val):
+    """
+    Serializa tipos Decimal, Date y DateTime para compatibilidad JSON.
+    """
+    if val is None:
+        return ""
+    if isinstance(val, (datetime, date)):
+        return val.isoformat()
+    if isinstance(val, Decimal):
+        return float(val)
+    return val
+
+
+def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None, diseno_config=None, guardar_plantilla=True, accion=None) -> dict:
+    """
+    Orquesta el flujo completo de consulta del Asistente:
+    1. Determina contexto de usuario y seguridad.
+    2. Construye el prompt con reglas y esquema real.
+    3. Llama a Gemini para traducir lenguaje natural a SQL.
+    4. Valida y sanea con sql_guard (con reintento seguro si falta sucursal).
+    5. Ejecuta la consulta de solo lectura en MySQL.
+    6. Registra la auditoría en SQLite (sin datos de clientes en logs).
+    7. Retorna la respuesta lista para el frontend.
+    """
+    start_time = time.time()
+    context = get_user_context(user)
+
+    if not context["is_authorized"]:
+        log_query(
+            user_id=context["user_id"],
+            username=context["username"],
+            sucursal_id=context["sucursal_id"],
+            pregunta=pregunta,
+            estado="ERROR_SECURITY",
+            mensaje_error="Usuario no autorizado para usar el Asistente"
+        )
+        return {
+            "success": False,
+            "error": "No tienes permisos asignados para utilizar el Asistente. Contacta al administrador.",
+            "status_code": 403
+        }
+
+    # ── Issue 10: "registro" ≠ "reporte" – devolver pregunta de aclaración ──────
+    if not accion:
+        _norm10 = _unicodedata.normalize("NFD", pregunta.strip().lower())
+        _norm10 = "".join(c for c in _norm10 if _unicodedata.category(c) != "Mn")
+        _norm10 = _re.sub(r"[^\w\s]", "", _norm10)
+        if "registro" in _norm10 and "reporte" not in _norm10 and not any(
+            w in _norm10 for w in ("stock", "inventario", "compra", "venta", "factura")
+        ):
+            return {
+                "success": True,
+                "tipo_respuesta": "conversacion",
+                "respuesta": "¿Quisiste decir que quieres generar un reporte? Si es así, dime qué información necesitas (ventas, inventario, compras…) y te ayudo.",
+                "columnas": [], "filas": [], "total_filas": 0,
+                "puede_generar_reporte": False, "sugerencia": "",
+                "preguntas_relacionadas": [],
+            }
+
+    # ── Acción directa del wizard: generar reporte sin pasar por NLU ──────────
+    if accion == "wizard_generar":
+        _cfg_wiz = load_assistant_config()
+        _max_rows_wiz = _cfg_wiz["max_rows_limit"]
+        _conv_wiz = get_conversacion_activa(context["user_id"])
+        if not _conv_wiz:
+            return {"success": False, "error": "No hay una consulta activa para generar el reporte.", "status_code": 400}
+        _log_wiz = get_log_by_id(_conv_wiz["log_id"])
+        if not _log_wiz:
+            return {"success": False, "error": "No se encontró el registro de la consulta.", "status_code": 404}
+        try:
+            _cols_wiz, _rows_wiz = _revalidar_y_ejecutar(_log_wiz["sql_generado"], context, _max_rows_wiz)
+        except Exception as _e_wiz:
+            logger.error("wizard_generar: re-ejecución falló: %s", _e_wiz)
+            return {"success": False, "error": "No se pudo recuperar los datos.", "status_code": 500}
+        _diseno_wiz = _aplicar_diseno_config(
+            diseno_config, _cols_wiz,
+            _conv_wiz.get("categoria") or "",
+            _conv_wiz.get("explicacion") or ""
+        )
+        archivos_wiz = _generar_archivos_reporte(
+            _log_wiz, context, _cols_wiz, _rows_wiz, _max_rows_wiz, diseno=_diseno_wiz
+        )
+        actualizar_conversacion(_conv_wiz["id"], estado="generado")
+        _firma_wiz = "|".join(sorted(_cols_wiz))
+        _nombre_wiz = _limpiar_titulo_plantilla(
+            _diseno_wiz.get("titulo") or _log_wiz.get("explicacion") or "Reporte"
+        )
+        if guardar_plantilla:
+            try:
+                guardar_o_actualizar_plantilla(
+                    user_id=context["user_id"],
+                    categoria=_log_wiz.get("categoria") or "",
+                    firma=_firma_wiz,
+                    nombre=_nombre_wiz,
+                    diseno=_diseno_wiz,
+                    pregunta=_log_wiz.get("pregunta") or "",
+                )
+            except Exception as _e_pt:
+                logger.warning("wizard_generar: no se pudo guardar plantilla: %s", _e_pt)
+        return {
+            "success": True,
+            "tipo_respuesta": "reporte_generado",
+            "respuesta": "Listo. Tu reporte ha sido generado. Puedes descargarlo abajo.",
+            "puede_generar_reporte": False,
+            "sugerencia": None,
+            "columnas": [], "filas": [], "total_filas": 0,
+            "totales": {}, "tiene_grafico": bool(archivos_wiz.get("excel_grafico_nombre")),
+            "log_id": _conv_wiz["log_id"],
+            **archivos_wiz,
+        }
+
+    # ── Acción directa: usar diseño estándar (sin plantilla) ─────────────────────
+    if accion == "estandar":
+        _cfg_est = load_assistant_config()
+        _max_rows_est = _cfg_est["max_rows_limit"]
+        _conv_est = get_conversacion_activa(context["user_id"])
+        if not _conv_est:
+            return {"success": False, "error": "No hay una consulta activa.", "status_code": 400}
+        try:
+            _cols_est, _rows_est = _revalidar_y_ejecutar(
+                _conv_est["sql_generado"], context, _max_rows_est
+            )
+        except Exception as _e_est:
+            logger.error("estandar: re-ejecución falló: %s", _e_est)
+            return {"success": False, "error": "No se pudo recuperar los datos.", "status_code": 500}
+        _diseno_est = {"columnas": list(_cols_est)}
+        actualizar_conversacion(_conv_est["id"], estado="vista_previa", diseno=_diseno_est)
+        _totales_est = calcular_totales_y_kpis(_cols_est, _rows_est)
+        _cls_est = _TIPOS_REPORTE.get(_conv_est.get("categoria") or "", ReporteFinanciero)
+        _hallazgos_est = _cls_est().hallazgos(_cols_est, _rows_est) if _rows_est else ""
+        _cols_est, _rows_est, _opcionales_est = _enriquecer_filas(
+            _conv_est.get("categoria") or "", _cols_est, _rows_est,
+            sucursal_id=context.get("sucursal_id"), is_admin=context.get("is_admin", False)
+        )
+        _vista_est = construir_vista_previa(_diseno_est, _cols_est, _rows_est, _totales_est, _hallazgos_est)
+        return {
+            "success": True,
+            "tipo_respuesta": "vista_previa",
+            "respuesta": "Listo. ¿Quieres cambiar algo o genero el reporte?",
+            "vista_previa": _vista_est,
+            "puede_generar_reporte": False,
+            "sugerencia": None,
+            "plantilla_disponible": None,
+            "columnas": [], "filas": [],
+            "total_filas": len(_rows_est),
+            "totales": {}, "tiene_grafico": False,
+            "log_id": _conv_est["log_id"],
+            "columnas_opcionales": _opcionales_est,
+        }
+
+    # ── Acción: comparar_libre (dos períodos arbitrarios) ────────────────────
+    if accion == "comparar_libre":
+        import json as _json_cl
+        from datetime import datetime as _dt_cl
+        try:
+            _params_cl = _json_cl.loads(pregunta)
+            _ia_str = _params_cl["inicio_a"]
+            _fa_str = _params_cl["fin_a"]
+            _ib_str = _params_cl["inicio_b"]
+            _fb_str = _params_cl["fin_b"]
+            _gran_cl = _params_cl.get("granularidad", "mes")
+            _label_a_cl = _params_cl.get("label_a", "Período A")
+            _label_b_cl = _params_cl.get("label_b", "Período B")
+        except Exception:
+            return {"success": False, "error": "Parámetros inválidos para comparar_libre.", "status_code": 400}
+        try:
+            _dt_cl.strptime(_ia_str, "%Y-%m-%d")
+            _dt_cl.strptime(_fa_str, "%Y-%m-%d")
+            _dt_cl.strptime(_ib_str, "%Y-%m-%d")
+            _dt_cl.strptime(_fb_str, "%Y-%m-%d")
+        except ValueError:
+            return {"success": False, "error": "Fechas inválidas para comparar_libre.", "status_code": 400}
+        if _gran_cl == "año":
+            _dfmt_cl = "%%m/%%Y"
+            _grp_cl  = "YEAR(f.fecha), MONTH(f.fecha)"
+            _ord_cl  = "YEAR(f.fecha), MONTH(f.fecha)"
+        else:
+            _dfmt_cl = "%%d/%%m/%%Y"
+            _grp_cl  = "f.fecha"
+            _ord_cl  = "f.fecha"
+
+        def _run_cl(fi, ff):
+            _parts_cl = [
+                f"SELECT DATE_FORMAT(f.fecha, '{_dfmt_cl}') AS dia,",
+                "       SUM(f.total) AS total_vendido",
+                "FROM factura f",
+                "WHERE f.estado != 'ANU'",
+                "  AND f.documen IN ('FAC', 'BOL')",
+                "  AND f.fecha BETWEEN %s AND %s",
+            ]
+            _p_cl = [fi, ff]
+            if not context.get("is_admin") and context.get("sucursal_id"):
+                _parts_cl.append("  AND f.idsucursal = %s")
+                _p_cl.append(context["sucursal_id"])
+            _parts_cl.append(f"GROUP BY {_grp_cl} ORDER BY {_ord_cl} LIMIT 500")
+            with connection.cursor() as _cur:
+                _cur.execute("\n".join(_parts_cl), _p_cl)
+                _rows = _cur.fetchall()
+                _cols = [d[0] for d in _cur.description]
+            return _cols, [list(r) for r in _rows]
+
+        try:
+            _cols_a, _rows_a = _run_cl(_ia_str, _fa_str)
+            _cols_b, _rows_b = _run_cl(_ib_str, _fb_str)
+        except Exception as _e_cl:
+            logger.exception("comparar_libre SQL error: %s", _e_cl)
+            return {"success": False, "error": "Error al consultar los períodos.", "status_code": 500}
+
+        # ── Período vacío: si uno de los dos no tiene datos ───────────────────
+        _a_vacio = len(_rows_a) == 0 or all((r[1] or 0) == 0 for r in _rows_a)
+        _b_vacio = len(_rows_b) == 0 or all((r[1] or 0) == 0 for r in _rows_b)
+        if _a_vacio or _b_vacio:
+            # Obtener la fecha mínima con ventas reales (filtro de sucursal incluido)
+            try:
+                _min_parts = [
+                    "SELECT MIN(fecha) FROM factura",
+                    "WHERE estado != 'ANU'",
+                    "  AND documen IN ('FAC', 'BOL')",
+                    "  AND total > 0",
+                ]
+                _min_p = []
+                if not context.get("is_admin") and context.get("sucursal_id"):
+                    _min_parts.append("  AND idsucursal = %s")
+                    _min_p.append(context["sucursal_id"])
+                with connection.cursor() as _cur_min:
+                    _cur_min.execute("\n".join(_min_parts), _min_p)
+                    _min_row = _cur_min.fetchone()
+                _min_fecha_cl = str(_min_row[0]) if _min_row and _min_row[0] else None
+            except Exception:
+                _min_fecha_cl = None
+
+            if _a_vacio and not _b_vacio:
+                _which_cl = "a"
+                _label_vacio_cl  = _label_a_cl
+                _label_datos_cl  = _label_b_cl
+                _unico_cols = _cols_b
+                _unico_rows = _rows_b
+            elif _b_vacio and not _a_vacio:
+                _which_cl = "b"
+                _label_vacio_cl  = _label_b_cl
+                _label_datos_cl  = _label_a_cl
+                _unico_cols = _cols_a
+                _unico_rows = _rows_a
+            else:
+                # Ambos vacíos
+                return {
+                    "success": True,
+                    "tipo_respuesta": "comparacion_libre",
+                    "periodo_vacio": {
+                        "which": "both",
+                        "label_vacio":    _label_a_cl,
+                        "label_con_datos": None,
+                        "min_fecha":      _min_fecha_cl,
+                    },
+                    "granularidad": _gran_cl,
+                }
+
+            return {
+                "success": True,
+                "tipo_respuesta": "comparacion_libre",
+                "periodo_vacio": {
+                    "which":          _which_cl,
+                    "label_vacio":    _label_vacio_cl,
+                    "label_con_datos": _label_datos_cl,
+                    "min_fecha":      _min_fecha_cl,
+                },
+                "periodo_unico": {"columnas": _unico_cols, "filas": _unico_rows},
+                "granularidad": _gran_cl,
+            }
+
+        return {
+            "success": True,
+            "tipo_respuesta": "comparacion_libre",
+            "periodo_a": {"columnas": _cols_a, "filas": _rows_a},
+            "periodo_b": {"columnas": _cols_b, "filas": _rows_b},
+            "granularidad": _gran_cl,
+        }
+
+    # ── Acción: comparar período anterior ───────────────────────────────────
+    if accion == "comparar_periodo":
+        import json as _json_cmp
+        from datetime import datetime as _dt_cmp, timedelta as _td_cmp
+        import calendar as _cal_cmp
+        try:
+            _params = _json_cmp.loads(pregunta)
+            _fi_str   = _params["fecha_inicio"]
+            _ff_str   = _params["fecha_fin"]
+            _tipo_cmp = _params.get("tipo", "semana")
+        except Exception:
+            return {"success": False, "error": "Parámetros inválidos para comparar_periodo.", "status_code": 400}
+        try:
+            _fi = _dt_cmp.strptime(_fi_str, "%Y-%m-%d").date()
+            _ff = _dt_cmp.strptime(_ff_str, "%Y-%m-%d").date()
+        except ValueError:
+            return {"success": False, "error": "Fechas inválidas para comparar_periodo.", "status_code": 400}
+        if _tipo_cmp == "semana":
+            # Align to full Monday-Sunday: find Monday of _fi's week
+            _weekday = _fi.weekday()          # 0=Mon, 1=Tue, …
+            _lunes   = _fi - _td_cmp(days=_weekday)
+            _domingo = _lunes + _td_cmp(days=6)
+            _fi_ant  = _lunes  - _td_cmp(days=7)
+            _ff_ant  = _domingo - _td_cmp(days=7)
+        else:
+            _mes_ant    = _fi.month - 1 or 12
+            _anio_ant   = _fi.year if _fi.month > 1 else _fi.year - 1
+            _ultimo_dia = _cal_cmp.monthrange(_anio_ant, _mes_ant)[1]
+            _fi_ant = _fi.replace(year=_anio_ant, month=_mes_ant, day=1)
+            _ff_ant = _fi.replace(year=_anio_ant, month=_mes_ant, day=_ultimo_dia)  # full prev month
+        _sql_parts = [
+            "SELECT DATE_FORMAT(f.fecha, '%%d/%%m/%%Y') AS dia,",
+            "       SUM(f.total) AS total_vendido",
+            "FROM factura f",
+            "WHERE f.estado != 'ANU'",
+            "  AND f.documen IN ('FAC', 'BOL')",
+            "  AND f.fecha BETWEEN %s AND %s",
+        ]
+        _sql_params = [str(_fi_ant), str(_ff_ant)]
+        if not context.get("is_admin") and context.get("sucursal_id"):
+            _sql_parts.append("  AND f.idsucursal = %s")
+            _sql_params.append(context["sucursal_id"])
+        _sql_parts.append("GROUP BY f.fecha ORDER BY f.fecha ASC LIMIT 500")
+        _sql_cmp = "\n".join(_sql_parts)
+        try:
+            with connection.cursor() as _cur:
+                _cur.execute(_sql_cmp, _sql_params)
+                _rows = _cur.fetchall()
+                _cols = [d[0] for d in _cur.description]
+        except Exception as _e:
+            logger.exception("comparar_periodo SQL error: %s", _e)
+            return {"success": False, "error": "Error al consultar el período anterior.", "status_code": 500}
+        _filas = [list(r) for r in _rows]
+        _totales = calcular_totales_y_kpis(_cols, _filas)
+        return {
+            "success": True,
+            "tipo_respuesta": "comparacion",
+            "columnas": _cols,
+            "filas": _filas,
+            "total_filas": len(_filas),
+            "totales": _totales,
+        }
+
+    # ── Etapa 4: consulta de plantillas guardadas ─────────────────────────────
+    _pregunta_lower_pt = pregunta.lower()
+    if any(k in _pregunta_lower_pt for k in ("mis reportes guardados", "mis plantillas", "reportes guardados")):
+        _lista_pt = listar_plantillas(context["user_id"])
+        if not _lista_pt:
+            _resp_pt = "No tienes reportes guardados todavía. Genera uno para que lo recuerde."
+            _items_pt = []
+        else:
+            _items_pt = []
+            for _pt in _lista_pt:
+                _cols_pt = _pt["firma_columnas"].split("|")
+                _rsm_pt = resumen_diseno(_pt["diseno"], _cols_pt)
+                _fecha_pt = _pt["ultima_vez"][:10]
+                try:
+                    _fecha_pt = datetime.fromisoformat(_fecha_pt).strftime("%d/%m/%Y")
+                except Exception:
+                    pass
+                _items_pt.append({
+                    "id": _pt["id"],
+                    "nombre": _pt["diseno"].get("titulo") or _pt["nombre"],
+                    "categoria": _pt["categoria"],
+                    "resumen": _rsm_pt,
+                    "ultima_vez": _fecha_pt,
+                    "veces_usada": _pt["veces_usada"],
+                })
+            _resp_pt = "Aquí están tus reportes guardados:"
+        return {
+            "success": True,
+            "tipo_respuesta": "lista_plantillas",
+            "respuesta": _resp_pt,
+            "lista_plantillas": _items_pt,
+            "puede_generar_reporte": False,
+            "sugerencia": None,
+            "plantilla_disponible": None,
+            "columnas": [], "filas": [], "total_filas": 0,
+            "totales": {}, "tiene_grafico": False,
+            "log_id": None,
+        }
+
+    # ── Respuestas rápidas locales (sin llamar a Gemini) ─────────────────────
+    _n_raw = (user.first_name or "").strip() or user.username
+    _nombre_rapido = (_n_raw[0].upper() + _n_raw[1:]) if _n_raw else _n_raw
+    _norm_rapido = pregunta.strip().lower().rstrip(".!¡¿?").strip()
+    # Versión sin tildes para comparaciones insensibles a acentos
+    _norm_sin_tilde = "".join(
+        c for c in _unicodedata.normalize("NFD", _norm_rapido)
+        if _unicodedata.category(c) != "Mn"
+    ).lstrip("¿¡")
+    _SALUDOS_EXACTOS = {
+        "hola", "buenas", "buenos dias", "buenos días",
+        "buenas tardes", "buenas noches", "hey", "holis",
+    }
+    _GRACIAS_EXACTOS = {
+        "gracias", "muchas gracias", "ok", "perfecto",
+        "de nada", "listo", "entendido",
+    }
+    _DESPEDIDAS_EXACTAS = {
+        "chau", "adios", "adiós", "nos vemos",
+        "hasta luego", "bye", "hasta pronto",
+    }
+    _COMO_ESTAS = {"como estas", "como te encuentras", "como te va", "como andas"}
+    _RESP_SALUDO = [
+        f"Hola, {_nombre_rapido}. ¿Qué información necesitas hoy?",
+        f"Hola, {_nombre_rapido}. ¿En qué puedo ayudarte?",
+        f"Hola, {_nombre_rapido}. Puedo consultar ventas, inventario, compras o clientes.",
+    ]
+    _RESP_GRACIAS = [
+        f"Con gusto, {_nombre_rapido}. ¿Necesitas algo más?",
+        f"De nada, {_nombre_rapido}. ¿Hay algo más en lo que pueda ayudarte?",
+    ]
+    _RESP_DESPEDIDA = [
+        f"Hasta luego, {_nombre_rapido}. Vuelve cuando necesites consultar algo.",
+        f"Nos vemos, {_nombre_rapido}. Cualquier consulta de ventas o inventario, aquí estoy.",
+    ]
+    _respuesta_rapida = None
+    if _norm_rapido in _SALUDOS_EXACTOS:
+        _respuesta_rapida = _random.choice(_RESP_SALUDO)
+    elif _norm_sin_tilde in _COMO_ESTAS:
+        _respuesta_rapida = f"Muy bien, gracias, {_nombre_rapido}. ¿Qué información necesitas hoy?"
+    elif (_norm_rapido in _GRACIAS_EXACTOS
+          and _norm_rapido not in _AFIRMATIVAS_RESPONDIDO
+          and _norm_rapido not in _AFIRMATIVAS_VISTAPREVIA):
+        _respuesta_rapida = _random.choice(_RESP_GRACIAS)
+    elif _norm_rapido in _DESPEDIDAS_EXACTAS:
+        _respuesta_rapida = _random.choice(_RESP_DESPEDIDA)
+    if _respuesta_rapida:
+        log_query(
+            user_id=context["user_id"],
+            username=context["username"],
+            sucursal_id=context["sucursal_id"],
+            pregunta=pregunta,
+            estado="OK",
+            categoria="conversacion",
+            sql_generado="",
+            tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+        )
+        return {
+            "success": True,
+            "tipo_respuesta": "conversacion",
+            "respuesta": _respuesta_rapida,
+            "puede_generar_reporte": False,
+            "sugerencia": None,
+            "plantilla_disponible": None,
+            "columnas": [], "filas": [], "total_filas": 0,
+            "totales": {}, "tiene_grafico": False,
+            "log_id": None,
+        }
+    # ── fin respuestas rápidas locales ────────────────────────────────────────
+
+    # ── Pre-check: comparación libre de dos períodos ─────────────────────────
+    _comp_libre = _detectar_comparacion_libre(pregunta)
+    if _comp_libre:
+        _lca = _comp_libre.get("label_corto_a") or _comp_libre["label_a"]
+        _lcb = _comp_libre.get("label_corto_b") or _comp_libre["label_b"]
+        log_query(
+            user_id=context["user_id"],
+            username=context["username"],
+            sucursal_id=context["sucursal_id"],
+            pregunta=pregunta,
+            estado="OK",
+            categoria="comparacion_libre",
+            sql_generado="",
+            tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+        )
+        return {
+            "success": True,
+            "tipo_respuesta": "comparacion_libre",
+            "respuesta": f"Comparando {_comp_libre['label_a']} con {_comp_libre['label_b']}",
+            "inicio_a":    _comp_libre["inicio_a"],
+            "fin_a":       _comp_libre["fin_a"],
+            "label_a":     _lca,
+            "label_largo_a": _comp_libre["label_a"],
+            "inicio_b":    _comp_libre["inicio_b"],
+            "fin_b":       _comp_libre["fin_b"],
+            "label_b":     _lcb,
+            "label_largo_b": _comp_libre["label_b"],
+            "granularidad": _comp_libre["granularidad"],
+            "puede_generar_reporte": False,
+            "sugerencia": None,
+            "plantilla_disponible": None,
+            "columnas": [], "filas": [], "total_filas": 0,
+            "totales": {}, "tiene_grafico": True,
+            "log_id": None,
+        }
+
+    # ── PASO 1: ENTENDER ──────────────────────────────────────────────────────
+    import json as _json
+
+    config = load_assistant_config()
+    max_rows = config["max_rows_limit"]
+
+    sucursales = []
+    if context["is_admin"]:
+        try:
+            with connection.cursor() as _cur:
+                _cur.execute("SELECT idsucursal, nombre FROM sucursal ORDER BY idsucursal")
+                sucursales = [{"id": r[0], "nombre": r[1]} for r in _cur.fetchall()]
+        except Exception as _e_suc:
+            logger.warning("No se pudo obtener lista de sucursales: %s", _e_suc)
+
+    _nd_raw = (user.first_name or "").strip() or user.username
+    _nombre_usuario_display = (_nd_raw[0].upper() + _nd_raw[1:]) if _nd_raw else _nd_raw
+
+    conv = get_conversacion_activa(context["user_id"])
+
+    # ── Pre-checks Python (cancelar / plantilla) antes de llamar a Gemini ────
+    _norm_pre = pregunta.strip().lower().rstrip(".")
+
+    if _norm_pre in _CANCELAR and conv:
+        actualizar_conversacion(conv["id"], estado="cancelado")
+        return {
+            "success": True,
+            "tipo_respuesta": "cancelado",
+            "respuesta": "Entendido, no se generará el reporte. ¿En qué más puedo ayudarte?",
+            "puede_generar_reporte": False,
+            "sugerencia": None,
+            "plantilla_disponible": None,
+            "columnas": [], "filas": [], "total_filas": 0,
+            "totales": {}, "tiene_grafico": False,
+            "log_id": conv["log_id"],
+        }
+
+    # ── Detección temprana de "crear reporte" (sin llamar a Gemini) ───────────
+    _norm_reporte = _re.sub(r"\s+", " ", _qt(pregunta).strip().lower())
+    _pide_reporte = any(kw in _norm_reporte for kw in _REPORTE_KEYWORDS)
+    _pide_reporte_con_conv = False
+    if _pide_reporte and conv and conv.get("estado") in ("respondido", "vista_previa"):
+        # (a) Hay consulta previa: se reutiliza el bloque de elección de tipo
+        # existente más abajo, sin volver a preguntar qué información incluir.
+        _pide_reporte_con_conv = True
+    elif _pide_reporte and not conv:
+        _m_cat_reporte = _RE_REPORTE_CATEGORIA.match(pregunta)
+        if _m_cat_reporte:
+            # (b) Sin conversación pero con categoría: quitar el prefijo y
+            # ejecutar esa consulta por el cauce normal.
+            _cat_reporte = _m_cat_reporte.group("categoria").lower()
+            _cat_reporte_sing = _cat_reporte.rstrip("s")
+            _resto_reporte = (_m_cat_reporte.group("resto") or "").strip()
+            _base_reporte = _REPORTE_CATEGORIAS_SING.get(_cat_reporte_sing, _cat_reporte)
+            pregunta = (_base_reporte + (" " + _resto_reporte if _resto_reporte else "")).strip()
+            _norm_pre = pregunta.strip().lower().rstrip(".")
+        else:
+            # (c) Sin conversación ni categoría: preguntar qué datos incluir.
+            log_query(
+                user_id=context["user_id"],
+                username=context["username"],
+                sucursal_id=context["sucursal_id"],
+                pregunta=pregunta,
+                sql_generado="",
+                estado="OK",
+                categoria="conversacion",
+                tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+            )
+            return {
+                "success": True,
+                "tipo_respuesta": "conversacion",
+                "respuesta": "¿De qué quieres el reporte? Dímelo con tus palabras.",
+                "puede_generar_reporte": False,
+                "sugerencia": None,
+                "plantilla_disponible": None,
+                "columnas": [], "filas": [], "total_filas": 0,
+                "totales": {}, "tiene_grafico": False,
+                "log_id": None,
+            }
+    elif not conv:
+        # (c, continuación) El usuario responde solo la categoría.
+        _m_cat_suelta = _RE_CATEGORIA_SUELTA.match(pregunta)
+        if _m_cat_suelta:
+            _cat_suelta = _m_cat_suelta.group("categoria").lower()
+            pregunta = _REPORTE_CATEGORIAS_SING.get(_cat_suelta.rstrip("s"), _cat_suelta)
+            _norm_pre = pregunta.strip().lower().rstrip(".")
+
+    _entender_tipo_pre = "generar_reporte" if _pide_reporte_con_conv else None
+    if conv and conv.get("estado") == "respondido":
+        _plantilla_id_pre = conv.get("plantilla_id")
+        if _plantilla_id_pre and _norm_pre in _USAR_PLANTILLA:
+            _plantilla_usp = get_plantilla_by_id(context["user_id"], _plantilla_id_pre)
+            if _plantilla_usp:
+                try:
+                    _cols_usp, _rows_usp = _revalidar_y_ejecutar(
+                        conv["sql_generado"], context, max_rows
+                    )
+                except Exception as _e_usp:
+                    logger.error("usar_plantilla: re-ejecución falló conv_id=%s: %s", conv["id"], _e_usp)
+                    return {"success": False, "error": "No se pudo recuperar los datos.", "status_code": 500}
+                _diseno_usp = dict(_plantilla_usp["diseno"])
+                _cols_dis = _diseno_usp.get("columnas") or []
+                _cols_validas = [c for c in _cols_dis if c in _cols_usp]
+                _cols_quitadas = [c for c in _cols_dis if c not in _cols_usp]
+                _diseno_usp["columnas"] = _cols_validas if _cols_validas else list(_cols_usp)
+                _orden_usp = _diseno_usp.get("orden")
+                if _orden_usp and isinstance(_orden_usp, dict) and _orden_usp.get("columna") not in _cols_usp:
+                    _diseno_usp["orden"] = None
+                _diseno_usp["encabezados"] = {
+                    k: v for k, v in (_diseno_usp.get("encabezados") or {}).items() if k in _cols_usp
+                }
+                actualizar_conversacion(conv["id"], estado="vista_previa", diseno=_diseno_usp)
+                _totales_usp = calcular_totales_y_kpis(_cols_usp, _rows_usp)
+                _cls_usp = _TIPOS_REPORTE.get(conv.get("categoria") or "", ReporteFinanciero)
+                _hallazgos_usp = _cls_usp().hallazgos(_cols_usp, _rows_usp) if _rows_usp else ""
+                _cols_usp, _rows_usp, _opcionales_usp = _enriquecer_filas(
+                    conv.get("categoria") or "", _cols_usp, _rows_usp,
+                    sucursal_id=context.get("sucursal_id"), is_admin=context.get("is_admin", False))
+                _vista_usp = construir_vista_previa(_diseno_usp, _cols_usp, _rows_usp, _totales_usp, _hallazgos_usp)
+                _vista_usp["tipo_grafico"] = _diseno_usp.get("tipo_grafico", "ninguno")
+                _aviso_usp = ""
+                if _cols_quitadas:
+                    _nombres_q = [
+                        (_diseno_usp.get("encabezados") or {}).get(c) or formatear_encabezado(c)
+                        for c in _cols_quitadas
+                    ]
+                    _aviso_usp = f" (columnas no disponibles: {', '.join(_nombres_q)})"
+                return {
+                    "success": True,
+                    "tipo_respuesta": "vista_previa",
+                    "respuesta": (
+                        f"Usé el diseño de «{_plantilla_usp['nombre']}» con los datos actualizados"
+                        f"{_aviso_usp}. ¿Quieres cambiar algo o genero el reporte?"
+                    ),
+                    "vista_previa": _vista_usp,
+                    "puede_generar_reporte": False,
+                    "sugerencia": None,
+                    "plantilla_disponible": None,
+                    "columnas": [], "filas": [],
+                    "total_filas": len(_rows_usp),
+                    "totales": {}, "tiene_grafico": False,
+                    "log_id": conv["log_id"],
+                    "columnas_opcionales": _opcionales_usp,
+                }
+        if _plantilla_id_pre and _norm_pre in _NUEVO_DISENO:
+            _entender_tipo_pre = "generar_reporte"
+        elif _norm_pre in _AFIRMATIVAS_RESPONDIDO:
+            _entender_tipo_pre = "generar_reporte"
+    elif conv and conv.get("estado") == "vista_previa" and _norm_pre in _AFIRMATIVAS_VISTAPREVIA:
+        _entender_tipo_pre = "generar_reporte"
+
+    if _entender_tipo_pre == "generar_reporte":
+        if _pide_reporte_con_conv or conv["estado"] == "respondido":
+            try:
+                cols_vp, rows_vp = _revalidar_y_ejecutar(conv["sql_generado"], context, max_rows)
+            except Exception as _e:
+                logger.error("pre-check/generar_reporte/eleccion_tipo: conv_id=%s: %s", conv["id"], _e)
+                cols_vp, rows_vp = [], []
+            cols_vp_enr, rows_vp_enr, _opcionales_vp = [], [], []
+            if cols_vp:
+                cols_vp_enr, rows_vp_enr, _opcionales_vp = _enriquecer_filas(
+                    conv.get("categoria") or "", cols_vp, rows_vp,
+                    sucursal_id=context.get("sucursal_id"), is_admin=context.get("is_admin", False))
+            _plantilla_ec = None
+            if conv.get("plantilla_id"):
+                try:
+                    _plantilla_ec = get_plantilla_by_id(context["user_id"], conv["plantilla_id"])
+                except Exception:
+                    pass
+            return {
+                "success": True,
+                "tipo_respuesta": "eleccion_tipo",
+                "respuesta": "¿Cómo quieres armar tu reporte?",
+                "puede_generar_reporte": False,
+                "sugerencia": None,
+                "plantilla_disponible": {"id": _plantilla_ec["id"], "nombre": _plantilla_ec["nombre"]} if _plantilla_ec else None,
+                "columnas": cols_vp_enr,
+                "filas": rows_vp_enr[:5],
+                "total_filas": len(rows_vp_enr),
+                "totales": {}, "tiene_grafico": False,
+                "log_id": conv["log_id"],
+                "columnas_opcionales": _opcionales_vp,
+            }
+        elif conv["estado"] == "vista_previa":
+            log_gen = get_log_by_id(conv["log_id"])
+            if not log_gen:
+                return {"success": False, "error": "No se encontró el registro original.", "status_code": 404}
+            try:
+                cols_gen, rows_gen = _revalidar_y_ejecutar(log_gen["sql_generado"], context, max_rows)
+            except Exception as _e:
+                logger.error("pre-check/generar_reporte/vista_previa: conv_id=%s: %s", conv["id"], _e)
+                return {"success": False, "error": "No se pudo recuperar los datos para el reporte.", "status_code": 500}
+            _diseno_cg = None
+            if conv.get("diseno_json"):
+                try:
+                    _diseno_cg = _json.loads(conv["diseno_json"])
+                except Exception as _e_dj:
+                    logger.warning("pre-check/generar_reporte: diseno_json inválido: %s", _e_dj)
+            if columnas_config:
+                _diseno_cg = _diseno_cg or diseno_por_defecto(
+                    log_gen.get("categoria") or "", cols_gen, log_gen.get("explicacion") or ""
+                )
+                _diseno_cg["columnas"] = [item["key"] for item in columnas_config]
+                _diseno_cg["encabezados"] = {
+                    item["key"]: item["etiqueta"]
+                    for item in columnas_config
+                    if item.get("etiqueta") and item["etiqueta"] != formatear_encabezado(item["key"])
+                }
+            archivos = _generar_archivos_reporte(log_gen, context, cols_gen, rows_gen, max_rows, diseno=_diseno_cg)
+            actualizar_conversacion(conv["id"], estado="generado")
+            _firma_cg = "|".join(sorted(cols_gen))
+            _diseno_cg_save = _diseno_cg or diseno_por_defecto(
+                log_gen.get("categoria") or "", cols_gen, log_gen.get("explicacion") or ""
+            )
+            _nombre_cg = _limpiar_titulo_plantilla(_diseno_cg_save.get("titulo") or log_gen.get("explicacion") or "Reporte")
+            if guardar_plantilla:
+                try:
+                    guardar_o_actualizar_plantilla(
+                        user_id=context["user_id"],
+                        categoria=log_gen.get("categoria") or "",
+                        firma=_firma_cg,
+                        nombre=_nombre_cg,
+                        diseno=_diseno_cg_save,
+                        pregunta=log_gen.get("pregunta") or "",
+                    )
+                except Exception as _e_pt:
+                    logger.warning("pre-check/generar_reporte: no se pudo guardar plantilla: %s", _e_pt)
+            _resp_gen = {
+                "success": True,
+                "tipo_respuesta": "reporte_generado",
+                "respuesta": "Listo. Tu reporte ha sido generado. Puedes descargarlo abajo.",
+                "puede_generar_reporte": False,
+                "sugerencia": None,
+                "columnas": [], "filas": [], "total_filas": 0,
+                "totales": {}, "tiene_grafico": bool(archivos.get("excel_grafico_nombre")),
+                "log_id": conv["log_id"],
+                **archivos,
+            }
+            if not guardar_plantilla:
+                _resp_gen["solicitar_guardar_plantilla"] = True
+                _resp_gen["plantilla_data"] = {
+                    "firma": _firma_cg,
+                    "nombre": _nombre_cg,
+                    "categoria": log_gen.get("categoria") or "",
+                    "pregunta": log_gen.get("pregunta") or "",
+                    "diseno": _diseno_cg_save,
+                }
+            return _resp_gen
+
+    # ── Pre-check undo: saltar Gemini para "deshaz" (evita clasificar como "cancelar") ──
+    _p_undo = pregunta.strip().rstrip('.,!?').strip().lower()
+    _es_deshacer_pre = bool(_re.search(
+        r'\b(deshaz|deshacer|deshace|undo|como\s+estaba(\s+antes)?|restaura[rn]?)\b',
+        pregunta, _re.I,
+    )) or bool(_re.fullmatch(r'dev[uú][eé]lvela|dev[uú][eé]lveme|como\s+estaba', _p_undo, _re.I))
+    _entender_directo = "editar_tabla" if (_es_deshacer_pre and conv) else None
+
+    # ── Pre-check mensajes ambiguos sin referente → aclaración directa ────────
+    if _re.fullmatch(
+        r'dame\s+(eso|eso\s+mismo|aquello|lo\s+mismo|lo\s+de\s+antes|lo\s+anterior)'
+        r'|(eso|aquello|lo\s+mismo|lo\s+anterior)',
+        _norm_pre, _re.I,
+    ):
+        return {
+            "success": True,
+            "tipo_respuesta": "conversacion",
+            "respuesta": "¿A qué te refieres? ¿Ventas, compras, inventario o clientes?",
+            "puede_generar_reporte": False,
+            "sugerencia": None,
+            "plantilla_disponible": None,
+            "columnas": [], "filas": [], "total_filas": 0,
+            "totales": {}, "tiene_grafico": False,
+            "log_id": None,
+        }
+
+    # ── Construir contexto enriquecido para ENTENDER ──────────────────────────
+    _historial_ctx = []
+    try:
+        _ultimas = get_ultimas_consultas(context["user_id"], n=5)
+        for _h in reversed(_ultimas):
+            _p_h = (_h.get("pregunta") or "")[:120]
+            _r_h = (_h.get("resumen") or _h.get("explicacion") or "")[:100]
+            _s_h = (_h.get("sql_generado") or "")[:400]
+            if _p_h:
+                _historial_ctx.append({"pregunta": _p_h, "respuesta": _r_h, "sql": _s_h})
+    except Exception as _e_hist:
+        logger.warning("No se pudo obtener historial para ENTENDER: %s", _e_hist)
+
+    _tabla_activa_ctx = None
+    if conv:
+        _estado_conv = conv.get("estado", "")
+        if _estado_conv == "vista_previa" and conv.get("diseno_json"):
+            try:
+                _d_ta = _json.loads(conv["diseno_json"])
+                _cols_ta = _d_ta.get("columnas") or []
+                _enc_ta = _d_ta.get("encabezados") or {}
+                _tabla_activa_ctx = {
+                    "titulo": _d_ta.get("titulo", ""),
+                    "estado": "vista_previa",
+                    "columnas": [
+                        {"interno": c, "visible": _enc_ta.get(c, formatear_encabezado(c))}
+                        for c in _cols_ta
+                    ],
+                }
+            except Exception as _e_ta:
+                logger.warning("No se pudo construir tabla_activa_ctx: %s", _e_ta)
+        elif _estado_conv == "respondido":
+            _d_resp = None
+            if conv.get("diseno_json"):
+                try:
+                    _d_resp = _json.loads(conv["diseno_json"])
+                except Exception:
+                    pass
+            if _d_resp:
+                _cols_r = _d_resp.get("columnas") or []
+                _enc_r  = _d_resp.get("encabezados") or {}
+                _tabla_activa_ctx = {
+                    "titulo": _d_resp.get("titulo") or conv.get("explicacion", ""),
+                    "estado": "respondido",
+                    "columnas": [
+                        {"interno": c, "visible": _enc_r.get(c, formatear_encabezado(c))}
+                        for c in _cols_r
+                    ],
+                    "sql": (conv.get("sql_generado") or "")[:400],
+                }
+            elif conv.get("explicacion"):
+                _tabla_activa_ctx = {
+                    "titulo": conv.get("explicacion", ""),
+                    "estado": "respondido",
+                    "columnas": [],
+                    "sql": (conv.get("sql_generado") or "")[:400],
+                }
+
+    system_prompt = build_system_prompt(
+        sucursal_id=context["sucursal_id"],
+        is_admin=context["is_admin"],
+        username=context["username"],
+        sucursal_nombre=context["sucursal_nombre"],
+        sucursales=sucursales,
+        nombre_usuario=_nombre_usuario_display,
+        historial=_historial_ctx,
+        tabla_activa=_tabla_activa_ctx,
+    )
+
+    # [F7] Detección de sucursal pedida (solo admin)
+    sucursal_pedida_id = None
+    sucursal_pedida_nombre = None
+    if context["is_admin"] and sucursales:
+        _m_suc = _re.search(r'sucursal\s+(\w+(?:\s+\w+)?)', pregunta, _re.IGNORECASE)
+        if _m_suc:
+            _token = _m_suc.group(1).strip().lower()
+            for _s in sucursales:
+                if str(_s["id"]) == _token or _token in _s["nombre"].lower():
+                    sucursal_pedida_id = _s["id"]
+                    sucursal_pedida_nombre = _s["nombre"]
+                    break
+            if sucursal_pedida_id is None:
+                _lista = ", ".join(f"'{s['nombre']}'" for s in sucursales)
+                return {
+                    "success": False,
+                    "error": f"No existe la sucursal solicitada. Sucursales disponibles: {_lista}.",
+                    "status_code": 400,
+                }
+
+    _pregunta_entender = pregunta
+    if context["is_admin"] and sucursal_pedida_id:
+        _pregunta_entender = (
+            pregunta
+            + f"\n[FILTRO OBLIGATORIO]: El WHERE debe contener: idsucursal = {sucursal_pedida_id}."
+        )
+    elif not context["is_admin"] and context["sucursal_id"]:
+        # Si el no-admin menciona otra sucursal, dar la instrucción a Gemini desde el inicio
+        # para evitar el reintento costoso (fix del tiempo de 57s)
+        _mh = _re.findall(r'sucursal\s+(\w+)', pregunta.lower())
+        _suc_id_h = str(context["sucursal_id"])
+        _suc_l_h  = context["sucursal_nombre"].lower()
+        if any(_m != _suc_id_h and _m not in _suc_l_h for _m in _mh):
+            _pregunta_entender = (
+                pregunta
+                + f"\n[NOTA]: Solo tienes acceso a tu sucursal."
+                f" Genera la consulta filtrando por idsucursal = {context['sucursal_id']}."
+            )
+
+    # ── ENTENDER: llamada única a Gemini ──────────────────────────────────────
+    modelo_usado = None
+    _reintentos = 0
+    _t_entender = 0.0
+    _t_sql = 0.0
+    _t_responder = 0.0
+    t0_entender = time.time()
+    entender_resp = {}
+    entender_tipo = None
+    if _entender_directo:
+        # Undo detectado Python-first: omitir llamada a Gemini
+        entender_tipo = _entender_directo
+    else:
+        try:
+            entender_resp = call_gemini(system_prompt, _pregunta_entender)
+            modelo_usado = entender_resp.pop("_modelo_usado", None)
+            _t_entender = time.time() - t0_entender
+            logger.info("[ENTENDER] Gemini: %.0f ms | modelo: %s | tipo: %s",
+                        _t_entender * 1000, modelo_usado, entender_resp.get("tipo"))
+            entender_tipo = entender_resp.get("tipo", "")
+        except GeminiClientError as gce:
+            elapsed = (time.time() - start_time) * 1000
+            log_query(
+                user_id=context["user_id"],
+                username=context["username"],
+                sucursal_id=context["sucursal_id"],
+                pregunta=pregunta,
+                estado="ERROR_LLM",
+                tiempo_ejecucion_ms=elapsed,
+                mensaje_error=str(gce),
+            )
+            _err_msg = str(gce)
+            if "429" in _err_msg or "agotados" in _err_msg.lower():
+                _err_msg = "Se alcanzó el límite de uso de la IA. Intenta en unos minutos."
+            return {"success": False, "error": _err_msg, "status_code": 500}
+        except Exception as _e_ent:
+            _t_entender = time.time() - t0_entender
+            logger.warning("ENTENDER: Gemini falló (%.1fs, %s), usando fallback Python.", _t_entender, _e_ent)
+            entender_tipo = _fallback_tipo(pregunta, conv)
+
+        if not entender_tipo:
+            entender_tipo = _fallback_tipo(pregunta, conv)
+
+    # ── Dispatch por tipo ─────────────────────────────────────────────────────
+    if entender_tipo == "conversacion":
+        _resp_conv = (entender_resp.get("respuesta") or "").strip()
+        if not _resp_conv:
+            _resp_conv = "¿En qué puedo ayudarte con ventas, inventario, compras o clientes?"
+        log_query(
+            user_id=context["user_id"],
+            username=context["username"],
+            sucursal_id=context["sucursal_id"],
+            pregunta=pregunta,
+            sql_generado="",
+            estado="OK",
+            categoria="conversacion",
+            tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+            modelo_usado=modelo_usado,
+        )
+        return {
+            "success": True,
+            "tipo_respuesta": "conversacion",
+            "respuesta": _resp_conv,
+            "puede_generar_reporte": False,
+            "sugerencia": None,
+            "plantilla_disponible": None,
+            "columnas": [], "filas": [], "total_filas": 0,
+            "totales": {}, "tiene_grafico": False,
+            "log_id": None,
+        }
+
+    if entender_tipo == "cancelar":
+        if conv:
+            actualizar_conversacion(conv["id"], estado="cancelado")
+        return {
+            "success": True,
+            "tipo_respuesta": "cancelado",
+            "respuesta": "Entendido, no se generará el reporte. ¿En qué más puedo ayudarte?",
+            "puede_generar_reporte": False,
+            "sugerencia": None,
+            "plantilla_disponible": None,
+            "columnas": [], "filas": [], "total_filas": 0,
+            "totales": {}, "tiene_grafico": False,
+            "log_id": conv["log_id"] if conv else None,
+        }
+
+    if entender_tipo == "aclarar":
+        _resp_acl = (entender_resp.get("respuesta") or "").strip()
+        if not _resp_acl:
+            _resp_acl = "No entendí bien tu consulta. ¿Puedes ser más específico?"
+        return {
+            "success": True,
+            "tipo_respuesta": "conversacion",
+            "respuesta": _resp_acl,
+            "puede_generar_reporte": False,
+            "sugerencia": None,
+            "plantilla_disponible": None,
+            "columnas": [], "filas": [], "total_filas": 0,
+            "totales": {}, "tiene_grafico": False,
+            "log_id": None,
+        }
+
+    if entender_tipo == "accion_bloqueada":
+        _resp_blq = (entender_resp.get("respuesta") or "").strip()
+        elapsed = (time.time() - start_time) * 1000
+        log_query(
+            user_id=context["user_id"],
+            username=context["username"],
+            sucursal_id=context["sucursal_id"],
+            pregunta=pregunta,
+            estado="ERROR_SECURITY",
+            tiempo_ejecucion_ms=elapsed,
+            mensaje_error="Acción bloqueada por ENTENDER.",
+            modelo_usado=modelo_usado,
+        )
+        return {
+            "success": False,
+            "error": _resp_blq or "Solo puedo consultar información, no modificarla ni eliminarla.",
+            "status_code": 403,
+        }
+
+    if entender_tipo == "generar_reporte":
+        if not conv:
+            # Intentar recuperar la última conversación cancelada reciente
+            _conv_canc = get_ultima_conv_cancelada(context["user_id"])
+            if _conv_canc:
+                actualizar_conversacion(_conv_canc["id"], estado="respondido")
+                conv = {**_conv_canc, "estado": "respondido"}
+            else:
+                return {
+                    "success": True,
+                    "tipo_respuesta": "conversacion",
+                    "respuesta": "¿De qué datos quieres el reporte?",
+                    "puede_generar_reporte": False,
+                    "sugerencia": None,
+                    "plantilla_disponible": None,
+                    "columnas": [], "filas": [], "total_filas": 0,
+                    "totales": {}, "tiene_grafico": False,
+                    "log_id": None,
+                }
+        if conv["estado"] == "respondido":
+            try:
+                cols_vp, rows_vp = _revalidar_y_ejecutar(conv["sql_generado"], context, max_rows)
+            except Exception as _e:
+                logger.error("ENTENDER/generar_reporte/eleccion_tipo: conv_id=%s: %s", conv["id"], _e)
+                cols_vp, rows_vp = [], []
+            cols_vp_enr, rows_vp_enr, _opcionales_vp = [], [], []
+            if cols_vp:
+                cols_vp_enr, rows_vp_enr, _opcionales_vp = _enriquecer_filas(
+                    conv.get("categoria") or "", cols_vp, rows_vp,
+                    sucursal_id=context.get("sucursal_id"), is_admin=context.get("is_admin", False))
+            _plantilla_ec = None
+            if conv.get("plantilla_id"):
+                try:
+                    _plantilla_ec = get_plantilla_by_id(context["user_id"], conv["plantilla_id"])
+                except Exception:
+                    pass
+            return {
+                "success": True,
+                "tipo_respuesta": "eleccion_tipo",
+                "respuesta": "¿Cómo quieres armar tu reporte?",
+                "puede_generar_reporte": False,
+                "sugerencia": None,
+                "plantilla_disponible": {"id": _plantilla_ec["id"], "nombre": _plantilla_ec["nombre"]} if _plantilla_ec else None,
+                "columnas": cols_vp_enr,
+                "filas": rows_vp_enr[:5],
+                "total_filas": len(rows_vp_enr),
+                "totales": {}, "tiene_grafico": False,
+                "log_id": conv["log_id"],
+                "columnas_opcionales": _opcionales_vp,
+            }
+        elif conv["estado"] == "vista_previa":
+            log_gen = get_log_by_id(conv["log_id"])
+            if not log_gen:
+                return {"success": False, "error": "No se encontró el registro original.", "status_code": 404}
+            try:
+                cols_gen, rows_gen = _revalidar_y_ejecutar(log_gen["sql_generado"], context, max_rows)
+            except Exception as _e:
+                logger.error("ENTENDER/generar_reporte/vista_previa: conv_id=%s: %s", conv["id"], _e)
+                return {"success": False, "error": "No se pudo recuperar los datos para el reporte.", "status_code": 500}
+            _diseno_cg = None
+            if conv.get("diseno_json"):
+                try:
+                    _diseno_cg = _json.loads(conv["diseno_json"])
+                except Exception as _e_dj:
+                    logger.warning("ENTENDER/generar_reporte: diseno_json inválido: %s", _e_dj)
+            if columnas_config:
+                _diseno_cg = _diseno_cg or diseno_por_defecto(
+                    log_gen.get("categoria") or "", cols_gen, log_gen.get("explicacion") or ""
+                )
+                _diseno_cg["columnas"] = [item["key"] for item in columnas_config]
+                _diseno_cg["encabezados"] = {
+                    item["key"]: item["etiqueta"]
+                    for item in columnas_config
+                    if item.get("etiqueta") and item["etiqueta"] != formatear_encabezado(item["key"])
+                }
+            archivos = _generar_archivos_reporte(log_gen, context, cols_gen, rows_gen, max_rows, diseno=_diseno_cg)
+            actualizar_conversacion(conv["id"], estado="generado")
+            _firma_cg = "|".join(sorted(cols_gen))
+            _diseno_cg_save = _diseno_cg or diseno_por_defecto(
+                log_gen.get("categoria") or "", cols_gen, log_gen.get("explicacion") or ""
+            )
+            _nombre_cg = _limpiar_titulo_plantilla(_diseno_cg_save.get("titulo") or log_gen.get("explicacion") or "Reporte")
+            if guardar_plantilla:
+                try:
+                    guardar_o_actualizar_plantilla(
+                        user_id=context["user_id"],
+                        categoria=log_gen.get("categoria") or "",
+                        firma=_firma_cg,
+                        nombre=_nombre_cg,
+                        diseno=_diseno_cg_save,
+                        pregunta=log_gen.get("pregunta") or "",
+                    )
+                except Exception as _e_pt:
+                    logger.warning("ENTENDER/generar_reporte: no se pudo guardar plantilla: %s", _e_pt)
+            _resp_gen = {
+                "success": True,
+                "tipo_respuesta": "reporte_generado",
+                "respuesta": "Listo. Tu reporte ha sido generado. Puedes descargarlo abajo.",
+                "puede_generar_reporte": False,
+                "sugerencia": None,
+                "columnas": [], "filas": [], "total_filas": 0,
+                "totales": {}, "tiene_grafico": bool(archivos.get("excel_grafico_nombre")),
+                "log_id": conv["log_id"],
+                **archivos,
+            }
+            if not guardar_plantilla:
+                _resp_gen["solicitar_guardar_plantilla"] = True
+                _resp_gen["plantilla_data"] = {
+                    "firma": _firma_cg,
+                    "nombre": _nombre_cg,
+                    "categoria": log_gen.get("categoria") or "",
+                    "pregunta": log_gen.get("pregunta") or "",
+                    "diseno": _diseno_cg_save,
+                }
+            return _resp_gen
+        else:
+            return {
+                "success": True,
+                "tipo_respuesta": "conversacion",
+                "respuesta": "No hay una vista previa activa para confirmar. Primero haz una consulta.",
+                "puede_generar_reporte": False,
+                "sugerencia": None,
+                "plantilla_disponible": None,
+                "columnas": [], "filas": [], "total_filas": 0,
+                "totales": {}, "tiene_grafico": False,
+                "log_id": conv["log_id"] if conv else None,
+            }
+
+    if entender_tipo == "editar_tabla":
+        if not conv:
+            return {
+                "success": True,
+                "tipo_respuesta": "conversacion",
+                "respuesta": "No hay una tabla activa para editar. Primero realiza una consulta.",
+                "puede_generar_reporte": False,
+                "sugerencia": None,
+                "plantilla_disponible": None,
+                "columnas": [], "filas": [], "total_filas": 0,
+                "totales": {}, "tiene_grafico": False,
+                "log_id": None,
+            }
+
+        # ── Re-ejecutar SQL para obtener columnas/filas actuales ──────────────
+        try:
+            _cols_et, _rows_et = _revalidar_y_ejecutar(conv["sql_generado"], context, max_rows)
+        except Exception as _e_et:
+            logger.error("ENTENDER/editar_tabla: re-ejecución SQL falló: %s", _e_et)
+            return {"success": False, "error": "No se pudo recuperar los datos para editar la vista.", "status_code": 500}
+        _cols_et, _rows_et, _opcionales_et = _enriquecer_filas(
+            conv.get("categoria") or "", _cols_et, _rows_et,
+            sucursal_id=context.get("sucursal_id"), is_admin=context.get("is_admin", False))
+
+        # ── Diseño actual (persiste entre respondido → vista_previa) ──────────
+        _diseno_et = (
+            _json.loads(conv["diseno_json"])
+            if conv.get("diseno_json")
+            else diseno_por_defecto(conv.get("categoria") or "", _cols_et, conv.get("explicacion") or "")
+        )
+        _encabezados_et = _diseno_et.get("encabezados") or {}
+        _cols_vis_et    = _diseno_et.get("columnas") or _cols_et
+
+        # ── Historial de diseños para undo (hasta 5 estados) ─────────────────
+        _hist_disenos: list = []
+        try:
+            if conv.get("historial_disenos_json"):
+                _hist_disenos = _json.loads(conv["historial_disenos_json"]) or []
+        except Exception:
+            _hist_disenos = []
+
+        # ── Python-first: intentar parsear sin llamar a Gemini ───────────────
+        _py_ops, _necesita_gemini, _es_deshacer = parsear_operaciones_python(
+            pregunta, _cols_vis_et, _encabezados_et
+        )
+
+        # ── Deshacer ─────────────────────────────────────────────────────────
+        if _es_deshacer:
+            if not _hist_disenos:
+                return {
+                    "success": True,
+                    "tipo_respuesta": "conversacion",
+                    "respuesta": "No hay cambios anteriores que deshacer.",
+                    "puede_generar_reporte": False,
+                    "sugerencia": None,
+                    "plantilla_disponible": None,
+                    "columnas": [], "filas": [], "total_filas": 0,
+                    "totales": {}, "tiene_grafico": False,
+                    "log_id": conv["log_id"],
+                }
+            _diseno_restaurado = _hist_disenos.pop()
+            actualizar_conversacion(
+                conv["id"],
+                estado="vista_previa",
+                diseno=_diseno_restaurado,
+                historial_disenos=_hist_disenos if _hist_disenos else None,
+            )
+            _tot_r  = calcular_totales_y_kpis(_cols_et, _rows_et)
+            _cls_r  = _TIPOS_REPORTE.get(conv.get("categoria") or "", ReporteFinanciero)
+            _hall_r = _cls_r().hallazgos(_cols_et, _rows_et) if _rows_et else ""
+            _vista_r = construir_vista_previa(_diseno_restaurado, _cols_et, _rows_et, _tot_r, _hall_r)
+            return {
+                "success": True,
+                "tipo_respuesta": "vista_previa",
+                "respuesta": "Restauré el diseño anterior. ¿Quieres otro cambio o genero el reporte?",
+                "vista_previa": _vista_r,
+                "puede_generar_reporte": False,
+                "sugerencia": None,
+                "plantilla_disponible": None,
+                "columnas": [], "filas": [],
+                "total_filas": conv.get("filas_devueltas") or 0,
+                "totales": {}, "tiene_grafico": False,
+                "log_id": conv["log_id"],
+                "columnas_opcionales": _opcionales_et,
+            }
+
+        # ── Obtener ops: Python primero; si falla → DISENO_PROMPT ─────────────
+        _origen_ops = "python"
+        if _py_ops:
+            _ops_et = _py_ops
+        elif _necesita_gemini:
+            _origen_ops = "gemini_diseno"
+            _muestra_et = _rows_et[:2] if _rows_et else []
+            _ctx_diseno = {
+                "titulo": _diseno_et.get("titulo", ""),
+                "columnas_disponibles": [
+                    {"interno": c, "visible": _encabezados_et.get(c, formatear_encabezado(c))}
+                    for c in _cols_vis_et
+                ],
+                "filas_ejemplo": [
+                    {c: row.get(c, "") for c in _cols_vis_et[:8]}
+                    for row in _muestra_et
+                ],
+            }
+            try:
+                _diseno_raw = call_gemini(
+                    DISENO_PROMPT,
+                    _json.dumps({"pedido": pregunta, "contexto": _ctx_diseno}, ensure_ascii=False),
+                    temperature=0.1,
+                )
+                _diseno_parsed = _json.loads(_diseno_raw)
+                if _diseno_parsed.get("mensaje") == "nueva_consulta":
+                    return {
+                        "success": True,
+                        "tipo_respuesta": "conversacion",
+                        "respuesta": "Eso parece una consulta nueva. ¿Quieres que busque esa información?",
+                        "puede_generar_reporte": False,
+                        "sugerencia": None,
+                        "plantilla_disponible": None,
+                        "columnas": [], "filas": [], "total_filas": 0,
+                        "totales": {}, "tiene_grafico": False,
+                        "log_id": conv["log_id"],
+                    }
+                _ops_et = _diseno_parsed.get("operaciones") or []
+            except Exception as _e_dp:
+                logger.warning("DISENO_PROMPT falló, usando ops de ENTENDER: %s", _e_dp)
+                _ops_et = entender_resp.get("operaciones") or []
+                _origen_ops = "entender_fallback"
+        else:
+            _ops_et = entender_resp.get("operaciones") or []
+            _origen_ops = "entender"
+
+        if not _ops_et:
+            _encab_list = [_encabezados_et.get(c, formatear_encabezado(c)) for c in _cols_vis_et]
+            return {
+                "success": True,
+                "tipo_respuesta": "conversacion",
+                "respuesta": "No encontré esa columna. Las columnas son: " + ", ".join(_encab_list) + ".",
+                "puede_generar_reporte": False,
+                "sugerencia": None,
+                "plantilla_disponible": None,
+                "columnas": [], "filas": [], "total_filas": 0,
+                "totales": {}, "tiene_grafico": False,
+                "log_id": conv["log_id"],
+            }
+
+        # ── Guardar diseño actual en historial antes de aplicar ───────────────
+        _hist_disenos.append(_diseno_et)
+        if len(_hist_disenos) > 5:
+            _hist_disenos = _hist_disenos[-5:]
+
+        # ── Aplicar operaciones ───────────────────────────────────────────────
+        t0_editar = time.time()
+        _diseno_nuevo_et, _aplicados_et, _rechazados_et = aplicar_operaciones(_diseno_et, _ops_et, _cols_et)
+        logger.info(
+            "[ASISTENTE] editar_tabla origen=%s ops=%d aplicados=%d rechazados=%d %.1fs",
+            _origen_ops, len(_ops_et), len(_aplicados_et), len(_rechazados_et),
+            time.time() - t0_editar,
+        )
+
+        actualizar_conversacion(
+            conv["id"],
+            estado="vista_previa",
+            diseno=_diseno_nuevo_et,
+            historial_disenos=_hist_disenos,
+        )
+
+        # ── Vista previa ──────────────────────────────────────────────────────
+        _totales_et = calcular_totales_y_kpis(_cols_et, _rows_et)
+        _cls_et = _TIPOS_REPORTE.get(conv.get("categoria") or "", ReporteFinanciero)
+        _hallazgos_et = _cls_et().hallazgos(_cols_et, _rows_et) if _rows_et else ""
+        _vista_et = construir_vista_previa(_diseno_nuevo_et, _cols_et, _rows_et, _totales_et, _hallazgos_et)
+
+        # ── Confirmación con encabezados visibles ─────────────────────────────
+        def _vis_enc(col_int):
+            return _encabezados_et.get(col_int) or formatear_encabezado(col_int)
+
+        _quitadas_conf, _renombradas_conf, _otros_conf = [], [], []
+        for _op in _ops_et:
+            _t = _op.get("tipo", "")
+            if _t == "quitar_columna":
+                _quitadas_conf.append(_vis_enc(_op.get("columna", "")))
+            elif _t == "mostrar_columna":
+                _otros_conf.append(f"devolví {_vis_enc(_op.get('columna', ''))}")
+            elif _t == "renombrar_columna":
+                _nuevo_cap = ' '.join(
+                    w[0].upper() + w[1:] if w else w
+                    for w in _op.get('nuevo_nombre', '').split()
+                )[:60]
+                _renombradas_conf.append(
+                    f"'{_vis_enc(_op.get('columna', ''))}' por '{_nuevo_cap}'"
+                )
+            elif _t == "cambiar_titulo":
+                _otros_conf.append(f"puse de título '{_op.get('texto', '')}'")
+            elif _t == "ordenar":
+                _dir_s = "descendente" if _op.get("direccion") == "desc" else "ascendente"
+                _otros_conf.append(f"ordené por {_vis_enc(_op.get('columna', ''))} {_dir_s}")
+
+        def _join_y(items):
+            if not items: return ""
+            if len(items) == 1: return items[0]
+            return ", ".join(items[:-1]) + " y " + items[-1]
+
+        _partes_conf = []
+        if _quitadas_conf:
+            _partes_conf.append("quité " + _join_y(_quitadas_conf))
+        if _renombradas_conf:
+            _partes_conf.append("cambié " + _join_y(_renombradas_conf))
+        for _o in _otros_conf:
+            _partes_conf.append(_o[0].lower() + _o[1:])
+
+        if _aplicados_et:
+            if len(_partes_conf) == 1:
+                _cuerpo = _partes_conf[0]
+            else:
+                _cuerpo = ", ".join(_partes_conf[:-1]) + ", y " + _partes_conf[-1]
+            _resp_et = "Listo. " + _cuerpo[0].upper() + _cuerpo[1:] + "."
+            if _quitadas_conf:
+                _resp_et += " Si querías conservar alguna, dime 'devuélvela'."
+            else:
+                _resp_et += " ¿Quieres otro cambio o genero el reporte?"
+        elif _rechazados_et:
+            _encab_list = [_encabezados_et.get(c, formatear_encabezado(c)) for c in _cols_vis_et]
+            _resp_et = "No encontré esa columna. Las columnas son: " + ", ".join(_encab_list) + "."
+        else:
+            _resp_et = "No entendí qué cambio querías. Puedes pedir: quitar columna, ordenar por, cambiar el título, renombrar."
+
+        return {
+            "success": True,
+            "tipo_respuesta": "vista_previa",
+            "respuesta": _resp_et,
+            "vista_previa": _vista_et,
+            "puede_generar_reporte": False,
+            "sugerencia": None,
+            "plantilla_disponible": None,
+            "columnas": [], "filas": [],
+            "total_filas": conv.get("filas_devueltas") or 0,
+            "totales": {}, "tiene_grafico": False,
+            "log_id": conv["log_id"],
+            "cambios_aplicados": _aplicados_et,
+            "cols_renombradas": [
+                op.get("columna") for op in _ops_et
+                if op.get("tipo") == "renombrar_columna"
+            ],
+            "columnas_opcionales": _opcionales_et,
+        }
+
+    # entender_tipo == "consulta" (o fallback): extraer SQL y continuar
+    raw_sql = entender_resp.get("sql", "") or ""
+    explicacion = entender_resp.get("explicacion", "")
+    resumen_ejecutivo = entender_resp.get("resumen_ejecutivo", "")
+    _graf = entender_resp.get("grafico", {})
+    grafico_tipo = _graf.get("tipo", "") if isinstance(_graf, dict) else ""
+    categoria = entender_resp.get("categoria", "")
+    accion_bloqueada = bool(entender_resp.get("accion_bloqueada", False))
+
+    # [PARTE 3] Regla fija Python para "stock bajo": siempre usar SQL fijo (resultados consistentes)
+    _pregunta_lower = pregunta.lower()
+    _es_stock_bajo = any(k in _pregunta_lower for k in _STOCK_BAJO_KEYS)
+    if _es_stock_bajo:
+        raw_sql = _build_stock_bajo_sql(context["sucursal_id"], context["is_admin"], sucursales)
+        if not categoria:
+            categoria = "inventario"
+        if not explicacion:
+            explicacion = "Artículos con stock por debajo del mínimo"
+        logger.info("[PARTE3] Stock bajo: SQL dinámico aplicado (sucursal_id=%s, is_admin=%s).",
+                    context["sucursal_id"], context["is_admin"])
+
+    # Sanitizar columna saldo en SQL de Gemini para usuarios no-admin
+    if not _es_stock_bajo and not context["is_admin"] and context["sucursal_id"] and raw_sql.strip():
+        _sql_sanitizado, _sql_err = _sanitizar_sql_stock(
+            raw_sql, context["sucursal_id"], context["is_admin"],
+            context, pregunta, system_prompt, modelo_usado,
+        )
+        if _sql_err:
+            return {"success": False, "error": _sql_err, "status_code": 403}
+        if _sql_sanitizado:
+            raw_sql = _sql_sanitizado
+
+    # Red de seguridad: SQL sin FROM (texto fijo o SELECT 1)
+    if raw_sql.strip() and not _re.search(r'\bFROM\b', raw_sql, _re.IGNORECASE):
+        _fallback_conv = (explicacion or "").strip()
+        if not _fallback_conv:
+            _fallback_conv = "¿En qué puedo ayudarte con ventas, inventario, compras o clientes?"
+        log_query(
+            user_id=context["user_id"],
+            username=context["username"],
+            sucursal_id=context["sucursal_id"],
+            pregunta=pregunta,
+            sql_generado="",
+            estado="OK",
+            categoria="conversacion",
+            tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+            modelo_usado=modelo_usado,
+        )
+        return {
+            "success": True,
+            "tipo_respuesta": "conversacion",
+            "respuesta": _fallback_conv,
+            "puede_generar_reporte": False,
+            "sugerencia": None,
+            "plantilla_disponible": None,
+            "columnas": [], "filas": [], "total_filas": 0,
+            "totales": {}, "tiene_grafico": False,
+            "log_id": None,
+        }
+
+    # [F6] Bloqueo de acciones de escritura o SQL vacío
+    if accion_bloqueada or not raw_sql.strip() or "WHERE 1 = 0" in raw_sql.upper():
+        elapsed = (time.time() - start_time) * 1000
+        log_query(
+            user_id=context["user_id"],
+            username=context["username"],
+            sucursal_id=context["sucursal_id"],
+            pregunta=pregunta,
+            estado="ERROR_SECURITY",
+            tiempo_ejecucion_ms=elapsed,
+            mensaje_error="Acción bloqueada: consulta de escritura o SQL vacío rechazado.",
+            modelo_usado=modelo_usado,
+        )
+        return {
+            "success": False,
+            "error": "Solo puedo consultar información, no modificarla ni eliminarla.",
+            "status_code": 403,
+        }
+
+    # [F5] Aviso si el usuario menciona una sucursal diferente a la suya
+    _suc_aviso_display = None
+    if not context["is_admin"] and context["sucursal_nombre"]:
+        _matches = _re.findall(r'sucursal\s+(\w+)', pregunta.lower())
+        _suc_id = str(context["sucursal_id"])
+        _suc_l  = context["sucursal_nombre"].lower()
+        for _m in _matches:
+            if _m != _suc_id and _m not in _suc_l:
+                _suc_display = context["sucursal_nombre"]
+                if _suc_display.lower().startswith("sucursal "):
+                    _suc_display = _suc_display[9:]
+                _suc_aviso_display = _suc_display
+                explicacion = (
+                    f"Solo tienes acceso a la Sucursal {_suc_display}. "
+                    f"Se muestran los datos de tu sucursal. " + explicacion
+                )
+                break
+
+    # 2. Validación de SQL con sql_guard (con reintento de Gemini si falta el filtro de sucursal)
+    validated_sql = None
+    try:
+        validated_sql = validate_and_sanitize_sql(
+            raw_sql,
+            sucursal_id=context["sucursal_id"],
+            is_admin=context["is_admin"],
+            max_rows_limit=max_rows
+        )
+    except SQLValidationError as sve:
+        if sve.is_sucursal_violation:
+            _reintentos += 1
+            # Reintento A: Pedir a Gemini que regenere incluyendo el filtro obligatorio
+            logger.warning("Intento 1 falló por filtro de sucursal. Pidiendo regeneración a Gemini...")
+            retry_prompt = (
+                f"Pregunta original: {pregunta}\n"
+                f"Tu consulta anterior fue: {raw_sql}\n"
+                f"REGLA DE SEGURIDAD VIOLADA: Omitiste el filtro obligatorio 'idsucursal = {context['sucursal_id']}'. "
+                f"Regenera la consulta SQL e incluye OBLIGATORIAMENTE 'idsucursal = {context['sucursal_id']}' en el WHERE."
+            )
+            try:
+                retry_response = call_gemini(system_prompt, retry_prompt)
+                modelo_usado = retry_response.pop("_modelo_usado", modelo_usado)
+                raw_sql = retry_response.get("sql", "")
+                explicacion = retry_response.get("explicacion", explicacion)
+                resumen_ejecutivo = retry_response.get("resumen_ejecutivo", resumen_ejecutivo)
+                _graf_r = retry_response.get("grafico", {})
+                grafico_tipo = _graf_r.get("tipo", grafico_tipo) if isinstance(_graf_r, dict) else grafico_tipo
+                categoria = retry_response.get("categoria", categoria)
+                validated_sql = validate_and_sanitize_sql(
+                    raw_sql,
+                    sucursal_id=context["sucursal_id"],
+                    is_admin=context["is_admin"],
+                    max_rows_limit=max_rows
+                )
+            except Exception as e_retry:
+                elapsed = (time.time() - start_time) * 1000
+                log_query(
+                    user_id=context["user_id"],
+                    username=context["username"],
+                    sucursal_id=context["sucursal_id"],
+                    pregunta=pregunta,
+                    sql_generado=raw_sql,
+                    estado="ERROR_SECURITY",
+                    tiempo_ejecucion_ms=elapsed,
+                    mensaje_error=f"Rechazado tras reintento: {e_retry}"
+                )
+                return {
+                    "success": False,
+                    "error": "Por políticas de seguridad y aislamiento de sucursal, no fue posible procesar la consulta.",
+                    "status_code": 400
+                }
+        else:
+            elapsed = (time.time() - start_time) * 1000
+            log_query(
+                user_id=context["user_id"],
+                username=context["username"],
+                sucursal_id=context["sucursal_id"],
+                pregunta=pregunta,
+                sql_generado=raw_sql,
+                estado="ERROR_VALIDATION",
+                tiempo_ejecucion_ms=elapsed,
+                mensaje_error=str(sve)
+            )
+            return {
+                "success": False,
+                "error": f"Consulta no permitida: {str(sve)}",
+                "status_code": 400
+            }
+
+    # [F7b] Verificar que el SQL incluya el filtro de sucursal pedida por el admin
+    if context["is_admin"] and sucursal_pedida_id and validated_sql:
+        if not _re.search(rf'\bidsucursal\s*=\s*{sucursal_pedida_id}\b', validated_sql, _re.IGNORECASE):
+            _r2_prompt = (
+                f"Pregunta: {pregunta}\nSQL anterior (incorrecto): {validated_sql}\n"
+                f"OBLIGATORIO: incluye en el WHERE 'idsucursal = {sucursal_pedida_id}'."
+            )
+            try:
+                _r2 = call_gemini(system_prompt, _r2_prompt)
+                _r2.pop("_modelo_usado", None)
+                _sql2 = validate_and_sanitize_sql(
+                    _r2.get("sql", ""),
+                    sucursal_id=context["sucursal_id"],
+                    is_admin=context["is_admin"],
+                    max_rows_limit=max_rows,
+                )
+                validated_sql = _sql2
+                explicacion = _r2.get("explicacion", explicacion)
+                categoria = _r2.get("categoria", categoria)
+                grafico_tipo = (_r2.get("grafico") or {}).get("tipo", grafico_tipo)
+            except Exception:
+                pass  # Si el reintento falla, usar el SQL anterior
+
+    logger.info("[ASISTENTE] admin=%s sucursal_pedida=%s sucursal_usada=%s",
+                context["is_admin"], sucursal_pedida_nombre, context["sucursal_nombre"])
+
+    # 3. Ejecución segura en MySQL (con un reintento de autocorrección si falla)
+    columns = []
+    rows = []
+    t0_sql = time.time()
+    _sql_fix_tried = False
+    while True:
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute(validated_sql)
+                if cursor.description:
+                    columns = [col[0] for col in cursor.description]
+                    raw_rows = cursor.fetchall()
+                    for r in raw_rows:
+                        rows.append([serialize_cell_value(val) for val in r])
+            break  # éxito
+        except Exception as db_err:
+            elapsed = (time.time() - start_time) * 1000
+            logger.error("Error al ejecutar SQL en MySQL: %s. SQL: %s", db_err, validated_sql)
+            log_query(
+                user_id=context["user_id"],
+                username=context["username"],
+                sucursal_id=context["sucursal_id"],
+                pregunta=pregunta,
+                sql_generado=validated_sql,
+                estado="ERROR_SQL",
+                tiempo_ejecucion_ms=elapsed,
+                mensaje_error=str(db_err)
+            )
+            if _sql_fix_tried:
+                return {
+                    "success": False,
+                    "error": "No pude completar la consulta con los datos solicitados. Intenta reformular tu pregunta.",
+                    "status_code": 500
+                }
+            # Primer fallo: pedir corrección a Gemini
+            _reintentos += 1
+            logger.warning("SQL falló, pidiendo corrección a Gemini: %s", db_err)
+            _fix_prompt = (
+                f"Pregunta: {pregunta}\n"
+                f"SQL que falló: {validated_sql}\n"
+                f"Error MySQL: {db_err}\n"
+                f"Corrige el SQL para que funcione. Responde SOLO con JSON con campos 'sql', 'explicacion', 'categoria'."
+            )
+            try:
+                _r_fix = call_gemini(system_prompt, _fix_prompt)
+                _r_fix.pop("_modelo_usado", None)
+                _sql_corregido = (_r_fix.get("sql") or "").strip()
+                if not _sql_corregido:
+                    raise ValueError("Gemini no devolvió SQL corregido")
+                validated_sql = validate_and_sanitize_sql(
+                    _sql_corregido,
+                    sucursal_id=context["sucursal_id"],
+                    is_admin=context["is_admin"],
+                    max_rows_limit=max_rows,
+                )
+                if _r_fix.get("explicacion"):
+                    explicacion = _r_fix["explicacion"]
+                if _r_fix.get("categoria"):
+                    categoria = _r_fix["categoria"]
+                _sql_fix_tried = True
+                logger.info("SQL corregido por Gemini, reintentando ejecución.")
+            except Exception as _e_fix:
+                logger.error("Autocorrección SQL falló: %s", _e_fix)
+                return {
+                    "success": False,
+                    "error": "No pude completar la consulta con los datos solicitados. Intenta reformular tu pregunta.",
+                    "status_code": 500
+                }
+
+    _t_sql = time.time() - t0_sql
+    elapsed_ms = (time.time() - start_time) * 1000
+    row_count = len(rows)
+    logger.info("[ASISTENTE] SQL: %.0f ms | filas: %d", _t_sql * 1000, row_count)
+
+    # [F3] Resumen ejecutivo para resultados vacíos
+    if row_count == 0:
+        _vacios = {
+            "financiero": "No se registraron ventas en el período consultado.",
+            "inventario": "No hay productos que cumplan esa condición.",
+            "compras":    "No se registraron compras en el período consultado.",
+            "clientes":   "No se encontraron clientes con ese criterio.",
+        }
+        if categoria in _vacios:
+            resumen_ejecutivo = _vacios[categoria]
+
+    # Regla de máxima prioridad: 1 sola fila → nunca gráfico, sin excepciones
+    _pregunta_lower = pregunta.lower()
+    if len(rows) <= 1:
+        grafico_tipo = "ninguno"
+    else:
+        # Override: si el usuario pidió explícitamente un gráfico, ignorar "ninguno" de la IA
+        _pide_grafico = any(k in _pregunta_lower for k in
+                            ("diagrama", "gráfico", "grafico", "gráficame", "graficame"))
+        if _pide_grafico and grafico_tipo in ("", "ninguno") and columns:
+            _LABEL_KEYS = ("cliente", "proveedor", "producto", "vendedor", "sucursal", "categoria")
+            cols_lower = [c.lower() for c in columns]
+            has_time  = any(k in c for c in cols_lower for k in _TIME_KEYS)
+            has_label = any(k in c for c in cols_lower for k in _LABEL_KEYS)
+            if has_time:
+                grafico_tipo = "barras_tiempo"
+            elif has_label:
+                grafico_tipo = "barras_h"
+            else:
+                grafico_tipo = "barras"
+
+        # Override específico: "menos vendidos" → siempre barras_h
+        _MENOS_KEYS = ("menos vendidos", "menos vendido", "menor venta", "menor movimiento")
+        if any(k in _pregunta_lower for k in _MENOS_KEYS) and grafico_tipo in ("", "ninguno"):
+            grafico_tipo = "barras_h"
+
+    # 4. PASO 3 – RESPONDER: llamar a Gemini para redactar respuesta natural
+    _totales_resp = {}
+    if columns and rows and len(rows) > 1:
+        _SKIP_R = ("año", "anio", "mes", "year", "month",
+                   "serie", "numero", "estado", "documen", "clasepago", "moneda",
+                   "posicion", "variacion", "diferencia", "precio", "costo", "unitario")
+        for _ci, _cn in enumerate(columns):
+            _cl = _cn.lower()
+            if _cl == "id" or _cl.endswith("_id") or any(k in _cl for k in _SKIP_R):
+                continue
+            _vals = [r[_ci] for r in rows if isinstance(r[_ci], (int, float))]
+            if _vals:
+                _totales_resp[_cn] = round(sum(_vals), 2)
+
+    t0_responder = time.time()
+    _pregunta_responder = pregunta
+    if _suc_aviso_display:
+        _pregunta_responder = (
+            pregunta
+            + f"\n[NOTA]: La consulta se ejecutó para la Sucursal {_suc_aviso_display}."
+            f" En tu respuesta nombra solo esta sucursal ({_suc_aviso_display}),"
+            f" no la que el usuario mencionó."
+        )
+    _gem_resp, _mostrar_tabla, _ofrecer_reporte = _llamar_responder(
+        _pregunta_responder, columns, rows, _totales_resp
+    )
+    _t_responder = time.time() - t0_responder
+
+    if _gem_resp:
+        respuesta_texto = _gem_resp
+        mostrar_tabla = _mostrar_tabla
+        ofrecer_reporte = _ofrecer_reporte
+    else:
+        # Fallback Python cuando RESPONDER falla
+        _vacios_conv = {
+            "financiero": "No se registraron ventas en el período consultado.",
+            "inventario": "No hay productos que cumplan esa condición.",
+            "compras":    "No se registraron compras en el período consultado.",
+            "clientes":   "No se encontraron clientes con ese criterio.",
+        }
+        if row_count == 0:
+            respuesta_texto = _vacios_conv.get(
+                categoria,
+                resumen_ejecutivo or "No se encontraron resultados para tu consulta."
+            )
+            mostrar_tabla = False
+            ofrecer_reporte = False
+        elif row_count == 1:
+            _exp1 = (explicacion or "Consulta procesada").rstrip(".")
+            _partes_val = [
+                formatear_celda(_col, _val)
+                for _col, _val in zip(columns, rows[0])
+                if _val not in (None, "")
+            ]
+            _partes_lbl = [
+                f"{formatear_encabezado(_col)}: {formatear_celda(_col, _val)}"
+                for _col, _val in zip(columns, rows[0])
+                if _val not in (None, "")
+            ]
+            if len(_partes_val) == 1:
+                respuesta_texto = f"{_exp1}: {_partes_val[0]}."
+            elif _partes_lbl:
+                respuesta_texto = _exp1 + ". " + " · ".join(_partes_lbl[:4]) + "."
+            else:
+                respuesta_texto = _exp1 + "."
+            mostrar_tabla = False
+            ofrecer_reporte = False
+        else:
+            _cls = _TIPOS_REPORTE.get(categoria, ReporteFinanciero)
+            _hallazgos = _cls().hallazgos(columns, rows)
+            respuesta_texto = (
+                f"Encontré {row_count} registros. {_hallazgos}"
+                if _hallazgos else f"Encontré {row_count} registros."
+            )
+            mostrar_tabla = row_count <= 20
+            ofrecer_reporte = row_count > 0
+
+    # [F5] Anteponer aviso de sucursal si el no-admin preguntó por otra sucursal
+    if _suc_aviso_display:
+        respuesta_texto = (
+            f"Solo tienes acceso a la Sucursal {_suc_aviso_display}. "
+            f"Te muestro sus datos. {respuesta_texto}"
+        )
+
+    # 5. Registro de auditoría exitoso en SQLite (NUNCA en MySQL de la empresa)
+    log_id = log_query(
+        user_id=context["user_id"],
+        username=context["username"],
+        sucursal_id=context["sucursal_id"],
+        pregunta=pregunta,
+        sql_generado=validated_sql,
+        estado="OK",
+        filas_devueltas=row_count,
+        tiempo_ejecucion_ms=elapsed_ms,
+        modelo_usado=modelo_usado,
+        categoria=categoria,
+        explicacion=explicacion,
+        resumen=resumen_ejecutivo,
+    )
+    # Etapa 2/4: crear conversación activa y buscar plantilla previa
+    _plantilla_encontrada = None
+    if row_count > 0 and log_id and log_id > 0:
+        _firma_q = "|".join(sorted(columns))
+        _plantilla_encontrada = buscar_plantilla(context["user_id"], categoria, _firma_q)
+        crear_conversacion(
+            context["user_id"], log_id,
+            plantilla_id=_plantilla_encontrada["id"] if _plantilla_encontrada else None,
+        )
+
+    # 6a. Enriquecer filas con columnas opcionales (BD + derivadas); ocultas por defecto
+    _opcionales_keys = []
+    if row_count > 0 and categoria:
+        try:
+            columns, rows, _opcionales_keys = _enriquecer_filas(
+                categoria, columns, rows,
+                sucursal_id=context.get("sucursal_id"),
+                is_admin=context.get("is_admin", False),
+            )
+        except Exception as _e_opt:
+            logger.warning("_enriquecer_filas falló: %s", _e_opt)
+
+    # 6. Calcular totales de columnas numéricas (para fila de resumen en frontend)
+    SKIP_SUBSTR = ("año", "anio", "mes", "year", "month",
+                   "serie", "numero", "estado", "documen", "clasepago", "moneda",
+                   "posicion", "variacion", "diferencia",
+                   "precio", "costo", "unitario")
+    totales = {}
+    if columns and rows and len(rows) > 1:
+        for c_idx, col_name in enumerate(columns):
+            col_lower = col_name.lower()
+            if col_lower == "id" or col_lower.endswith("_id") or any(k in col_lower for k in SKIP_SUBSTR):
+                continue
+            col_vals = [row[c_idx] for row in rows if isinstance(row[c_idx], (int, float))]
+            if col_vals:
+                totales[col_name] = round(sum(col_vals), 2)
+
+    # Etapa 4: sugerencia con plantilla disponible
+    if _plantilla_encontrada and row_count > 0:
+        _fecha_pl = _plantilla_encontrada["ultima_vez"][:10]
+        try:
+            _fecha_pl = datetime.fromisoformat(_fecha_pl).strftime("%d/%m/%Y")
+        except Exception:
+            pass
+        _cols_pl = _plantilla_encontrada["firma_columnas"].split("|")
+        _resumen_pl = resumen_diseno(_plantilla_encontrada["diseno"], _cols_pl)
+        _sugerencia = (
+            f"El {_fecha_pl} generaste «{_plantilla_encontrada['nombre']}» "
+            f"({_resumen_pl}). ¿Quieres usar el mismo diseño o crear uno nuevo?"
+        )
+        _plantilla_disponible = {
+            "id": _plantilla_encontrada["id"],
+            "nombre": _plantilla_encontrada["nombre"],
+            "fecha": _fecha_pl,
+            "resumen": _resumen_pl,
+        }
+    elif row_count > 0:
+        _sugerencia = "¿Te gustaría que genere un reporte con esta información?"
+        _plantilla_disponible = None
+    else:
+        _sugerencia = None
+        _plantilla_disponible = None
+
+    logger.info(
+        "[ASISTENTE] tiempos: entender=%.1fs sql=%.1fs responder=%.1fs reintentos=%d modelo=%s",
+        _t_entender, _t_sql, _t_responder, _reintentos, modelo_usado,
+    )
+
+    return {
+        "success": True,
+        "tipo_respuesta": "consulta",
+        "pregunta": pregunta,
+        "explicacion": explicacion,
+        "respuesta": respuesta_texto,
+        "mostrar_tabla": mostrar_tabla,
+        "ofrecer_reporte": ofrecer_reporte,
+        "sugerencia": _sugerencia,
+        "puede_generar_reporte": row_count > 0,
+        "plantilla_disponible": _plantilla_disponible,
+        "sql": validated_sql if context["is_admin"] else None,
+        "columnas": columns,
+        "filas": rows,
+        "total_filas": row_count,
+        "tiene_grafico": grafico_tipo not in ("", "ninguno"),
+        "log_id": log_id,
+        "tiempo_ms": round(elapsed_ms, 2),
+        "sucursal": context["sucursal_nombre"],
+        "max_rows_alcanzado": row_count >= max_rows,
+        "totales": totales,
+        "columnas_opcionales": _opcionales_keys,
+        "preguntas_relacionadas": _generar_preguntas_relacionadas(pregunta, columns, categoria, context) if row_count > 0 else [],
+    }
+
+
+def generar_alertas_proactivas(user: User) -> list:
+    """
+    Ejecuta 2 consultas rápidas a MySQL y devuelve una lista de alertas
+    para mostrar al usuario al cargar el chat del asistente.
+    """
+    context = get_user_context(user)
+    alertas = []
+
+    if not context["is_authorized"]:
+        return alertas
+
+    try:
+        with connection.cursor() as cursor:
+            # Alerta 1: Comprobantes anulados HOY en la sucursal del usuario
+            if context["sucursal_id"]:
+                cursor.execute(
+                    """
+                    SELECT COUNT(*) FROM factura
+                    WHERE estado = 'ANU'
+                      AND documen IN ('FAC', 'BOL')
+                      AND fecha = CURDATE()
+                      AND idsucursal = %s
+                    """,
+                    [context["sucursal_id"]]
+                )
+                count_anuladas = cursor.fetchone()[0]
+                if count_anuladas > 0:
+                    alertas.append({
+                        "tipo": "warning",
+                        "mensaje": (
+                            f"Hay {count_anuladas} comprobante"
+                            f"{'s' if count_anuladas != 1 else ''} anulado"
+                            f"{'s' if count_anuladas != 1 else ''} hoy en tu sucursal."
+                        )
+                    })
+
+            # Alerta 2: Artículos con stock por debajo del mínimo (columna de sucursal del usuario)
+            if not context["is_admin"] and context["sucursal_id"]:
+                _saldo_alerta = f"saldo{int(context['sucursal_id']):05d}"
+            else:
+                # Admin: suma dinámica de todas las sucursales
+                try:
+                    cursor.execute("SELECT idsucursal FROM sucursal ORDER BY idsucursal")
+                    _suc_ids_al = [row[0] for row in cursor.fetchall()]
+                except Exception:
+                    _suc_ids_al = [1]
+                if not _suc_ids_al:
+                    _suc_ids_al = [1]
+                _saldo_alerta = "(" + " + ".join(f"saldo{sid:05d}" for sid in _suc_ids_al) + ")"
+            cursor.execute(
+                f"SELECT COUNT(*) FROM articulos WHERE stockmin > 0 AND {_saldo_alerta} < stockmin"
+            )
+            count_stock_bajo = cursor.fetchone()[0]
+            if count_stock_bajo > 0:
+                alertas.append({
+                    "tipo": "danger",
+                    "mensaje": (
+                        f"Hay {count_stock_bajo} producto"
+                        f"{'s' if count_stock_bajo != 1 else ''} con stock "
+                        f"por debajo del mínimo."
+                    )
+                })
+
+    except Exception as e:
+        logger.error("Error al generar alertas proactivas para %s: %s", user.username, e)
+
+    return alertas

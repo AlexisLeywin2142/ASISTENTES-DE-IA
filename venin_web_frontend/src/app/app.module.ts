@@ -157,6 +157,7 @@ import { SelectCotizacionComponent } from './Components/facturacion/select-cotiz
 import { HerramientasComponent } from './Components/herramientas/herramientas.component';
 import { EscritorioComponent } from './Components/escritorio/escritorio.component';
 import { UtilidadComponent } from './Components/informes/utilidad/utilidad.component';
+import { AsistenteComponent } from './Components/asistente/asistente.component';
 
 const customNotifierOptions: NotifierOptions = {
   position: {
@@ -330,7 +331,8 @@ registerLocaleData(localeEs, 'es-ES');
     SelectCotizacionComponent,
     HerramientasComponent,
     EscritorioComponent,
-    UtilidadComponent
+    UtilidadComponent,
+    AsistenteComponent
 
   ],
   imports: [

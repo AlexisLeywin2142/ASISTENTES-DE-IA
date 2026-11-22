@@ -12,6 +12,8 @@ https://docs.djangoproject.com/en/4.1/ref/settings/
 
 from pathlib import Path
 import os
+from corsheaders.defaults import default_headers
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -46,7 +48,6 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'app_venin_web_new1.middleware.SubdomainMiddleware',
-    'django.middleware.common.CommonMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -54,29 +55,42 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    "django.middleware.security.SecurityMiddleware",
-    "whitenoise.middleware.WhiteNoiseMiddleware", 
+    "whitenoise.middleware.WhiteNoiseMiddleware",
 ]
 
 CORS_ALLOWED_ORIGINS = [
     "http://192.168.0.158:4200",
     "http://192.168.0.167:4200",
     "http://localhost:4200",
+    "http://localhost:4201",
+    "http://127.0.0.1:4200",
+    "http://127.0.0.1:4201",
     "http://127.0.0.1:8000",
+    "http://127.0.0.1:8001",
 ]
 
 
 CORS_ALLOW_METHODS = (
-'DELETE',
-'GET',
-'OPTIONS',
-'PATCH',
-'POST',
-'PUT',)
+    'DELETE',
+    'GET',
+    'OPTIONS',
+    'PATCH',
+    'POST',
+    'PUT',
+)
 
-CORS_ALLOW_HEADERS = ['*']
+# Lista explícita de headers permitidos en CORS.
+# NOTA: CORS_ALLOW_HEADERS = ['*'] NO funciona con django-cors-headers 4.x,
+# hay que declarar los headers explícitamente o usar default_headers.
+CORS_ALLOW_HEADERS = list(default_headers) + [
+    'content-type',
+    'x-csrftoken',
+    'authorization',
+]
 
-CORS_ORIGIN_WHITELIST = ['http://192.168.0.108:4200']
+# Necesario para que Angular (otro origen/puerto) envíe la cookie de sesión Django
+# en las llamadas del módulo Asistente (HttpClient withCredentials: true).
+CORS_ALLOW_CREDENTIALS = True
 
 ROOT_URLCONF = 'venin_web_new1.urls'
 
@@ -122,8 +136,11 @@ DATABASES = {
         'USER': '***REMOVED***',
         'PASSWORD': '***REMOVED***',
         'HOST': 'localhost',
-        'PORT': '3306'
+        'PORT': '3308'
+        # 'PORT': '3306'
     },
+
+    
     # 'default': {
     #     'ENGINE': 'django.db.backends.mysql',
     #     'NAME': 'venin_web_testfabrmc',
@@ -192,6 +209,23 @@ STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
 # https://docs.djangoproject.com/en/4.1/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+        },
+    },
+    'loggers': {
+        'app_venin_web_new1.asistente': {
+            'handlers': ['console'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+    },
+}
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 MEDIA_URL = '/media/'
 EXCEL_FILE_DELETE_DELAY = 1
@@ -204,3 +238,12 @@ EMAIL_USE_TLS = False  # Cambia a False si usas SSL (entonces usa EMAIL_USE_SSL=
 EMAIL_USE_SSL = True  # Cambia a True si usas SSL
 EMAIL_HOST_USER = '***REMOVED***'  # Tu dirección de correo electrónico completa
 EMAIL_HOST_PASSWORD = '***REMOVED***'  # Tu contraseña de correo electrónico
+
+# SESSION_COOKIE_SAMESITE = False omite el atributo SameSite de la cookie de sesión.
+# Necesario para el módulo Asistente en desarrollo local HTTP: el frontend (localhost:4200)
+# y el backend (127.0.0.1:8000) tienen hostnames distintos (cross-site), y el default de
+# Django 4.2 (SameSite=Lax) impide que AJAX con withCredentials:true envíe la cookie.
+SESSION_COOKIE_SAMESITE = False
+SESSION_COOKIE_SECURE = False
+# Para permitir login desde IPs locales sin subdominio
+ALLOWED_HOSTS = ['192.168.0.158','127.0.0.1','192.168.0.159'] # En producción debes poner tus dominios específicos

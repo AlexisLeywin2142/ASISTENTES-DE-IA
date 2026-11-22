@@ -27,8 +27,11 @@ MANIFEST
 # Virtual Environment
 # ============================================================
 venv/
+venv_*/
 env/
 .venv/
+.venv_*/
+.venv*/
 .env/
 ENV/
 env.bak/
@@ -151,6 +154,8 @@ media/reportes/
 # Otros
 # ============================================================
 *.bak
+*.bak*
+*.rar
 *.tmp
 *.temp
 node_modules/
@@ -162,3 +167,7 @@ node_modules/
 app_venin_web_new1/**/*.zip
 management/commands/**/*.zip
 *.zip
+# Asistente IA
+asistente_config.json
+asistente_audit.sqlite3
+media/asistente_exports/

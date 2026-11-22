@@ -28,6 +28,7 @@ import { SalidasComponent } from './Components/salidas/salidas.component';
 import { CotizacionComponent } from './Components/cotizacion/cotizacion.component';
 import { DashboardComponent } from './Components/dashboard/dashboard.component';
 import { EscritorioComponent } from './Components/escritorio/escritorio.component';
+import { AsistenteComponent } from './Components/asistente/asistente.component';
 
 const routes: Routes = [
 
@@ -60,6 +61,7 @@ const routes: Routes = [
   { path:'ordenprod',component:OrdenProduccionComponent,canActivate: [AuthGuard]},
   { path:'cotizaciones',component:CotizacionComponent,canActivate: [AuthGuard]},
   { path:'dashboard',component:DashboardComponent,canActivate: [AuthGuard]},
+  { path:'asistente',component:AsistenteComponent,canActivate: [AuthGuard]},
 
 ];
 

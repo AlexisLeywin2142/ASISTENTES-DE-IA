@@ -1,0 +1,38 @@
+from django.urls import path
+from .views import (
+    ConsultarAsistenteView,
+    HistorialAsistenteView,
+    VaciarHistorialAsistenteView,
+    FeedbackAsistenteView,
+    EstadoConfigAsistenteView,
+    DescargarExcelAsistenteView,
+    DescargarPdfAsistenteView,
+    AlertasAsistenteView,
+    GenerarReporteAsistenteView,
+    PlantillasAsistenteView,
+    EliminarPlantillaAsistenteView,
+    ReportesAsistenteView,
+    EliminarReporteAsistenteView,
+    VerificarArchivoView,
+    GenerarReporteVerificacionView,
+    GuardarPlantillaConvView,
+)
+
+urlpatterns = [
+    path('consultar/', ConsultarAsistenteView.as_view(), name='asistente_consultar'),
+    path('historial/', HistorialAsistenteView.as_view(), name='asistente_historial'),
+    path('historial/vaciar/', VaciarHistorialAsistenteView.as_view(), name='asistente_vaciar_historial'),
+    path('feedback/', FeedbackAsistenteView.as_view(), name='asistente_feedback'),
+    path('estado/', EstadoConfigAsistenteView.as_view(), name='asistente_estado'),
+    path('descargar/<str:filename>/', DescargarExcelAsistenteView.as_view(), name='asistente_descargar_excel'),
+    path('descargar_pdf/<str:filename>/', DescargarPdfAsistenteView.as_view(), name='asistente_descargar_pdf'),
+    path('alertas/', AlertasAsistenteView.as_view(), name='asistente_alertas'),
+    path('generar_reporte/', GenerarReporteAsistenteView.as_view(), name='asistente_generar_reporte'),
+    path('plantillas/', PlantillasAsistenteView.as_view(), name='asistente_plantillas'),
+    path('plantillas/<int:pk>/', EliminarPlantillaAsistenteView.as_view(), name='asistente_eliminar_plantilla'),
+    path('reportes/', ReportesAsistenteView.as_view(), name='asistente_reportes'),
+    path('reportes/<int:log_id>/', EliminarReporteAsistenteView.as_view(), name='asistente_eliminar_reporte'),
+    path('verificar/', VerificarArchivoView.as_view(), name='asistente_verificar'),
+    path('verificar/<int:ver_id>/reporte/', GenerarReporteVerificacionView.as_view(), name='asistente_verificar_reporte'),
+    path('plantillas/guardar/', GuardarPlantillaConvView.as_view(), name='asistente_guardar_plantilla_conv'),
+]

@@ -1,4 +1,5 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewChild } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { Router } from '@angular/router';
 import {AuthService} from '../../../Service/auth.service';
 import { DataService } from 'src/app/Service/data.service';
@@ -22,7 +23,8 @@ import { UtilidadComponent } from '../../informes/utilidad/utilidad.component';
   templateUrl: './navbar.component.html',
   styleUrls: ['./navbar.component.css']
 })
-export class NavbarComponent implements OnInit {
+export class NavbarComponent implements OnInit, OnDestroy {
+  private userSub: Subscription;
   public nombre;
   public usuario :Usuario = new Usuario();
   public nivel:any;
@@ -44,17 +46,22 @@ export class NavbarComponent implements OnInit {
   constructor(private router: Router,private auth:AuthService, private data:DataService,public dialog: MatDialog ){ }
 
   ngOnInit() {
-    if(this.auth.getCurrentUser() != undefined){
-      this.usuario = this.auth.getCurrentUser();
-      console.log("Usuario encontrado:",this.usuario)
-      
-      this.data.getSucursalObj().subscribe((obj) => {
-        this.sucursal = obj.nombre;
-      },(error)=>{console.log(error.error)});
-      console.log(this.sucursal);
-    }
-    else{this.usuario = new  Usuario();}
+    this.userSub = this.auth.currentUser$.subscribe(user => {
+      this.usuario = user ? user : new Usuario();
+      if (user) {
+        this.data.getSucursalObj().subscribe((obj) => {
+          this.sucursal = obj.nombre;
+        }, (error) => { console.log(error.error) });
+      } else {
+        this.sucursal = '';
+      }
+    });
   }
+
+  ngOnDestroy() {
+    if (this.userSub) { this.userSub.unsubscribe(); }
+  }
+
   logout(){
     this.auth.logoutUser();
   }

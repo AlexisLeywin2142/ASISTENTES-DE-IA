@@ -98,6 +98,11 @@
 							<!-- <li aria-haspopup="true"><a class="btn" (click)="openLink('/dashboard')">Dashboard</a></li> -->
 						</ul>
 					</li>
+					<li aria-haspopup="true">
+						<a style="cursor: pointer;" class="sub-icon" (click)="openLink('/asistente', $event)">
+							<i class="fe fe-message-square"></i> ASISTENTE
+						</a>
+					</li>
 					<li aria-haspopup="true" class="mt-4 w-50 mr-0">
 						<div *ngIf="usuario.aprobador else noaprobador" class="d-flex w-100 mr-0">
 							<p class="ml-auto mr-0 text-dark" (click)="show_sucursal()"><b>Sucursal:

@@ -1,4 +1,5 @@
 import { Component, OnInit } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
 import { AuthService } from 'src/app/Service/auth.service';
 import { Router } from '@angular/router';
 import { FormGroup, FormControl, Validators } from '@angular/forms';
@@ -24,7 +25,7 @@ export class LoginComponent implements OnInit {
         this.mostrarPassword = !this.mostrarPassword;
     }
 
-    constructor(public authservice: AuthService, private router: Router, private data: DataService) { }
+    constructor(public authservice: AuthService, private router: Router, private data: DataService, private http: HttpClient) { }
 
     ngOnInit() {
         this.acceso = this.authservice.IsLogInOn;
@@ -48,7 +49,8 @@ export class LoginComponent implements OnInit {
 
     LogIn() {
         this.cargando = true;
-        this.data.selectPost(this.data.api.login, '', null, this.usuario).subscribe(r => {
+        const url = this.data.api.apiUrl + this.data.api.login;
+        this.http.post<any>(url, this.usuario, { withCredentials: true }).subscribe(r => {
             console.log(r);
 
             if (r.status != "success") {
@@ -65,12 +67,8 @@ export class LoginComponent implements OnInit {
                 const idper = r.data.idpersonal || 1
                 this.data.setPersonalId(idper)
                 this.data.initSeriesPorSucursal();
-                //window.location.reload();
-                this.router.navigateByUrl('/escritorio').then(() => {
-                    // Una vez que se navega correctamente a /ventas, recargamos
-                    window.location.reload();
-                });
-                //window.location.reload();
+                this.cargando = false;
+                this.router.navigateByUrl('/escritorio');
             }
         }, e => {
             this.cargando = false;

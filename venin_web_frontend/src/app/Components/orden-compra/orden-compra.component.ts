@@ -39,7 +39,8 @@ export class OrdenCompraComponent implements OnInit {
 
   ngOnInit() {
     this.GetSucursal();
-    this.mostrarFiltro()
+    this.mostrarFiltro();
+    this.getClientes();
   }
 
   GetSucursal() {

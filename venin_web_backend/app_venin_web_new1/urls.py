@@ -3,8 +3,11 @@ from django.conf import settings
 from django.conf.urls.static import static
 
 from app_venin_web_new1.views import views
+from app_venin_web_new1.views.auth import LoginView as AuthLoginView
+
 urlpatterns = [
-    path('auth/login/',views.LoginView.as_view(), name='auth_login'),
+    path('asistente/', include('app_venin_web_new1.asistente.urls')),
+    path('auth/login/', AuthLoginView.as_view(), name='auth_login'),
     path('auth/logout/',views.LogoutView.as_view(), name='auth_logout'),
     path("search/<str:clase>",views.Search),
     path("search_articulos/",views.search_articulos,name='search_articulos'),
