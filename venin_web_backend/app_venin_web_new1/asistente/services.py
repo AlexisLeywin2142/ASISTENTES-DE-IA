@@ -17,7 +17,7 @@ from .audit_logger import (log_query, crear_conversacion, get_conversacion_activ
                             actualizar_conversacion, get_log_by_id, update_log_files,
                             guardar_o_actualizar_plantilla, buscar_plantilla,
                             get_plantilla_by_id, listar_plantillas, get_ultimas_consultas,
-                            get_ultima_conv_cancelada)
+                            get_ultima_conv_cancelada, get_contexto_activo, upsert_contexto)
 from .comun.deteccion import _TIME_KEYS
 from .comun.diseno import (diseno_por_defecto, construir_vista_previa,
                            aplicar_operaciones, resumen_diseno,
@@ -111,6 +111,51 @@ _STOCK_BAJO_KEYS = (
 
 # Patrón para detectar columnas saldo en SQL generado por Gemini.
 _RE_SALDO_COL = _re.compile(r'\bsaldo(\d{5})\b', _re.IGNORECASE)
+
+# ── Python-first: cambio de tipo de gráfico sin nueva consulta ───────────────
+_CAMBIO_GRAFICO_RE = _re.compile(
+    r'(en\s+|a\s+|de\s+|gr[áa]fico\s+de\s+|pasalo?\s+(?:a|en)\s+|ponlo?\s+(?:en|a)\s+'
+    r'|grafic[aá]lo?\s+(?:en\s+)?|ahora\s+(?:en\s+)?|lo\s+puedes?\s+graficar\s+(?:en\s+)?)'
+    r'(barras?(?:_h)?|l[íi]nea[ls]?|lineal?|apilad[ao]s?)',
+    _re.IGNORECASE,
+)
+_TIPO_GRAFICO_MAP = {
+    'barra': 'barras', 'barras': 'barras', 'barras_h': 'barras_h',
+    'linea': 'lineas', 'lineas': 'lineas', 'línea': 'lineas', 'líneas': 'lineas',
+    'lineal': 'lineas', 'linear': 'lineas',
+    'apilada': 'apiladas', 'apiladas': 'apiladas', 'apilado': 'apiladas',
+}
+_PIDE_GRAFICO_RE = _re.compile(
+    r'^\s*(hazme?\s+(?:el\s+|un\s+)?gr[áa]fico|mu[eé]strame?\s+(?:el\s+)?gr[áa]fico'
+    r'|grafic[aá](?:lo|me)|en\s+gr[áa]fico)\s*$',
+    _re.IGNORECASE,
+)
+# Python-first: "muéstrame esos" / "en tabla" / "el listado" → re-ejecutar última consulta
+_MOSTRAR_ESOS_RE = _re.compile(
+    r'^\s*(mu[eé]strame?\s+(?:esos?|eso|la\s+tabla|los\s+datos?|las?\s+facturas?|las?\s+boletas?|los?\s+comprobantes?)|esos?\s*$'
+    r'|en\s+tabla|la\s+tabla|el\s+listado|el\s+detalle'
+    r'|dame\s+la\s+lista|p[áa]samelo?\s+en\s+(?:un\s+)?registro'
+    r'|mu[eé]strame?\s+(?:la\s+)?lista|mu[eé]strame?\s+el\s+detalle)\s*$',
+    _re.IGNORECASE,
+)
+# Python-first: "solo facturas" / "solo boletas" → reemplazar filtro documen sin romper GROUP BY
+_RE_SOLO_TIPO_DOC = _re.compile(
+    r'^\s*(?:solo\s+(?:las?\s+)?|s[oó]lo\s+(?:las?\s+)?)(facturas?|boletas?)\s*$',
+    _re.IGNORECASE,
+)
+# Palabras temporales que indican pregunta nueva (no cambio de gráfico puro)
+_TEMPORAL_KEYS = (
+    "mes", "semana", "ayer", "hoy", "año", "anio", "enero", "febrero", "marzo", "abril",
+    "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+    "ene", "feb", "mar", "abr", "jun", "jul", "ago", "sep", "oct", "nov", "dic",
+    "pasado", "anterior", "actual", "último", "ultimo", "esta", "este",
+)
+# Python-first: "compáralo con X" / "comparado con X" / "vs X" → usa contexto activo
+_RE_COMPARAR_CON = _re.compile(
+    r'^\s*(?:comp[áa]ral[ao]s?\s+con|comparad[ao]s?\s+con|vs\.?\s+|versus\s+)'
+    r'(?:el\s+|la\s+|los\s+|las\s+)?(.+)$',
+    _re.IGNORECASE,
+)
 
 # ── Comparación libre de dos períodos ────────────────────────────────────────
 _MESES_NOMBRE = [
@@ -1466,12 +1511,47 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 "granularidad": _gran_cl,
             }
 
+        # ── Texto enriquecido de comparación ─────────────────────────────────
+        _total_a_cl = round(sum(float(r[1] or 0) for r in _rows_a), 2)
+        _total_b_cl = round(sum(float(r[1] or 0) for r in _rows_b), 2)
+        def _fmt_sol(n):
+            return f"S/ {n:,.2f}"
+        _diff_cl   = round(_total_a_cl - _total_b_cl, 2)
+        _pct_cl    = round(abs(_diff_cl) / _total_b_cl * 100, 1) if _total_b_cl > 0 else 0.0
+        _signo_cl  = "+" if _diff_cl >= 0 else ""
+        _mas_cl    = "más" if _diff_cl >= 0 else "menos"
+        _resp_txt_cl = (
+            f"{_label_a_cl} ({_fmt_sol(_total_a_cl)}) vendió {_pct_cl}% {_mas_cl} "
+            f"que {_label_b_cl} ({_fmt_sol(_total_b_cl)}), {_signo_cl}{_fmt_sol(abs(_diff_cl))}."
+        )
+        # Día de mayor diferencia — alinear por número de día del mes (1..31)
+        if _gran_cl == "mes" and _rows_a and _rows_b:
+            _map_a_txt = {}
+            for r in _rows_a:
+                _dk = int(str(r[0]).split('/')[0]) if '/' in str(r[0]) else int(r[0] or 0)
+                _map_a_txt[_dk] = float(r[1] or 0)
+            _map_b_txt = {}
+            for r in _rows_b:
+                _dk = int(str(r[0]).split('/')[0]) if '/' in str(r[0]) else int(r[0] or 0)
+                _map_b_txt[_dk] = float(r[1] or 0)
+            _max_dv_cl, _max_dk_cl = 0.0, 0
+            for _k_cl in set(list(_map_a_txt.keys()) + list(_map_b_txt.keys())):
+                _dv_cl = abs(_map_a_txt.get(_k_cl, 0) - _map_b_txt.get(_k_cl, 0))
+                if _dv_cl > _max_dv_cl:
+                    _max_dv_cl, _max_dk_cl = _dv_cl, _k_cl
+            if _max_dk_cl:
+                _a_dk = _map_a_txt.get(_max_dk_cl, 0)
+                _b_dk = _map_b_txt.get(_max_dk_cl, 0)
+                _signo_dk = "+" if _a_dk >= _b_dk else "-"
+                _resp_txt_cl += f"\nEl día {_max_dk_cl} fue el de mayor diferencia ({_signo_dk}{_fmt_sol(_max_dv_cl)})."
+        _resp_txt_cl += "\n¿Lo quieres en línea, en tabla o te lo preparo como reporte?"
         return {
             "success": True,
             "tipo_respuesta": "comparacion_libre",
             "periodo_a": {"columnas": _cols_a, "filas": _rows_a},
             "periodo_b": {"columnas": _cols_b, "filas": _rows_b},
             "granularidad": _gran_cl,
+            "respuesta_texto": _resp_txt_cl,
         }
 
     # ── Acción: comparar período anterior ───────────────────────────────────
@@ -1701,6 +1781,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
     _nombre_usuario_display = (_nd_raw[0].upper() + _nd_raw[1:]) if _nd_raw else _nd_raw
 
     conv = get_conversacion_activa(context["user_id"])
+    contexto_activo = get_contexto_activo(context["user_id"])
 
     # ── Pre-checks Python (cancelar / plantilla) antes de llamar a Gemini ────
     _norm_pre = pregunta.strip().lower().rstrip(".")
@@ -1957,6 +2038,583 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             "log_id": None,
         }
 
+    # ── Python-first: cambio de gráfico sin nueva consulta SQL ──────────────
+    _pf_pregunta_override = None   # usado más abajo en _pregunta_entender
+    _pregunta_norm_pf = _qt(pregunta.strip().lower())
+    _tiene_temporal = any(k in _pregunta_norm_pf for k in _TEMPORAL_KEYS)
+
+    _m_grafico_a = _CAMBIO_GRAFICO_RE.search(pregunta)
+    _m_grafico_b = _PIDE_GRAFICO_RE.match(pregunta)
+
+    # ── Python-first: cambio de gráfico en comparación libre activa ──────────
+    if (_m_grafico_a or _m_grafico_b) and not _tiene_temporal:
+        _ta_cg = (contexto_activo or {}).get("tema_activo") or {}
+        if _ta_cg.get("es_comparacion"):
+            if _m_grafico_a:
+                _tipo_raw_cg = _m_grafico_a.group(2).lower().strip()
+                _new_tipo_cg = _TIPO_GRAFICO_MAP.get(_tipo_raw_cg, "barras")
+            else:
+                _new_tipo_cg = "lineas"
+            _lbl_a_cg = _ta_cg.get("label_a") or "Período A"
+            _lbl_b_cg = _ta_cg.get("label_b") or "Período B"
+            _tipo_txt_cg = {
+                "barras": "barras", "barras_h": "barras horizontales",
+                "lineas": "líneas", "apiladas": "barras apiladas",
+            }.get(_new_tipo_cg, _new_tipo_cg)
+            _resp_cg = f"Listo, aquí está la comparación en gráfico de {_tipo_txt_cg}.\n¿La quieres en tabla o como reporte?"
+            log_query(
+                user_id=context["user_id"],
+                username=context["username"],
+                sucursal_id=context["sucursal_id"],
+                pregunta=pregunta,
+                estado="OK",
+                categoria="comparacion_libre",
+                sql_generado="",
+                tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+            )
+            upsert_contexto(
+                context["user_id"],
+                nuevo_turno={"pregunta": pregunta[:300], "resumen": _resp_cg[:300], "ts": datetime.now().isoformat()},
+                tema_activo=None,
+                pregunta_pendiente=None,
+            )
+            return {
+                "success": True,
+                "tipo_respuesta": "comparacion_libre",
+                "respuesta": _resp_cg,
+                "grafico_tipo":   _new_tipo_cg,
+                "inicio_a":      _ta_cg.get("fecha_inicio"),
+                "fin_a":         _ta_cg.get("fecha_fin"),
+                "label_a":       _lbl_a_cg,
+                "label_largo_a": _ta_cg.get("label_largo_a") or _lbl_a_cg,
+                "inicio_b":      _ta_cg.get("inicio_b"),
+                "fin_b":         _ta_cg.get("fin_b"),
+                "label_b":       _lbl_b_cg,
+                "label_largo_b": _ta_cg.get("label_largo_b") or _lbl_b_cg,
+                "granularidad":  _ta_cg.get("granularidad") or "mes",
+                "puede_generar_reporte": False,
+                "sugerencia":    None,
+                "plantilla_disponible": None,
+                "columnas": [], "filas": [], "total_filas": 0,
+                "totales": {}, "tiene_grafico": True,
+                "log_id": None,
+            }
+
+    if (_m_grafico_a or _m_grafico_b) and not _tiene_temporal and conv and conv.get("sql_generado"):
+        # Resolver tipo de gráfico
+        if _m_grafico_a:
+            _tipo_raw = _m_grafico_a.group(2).lower().strip()
+            _new_grafico = _TIPO_GRAFICO_MAP.get(_tipo_raw, "barras")
+        else:
+            # Sin tipo explícito: inferir desde columnas del tema activo
+            _ta_cols = ((contexto_activo or {}).get("tema_activo") or {}).get("columnas") or []
+            _ta_cols_l = [c.lower() for c in _ta_cols]
+            if any(k in c for c in _ta_cols_l for k in _TIME_KEYS):
+                _new_grafico = "lineas"
+            elif 2 <= len(_ta_cols) <= 5:
+                _new_grafico = "barras"
+            else:
+                _new_grafico = "barras_h"
+        try:
+            _pf_cols, _pf_rows = _revalidar_y_ejecutar(conv["sql_generado"], context, max_rows)
+            _pf_rc = len(_pf_rows)
+            _pf_elapsed = round((time.time() - start_time) * 1000, 2)
+            _pf_log_id = log_query(
+                user_id=context["user_id"],
+                username=context["username"],
+                sucursal_id=context["sucursal_id"],
+                pregunta=pregunta,
+                sql_generado=conv["sql_generado"],
+                estado="OK",
+                filas_devueltas=_pf_rc,
+                tiempo_ejecucion_ms=_pf_elapsed,
+                categoria=conv.get("categoria") or "",
+                explicacion=conv.get("explicacion") or "",
+                resumen=conv.get("resumen") or "",
+            )
+            if _pf_rc > 0 and _pf_log_id and _pf_log_id > 0:
+                crear_conversacion(context["user_id"], _pf_log_id)
+            _pf_totales = {}
+            if _pf_cols and _pf_rows and len(_pf_rows) > 1:
+                _SKIP_PF = ("año", "anio", "mes", "serie", "numero", "estado", "posicion")
+                for _pi, _pc in enumerate(_pf_cols):
+                    if any(k in _pc.lower() for k in _SKIP_PF):
+                        continue
+                    _pv = [r[_pi] for r in _pf_rows if isinstance(r[_pi], (int, float))]
+                    if _pv:
+                        _pf_totales[_pc] = round(sum(_pv), 2)
+            _pf_tipo_txt = {"barras": "barras", "barras_h": "barras horizontales",
+                            "lineas": "líneas", "apiladas": "barras apiladas"}.get(_new_grafico, _new_grafico)
+            _pf_respuesta = f"Aquí tienes los datos en gráfico de {_pf_tipo_txt}."
+            upsert_contexto(
+                context["user_id"],
+                nuevo_turno={"pregunta": pregunta[:300], "resumen": _pf_respuesta[:300], "ts": datetime.now().isoformat()},
+                tema_activo=None,
+                pregunta_pendiente=None,
+            )
+            return {
+                "success": True,
+                "tipo_respuesta": "consulta",
+                "pregunta": pregunta,
+                "explicacion": conv.get("explicacion") or "",
+                "respuesta": _pf_respuesta,
+                "mostrar": "grafico" if _new_grafico not in ("", "ninguno") else "texto",
+                "mostrar_tabla": False,
+                "ofrecer_reporte": False,
+                "sugerencia": None,
+                "puede_generar_reporte": _pf_rc > 0,
+                "plantilla_disponible": None,
+                "sql": conv["sql_generado"] if context["is_admin"] else None,
+                "columnas": _pf_cols,
+                "filas": _pf_rows,
+                "total_filas": _pf_rc,
+                "tiene_grafico": _new_grafico not in ("", "ninguno"),
+                "grafico_tipo": _new_grafico,
+                "log_id": _pf_log_id,
+                "tiempo_ms": _pf_elapsed,
+                "sucursal": context["sucursal_nombre"],
+                "max_rows_alcanzado": _pf_rc >= max_rows,
+                "totales": _pf_totales,
+                "columnas_opcionales": [],
+                "preguntas_relacionadas": [],
+            }
+        except Exception as _e_pf:
+            logger.warning("Python-first cambio_grafico falló, siguiendo flujo normal: %s", _e_pf)
+
+    # ── Python-first: "solo facturas" / "solo boletas" ──────────────────────
+    # Reemplaza el filtro documen en el SQL anterior SIN tocar GROUP BY ni ORDER BY.
+    _m_solo_doc = _RE_SOLO_TIPO_DOC.match(pregunta)
+    if _m_solo_doc and conv and conv.get("sql_generado"):
+        _sd_tipo = _m_solo_doc.group(1).lower().rstrip("s")  # "factura" o "boleta"
+        _sd_documen = "FAC" if "factura" in _sd_tipo else "BOL"
+        _sd_sql_orig = conv["sql_generado"]
+        _sd_sql_new = _re.sub(
+            r"\b(?:f\.)?documen\s+IN\s*\(\s*'FAC'\s*,\s*'BOL'\s*\)",
+            f"f.documen = '{_sd_documen}'",
+            _sd_sql_orig,
+            flags=_re.IGNORECASE,
+        )
+        if _sd_sql_new != _sd_sql_orig:
+            try:
+                _sd_cols, _sd_rows = _revalidar_y_ejecutar(_sd_sql_new, context, max_rows)
+                _sd_rc = len(_sd_rows)
+                _sd_elapsed = round((time.time() - start_time) * 1000, 2)
+                _sd_tipo_txt = "facturas" if _sd_documen == "FAC" else "boletas"
+                _sd_respuesta = f"Aquí tienes los datos filtrando solo {_sd_tipo_txt} ({_sd_rc} registros)."
+                _sd_log_id = log_query(
+                    user_id=context["user_id"],
+                    username=context["username"],
+                    sucursal_id=context["sucursal_id"],
+                    pregunta=pregunta,
+                    sql_generado=_sd_sql_new,
+                    estado="OK",
+                    filas_devueltas=_sd_rc,
+                    tiempo_ejecucion_ms=_sd_elapsed,
+                    categoria=conv.get("categoria") or "",
+                    explicacion=conv.get("explicacion") or "",
+                    resumen=_sd_respuesta,
+                )
+                if _sd_rc > 0 and _sd_log_id and _sd_log_id > 0:
+                    crear_conversacion(context["user_id"], _sd_log_id)
+                upsert_contexto(
+                    context["user_id"],
+                    nuevo_turno={"pregunta": pregunta[:300], "resumen": _sd_respuesta[:300], "ts": datetime.now().isoformat()},
+                    tema_activo=None,
+                    pregunta_pendiente=None,
+                )
+                return {
+                    "success": True,
+                    "tipo_respuesta": "consulta",
+                    "pregunta": pregunta,
+                    "explicacion": conv.get("explicacion") or "",
+                    "respuesta": _sd_respuesta,
+                    "mostrar": "tabla",
+                    "mostrar_tabla": True,
+                    "ofrecer_reporte": False,
+                    "sugerencia": None,
+                    "puede_generar_reporte": _sd_rc > 0,
+                    "plantilla_disponible": None,
+                    "sql": _sd_sql_new if context["is_admin"] else None,
+                    "columnas": _sd_cols,
+                    "filas": _sd_rows,
+                    "total_filas": _sd_rc,
+                    "tiene_grafico": False,
+                    "log_id": _sd_log_id,
+                    "tiempo_ms": _sd_elapsed,
+                    "sucursal": context["sucursal_nombre"],
+                    "max_rows_alcanzado": _sd_rc >= max_rows,
+                    "totales": {},
+                    "columnas_opcionales": [],
+                    "preguntas_relacionadas": [],
+                }
+            except Exception as _e_sd:
+                logger.warning("Python-first solo_tipo_doc falló, siguiendo flujo normal: %s", _e_sd)
+
+    # ── Python-first: categoría suelta ("las ventas") con conv activa ─────────
+    # Si el usuario escribe solo una categoría y hay conv con filtro de fecha,
+    # pedir aclaración en lugar de listar TODO sin período.
+    _m_cat_pf = _RE_CATEGORIA_SUELTA.match(pregunta)
+    if _m_cat_pf and conv and conv.get("sql_generado"):
+        _prev_sql_pf = (conv.get("sql_generado") or "").lower()
+        _tiene_fecha_pf = any(k in _prev_sql_pf for k in ("between", "yearweek", "fecha", "fecemi"))
+        if _tiene_fecha_pf:
+            _cat_pf = _m_cat_pf.group("categoria").lower()
+            _per_pf = ((contexto_activo or {}).get("tema_activo") or {}).get("periodo_etiqueta") or ""
+            if _per_pf:
+                _acl_pf = (
+                    f"¿Te refieres a {_cat_pf} de {_per_pf}? "
+                    f"Dime si quieres el listado de ese período o de otro."
+                )
+            else:
+                _acl_pf = (
+                    f"¿Te refieres a {_cat_pf} del período de la consulta anterior? "
+                    f"Puedes confirmar o indicarme otro período."
+                )
+            upsert_contexto(
+                context["user_id"],
+                nuevo_turno={"pregunta": pregunta[:300], "resumen": _acl_pf[:300], "ts": datetime.now().isoformat()},
+                tema_activo=None,
+                pregunta_pendiente=pregunta,
+            )
+            return {
+                "success": True,
+                "tipo_respuesta": "conversacion",
+                "respuesta": _acl_pf,
+                "puede_generar_reporte": False,
+                "sugerencia": None,
+                "plantilla_disponible": None,
+                "columnas": [], "filas": [], "total_filas": 0,
+                "totales": {}, "tiene_grafico": False,
+                "log_id": None,
+            }
+
+    # ── Python-first: "en tabla" después de comparación libre activa ─────────
+    if _MOSTRAR_ESOS_RE.match(pregunta):
+        _ta_et = (contexto_activo or {}).get("tema_activo") or {}
+        if _ta_et.get("es_comparacion"):
+            _ia_et  = _ta_et.get("fecha_inicio") or ""
+            _fa_et  = _ta_et.get("fecha_fin") or ""
+            _ib_et  = _ta_et.get("inicio_b") or ""
+            _fb_et  = _ta_et.get("fin_b") or ""
+            _lbl_a_et = _ta_et.get("label_a") or "Período A"
+            _lbl_b_et = _ta_et.get("label_b") or "Período B"
+            _gran_et  = _ta_et.get("granularidad") or "mes"
+            if _ia_et and _fa_et and _ib_et and _fb_et:
+                try:
+                    # Clave numérica para alinear ambos períodos
+                    if _gran_et == "año":
+                        _clave_sel_et = "MONTH(f.fecha)"
+                    elif _gran_et == "semana":
+                        _clave_sel_et = "WEEKDAY(f.fecha)"  # 0=Lun..6=Dom
+                    else:
+                        _clave_sel_et = "DAY(f.fecha)"
+
+                    def _run_et(fi, ff):
+                        _parts_et = [
+                            f"SELECT {_clave_sel_et} AS clave,",
+                            "       SUM(f.total) AS total_vendido",
+                            "FROM factura f",
+                            "WHERE f.estado != 'ANU'",
+                            "  AND f.documen IN ('FAC', 'BOL')",
+                            "  AND f.fecha BETWEEN %s AND %s",
+                        ]
+                        _p_et = [fi, ff]
+                        if not context.get("is_admin") and context.get("sucursal_id"):
+                            _parts_et.append("  AND f.idsucursal = %s")
+                            _p_et.append(context["sucursal_id"])
+                        _parts_et.append(f"GROUP BY {_clave_sel_et} ORDER BY {_clave_sel_et} LIMIT 500")
+                        with connection.cursor() as _cur_et:
+                            _cur_et.execute("\n".join(_parts_et), _p_et)
+                            _rows_et = _cur_et.fetchall()
+                        return {int(r[0]): float(r[1] or 0) for r in _rows_et}
+
+                    _map_a_et = _run_et(_ia_et, _fa_et)
+                    _map_b_et = _run_et(_ib_et, _fb_et)
+
+                    # Rango de claves y etiquetas según granularidad
+                    _DIAS_SEM_ET  = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
+                    _MESES_ABR_ET = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
+                    if _gran_et == "semana":
+                        _claves_et  = list(range(7))
+                        _lbl_clave_et = lambda k: _DIAS_SEM_ET[k]
+                    elif _gran_et == "año":
+                        _claves_et  = list(range(1, 13))
+                        _lbl_clave_et = lambda k: _MESES_ABR_ET[k - 1]
+                    else:
+                        import calendar as _cal_et
+                        _ia_p = [int(x) for x in _ia_et.split("-")]
+                        _ib_p = [int(x) for x in _ib_et.split("-")]
+                        _last_a_et = _cal_et.monthrange(_ia_p[0], _ia_p[1])[1]
+                        _last_b_et = _cal_et.monthrange(_ib_p[0], _ib_p[1])[1]
+                        _claves_et  = list(range(1, max(_last_a_et, _last_b_et) + 1))
+                        _lbl_clave_et = lambda k: str(k)
+
+                    def _fmt_et(n):
+                        return f"S/ {n:,.2f}"
+
+                    def _var_str_et(va, vb):
+                        if va == 0 and vb == 0:
+                            return "—"
+                        if vb == 0:
+                            return "—"
+                        pct = round((va - vb) / vb * 100, 1)
+                        return ("▲ " if pct >= 0 else "▼ ") + f"{abs(pct)} %"
+
+                    _filas_et = []
+                    for _k_et in _claves_et:
+                        _va_et = _map_a_et.get(_k_et, 0.0)
+                        _vb_et = _map_b_et.get(_k_et, 0.0)
+                        if _va_et == 0.0 and _vb_et == 0.0:
+                            continue
+                        _filas_et.append([_lbl_clave_et(_k_et), _fmt_et(_va_et), _fmt_et(_vb_et), _var_str_et(_va_et, _vb_et)])
+                    # Fila TOTAL
+                    _tot_a_et = sum(_map_a_et.values())
+                    _tot_b_et = sum(_map_b_et.values())
+                    _filas_et.append(["TOTAL", _fmt_et(_tot_a_et), _fmt_et(_tot_b_et), _var_str_et(_tot_a_et, _tot_b_et)])
+                    _cols_et  = ["Día", _lbl_a_et, _lbl_b_et, "Variación"]
+                    _rc_et    = len(_filas_et)
+                    log_query(
+                        user_id=context["user_id"],
+                        username=context["username"],
+                        sucursal_id=context["sucursal_id"],
+                        pregunta=pregunta,
+                        estado="OK",
+                        categoria="comparacion_libre",
+                        sql_generado="",
+                        tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+                        filas_devueltas=_rc_et,
+                    )
+                    upsert_contexto(
+                        context["user_id"],
+                        nuevo_turno={"pregunta": pregunta[:300], "resumen": f"Tabla {_lbl_a_et} vs {_lbl_b_et}", "ts": datetime.now().isoformat()},
+                        tema_activo=None,
+                        pregunta_pendiente=None,
+                    )
+                    return {
+                        "success": True,
+                        "tipo_respuesta": "consulta",
+                        "respuesta": f"Tabla comparativa {_lbl_a_et} vs {_lbl_b_et}.\n¿Te lo preparo como reporte en PDF o Excel?",
+                        "explicacion": f"Comparación {_lbl_a_et} vs {_lbl_b_et}",
+                        "mostrar": "tabla",
+                        "mostrar_tabla": True,
+                        "ofrecer_reporte": False,
+                        "sugerencia": None,
+                        "puede_generar_reporte": False,
+                        "plantilla_disponible": None,
+                        "sql": None,
+                        "columnas": _cols_et,
+                        "filas": _filas_et,
+                        "total_filas": _rc_et,
+                        "totales": {},
+                        "tiene_grafico": False,
+                        "log_id": None,
+                    }
+                except Exception as _e_et:
+                    logger.warning("comparacion en tabla error: %s", _e_et)
+
+    # ── Python-first: "muéstrame esos" / "esos" ──────────────────────────────
+    if _MOSTRAR_ESOS_RE.match(pregunta) and conv and conv.get("sql_generado"):
+        _filas_prev = conv.get("filas_devueltas", 0) or 0
+        if _filas_prev > 1:
+            # Re-ejecutar misma SQL sin Gemini
+            try:
+                _me_cols, _me_rows = _revalidar_y_ejecutar(conv["sql_generado"], context, max_rows)
+                _me_rc = len(_me_rows)
+                _me_elapsed = round((time.time() - start_time) * 1000, 2)
+                _me_log_id = log_query(
+                    user_id=context["user_id"],
+                    username=context["username"],
+                    sucursal_id=context["sucursal_id"],
+                    pregunta=pregunta,
+                    sql_generado=conv["sql_generado"],
+                    estado="OK",
+                    filas_devueltas=_me_rc,
+                    tiempo_ejecucion_ms=_me_elapsed,
+                    categoria=conv.get("categoria") or "",
+                    explicacion=conv.get("explicacion") or "",
+                    resumen=conv.get("resumen") or "",
+                )
+                if _me_rc > 0 and _me_log_id and _me_log_id > 0:
+                    crear_conversacion(context["user_id"], _me_log_id)
+                _me_totales = {}
+                if _me_cols and _me_rows and len(_me_rows) > 1:
+                    for _mi, _mc in enumerate(_me_cols):
+                        _mv = [r[_mi] for r in _me_rows if isinstance(r[_mi], (int, float))]
+                        if _mv:
+                            _me_totales[_mc] = round(sum(_mv), 2)
+                _me_respuesta = f"Aquí tienes los {_me_rc} registros de {conv.get('explicacion') or 'la consulta anterior'}."
+                upsert_contexto(
+                    context["user_id"],
+                    nuevo_turno={"pregunta": pregunta[:300], "resumen": _me_respuesta[:300], "ts": datetime.now().isoformat()},
+                    tema_activo=None,
+                    pregunta_pendiente=None,
+                )
+                return {
+                    "success": True,
+                    "tipo_respuesta": "consulta",
+                    "pregunta": pregunta,
+                    "explicacion": conv.get("explicacion") or "",
+                    "respuesta": _me_respuesta,
+                    "mostrar": "tabla",
+                    "mostrar_tabla": True,
+                    "ofrecer_reporte": False,
+                    "sugerencia": None,
+                    "puede_generar_reporte": _me_rc > 0,
+                    "plantilla_disponible": None,
+                    "sql": conv["sql_generado"] if context["is_admin"] else None,
+                    "columnas": _me_cols,
+                    "filas": _me_rows,
+                    "total_filas": _me_rc,
+                    "tiene_grafico": False,
+                    "log_id": _me_log_id,
+                    "tiempo_ms": _me_elapsed,
+                    "sucursal": context["sucursal_nombre"],
+                    "max_rows_alcanzado": _me_rc >= max_rows,
+                    "totales": _me_totales,
+                    "columnas_opcionales": [],
+                    "preguntas_relacionadas": [],
+                }
+            except Exception as _e_me:
+                logger.warning("Python-first mostrar_esos falló, siguiendo flujo normal: %s", _e_me)
+        elif _filas_prev <= 1:
+            # Conteo → construir pregunta de listado para Gemini
+            _ta_cat = ((contexto_activo or {}).get("tema_activo") or {}).get("categoria") or conv.get("categoria") or ""
+            _ta_periodo = ((contexto_activo or {}).get("tema_activo") or {}).get("periodo_etiqueta") or ""
+            # Inferir qué se contó mirando el SQL del turno anterior
+            _prev_sql = (conv.get("sql_generado") or "").lower()
+            _CAT_LISTADO_MAP = {
+                "financiero": "ventas", "inventario": "productos en inventario",
+                "compras": "compras", "clientes": "clientes",
+            }
+            if _ta_cat == "conteo":
+                if "cliente" in _prev_sql:
+                    if "factura" in _prev_sql:
+                        # Conteo de clientes que compraron: listar con GROUP BY cliente
+                        _listado_desc = (
+                            "clientes distintos que compraron "
+                            "(una fila por cliente con GROUP BY c.idcliente: "
+                            "ruc, nombre, dirección, teléfono, num_compras, ultima_compra)"
+                        )
+                    else:
+                        # Conteo del directorio de clientes: listar tabla clientes directo
+                        _listado_desc = (
+                            "clientes registrados "
+                            "(una fila por cliente de la tabla clientes, sin JOIN a factura: "
+                            "ruc, nombre, dirección, teléfono)"
+                        )
+                elif "producto" in _prev_sql or "articulo" in _prev_sql:
+                    _listado_desc = "productos"
+                elif "compra" in _prev_sql:
+                    _listado_desc = "compras"
+                else:
+                    _listado_desc = "ventas"
+            else:
+                _listado_desc = _CAT_LISTADO_MAP.get(_ta_cat, _ta_cat or "ventas")
+            if _ta_periodo:
+                _pf_pregunta_override = (
+                    f"muéstrame la lista de {_listado_desc} de {_ta_periodo}"
+                    f" (listado con filas individuales, sin COUNT, sin GROUP BY)"
+                )
+            else:
+                _pf_pregunta_override = (
+                    f"muéstrame la lista de {_listado_desc}"
+                    f" (listado con filas individuales, sin COUNT, sin GROUP BY)"
+                )
+
+    # ── Python-first: "compáralo con X" / "vs X" usando contexto activo ─────
+    _m_compara_con = _RE_COMPARAR_CON.match(pregunta)
+    if _m_compara_con and contexto_activo:
+        _ta_cc = (contexto_activo or {}).get("tema_activo") or {}
+        _ta_fi_cc = _ta_cc.get("fecha_inicio") or ""
+        _ta_ff_cc = _ta_cc.get("fecha_fin") or ""
+        _ta_lbl_cc = _ta_cc.get("periodo_etiqueta") or ""
+        if _ta_fi_cc and _ta_ff_cc:
+            _target_txt_cc = _m_compara_con.group(1).strip()
+            _per_b_cc = _parsear_periodo_libre(_target_txt_cc)
+            if not _per_b_cc:
+                # Intentar con contexto de granularidad de período A
+                try:
+                    from datetime import datetime as _dtcc
+                    _d_fi_cc = _dtcc.strptime(_ta_fi_cc, "%Y-%m-%d").date()
+                    _d_ff_cc = _dtcc.strptime(_ta_ff_cc, "%Y-%m-%d").date()
+                    _gran_a_cc = "mes" if (_d_ff_cc - _d_fi_cc).days >= 25 else "semana"
+                    _per_a_ctx = {
+                        "inicio": _ta_fi_cc, "fin": _ta_ff_cc,
+                        "label": _ta_lbl_cc, "granularidad": _gran_a_cc,
+                    }
+                    _per_b_cc = _parsear_con_contexto_a(_target_txt_cc, _per_a_ctx)
+                except Exception:
+                    pass
+            if _per_b_cc:
+                try:
+                    from datetime import datetime as _dtcc2
+                    _days_cc = (
+                        _dtcc2.strptime(_ta_ff_cc, "%Y-%m-%d").date()
+                        - _dtcc2.strptime(_ta_fi_cc, "%Y-%m-%d").date()
+                    ).days
+                    _gran_cc = "mes" if _days_cc >= 25 else "semana"
+                except Exception:
+                    _gran_cc = "mes"
+                _lbl_a_cc = _ta_lbl_cc or _ta_fi_cc
+                _lbl_b_cc = _per_b_cc.get("label_corto") or _per_b_cc["label"]
+                # Capitalizar nombres de mes en las etiquetas
+                _lbl_a_cc = " ".join(w.capitalize() if w.lower() in _MESES_ESP else w for w in _lbl_a_cc.split())
+                _lbl_b_cc = " ".join(w.capitalize() if w.lower() in _MESES_ESP else w for w in _lbl_b_cc.split())
+                log_query(
+                    user_id=context["user_id"],
+                    username=context["username"],
+                    sucursal_id=context["sucursal_id"],
+                    pregunta=pregunta,
+                    estado="OK",
+                    categoria="comparacion_libre",
+                    sql_generado="",
+                    tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+                )
+                # Guardar comparación en tema_activo para "en lineal"/"en tabla" posteriores
+                _ctx_tema_cc = {
+                    "es_comparacion": True,
+                    "fecha_inicio":   _ta_fi_cc,
+                    "fecha_fin":      _ta_ff_cc,
+                    "periodo_etiqueta": _lbl_a_cc,
+                    "inicio_b":       _per_b_cc["inicio"],
+                    "fin_b":          _per_b_cc["fin"],
+                    "label_a":        _lbl_a_cc,
+                    "label_b":        _lbl_b_cc,
+                    "label_largo_a":  _ta_lbl_cc,
+                    "label_largo_b":  _per_b_cc["label"],
+                    "granularidad":   _gran_cc,
+                    "categoria":      (_ta_cc.get("categoria") or "ventas"),
+                    "columnas":       [],
+                    "filtros_activos": (_ta_cc.get("filtros_activos") or {}),
+                }
+                upsert_contexto(
+                    context["user_id"],
+                    nuevo_turno={"pregunta": pregunta[:300], "resumen": f"Comparando {_lbl_a_cc} con {_lbl_b_cc}", "ts": datetime.now().isoformat()},
+                    tema_activo=_ctx_tema_cc,
+                    pregunta_pendiente=None,
+                )
+                return {
+                    "success": True,
+                    "tipo_respuesta": "comparacion_libre",
+                    "respuesta": f"Comparando {_lbl_a_cc} con {_lbl_b_cc}",
+                    "grafico_tipo":   "barras",
+                    "inicio_a":      _ta_fi_cc,
+                    "fin_a":         _ta_ff_cc,
+                    "label_a":       _lbl_a_cc,
+                    "label_largo_a": _ta_lbl_cc,
+                    "inicio_b":      _per_b_cc["inicio"],
+                    "fin_b":         _per_b_cc["fin"],
+                    "label_b":       _lbl_b_cc,
+                    "label_largo_b": _per_b_cc["label"],
+                    "granularidad":  _gran_cc,
+                    "puede_generar_reporte": False,
+                    "sugerencia":    None,
+                    "plantilla_disponible": None,
+                    "columnas": [], "filas": [], "total_filas": 0,
+                    "totales": {}, "tiene_grafico": True,
+                    "log_id": None,
+                }
+
     # ── Construir contexto enriquecido para ENTENDER ──────────────────────────
     _historial_ctx = []
     try:
@@ -2024,6 +2682,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         nombre_usuario=_nombre_usuario_display,
         historial=_historial_ctx,
         tabla_activa=_tabla_activa_ctx,
+        contexto_activo=contexto_activo,
     )
 
     # [F7] Detección de sucursal pedida (solo admin)
@@ -2046,7 +2705,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                     "status_code": 400,
                 }
 
-    _pregunta_entender = pregunta
+    _pregunta_entender = _pf_pregunta_override or pregunta
     if context["is_admin"] and sucursal_pedida_id:
         _pregunta_entender = (
             pregunta
@@ -2074,6 +2733,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
     t0_entender = time.time()
     entender_resp = {}
     entender_tipo = None
+    pregunta_completa = pregunta   # puede sobreescribirse por ENTENDER
     if _entender_directo:
         # Undo detectado Python-first: omitir llamada a Gemini
         entender_tipo = _entender_directo
@@ -2085,6 +2745,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             logger.info("[ENTENDER] Gemini: %.0f ms | modelo: %s | tipo: %s",
                         _t_entender * 1000, modelo_usado, entender_resp.get("tipo"))
             entender_tipo = entender_resp.get("tipo", "")
+            pregunta_completa = entender_resp.get("pregunta_completa") or pregunta
         except GeminiClientError as gce:
             elapsed = (time.time() - start_time) * 1000
             log_query(
@@ -2124,6 +2785,12 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
             modelo_usado=modelo_usado,
         )
+        upsert_contexto(
+            context["user_id"],
+            nuevo_turno={"pregunta": pregunta[:300], "resumen": _resp_conv[:300], "ts": datetime.now().isoformat()},
+            tema_activo=None,
+            pregunta_pendiente=None,
+        )
         return {
             "success": True,
             "tipo_respuesta": "conversacion",
@@ -2155,6 +2822,12 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         _resp_acl = (entender_resp.get("respuesta") or "").strip()
         if not _resp_acl:
             _resp_acl = "No entendí bien tu consulta. ¿Puedes ser más específico?"
+        upsert_contexto(
+            context["user_id"],
+            nuevo_turno={"pregunta": pregunta[:300], "resumen": _resp_acl[:300], "ts": datetime.now().isoformat()},
+            tema_activo=None,
+            pregunta_pendiente=pregunta,
+        )
         return {
             "success": True,
             "tipo_respuesta": "conversacion",
@@ -2941,6 +3614,17 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             mostrar_tabla = row_count <= 20
             ofrecer_reporte = row_count > 0
 
+    # PASO 3: determinar campo mostrar y forzar ofrecer_reporte=False
+    _preg_norm_m = (pregunta or "").strip().lower()
+    _pide_tabla_m = any(k in _preg_norm_m for k in (
+        "tabla", "listado", "lista", "detalle", "registro", "registros", "muestrame", "muéstrame"
+    ))
+    _pide_grafico_m = any(k in _preg_norm_m for k in (
+        "grafico", "gráfico", "barras", "barra", "linea", "línea", "graficalo", "grafícalo"
+    ))
+    _mostrar_campo = "tabla" if _pide_tabla_m else ("grafico" if _pide_grafico_m else "texto")
+    ofrecer_reporte = False  # nunca auto-ofrecer; el usuario pide reporte explícitamente
+
     # [F5] Anteponer aviso de sucursal si el no-admin preguntó por otra sucursal
     if _suc_aviso_display:
         respuesta_texto = (
@@ -3031,15 +3715,37 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         _t_entender, _t_sql, _t_responder, _reintentos, modelo_usado,
     )
 
+    # ── Actualizar contexto de conversación ──────────────────────────────────
+    try:
+        _ctx_turno = {
+            "pregunta": (pregunta_completa or pregunta)[:300],
+            "resumen": (respuesta_texto or explicacion or "")[:300],
+            "ts": datetime.now().isoformat(),
+        }
+        _ctx_tema = {
+            "categoria": categoria or "",
+            "sql": validated_sql or "",
+            "columnas": columns or [],
+            "filas_devueltas": row_count,
+            "periodo_etiqueta": entender_resp.get("periodo_etiqueta", ""),
+            "fecha_inicio": entender_resp.get("fecha_inicio", ""),
+            "fecha_fin": entender_resp.get("fecha_fin", ""),
+            "filtros_activos": entender_resp.get("filtros_activos", {}),
+        }
+        upsert_contexto(context["user_id"], nuevo_turno=_ctx_turno, tema_activo=_ctx_tema, pregunta_pendiente=None)
+    except Exception as _e_ctx:
+        logger.warning("upsert_contexto final falló (no crítico): %s", _e_ctx)
+
     return {
         "success": True,
         "tipo_respuesta": "consulta",
         "pregunta": pregunta,
         "explicacion": explicacion,
         "respuesta": respuesta_texto,
+        "mostrar": _mostrar_campo,
         "mostrar_tabla": mostrar_tabla,
-        "ofrecer_reporte": ofrecer_reporte,
-        "sugerencia": _sugerencia,
+        "ofrecer_reporte": False,
+        "sugerencia": None,
         "puede_generar_reporte": row_count > 0,
         "plantilla_disponible": _plantilla_disponible,
         "sql": validated_sql if context["is_admin"] else None,

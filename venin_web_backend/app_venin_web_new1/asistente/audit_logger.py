@@ -130,6 +130,15 @@ def init_audit_db():
                 veces_usada INTEGER NOT NULL DEFAULT 1
             )
             """)
+            cursor.execute("""
+            CREATE TABLE IF NOT EXISTS asistente_contexto (
+                user_id  INTEGER PRIMARY KEY,
+                turnos_json        TEXT,
+                tema_activo_json   TEXT,
+                pregunta_pendiente TEXT,
+                updated_at         TEXT NOT NULL
+            )
+            """)
             conn.commit()
     except Exception as e:
         logger.error("Error al inicializar la base de auditoría SQLite: %s", e)
@@ -220,7 +229,8 @@ def delete_user_history(user_id: int) -> bool:
                 "DELETE FROM asistente_logs WHERE user_id = ?", (user_id,)
             )
             conn.commit()
-            return True
+        vaciar_contexto(user_id)
+        return True
     except Exception as e:
         logger.error("Error al vaciar historial del usuario %s: %s", user_id, e)
         return False
@@ -454,6 +464,113 @@ def actualizar_conversacion(
     except Exception as e:
         logger.error("Error al actualizar conversacion id=%s: %s", conv_id, e)
         return False
+
+
+# ── Contexto de conversación ─────────────────────────────────────────────────
+
+def get_contexto_activo(user_id: int) -> dict | None:
+    """
+    Devuelve el contexto del usuario si updated_at está dentro de los últimos 60 min.
+    Incluye claves: turnos (list), tema_activo (dict|None), pregunta_pendiente (str|None).
+    Retorna None si no existe o está expirado.
+    """
+    import json
+    from datetime import timedelta
+    init_audit_db()
+    cutoff = (datetime.now() - timedelta(minutes=60)).isoformat()
+    try:
+        with get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT turnos_json, tema_activo_json, pregunta_pendiente, updated_at "
+                "FROM asistente_contexto WHERE user_id = ? AND updated_at >= ?",
+                (user_id, cutoff),
+            )
+            row = cursor.fetchone()
+            if not row:
+                return None
+            turnos = json.loads(row["turnos_json"]) if row["turnos_json"] else []
+            tema = json.loads(row["tema_activo_json"]) if row["tema_activo_json"] else None
+            return {
+                "turnos": turnos,
+                "tema_activo": tema,
+                "pregunta_pendiente": row["pregunta_pendiente"],
+            }
+    except Exception as e:
+        logger.error("Error al obtener contexto_activo (user_id=%s): %s", user_id, e)
+        return None
+
+
+def upsert_contexto(user_id: int, nuevo_turno: dict | None,
+                    tema_activo: dict | None, pregunta_pendiente) -> None:
+    """
+    Inserta o actualiza la fila de contexto del usuario.
+    - nuevo_turno: dict {pregunta, resumen, ts} → se añade al final de turnos_json (máx 6).
+    - tema_activo: dict → actualiza tema_activo_json; None → no toca tema existente.
+    - pregunta_pendiente: str → guarda; None → borra (aclaración resuelta).
+    """
+    import json
+    init_audit_db()
+    now = datetime.now().isoformat()
+    try:
+        with get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT turnos_json, tema_activo_json FROM asistente_contexto WHERE user_id = ?",
+                (user_id,),
+            )
+            row = cursor.fetchone()
+            # Turnos
+            if row and row["turnos_json"]:
+                turnos = json.loads(row["turnos_json"])
+            else:
+                turnos = []
+            if nuevo_turno:
+                turno_limpio = {
+                    "pregunta": str(nuevo_turno.get("pregunta", ""))[:300],
+                    "resumen":  str(nuevo_turno.get("resumen", ""))[:300],
+                    "ts":       nuevo_turno.get("ts", now),
+                }
+                turnos.append(turno_limpio)
+                turnos = turnos[-6:]  # máx 6, más reciente al final
+            # Tema
+            if tema_activo is not None:
+                tema_str = json.dumps(tema_activo, ensure_ascii=False)
+            elif row and row["tema_activo_json"]:
+                tema_str = row["tema_activo_json"]
+            else:
+                tema_str = None
+            turnos_str = json.dumps(turnos, ensure_ascii=False)
+            if row:
+                cursor.execute(
+                    "UPDATE asistente_contexto "
+                    "SET turnos_json=?, tema_activo_json=?, pregunta_pendiente=?, updated_at=? "
+                    "WHERE user_id=?",
+                    (turnos_str, tema_str, pregunta_pendiente, now, user_id),
+                )
+            else:
+                cursor.execute(
+                    "INSERT INTO asistente_contexto "
+                    "(user_id, turnos_json, tema_activo_json, pregunta_pendiente, updated_at) "
+                    "VALUES (?, ?, ?, ?, ?)",
+                    (user_id, turnos_str, tema_str, pregunta_pendiente, now),
+                )
+            conn.commit()
+    except Exception as e:
+        logger.error("Error al upsert contexto (user_id=%s): %s", user_id, e)
+
+
+def vaciar_contexto(user_id: int) -> None:
+    """Elimina la fila de contexto activo del usuario."""
+    init_audit_db()
+    try:
+        with get_connection() as conn:
+            conn.cursor().execute(
+                "DELETE FROM asistente_contexto WHERE user_id = ?", (user_id,)
+            )
+            conn.commit()
+    except Exception as e:
+        logger.error("Error al vaciar contexto (user_id=%s): %s", user_id, e)
 
 
 # ── Etapa 4: Plantillas de reporte ───────────────────────────────────────────

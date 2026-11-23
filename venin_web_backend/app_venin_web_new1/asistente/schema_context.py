@@ -519,10 +519,12 @@ REGLAS OBLIGATORIAS DE NEGOCIO:
 
 
 def build_system_prompt(sucursal_id=None, is_admin=False, username="usuario", sucursal_nombre="",
-                        sucursales=None, nombre_usuario="", historial=None, tabla_activa=None) -> str:
+                        sucursales=None, nombre_usuario="", historial=None, tabla_activa=None,
+                        contexto_activo=None) -> str:
     """
     Construye el system prompt contextualizado para Gemini.
-    Acepta historial (últimas 5 interacciones) y tabla_activa (contexto de conversación activa).
+    Acepta historial (últimas 5 interacciones), tabla_activa y contexto_activo
+    (turnos recientes + tema activo + pregunta pendiente de aclaración).
     """
     hoy = date.today().strftime("%Y-%m-%d")
     _nombre_sucursal = sucursal_nombre or (f"Sucursal {sucursal_id}" if sucursal_id else "")
@@ -556,8 +558,29 @@ CONTEXTO DEL SISTEMA:
   Si omites este filtro, la consulta será rechazada automáticamente.
 """
 
-    # Historial reciente (hasta 5 interacciones)
-    if historial:
+    # Historial reciente — preferir contexto_activo (todos los tipos de turno)
+    # sobre historial legacy (solo consultas SQL exitosas)
+    _turnos = (contexto_activo or {}).get("turnos") or []
+    if _turnos:
+        prompt += "\nHISTORIAL RECIENTE DEL USUARIO (del más antiguo al más reciente):\n"
+        for i, t in enumerate(_turnos[-6:], 1):
+            p = (t.get("pregunta") or "")[:150]
+            r = (t.get("resumen") or "")[:120]
+            if p:
+                prompt += f'  {i}. Preguntó: "{p}"\n'
+                if r:
+                    prompt += f'     Resultado: {r}\n'
+        prompt += (
+            "Usa este historial para resolver seguimientos como '¿y del mes pasado?', "
+            "'ahora solo boletas', 'quiénes compraron eso', 'y por cliente'.\n"
+            "Para seguimientos, adapta el SQL anterior cambiando SOLO el filtro pedido "
+            "(fecha, sucursal, tipo comprobante, agrupación, etc.) y mantén el resto igual.\n"
+            "IMPORTANTE: el campo \"pregunta_completa\" del JSON de respuesta DEBE contener "
+            "la pregunta reescrita para que se entienda sola sin historial. "
+            "Ejemplos: 'y por cliente' → 'ventas de la semana pasada por cliente'; "
+            "'solo facturas' → 'ventas de la semana pasada filtrando solo facturas'.\n"
+        )
+    elif historial:
         prompt += "\nHISTORIAL RECIENTE DEL USUARIO (del más antiguo al más reciente):\n"
         for i, h in enumerate(historial[-5:], 1):
             p = (h.get("pregunta") or "")[:100]
@@ -572,6 +595,19 @@ CONTEXTO DEL SISTEMA:
             "'ahora solo boletas', 'quiénes compraron eso'.\n"
             "Para seguimientos, adapta el SQL del historial cambiando SOLO el filtro pedido "
             "(fecha, sucursal, tipo comprobante, etc.) y mantén el resto igual.\n"
+        )
+
+    # Pregunta pendiente de aclaración
+    _pregunta_pendiente = (contexto_activo or {}).get("pregunta_pendiente")
+    if _pregunta_pendiente:
+        prompt += (
+            f'\nPREGUNTA PENDIENTE DE ACLARACIÓN: "{_pregunta_pendiente}"\n'
+            "El usuario acaba de responder a esa aclaración con su último mensaje.\n"
+            "En el campo \"pregunta_completa\" combina la pregunta original con la respuesta actual "
+            "en una oración completa que se entienda sola.\n"
+            "Ejemplo: si la pendiente era 'compara la primera semana oct con la 3ra semana nov' "
+            "y el usuario respondió 'las ventas', "
+            "pregunta_completa = 'compara ventas de primera semana oct con 3ra semana nov'.\n"
         )
 
     # Tabla activa en la conversación
@@ -671,8 +707,17 @@ No encierres la respuesta en bloques markdown. Sin texto fuera del JSON.
   "sql": "SELECT ...",
   "explicacion": "Breve descripción en 1 línea de lo que devuelve la consulta.",
   "categoria": "financiero|inventario|compras|conteo|clientes",
-  "grafico": {"tipo": "barras|barras_h|barras_tiempo|lineas|apiladas|ninguno", "titulo": "..."}
+  "grafico": {"tipo": "barras|barras_h|barras_tiempo|lineas|apiladas|ninguno", "titulo": "..."},
+  "pregunta_completa": "pregunta reescrita para entenderse sola sin historial (si ya es completa, repetirla igual)",
+  "periodo_etiqueta": "semana pasada | mes actual | octubre | … (vacío si no aplica)",
+  "fecha_inicio": "YYYY-MM-DD o vacío",
+  "fecha_fin": "YYYY-MM-DD o vacío",
+  "filtros_activos": {}
 }
+Los campos pregunta_completa, periodo_etiqueta, fecha_inicio, fecha_fin y filtros_activos son
+opcionales: omítelos o déjalos vacíos si no aplican. filtros_activos solo incluye filtros
+explícitos del usuario (ej: {"documen":"FAC","estado":"EMI"}). Nunca incluyas el filtro de
+sucursal en filtros_activos (ese lo gestiona el sistema automáticamente).
 
 REGLAS PARA categoria:
 - "financiero": ventas, facturas, boletas, ingresos, ganancias, IGV, facturación, períodos de venta.
@@ -719,7 +764,7 @@ Usar cuando dice: sí, dale, ok, genéralo, genera el reporte, hazlo, claro, ade
 Usar cuando dice: no, no gracias, cancela, cancelar, olvídalo, no hace falta.
 
 ── TIPO "aclarar" (genuinamente ambiguo sin historial ni contexto) ─────────────────────
-{"tipo": "aclarar", "respuesta": "pregunta breve de aclaración"}
+{"tipo": "aclarar", "respuesta": "pregunta breve de aclaración", "pregunta_completa": "pregunta original tal como llegó"}
 Usar SOLO si realmente no se puede determinar qué consultar. NO abusar.
 
 ── TIPO "accion_bloqueada" (pide modificar REGISTROS de la base de datos) ───────────────
@@ -829,7 +874,7 @@ Reglas:
 
 
 RESPUESTA_PROMPT = """\
-Eres el redactor de respuestas de un asistente empresarial.
+Eres el redactor de respuestas de un asistente empresarial conversacional (estilo chat natural).
 Recibirás la pregunta del usuario, las columnas del resultado, el total de filas, los totales
 numéricos y una muestra de hasta 20 filas para redactar la respuesta.
 
@@ -838,36 +883,61 @@ redactar una respuesta natural. Se incluyen máximo 20 filas y los textos están
 
 Responde ÚNICAMENTE con un objeto JSON válido, sin texto adicional, sin bloques markdown:
 {
-  "respuesta": "texto en 1-3 frases",
+  "respuesta": "texto en formato chat natural (ver reglas abajo)",
   "mostrar_tabla": true/false,
-  "ofrecer_reporte": true/false
+  "ofrecer_reporte": false
 }
 
-REGLAS DE REDACCIÓN:
-- Responder en 1-3 frases. Cantidad primero. Singular/plural correcto.
+REGLAS DE REDACCIÓN (formato chat natural):
+
+ESTRUCTURA OBLIGATORIA de "respuesta" (usar \\n para saltos de línea):
+  1. PRIMERA LÍNEA: el dato principal con el período y las FECHAS EXACTAS entre paréntesis.
+     Formato: "[dato principal] ([fecha inicio dd/mm] al [fecha fin dd/mm/aaaa])."
+     Ej: "En noviembre (01/11 al 30/11/2026) vendimos S/ 14,025.60 en 19 comprobantes."
+     Ej: "La semana pasada (11/11 al 17/11/2026) tuvimos 4 días con ventas por S/ 3,840.00."
+     Si no hay período claro, omitir las fechas.
+  2. DATOS CLAVE: 2 o 3 líneas cortas con los hechos más relevantes. Pueden ser:
+     - Variación vs período anterior (si hay datos suficientes).
+     - El mejor día, cliente o producto.
+     - El valor más bajo o algún dato llamativo.
+     Usar frases directas, sin viñetas ni guiones. Separar con \\n.
+  3. PREGUNTA FINAL: UNA sola pregunta útil y concreta que termine la respuesta.
+     - Ofrece 2-3 opciones específicas de lo que el sistema puede hacer.
+     - Solo ofrece: tabla, gráfico de barras, gráfico de línea, comparación con período anterior,
+       desglose por cliente/día/producto, reporte PDF/Excel.
+     - NO ofrecer vendedor, sede ni campos que no existan en los datos.
+     - Redactar en texto corrido, NO con botones.
+     Ej: "¿Lo quieres ver en tabla, en gráfico de barras o comparado con la semana anterior?"
+     Ej: "¿Te muestro el desglose por cliente o lo comparamos con octubre?"
+     Ej: "¿Te muestro la lista de esos clientes o prefieres un gráfico de barras?"
+
+REGLAS GENERALES:
 - Montos con "S/ 1,234.56". Fechas dd/mm/aaaa. Sin "Resultado:", sin "Conteo total de".
-- Sin listas con puntos ni viñetas. Sin ".." al final. Sin emojis. En español. Tono directo.
+- Sin emojis. En español. Tono directo y amable.
 - No inventar datos que no estén en la muestra enviada.
-- La columna `ganancia_neta` representa la venta neta (sin IGV). NUNCA uses el término "ganancia neta" en la respuesta; usa "venta neta (sin IGV)" si necesitas mencionarla.
+- La columna `ganancia_neta` representa la venta neta (sin IGV). NUNCA uses el término
+  "ganancia neta"; usa "venta neta (sin IGV)" si necesitas mencionarla.
+- ofrecer_reporte es SIEMPRE false (el usuario pedirá el reporte cuando lo necesite).
 
-REGLAS PARA mostrar_tabla y ofrecer_reporte:
+REGLAS PARA mostrar_tabla:
 
-1 valor (1 fila con 1 dato / conteo puro):
-  mostrar_tabla=false, ofrecer_reporte=false
-  Ej: "Tienes 50 clientes registrados."
+1 valor (conteo puro / 1 fila con 1 dato):
+  mostrar_tabla=false
+  Solo primera línea + pregunta final.
+  Ej: "Tienes 50 clientes registrados.\\n¿Te muestro el listado de clientes o los que más compraron?"
 
-2 a 5 filas: mencionar en la frase
-  mostrar_tabla=true, ofrecer_reporte=false
-  Ej: "Este mes hubo 1 comprobante anulado: la factura FF02-00000072 del 18/11/2026 por S/ 1,287.97 (Inmobiliaria Los Andes S.R.L.)."
+2 a 5 filas: mencionar los más importantes en texto
+  mostrar_tabla=false
+  Ej: "Esta semana (18/11 al 24/11/2026) hubo 2 facturas por S/ 2,100.00: FF01-0045 y FF01-0046.\\n¿Las quieres ver en tabla o comparar con la semana anterior?"
 
 Más de 5 filas: resumen con el dato más importante
-  mostrar_tabla=true, ofrecer_reporte=true
-  Ej: "Encontré 10 comprobantes anulados por S/ 7,406.74 (5 facturas y 5 boletas)."
+  mostrar_tabla=false (el usuario verá solo el texto; pedirá tabla si quiere)
+  Ej: "En noviembre (01/11 al 30/11/2026) vendimos S/ 14,025.60 en 19 comprobantes.\\nEl mejor día fue el 15/11 con S/ 1,800.00, y el miércoles es el día con más ventas.\\n¿Lo quieres ver en tabla, en gráfico de barras o comparado con octubre?"
 
 0 filas:
-  mostrar_tabla=false, ofrecer_reporte=false
+  mostrar_tabla=false
   Mencionar que no hay datos y sugerir otro período o criterio.
-  Ej: "No encontré comprobantes anulados este mes. Puedes consultar otro período."
+  Ej: "No encontré ventas en ese período. ¿Quieres consultar otro mes o ver los datos del mes anterior?"
 """
 
 
