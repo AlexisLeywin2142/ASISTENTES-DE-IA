@@ -152,6 +152,20 @@ _PIDE_GRAFICO_RE = _re.compile(
     r'|grafic[aá](?:lo|me)|en\s+gr[áa]fico)\s*$',
     _re.IGNORECASE,
 )
+# Cambios de gráfico que no llevan tipo explícito, sobre un reporte activo.
+_SIN_GRAFICO_RE = _re.compile(
+    r'^\s*(?:sin|quita|quitar|elimina|saca|sin\s+el|quita\s+el)\s+(?:el\s+)?gr[áa]fico(?:s)?\s*$',
+    _re.IGNORECASE,
+)
+_CON_COMPARACION_RE = _re.compile(
+    r'^\s*(?:con|agrega|agregar|a[ñn]ade|pon|poner|muestra|mostrar|quiero)\s+'
+    r'(?:el\s+|la\s+|un\s+)?comparaci[oó]n\s*$',
+    _re.IGNORECASE,
+)
+_QUITAR_COMPARACION_RE = _re.compile(
+    r'^\s*(?:sin|quita|quitar|elimina|saca)\s+(?:la\s+)?comparaci[oó]n\s*$',
+    _re.IGNORECASE,
+)
 # Python-first: "muéstrame esos" / "en tabla" / "el listado" → re-ejecutar última consulta
 _MOSTRAR_ESOS_RE = _re.compile(
     r'^\s*(mu[eé]strame?\s+(?:esos?|eso|la\s+tabla|los\s+datos?|las?\s+facturas?|las?\s+boletas?|los?\s+comprobantes?)|esos?\s*$'
@@ -803,6 +817,118 @@ def _revalidar_y_ejecutar(sql: str, context: dict, max_rows: int):
             for r in cur.fetchall():
                 rows.append([serialize_cell_value(v) for v in r])
     return columns, rows
+
+
+def _construir_serie_grafico(columnas, filas, context, tipo_reporte,
+                             fecha_inicio, fecha_fin, periodo_tipo):
+    """Serie del gráfico agrupada por día con SUM y comparación del periodo anterior.
+
+    Las consultas de ventas devuelven una fila por comprobante; sin agrupar,
+    un mismo día aparece repetido y el total sale partido (24/11 = 192.93 en
+    vez de 889.13). La comparación se alinea Lun–Dom y usa el mismo filtro
+    por sucursal que el reporte.
+    """
+    if not columnas or not filas:
+        return None
+    _cl = [str(c).lower() for c in columnas]
+    _label_idx = next(
+        (i for i, c in enumerate(_cl)
+         if any(k in c for k in ("fecha", "dia", "semana", "mes", "periodo"))),
+        0,
+    )
+    _num_idx = next(
+        (i for i, c in enumerate(_cl)
+         if i != _label_idx and any(
+             k in c for k in ("total", "subtotal", "igv", "monto",
+                              "importe", "cantidad", "saldo", "stock"))),
+        None,
+    )
+    if _num_idx is None:
+        return None
+
+    def _valor(v):
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return 0.0
+
+    _por_dia = {}
+    for _fila in filas:
+        _dia = str(_fila[_label_idx])
+        _por_dia[_dia] = _por_dia.get(_dia, 0.0) + _valor(_fila[_num_idx])
+    _labels = list(_por_dia.keys())
+    _valores = [round(v, 2) for v in _por_dia.values()]
+    _serie = {
+        "labels": _labels,
+        "valores": _valores,
+        "titulo": str(columnas[_num_idx]),
+    }
+
+    if str(tipo_reporte or "").lower() == "ventas" and fecha_inicio and fecha_fin:
+        try:
+            from datetime import datetime as _dt_cmp, timedelta as _td_cmp
+            import calendar as _cal_cmp
+            _fi_dt = _dt_cmp.strptime(str(fecha_inicio), "%Y-%m-%d").date()
+            _ff_dt = _dt_cmp.strptime(str(fecha_fin), "%Y-%m-%d").date()
+            if periodo_tipo == "semana":
+                _ini_act = _fi_dt - _td_cmp(days=_fi_dt.weekday())
+                _ini_ant = _ini_act - _td_cmp(days=7)
+                _pares = [
+                    (_ini_act + _td_cmp(days=i), _ini_ant + _td_cmp(days=i))
+                    for i in range(7)
+                ]
+                _etiquetas = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
+                _lbl_a, _lbl_b = 'Esta semana', 'Semana anterior'
+            else:
+                _mes_ant = _fi_dt.month - 1 or 12
+                _anio_ant = _fi_dt.year if _fi_dt.month > 1 else _fi_dt.year - 1
+                _ult_dia_ant = _cal_cmp.monthrange(_anio_ant, _mes_ant)[1]
+                _n_dias = (_ff_dt - _fi_dt).days + 1
+                _pares = [
+                    (_fi_dt + _td_cmp(days=i),
+                     _dt_cmp(_anio_ant, _mes_ant, min(i + 1, _ult_dia_ant)).date())
+                    for i in range(_n_dias)
+                ]
+                _etiquetas = [str(i + 1) for i in range(_n_dias)]
+                _lbl_a, _lbl_b = 'Este mes', 'Mes anterior'
+
+            _sql_ant = [
+                "SELECT DATE_FORMAT(f.fecha, '%%d/%%m/%%Y') AS dia,",
+                "       SUM(f.total) AS total_vendido",
+                "FROM factura f",
+                "WHERE f.estado != 'ANU'",
+                "  AND f.documen IN ('FAC', 'BOL')",
+                "  AND f.fecha BETWEEN %s AND %s",
+            ]
+            _par_ant = [str(_pares[0][1]), str(_pares[-1][1])]
+            if not context.get("is_admin") and context.get("sucursal_id"):
+                _sql_ant.append("  AND f.idsucursal = %s")
+                _par_ant.append(context["sucursal_id"])
+            _sql_ant.append("GROUP BY f.fecha ORDER BY f.fecha ASC")
+            with connection.cursor() as _cur_ant:
+                _cur_ant.execute("\n".join(_sql_ant), _par_ant)
+                _filas_ant = _cur_ant.fetchall()
+            _mapa_ant = {
+                str(f[0]): round(float(f[1] or 0), 2) for f in _filas_ant
+            }
+            _fmt = lambda d: d.strftime('%d/%m/%Y')
+            _act_fechas = [_fmt(p[0]) for p in _pares]
+            _ant_fechas = [_fmt(p[1]) for p in _pares]
+            _mapa_act = dict(zip(_labels, _valores))
+            _act_vals = [_mapa_act.get(f, 0.0) for f in _act_fechas]
+            _ant_vals = [_mapa_ant.get(f, 0.0) for f in _ant_fechas]
+            _serie["comparacion"] = {
+                "labels_display": _etiquetas,
+                "actual": {"fechas": _act_fechas, "valores": _act_vals},
+                "anterior": {"fechas": _ant_fechas, "valores": _ant_vals},
+                "total_actual": round(sum(_act_vals), 2),
+                "total_anterior": round(sum(_ant_vals), 2),
+                "label_actual": _lbl_a,
+                "label_anterior": _lbl_b,
+            }
+        except Exception:
+            logger.exception("No se pudo armar la comparación del gráfico")
+    return _serie
 
 
 def _aplicar_diseno_a_datos(diseno: dict, columnas: list, filas: list) -> tuple:
@@ -2120,7 +2246,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         _detalle = " con gráfico" if _con_grafico else " sin gráfico"
         return {
             "success": True, "tipo_respuesta": "reporte_generado",
-            "respuesta": f"Listo, aquí tienes el {_etiqueta}{_detalle}.",
+            "respuesta": f"Listo, aquí tienes el {_etiqueta}{_detalle}. ¿Quieres guardarlo como plantilla?",
             "puede_generar_reporte": False, "sugerencia": None,
             "plantilla_disponible": None, "columnas": [], "filas": [],
             "total_filas": 0, "totales": {}, "tiene_grafico": _con_grafico,
@@ -2560,6 +2686,9 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 "label": _rc_lbl_b5,
             }
             _diseno_b5["sucursal"] = context.get("sucursal_nombre", "")
+            # Se guarda el tipo real para que un cambio de gráfico por chat
+            # sepa si debe reconstruir la comparación del periodo anterior.
+            _diseno_b5["tipo_reporte"] = _rc_tipo_b5
             _diseno_b5 = _aplicar_modelo_a_diseno(
                 _diseno_b5,
                 _rc_tema_sm.get("modelo_reporte") or _rc_conv_sm.get("modelo_reporte"),
@@ -2580,6 +2709,18 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             _vista_b5["periodo_inicio"] = str(_rc_fi_b5) if _rc_fi_b5 else None
             _vista_b5["periodo_fin"]    = str(_rc_ff_b5) if _rc_ff_b5 else None
             _vista_b5["periodo_tipo"]   = "mes" if _days_b5 >= 28 else "semana"
+
+            # Serie completa del periodo (no solo las 5 filas de la tarjeta),
+            # agrupada por día, para que el gráfico se dibuje en vista previa,
+            # editor y después de "listo". El mismo helper se usa cuando el
+            # usuario cambia el gráfico por chat ("ahora en barras", etc.).
+            if _grafico_b5 != "ninguno":
+                _serie_b5 = _construir_serie_grafico(
+                    _cols_b5, _rows_b5, context, _rc_tipo_b5,
+                    _rc_fi_b5, _rc_ff_b5, _vista_b5["periodo_tipo"],
+                )
+                if _serie_b5:
+                    _vista_b5["serie_grafico"] = _serie_b5
 
             _tema_sin_rc = {k: v for k, v in _rc_tema_sm.items() if k != "reporte_conv"}
             upsert_contexto(context["user_id"], nuevo_turno=None,
@@ -2878,7 +3019,8 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             _resp_gen = {
                 "success": True,
                 "tipo_respuesta": "reporte_generado",
-                "respuesta": "Listo. Tu reporte ha sido generado. Puedes descargarlo abajo.",
+                "respuesta": ("Listo. Tu reporte ha sido generado. Puedes descargarlo abajo."
+                              + ("" if guardar_plantilla else " ¿Quieres guardarlo como plantilla?")),
                 "puede_generar_reporte": False,
                 "sugerencia": None,
                 "columnas": [], "filas": [], "total_filas": 0,
@@ -2930,6 +3072,138 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
 
     _m_grafico_a = _CAMBIO_GRAFICO_RE.search(pregunta)
     _m_grafico_b = _PIDE_GRAFICO_RE.match(pregunta)
+
+    # ── Reporte activo: cambiar el gráfico en la MISMA tarjeta ───────────────
+    # "ahora en barras", "en línea", "sin gráfico", "con comparación"...
+    # No se crea otro log ni otra conversación: se devuelve el log_id del
+    # reporte y se reconstruye serie_grafico con el mismo agrupamiento por día.
+    _diseno_rc = None
+    if conv and isinstance(conv.get("diseno_json"), dict):
+        _diseno_rc = conv["diseno_json"]
+    elif conv and conv.get("diseno_json"):
+        try:
+            _diseno_rc = _json.loads(conv["diseno_json"])
+        except (TypeError, ValueError):
+            _diseno_rc = None
+    _es_reporte_activo = bool(
+        conv
+        and conv.get("estado") in ("vista_previa", "generado", "respondido")
+        and isinstance(_diseno_rc, dict)
+        and (_diseno_rc.get("tipo_grafico") or _diseno_rc.get("periodo"))
+        and conv.get("sql_generado")
+    )
+    _cmd_grafico_rc = bool(
+        _m_grafico_a or _m_grafico_b
+        or _SIN_GRAFICO_RE.match(pregunta)
+        or _CON_COMPARACION_RE.match(pregunta)
+        or _QUITAR_COMPARACION_RE.match(pregunta)
+    )
+    if _es_reporte_activo and _cmd_grafico_rc and not _tiene_temporal:
+        _tipo_actual_rc = str(_diseno_rc.get("tipo_grafico") or "ninguno").lower()
+        if _m_grafico_a:
+            _nuevo_tipo_rc = _TIPO_GRAFICO_MAP.get(
+                _m_grafico_a.group(2).lower().strip(), "barras"
+            )
+        elif _SIN_GRAFICO_RE.match(pregunta):
+            _nuevo_tipo_rc = "ninguno"
+        elif _CON_COMPARACION_RE.match(pregunta):
+            _nuevo_tipo_rc = "comparacion"
+        elif _QUITAR_COMPARACION_RE.match(pregunta):
+            _nuevo_tipo_rc = ("barras" if _tipo_actual_rc == "comparacion"
+                              else (_tipo_actual_rc or "barras"))
+        else:  # "hazme el gráfico" sin tipo explícito
+            _nuevo_tipo_rc = "lineas" if _tipo_actual_rc in ("", "ninguno") else _tipo_actual_rc
+        try:
+            _cols_rc, _filas_rc = _revalidar_y_ejecutar(
+                conv["sql_generado"], context, max_rows
+            )
+            _per_rc = _diseno_rc.get("periodo") or {}
+            _fi_rc, _ff_rc = _per_rc.get("inicio"), _per_rc.get("fin")
+            try:
+                from datetime import date as _date_rc
+                _dias_rc = (
+                    _date_rc.fromisoformat(str(_ff_rc)) - _date_rc.fromisoformat(str(_fi_rc))
+                ).days + 1
+            except Exception:
+                _dias_rc = 0
+            _per_tipo_rc = "mes" if _dias_rc >= 28 else "semana"
+
+            _diseno_nuevo_rc = dict(_diseno_rc)
+            _diseno_nuevo_rc["tipo_grafico"] = _nuevo_tipo_rc
+            _secs_rc = dict(_diseno_nuevo_rc.get("secciones") or {})
+            _secs_rc["grafico"] = _nuevo_tipo_rc != "ninguno"
+            _diseno_nuevo_rc["secciones"] = _secs_rc
+
+            _totales_rc = calcular_totales_y_kpis(_cols_rc, _filas_rc)
+            _cls_rc = _TIPOS_REPORTE.get(conv.get("categoria") or "", ReporteFinanciero)
+            _hall_rc = _cls_rc().hallazgos(_cols_rc, _filas_rc) if _filas_rc else ""
+            _vista_rc = construir_vista_previa(
+                _diseno_nuevo_rc, _cols_rc, _filas_rc, _totales_rc, _hall_rc
+            )
+            _vista_rc["tipo_grafico"] = _nuevo_tipo_rc
+            _vista_rc["periodo_inicio"] = str(_fi_rc) if _fi_rc else None
+            _vista_rc["periodo_fin"] = str(_ff_rc) if _ff_rc else None
+            _vista_rc["periodo_tipo"] = _per_tipo_rc
+            if _nuevo_tipo_rc != "ninguno":
+                _tipo_reporte_rc = str(
+                    _diseno_nuevo_rc.get("tipo_reporte") or ""
+                ).lower()
+                if not _tipo_reporte_rc:
+                    _titulo_rc_l = str(_diseno_nuevo_rc.get("titulo") or "").lower()
+                    _cat_rc_l = str(conv.get("categoria") or "").lower()
+                    _tipo_reporte_rc = (
+                        "ventas" if "venta" in _titulo_rc_l or "venta" in _cat_rc_l
+                        else _cat_rc_l
+                    )
+                _serie_rc = _construir_serie_grafico(
+                    _cols_rc, _filas_rc, context, _tipo_reporte_rc,
+                    _fi_rc, _ff_rc, _per_tipo_rc,
+                )
+                if _serie_rc:
+                    if _QUITAR_COMPARACION_RE.match(pregunta):
+                        _serie_rc.pop("comparacion", None)
+                    _vista_rc["serie_grafico"] = _serie_rc
+
+            actualizar_conversacion(conv["id"], estado="vista_previa",
+                                    diseno=_diseno_nuevo_rc)
+            if _nuevo_tipo_rc == "ninguno":
+                _resp_rc = ("Listo, quité el gráfico del reporte."
+                            " ¿Lo vuelvo a poner en barras o en líneas?")
+            elif _nuevo_tipo_rc == "comparacion":
+                _resp_rc = ("Listo, el gráfico del reporte ahora compara este periodo"
+                            " con el anterior. ¿Lo quieres en barras o en líneas?")
+            else:
+                _tipo_txt_rc = {
+                    "barras": "barras", "barras_h": "barras horizontales",
+                    "lineas": "líneas", "apiladas": "barras apiladas",
+                }.get(_nuevo_tipo_rc, _nuevo_tipo_rc)
+                _resp_rc = (f"Listo, el gráfico del reporte ahora está en {_tipo_txt_rc}."
+                            " ¿Lo quieres también comparado con el periodo anterior?")
+            upsert_contexto(
+                context["user_id"],
+                nuevo_turno={"pregunta": pregunta[:300], "resumen": _resp_rc[:300],
+                             "ts": datetime.now().isoformat()},
+                tema_activo=(contexto_activo or {}).get("tema_activo"),
+                pregunta_pendiente=None,
+            )
+            return {
+                "success": True,
+                "tipo_respuesta": "vista_previa",
+                "reporte_conv_vp": True,
+                "respuesta": _resp_rc,
+                "vista_previa": _vista_rc,
+                "puede_generar_reporte": False,
+                "sugerencia": None,
+                "plantilla_disponible": None,
+                "columnas": [], "filas": [],
+                "total_filas": len(_filas_rc),
+                "totales": {},
+                "tiene_grafico": _nuevo_tipo_rc != "ninguno",
+                "log_id": conv["log_id"],
+                "columnas_opcionales": [],
+            }
+        except Exception as _e_rc:
+            logger.warning("Cambio de gráfico del reporte falló, siguiendo flujo normal: %s", _e_rc)
 
     # ── Python-first: cambio de gráfico en comparación libre activa ──────────
     if (_m_grafico_a or _m_grafico_b) and not _tiene_temporal:
@@ -3019,15 +3293,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             )
             if _pf_rc > 0 and _pf_log_id and _pf_log_id > 0:
                 crear_conversacion(context["user_id"], _pf_log_id)
-            _pf_totales = {}
-            if _pf_cols and _pf_rows and len(_pf_rows) > 1:
-                _SKIP_PF = ("año", "anio", "mes", "serie", "numero", "estado", "posicion")
-                for _pi, _pc in enumerate(_pf_cols):
-                    if any(k in _pc.lower() for k in _SKIP_PF):
-                        continue
-                    _pv = [r[_pi] for r in _pf_rows if isinstance(r[_pi], (int, float))]
-                    if _pv:
-                        _pf_totales[_pc] = round(sum(_pv), 2)
+            _pf_totales = calcular_totales_y_kpis(_pf_cols, _pf_rows)
             _pf_tipo_txt = {"barras": "barras", "barras_h": "barras horizontales",
                             "lineas": "líneas", "apiladas": "barras apiladas"}.get(_new_grafico, _new_grafico)
             _pf_respuesta = f"Aquí tienes los datos en gráfico de {_pf_tipo_txt}."
@@ -3321,12 +3587,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 )
                 if _me_rc > 0 and _me_log_id and _me_log_id > 0:
                     crear_conversacion(context["user_id"], _me_log_id)
-                _me_totales = {}
-                if _me_cols and _me_rows and len(_me_rows) > 1:
-                    for _mi, _mc in enumerate(_me_cols):
-                        _mv = [r[_mi] for r in _me_rows if isinstance(r[_mi], (int, float))]
-                        if _mv:
-                            _me_totales[_mc] = round(sum(_mv), 2)
+                _me_totales = calcular_totales_y_kpis(_me_cols, _me_rows)
                 _me_respuesta = f"Aquí tienes los {_me_rc} registros de {conv.get('explicacion') or 'la consulta anterior'}."
                 upsert_contexto(
                     context["user_id"],
@@ -3855,7 +4116,8 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             _resp_gen = {
                 "success": True,
                 "tipo_respuesta": "reporte_generado",
-                "respuesta": "Listo. Tu reporte ha sido generado. Puedes descargarlo abajo.",
+                "respuesta": ("Listo. Tu reporte ha sido generado. Puedes descargarlo abajo."
+                              + ("" if guardar_plantilla else " ¿Quieres guardarlo como plantilla?")),
                 "puede_generar_reporte": False,
                 "sugerencia": None,
                 "columnas": [], "filas": [], "total_filas": 0,
@@ -4438,18 +4700,8 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             grafico_tipo = "barras_h"
 
     # 4. PASO 3 – RESPONDER: llamar a Gemini para redactar respuesta natural
-    _totales_resp = {}
-    if columns and rows and len(rows) > 1:
-        _SKIP_R = ("año", "anio", "mes", "year", "month",
-                   "serie", "numero", "estado", "documen", "clasepago", "moneda",
-                   "posicion", "variacion", "diferencia", "precio", "costo", "unitario")
-        for _ci, _cn in enumerate(columns):
-            _cl = _cn.lower()
-            if _cl == "id" or _cl.endswith("_id") or any(k in _cl for k in _SKIP_R):
-                continue
-            _vals = [r[_ci] for r in rows if isinstance(r[_ci], (int, float))]
-            if _vals:
-                _totales_resp[_cn] = round(sum(_vals), 2)
+    # Totales solo de importe/cantidad (nunca RUC, DNI, códigos ni comprobantes).
+    _totales_resp = calcular_totales_y_kpis(columns, rows)
 
     t0_responder = time.time()
     _pregunta_responder = pregunta
@@ -4569,20 +4821,8 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         except Exception as _e_opt:
             logger.warning("_enriquecer_filas falló: %s", _e_opt)
 
-    # 6. Calcular totales de columnas numéricas (para fila de resumen en frontend)
-    SKIP_SUBSTR = ("año", "anio", "mes", "year", "month",
-                   "serie", "numero", "estado", "documen", "clasepago", "moneda",
-                   "posicion", "variacion", "diferencia",
-                   "precio", "costo", "unitario")
-    totales = {}
-    if columns and rows and len(rows) > 1:
-        for c_idx, col_name in enumerate(columns):
-            col_lower = col_name.lower()
-            if col_lower == "id" or col_lower.endswith("_id") or any(k in col_lower for k in SKIP_SUBSTR):
-                continue
-            col_vals = [row[c_idx] for row in rows if isinstance(row[c_idx], (int, float))]
-            if col_vals:
-                totales[col_name] = round(sum(col_vals), 2)
+    # 6. Calcular totales de importe/cantidad (para fila de resumen en frontend)
+    totales = calcular_totales_y_kpis(columns, rows)
 
     # Etapa 4: sugerencia con plantilla disponible
     if _plantilla_encontrada and row_count > 0:
