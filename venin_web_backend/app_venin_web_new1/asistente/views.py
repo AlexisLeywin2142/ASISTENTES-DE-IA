@@ -70,13 +70,21 @@ class ConsultarAsistenteView(APIView):
             guardar_plantilla = str(guardar_plantilla).lower() not in ("false", "0", "no")
         accion = request.data.get("accion") or None
 
-        resultado = procesar_consulta_asistente(
-            request.user, pregunta,
-            columnas_config=columnas_config,
-            diseno_config=diseno_config,
-            guardar_plantilla=guardar_plantilla,
-            accion=accion,
-        )
+        try:
+            resultado = procesar_consulta_asistente(
+                request.user, pregunta,
+                columnas_config=columnas_config,
+                diseno_config=diseno_config,
+                guardar_plantilla=guardar_plantilla,
+                accion=accion,
+            )
+        except Exception:
+            logger.exception("Error inesperado en procesar_consulta_asistente (user=%s, pregunta=%r)",
+                             request.user.id, pregunta[:80])
+            return Response(
+                {"success": False, "error": "No pude completar la consulta. Inténtalo de nuevo."},
+                status=status.HTTP_200_OK,
+            )
 
         if not resultado.get("success", False):
             http_status = resultado.get("status_code", status.HTTP_400_BAD_REQUEST)

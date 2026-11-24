@@ -27,7 +27,13 @@ def calcular_totales_y_kpis(columnas: list, filas: list,
         if (col_l in _SKIP_TOTALES or col_l.startswith("id")
                 or any(k in col_l for k in _SKIP_SUBSTR_TOTALES)):
             continue
-        vals = [row[c_idx] for row in filas if isinstance(row[c_idx], (int, float))]
+        def _to_num(v):
+            try:
+                return float(v)
+            except (TypeError, ValueError):
+                return None
+        vals = [_to_num(row[c_idx]) for row in filas]
+        vals = [v for v in vals if v is not None]
         if vals and (not requerir_todos or len(vals) == len(filas)):
             totales[col_name] = round(sum(vals), 2)
     return totales

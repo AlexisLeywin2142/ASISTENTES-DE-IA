@@ -22,17 +22,21 @@ class ReporteFinanciero(ReporteBase):
             idx_d = next((i for i, c in enumerate(cols)
                           if "tipo_comprobante" in c or c == "documen"), None)
             n = len(filas)
+            def _sf(v):
+                try: return float(v)
+                except: return 0.0
             monto = sum(
-                float(f[idx_t]) for f in filas
-                if idx_t is not None and isinstance(f[idx_t], (int, float))
+                _sf(f[idx_t]) for f in filas
+                if idx_t is not None and f[idx_t] is not None
             )
+            _pl = lambda x, s, p: f"{x} {s if x == 1 else p}"
             if idx_d is not None:
                 fac = sum(1 for f in filas if str(f[idx_d]).upper() in ("FAC", "FACTURA"))
                 bol = sum(1 for f in filas if str(f[idx_d]).upper() in ("BOL", "BOLETA"))
                 if fac or bol:
-                    return (f"{n} comprobantes por S/ {monto:,.2f} "
-                            f"({fac} facturas, {bol} boletas).")
-            return f"{n} comprobantes por S/ {monto:,.2f}."
+                    return (f"{_pl(n, 'comprobante', 'comprobantes')} por S/ {monto:,.2f} "
+                            f"({_pl(fac, 'factura', 'facturas')}, {_pl(bol, 'boleta', 'boletas')}).")
+            return f"{_pl(n, 'comprobante', 'comprobantes')} por S/ {monto:,.2f}."
 
         # Reporte agrupado por período → variación vs mes anterior
         idx_total   = next((i for i, c in enumerate(cols)
