@@ -865,10 +865,16 @@ def _aplicar_diseno_a_datos(diseno: dict, columnas: list, filas: list) -> tuple:
 
 
 def _generar_archivos_reporte(log: dict, context: dict, columns: list, rows: list,
-                               max_rows: int, diseno: dict = None) -> dict:
+                               max_rows: int, diseno: dict = None,
+                               incluir_grafico: bool | None = None) -> dict:
     """
-    Genera los 4 archivos (Excel, PDF, Excel+gráfico, PDF+gráfico) para un log dado.
+    Genera los archivos (Excel, PDF, Excel+gráfico, PDF+gráfico) para un log dado.
     Actualiza el log con los nombres de archivo y devuelve un dict con urls y nombres.
+
+    incluir_grafico:
+        None  → genera las 4 variantes (comportamiento por defecto).
+        True  → solo las variantes con gráfico.
+        False → solo las variantes sin gráfico.
     """
     from .generador import generar_reporte as _generar
 
@@ -897,12 +903,17 @@ def _generar_archivos_reporte(log: dict, context: dict, columns: list, rows: lis
         **kwargs_diseno,
     )
     result = {}
-    for formato, grafico, k_url, k_nom in [
+    _combos = [
         ("excel", False, "excel_url",        "excel_nombre"),
         ("pdf",   False, "pdf_url",          "pdf_nombre"),
         ("excel", True,  "excel_grafico_url", "excel_grafico_nombre"),
         ("pdf",   True,  "pdf_grafico_url",   "pdf_grafico_nombre"),
-    ]:
+    ]
+    if incluir_grafico is True:
+        _combos = [c for c in _combos if c[1]]
+    elif incluir_grafico is False:
+        _combos = [c for c in _combos if not c[1]]
+    for formato, grafico, k_url, k_nom in _combos:
         try:
             d = _generar(categoria, formato, incluir_grafico=grafico, **base_kwargs)
             result[k_url] = d.get("url")
@@ -915,10 +926,12 @@ def _generar_archivos_reporte(log: dict, context: dict, columns: list, rows: lis
 
     update_log_files(
         log_id=int(log["id"]),
-        excel_filename=result.get("excel_nombre"),
-        pdf_filename=result.get("pdf_nombre"),
-        excel_grafico_filename=result.get("excel_grafico_nombre"),
-        pdf_grafico_filename=result.get("pdf_grafico_nombre"),
+        excel_filename=result.get("excel_nombre") or log.get("excel_filename"),
+        pdf_filename=result.get("pdf_nombre") or log.get("pdf_filename"),
+        excel_grafico_filename=(result.get("excel_grafico_nombre")
+                                or log.get("excel_grafico_filename")),
+        pdf_grafico_filename=(result.get("pdf_grafico_nombre")
+                              or log.get("pdf_grafico_filename")),
     )
     return result
 
@@ -934,6 +947,88 @@ def _limpiar_titulo_plantilla(titulo: str) -> str:
     if not titulo:
         return titulo
     return _SUCURSAL_NOTICE_RE.sub('', titulo).strip() or titulo
+
+
+# ── Modelos de reporte y descargas por texto (Parte 2) ────────────────────────
+_MODELOS_REPORTE = (
+    ("listado",  ("listado", "listados", "lista", "listas")),
+    ("registro", ("registro", "registros", "detalle", "relacion")),
+    ("reporte",  ("reporte", "reportes", "informe", "informes", "documento",
+                  "cuadro", "resena", "resumen", "consolidado")),
+)
+
+
+def _modelo_reporte_desde_texto(texto: str) -> str | None:
+    """Detecta el modelo (listado/registro/reporte) pedido por el usuario."""
+    tn = _qt((texto or "").lower())
+    for modelo, claves in _MODELOS_REPORTE:
+        if any(_re.search(rf"\b{_re.escape(k)}\b", tn) for k in claves):
+            return modelo
+    return None
+
+
+def _aplicar_modelo_a_diseno(diseno: dict, modelo: str | None,
+                             forzar_grafico: bool | None = None) -> dict:
+    """
+    Ajusta las secciones del diseño según el modelo elegido:
+      listado → solo tabla (sin totales, resumen ni gráfico)
+      registro → tabla + TOTAL (sin resumen ni gráfico)
+      reporte → resumen + KPIs + tabla + TOTAL + gráfico si se eligió
+    No muta el diseño original.
+    """
+    import copy
+    d = copy.deepcopy(diseno or {})
+    secs = dict(d.get("secciones") or {})
+    if modelo == "listado":
+        secs.update({"resumen": False, "kpis": False, "totales": False, "grafico": False})
+        d["tipo_grafico"] = "ninguno"
+    elif modelo == "registro":
+        secs.update({"resumen": False, "kpis": False, "totales": True,
+                     "grafico": secs.get("grafico", False)})
+    elif modelo == "reporte":
+        secs.update({"resumen": True, "kpis": True, "totales": True,
+                     "grafico": secs.get("grafico", True)})
+    if forzar_grafico is True:
+        secs["grafico"] = True
+    elif forzar_grafico is False:
+        secs["grafico"] = False
+    d["secciones"] = secs
+    if modelo:
+        d["modelo"] = modelo
+    return d
+
+
+def _intencion_descarga(texto: str) -> dict | None:
+    """
+    Interpreta una petición de descarga escrita en lenguaje natural.
+    Retorna dict con: formato ('pdf'|'excel'|None), grafico (True/False/None),
+    ambiguo (bool), o None si el texto no pide una descarga.
+    """
+    tn = _qt((texto or "").lower()).strip().rstrip(".!¡¿?").strip()
+    if not tn:
+        return None
+    _pdf = any(p in tn for p in ("pdf", "pfd", "en pdf", "a pdf"))
+    _xls = any(x in tn for x in ("excel", "exel", "xecel", "xls"))
+    _descargar = any(p in tn for p in (
+        "descarga", "descargalo", "descargame", "descargar", "bajalo", "baja el", "bajar",
+    ))
+    if not (_pdf or _xls or _descargar):
+        if any(s in tn for s in ("con grafico", "con el grafico", "con gráfico")):
+            return {"formato": None, "grafico": True, "ambiguo": True}
+        return None
+    formato = None
+    if _pdf and not _xls:
+        formato = "pdf"
+    elif _xls and not _pdf:
+        formato = "excel"
+    grafico = None
+    if any(s in tn for s in ("sin grafico", "sin el grafico", "sin gráfico",
+                             "solo la tabla", "solo tabla", "sin totales")):
+        grafico = False
+    elif any(s in tn for s in ("con grafico", "con el grafico", "con gráfico",
+                               "incluye el grafico", "con comparison")):
+        grafico = True
+    return {"formato": formato, "grafico": grafico, "ambiguo": formato is None}
 
 
 def _aplicar_diseno_config(diseno_config, columnas: list, categoria: str, explicacion: str) -> dict:
@@ -1811,6 +1906,238 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             "log_id": conv["log_id"] if conv else None,
         }
 
+    # ── Parte 2: descarga y plantillas por texto (después de la vista previa) ──
+    def _resp_texto_p2(texto: str, log_id=None) -> dict:
+        return {
+            "success": True, "tipo_respuesta": "conversacion", "respuesta": texto,
+            "puede_generar_reporte": False, "sugerencia": None,
+            "plantilla_disponible": None, "columnas": [], "filas": [],
+            "total_filas": 0, "totales": {}, "tiene_grafico": False,
+            "log_id": log_id,
+        }
+
+    def _diseno_conv_p2(conversacion: dict) -> dict | None:
+        if not conversacion.get("diseno_json"):
+            return None
+        try:
+            return _json.loads(conversacion["diseno_json"])
+        except Exception:
+            return None
+
+    _ta_p2 = (contexto_activo or {}).get("tema_activo") or {}
+    _pendiente_nombre_pt = _ta_p2.get("guardar_plantilla_pendiente")
+
+    # (a) El usuario escribió el nombre de la plantilla que acaba de pedir guardar
+    if (isinstance(_pendiente_nombre_pt, dict) and conv
+            and not isinstance(_ta_p2.get("reporte_conv"), dict)):
+        _nombre_pt = pregunta.strip().strip('"«»').strip()[:60]
+        if not _nombre_pt or any(w in _qt(_nombre_pt.lower())
+                                 for w in ("cancela", "cancelar", "olvidalo")):
+            upsert_contexto(
+                context["user_id"], nuevo_turno=None,
+                tema_activo={k: v for k, v in _ta_p2.items()
+                             if k != "guardar_plantilla_pendiente"},
+                pregunta_pendiente=None,
+            )
+            return _resp_texto_p2("No guardé la plantilla. Dime «guárdalo como plantilla» si quieres intentarlo de nuevo.",
+                                  conv["log_id"])
+        _diseno_guardar = dict(_pendiente_nombre_pt.get("diseno") or {})
+        _diseno_guardar["titulo"] = _nombre_pt
+        _id_pt = guardar_o_actualizar_plantilla(
+            user_id=context["user_id"],
+            categoria=_pendiente_nombre_pt.get("categoria") or "",
+            firma=_pendiente_nombre_pt.get("firma") or "",
+            nombre=_limpiar_titulo_plantilla(_nombre_pt),
+            diseno=_diseno_guardar,
+            pregunta=_pendiente_nombre_pt.get("pregunta") or "",
+        )
+        upsert_contexto(
+            context["user_id"], nuevo_turno=None,
+            tema_activo={k: v for k, v in _ta_p2.items()
+                         if k != "guardar_plantilla_pendiente"},
+            pregunta_pendiente=None,
+        )
+        _msg_pt = (f"Guardé la plantilla «{_nombre_pt}». Puedes usarla diciendo «usa mi plantilla {_nombre_pt}»."
+                   if _id_pt and _id_pt > 0
+                   else "No pude guardar la plantilla. Inténtalo de nuevo.")
+        return _resp_texto_p2(_msg_pt, conv["log_id"])
+
+    # (b) "guárdalo como plantilla" → pedir el nombre
+    _pide_guardar_pt = any(k in _qt(pregunta.lower()) for k in (
+        "guarda lo como plantilla", "guardalo como plantilla",
+        "guardar como plantilla", "guárdalo como plantilla",
+        "guarda como plantilla", "salvalo como plantilla",
+    ))
+    if (_pide_guardar_pt and conv and conv.get("estado") in ("vista_previa", "generado")
+            and not isinstance(_ta_p2.get("reporte_conv"), dict)):
+        _cols_pt = []
+        try:
+            _log_pt = get_log_by_id(conv["log_id"])
+            if _log_pt:
+                _cols_pt, _ = _revalidar_y_ejecutar(_log_pt["sql_generado"], context, max_rows)
+        except Exception:
+            _cols_pt = []
+        if not _cols_pt:
+            _cols_pt = list((_diseno_conv_p2(conv) or {}).get("columnas") or [])
+        _diseno_pt = _diseno_conv_p2(conv) or diseno_por_defecto(
+            "", _cols_pt, conv.get("explicacion") or ""
+        )
+        upsert_contexto(
+            context["user_id"],
+            nuevo_turno={"pregunta": pregunta,
+                         "respuesta": "¿Qué nombre le pongo a la plantilla?"},
+            tema_activo={**_ta_p2, "guardar_plantilla_pendiente": {
+                "firma": "|".join(sorted(_cols_pt)),
+                "categoria": _log_pt.get("categoria") or "" if _log_pt else "",
+                "diseno": _diseno_pt,
+                "pregunta": _log_pt.get("pregunta") or "" if _log_pt else "",
+            }},
+            pregunta_pendiente=None,
+        )
+        return _resp_texto_p2("¿Qué nombre le pongo a la plantilla?", conv["log_id"])
+
+    # (c) "usa mi plantilla X" → aplicar el diseño guardado a la consulta activa
+    _pide_usar_pt = any(k in _qt(pregunta.lower()) for k in (
+        "usa mi plantilla", "usar mi plantilla", "usa la plantilla",
+        "usar la plantilla", "usa mi reporte guardado",
+    ))
+    if _pide_usar_pt and not isinstance(_ta_p2.get("reporte_conv"), dict):
+        _lista_usar = listar_plantillas(context["user_id"])
+        _tn_usar = _qt(pregunta.lower())
+        _nombre_bus = _tn_usar.split("plantilla", 1)[-1].split("reporte guardado", 1)[-1]
+        _nombre_bus = _nombre_bus.strip().strip('"«».,').strip()
+        _coinc = [
+            p for p in _lista_usar
+            if (not _nombre_bus
+                or _qt((p.get("nombre") or "").lower()) == _qt(_nombre_bus.lower())
+                or _qt(_nombre_bus.lower()) in _qt((p.get("nombre") or "").lower()))
+        ]
+        if not _coinc:
+            _msg = ("No encontré esa plantilla. Di «mis plantillas» para ver las que tienes guardadas."
+                    if _lista_usar else
+                    "No tienes plantillas guardadas todavía. Di «guárdalo como plantilla» después de generar un reporte.")
+            return _resp_texto_p2(_msg, conv["log_id"] if conv else None)
+        if len(_coinc) > 1:
+            _nombres = ", ".join(f"«{p['nombre']}»" for p in _coinc)
+            return _resp_texto_p2(f"Hay varias plantillas que coinciden: {_nombres}. Escribe el nombre exacto.",
+                                  conv["log_id"] if conv else None)
+        if not conv or conv.get("estado") not in ("vista_previa", "generado"):
+            return _resp_texto_p2(
+                f"Encontré la plantilla «{_coinc[0]['nombre']}». Haz una consulta de datos y luego dime «usa mi plantilla {_coinc[0]['nombre']}»."
+            )
+        _pt_elegida = _coinc[0]
+        try:
+            _log_upt = get_log_by_id(conv["log_id"])
+            _cols_upt, _rows_upt = _revalidar_y_ejecutar(
+                _log_upt["sql_generado"], context, max_rows
+            )
+            _cols_upe, _rows_upe, _ = _enriquecer_filas(
+                _log_upt.get("categoria") or "", _cols_upt, _rows_upt,
+                sucursal_id=context.get("sucursal_id"),
+                is_admin=context.get("is_admin", False),
+            )
+        except Exception as _e_upt:
+            logger.error("usa_plantilla: no se pudo re-ejecutar: %s", _e_upt)
+            return _resp_texto_p2("No pude aplicar la plantilla. Intenta de nuevo.", conv["log_id"])
+        _diseno_upt = dict(_pt_elegida.get("diseno") or {})
+        actualizar_conversacion(conv["id"], estado="vista_previa", diseno=_diseno_upt)
+        _tot_upt = calcular_totales_y_kpis(_cols_upe, _rows_upe)
+        _cls_upt = _TIPOS_REPORTE.get(_log_upt.get("categoria") or "", ReporteFinanciero)
+        _hall_upt = _cls_upt().hallazgos(_cols_upe, _rows_upe) if _rows_upe else ""
+        _vista_upt = construir_vista_previa(_diseno_upt, _cols_upe, _rows_upe, _tot_upt, _hall_upt)
+        _vista_upt["tipo_grafico"] = _diseno_upt.get("tipo_grafico", "ninguno")
+        return {
+            "success": True, "tipo_respuesta": "vista_previa",
+            "respuesta": f"Apliqué la plantilla «{_pt_elegida['nombre']}». ¿La descargo en PDF o Excel?",
+            "vista_previa": _vista_upt, "puede_generar_reporte": False,
+            "sugerencia": None, "plantilla_disponible": None,
+            "columnas": [], "filas": [], "total_filas": len(_rows_upe),
+            "totales": {}, "tiene_grafico": _vista_upt["tipo_grafico"] != "ninguno",
+            "log_id": conv["log_id"], "reporte_conv_vp": True,
+        }
+
+    # (d) "en pdf", "en excel", "pdf sin gráfico", "excel solo la tabla", "descárgalo"
+    _desc_p2 = _intencion_descarga(pregunta)
+    if (_desc_p2 and conv and conv.get("estado") in ("vista_previa", "generado")
+            and not isinstance(_ta_p2.get("reporte_conv"), dict)):
+        if _desc_p2["ambiguo"]:
+            _ta_amb = dict(_ta_p2)
+            if _desc_p2["grafico"] is not None:
+                _ta_amb["preferencia_grafico"] = _desc_p2["grafico"]
+            upsert_contexto(context["user_id"], nuevo_turno=None,
+                            tema_activo=_ta_amb, pregunta_pendiente=None)
+            return _resp_texto_p2("¿En PDF o Excel?", conv["log_id"])
+        _log_d = get_log_by_id(conv["log_id"])
+        if not _log_d:
+            return _resp_texto_p2("No encontré los datos de ese reporte. Haz la consulta de nuevo.",
+                                  conv["log_id"])
+        try:
+            _cols_d, _rows_d = _revalidar_y_ejecutar(_log_d["sql_generado"], context, max_rows)
+        except Exception as _e_d:
+            logger.error("descarga_por_texto: re-ejecución falló: %s", _e_d)
+            return _resp_texto_p2("No pude recuperar los datos. Intenta de nuevo.", conv["log_id"])
+        _diseno_d = _diseno_conv_p2(conv)
+        _modelo_d = (_modelo_reporte_desde_texto(pregunta)
+                     or _ta_p2.get("modelo_reporte")
+                     or (_diseno_d or {}).get("modelo"))
+        _diseno_d = _aplicar_modelo_a_diseno(_diseno_d, _modelo_d, _desc_p2["grafico"])
+        _grafico_gen_d = _desc_p2["grafico"]
+        if _modelo_d == "listado":
+            _grafico_gen_d = False  # el listado es solo tabla: sin totales ni gráfico
+        try:
+            _archivos_d = _generar_archivos_reporte(
+                _log_d, context, _cols_d, _rows_d, max_rows,
+                diseno=_diseno_d, incluir_grafico=_grafico_gen_d,
+            )
+        except Exception as _e_gen:
+            logger.error("descarga_por_texto: generación falló: %s", _e_gen)
+            return _resp_texto_p2("No pude generar el archivo. Intenta de nuevo.", conv["log_id"])
+        actualizar_conversacion(conv["id"], estado="generado", diseno=_diseno_d)
+        _con_grafico = _desc_p2["grafico"]
+        if _modelo_d == "listado":
+            _con_grafico = False
+        if _con_grafico is None:
+            _con_grafico = _ta_p2.get("preferencia_grafico")
+        if _con_grafico is None:
+            _con_grafico = bool(
+                (_diseno_d.get("secciones") or {}).get("grafico")
+                and _diseno_d.get("tipo_grafico") not in (None, "", "ninguno")
+            )
+        if "preferencia_grafico" in _ta_p2:
+            upsert_contexto(
+                context["user_id"], nuevo_turno=None,
+                tema_activo={k: v for k, v in _ta_p2.items() if k != "preferencia_grafico"},
+                pregunta_pendiente=None,
+            )
+        _fmt = _desc_p2["formato"]
+        _pref = "pdf" if _fmt == "pdf" else "excel"
+        _pref_salida = f"{_pref}_grafico" if _con_grafico else _pref
+        _archivo_d = {
+            f"{_pref_salida}_url": _archivos_d.get(f"{_pref_salida}_url"),
+            f"{_pref_salida}_nombre": _archivos_d.get(f"{_pref_salida}_nombre"),
+        }
+        _etiqueta = "PDF" if _fmt == "pdf" else "Excel"
+        _detalle = " con gráfico" if _con_grafico else " sin gráfico"
+        return {
+            "success": True, "tipo_respuesta": "reporte_generado",
+            "respuesta": f"Listo, aquí tienes el {_etiqueta}{_detalle}.",
+            "puede_generar_reporte": False, "sugerencia": None,
+            "plantilla_disponible": None, "columnas": [], "filas": [],
+            "total_filas": 0, "totales": {}, "tiene_grafico": _con_grafico,
+            "log_id": conv["log_id"],
+            "solicitar_guardar_plantilla": True,
+            "plantilla_data": {
+                "firma": "|".join(sorted(_cols_d)),
+                "nombre": _limpiar_titulo_plantilla(
+                    _diseno_d.get("titulo") or _log_d.get("explicacion") or "Reporte"
+                ),
+                "categoria": _log_d.get("categoria") or "",
+                "pregunta": _log_d.get("pregunta") or "",
+                "diseno": _diseno_d,
+            },
+            **_archivo_d,
+        }
+
     # ── Máquina de estados: creación conversacional de reporte (B1→B5) ──────────
     _rc_tema_sm = (contexto_activo or {}).get("tema_activo") or {}
     _rc_conv_sm = _rc_tema_sm.get("reporte_conv") if isinstance(_rc_tema_sm, dict) else None
@@ -1940,6 +2267,9 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                         conv.get("categoria") or "", _cols_b0, _rows_b0,
                         sucursal_id=context.get("sucursal_id"), is_admin=context.get("is_admin", False))
                 _diseno_b0 = diseno_por_defecto(conv.get("categoria") or "", _cols_b0_enr, conv.get("explicacion") or "")
+                _diseno_b0 = _aplicar_modelo_a_diseno(
+                    _diseno_b0, _rc_tema_sm.get("modelo_reporte")
+                )
                 actualizar_conversacion(conv["id"], estado="vista_previa", diseno=_diseno_b0)
                 _totales_b0  = calcular_totales_y_kpis(_cols_b0_enr, _rows_b0_enr)
                 _cls_b0      = _TIPOS_REPORTE.get(conv.get("categoria") or "", ReporteFinanciero)
@@ -2221,13 +2551,26 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                           if _rc_lbl_b5 else f"Reporte de {_rc_tipo_b5}")
             _diseno_b5 = diseno_por_defecto(_rc_cat_b5, _cols_b5, _titulo_b5)
             _diseno_b5["tipo_grafico"] = _grafico_b5 if _grafico_b5 != "ninguno" else "ninguno"
+            _secs_b5 = dict(_diseno_b5.get("secciones") or {})
+            _secs_b5["grafico"] = (_grafico_b5 != "ninguno")
+            _diseno_b5["secciones"] = _secs_b5
+            _diseno_b5["periodo"] = {
+                "inicio": str(_rc_fi_b5) if _rc_fi_b5 else None,
+                "fin": str(_rc_ff_b5) if _rc_ff_b5 else None,
+                "label": _rc_lbl_b5,
+            }
+            _diseno_b5["sucursal"] = context.get("sucursal_nombre", "")
+            _diseno_b5 = _aplicar_modelo_a_diseno(
+                _diseno_b5,
+                _rc_tema_sm.get("modelo_reporte") or _rc_conv_sm.get("modelo_reporte"),
+            )
             if _rc_conv_id_b5 > 0:
                 actualizar_conversacion(_rc_conv_id_b5, estado="vista_previa", diseno=_diseno_b5)
             _totales_b5   = calcular_totales_y_kpis(_cols_b5, _rows_b5)
             _cls_b5       = _TIPOS_REPORTE.get(_rc_cat_b5, ReporteFinanciero)
             _hallazgos_b5 = _cls_b5().hallazgos(_cols_b5, _rows_b5) if _rows_b5 else ""
             _vista_b5     = construir_vista_previa(_diseno_b5, _cols_b5, _rows_b5, _totales_b5, _hallazgos_b5)
-            _vista_b5["tipo_grafico"] = _grafico_b5
+            _vista_b5["tipo_grafico"] = _diseno_b5.get("tipo_grafico", _grafico_b5)
             # Periodo para gráfico de comparación en frontend
             try:
                 from datetime import date as _date_cls
@@ -2261,10 +2604,23 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
 
     # ── Detección temprana de "crear reporte" (sin llamar a Gemini) ───────────
     _norm_reporte = _re.sub(r"\s+", " ", _qt(pregunta).strip().lower())
-    if _pide_reporte and conv and conv.get("estado") in ("respondido", "vista_previa") and _m_cat_reporte_check:
+    _pide_reporte = any(kw in _norm_reporte for kw in _REPORTE_KEYWORDS)
+    _pide_reporte_con_conv = False
+    _modelo_detectado = _modelo_reporte_desde_texto(pregunta)
+    _m_cat_reporte_check = _RE_REPORTE_CATEGORIA.match(pregunta)
+    if (_pide_reporte and conv
+            and conv.get("estado") in ("respondido", "vista_previa", "generado")
+            and _m_cat_reporte_check):
         # (a) Hay conv activa y categoría explícita: reutilizar conv
         _pide_reporte_con_conv = True
-    elif _pide_reporte and conv and conv.get("estado") in ("respondido", "vista_previa") and not _m_cat_reporte_check:
+        if _modelo_detectado:
+            _ta_actual_a = (contexto_activo or {}).get("tema_activo") or {}
+            upsert_contexto(context["user_id"], nuevo_turno=None,
+                            tema_activo={**_ta_actual_a, "modelo_reporte": _modelo_detectado},
+                            pregunta_pendiente=None)
+    elif (_pide_reporte and conv
+          and conv.get("estado") in ("respondido", "vista_previa", "generado")
+          and not _m_cat_reporte_check):
         # (a2) Hay conv activa sin categoría → preguntar antes de generar (B0)
         _tema_desc_a2 = (conv.get("explicacion") or conv.get("resumen") or "la consulta anterior").strip()
         _b0_resp_a2 = (
@@ -2275,7 +2631,8 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         upsert_contexto(
             context["user_id"],
             nuevo_turno={"pregunta": pregunta, "respuesta": _b0_resp_a2},
-            tema_activo={**_ta_actual_a2, "reporte_conv": {"paso": "B0"}},
+            tema_activo={**_ta_actual_a2, "reporte_conv": {"paso": "B0"},
+                         **({"modelo_reporte": _modelo_detectado} if _modelo_detectado else {})},
             pregunta_pendiente=None,
         )
         log_query(
@@ -2301,6 +2658,13 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             _base_reporte = _REPORTE_CATEGORIAS_SING.get(_cat_reporte_sing, _cat_reporte)
             pregunta = (_base_reporte + (" " + _resto_reporte if _resto_reporte else "")).strip()
             _norm_pre = pregunta.strip().lower().rstrip(".")
+            if _modelo_detectado:
+                _ta_actual_b = (contexto_activo or {}).get("tema_activo") or {}
+                upsert_contexto(
+                    context["user_id"], nuevo_turno=None,
+                    tema_activo={**_ta_actual_b, "modelo_reporte": _modelo_detectado},
+                    pregunta_pendiente=None,
+                )
         else:
             # (c) Sin conversación ni categoría: B1 — tabla de tipos disponibles.
             _b1_resp = (
@@ -2315,7 +2679,8 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             upsert_contexto(
                 context["user_id"],
                 nuevo_turno={"pregunta": pregunta, "respuesta": _b1_resp},
-                tema_activo={**_ta_actual_b1, "reporte_conv": {"paso": "B1"}},
+                tema_activo={**_ta_actual_b1, "reporte_conv": {"paso": "B1"},
+                             **({"modelo_reporte": _modelo_detectado} if _modelo_detectado else {})},
                 pregunta_pendiente=None,
             )
             log_query(
