@@ -107,11 +107,31 @@ _REPORTE_CATEGORIAS_SING = {
 }
 _RE_REPORTE_CATEGORIA = _re.compile(
     r"^\s*(?:(?:quiero|necesito|hazme|hacer|generar|genera|crear|dame|mu[eé]strame)\s+)*"
-    r"(?:un\s+|una\s+)?"
-    r"(?:reporte|registro|listado|lista|informe|documento|cuadro|resena|resumen|consolidado|relacion"
-    r"|repirte|reprote|repote|registo)\s+de\s+"
+    r"(?:(?:un|una|el|la|los|las)\s+)*"
+    r"(?P<tipo>reporte|registro|listado|lista|informe|documento|cuadro|resena|resumen|consolidado|relacion"
+    r"|repirte|reprote|repote|registo)\s+(?:de\s+|del\s+)"
     r"(?P<categoria>productos?|ventas?|boletas?|facturas?|comprobantes?|compras?|clientes?|inventario)\b"
     r"(?P<resto>.*)$",
+    _re.IGNORECASE,
+)
+# Sinónimos sueltos ("dame el listado de compras", "un resumen del inventario")
+# inician la creación conversada del reporte; "reporte de ventas" no (ese sigue
+# siendo un atajo a consulta suelta).
+_REPORTE_SINONIMOS_SUELTOS = {
+    "registro", "listado", "lista", "informe", "documento", "cuadro",
+    "resena", "resumen", "consolidado", "relacion", "registo",
+}
+# "últimas N" / "las 10 últimas" / "últimos 3 clientes registrados".
+# Se aplica sobre _qt(pregunta), por eso las palabras van sin tildes.
+_RE_ULTIMAS_N = _re.compile(
+    r"^\s*(?:(?:muestrame|muestra|dame|quiero|ver)\s+)?"
+    r"(?:(?:las?|los?)\s+)?"
+    r"(?:(?P<n_antes>\d{1,3})\s+)?"
+    r"ultim[ao]s?\s+"
+    r"(?:(?P<n_despues>\d{1,3})\s+)?"
+    r"(?P<categoria>ventas?|compras?|clientes?|facturas?|boletas?|comprobantes?)"
+    r"(?:\s+(?:registrad[ao]s?|ingresad[ao]s?|cread[ao]s?|emitid[ao]s?))?"
+    r"\s*[.!,?]*\s*$",
     _re.IGNORECASE,
 )
 _RE_CATEGORIA_SUELTA = _re.compile(
@@ -1967,6 +1987,27 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             sql_generado="",
             tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
         )
+        # Guardar el rango para que un "en tabla" posterior use ESTOS períodos.
+        _tema_actual_cl = (get_contexto_activo(context["user_id"]) or {}).get("tema_activo") or {}
+        _ta_cl = {k: v for k, v in _tema_actual_cl.items() if k != "reporte_conv"}
+        upsert_contexto(
+            context["user_id"],
+            nuevo_turno={"pregunta": pregunta[:300],
+                         "resumen": f"Comparando {_comp_libre['label_a']} con {_comp_libre['label_b']}",
+                         "ts": datetime.now().isoformat()},
+            tema_activo={
+                **_ta_cl,
+                "es_comparacion": True,
+                "fecha_inicio": _comp_libre["inicio_a"],
+                "fecha_fin": _comp_libre["fin_a"],
+                "inicio_b": _comp_libre["inicio_b"],
+                "fin_b": _comp_libre["fin_b"],
+                "label_a": _lca, "label_b": _lcb,
+                "granularidad": _comp_libre.get("granularidad") or "mes",
+                "categoria": _ta_cl.get("categoria") or "ventas",
+            },
+            pregunta_pendiente=None,
+        )
         return {
             "success": True,
             "tipo_respuesta": "comparacion_libre",
@@ -2008,6 +2049,123 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
 
     conv = get_conversacion_activa(context["user_id"])
     contexto_activo = get_contexto_activo(context["user_id"])
+
+    # ── Python-first: "últimas N ventas/compras/clientes" ────────────────────
+    # SQL determinista: el filtro de sucursal va como literal porque sql_guard
+    # no acepta marcadores %s para verificar el aislamiento de no-admin.
+    _m_ultimas = _RE_ULTIMAS_N.match(_qt(pregunta.strip()))
+    if _m_ultimas:
+        _n_txt = _m_ultimas.group("n_antes") or _m_ultimas.group("n_despues")
+        _n_explicita = bool(_n_txt)
+        _un_n = int(_n_txt) if _n_txt else 10
+        _un_n = max(1, min(_un_n, max_rows))
+        _un_cat = _m_ultimas.group("categoria").lower()
+        _un_sing = _un_cat.rstrip("s")
+        _un_suc = ""
+        if not context.get("is_admin") and context.get("sucursal_id"):
+            _un_suc = f" AND {{alias}}.idsucursal = {int(context['sucursal_id'])}"
+
+        if _un_sing in ("venta", "factura", "boleta", "comprobante"):
+            _un_alias = "f"
+            _un_doc = (" AND f.documen = 'FAC'" if _un_sing == "factura"
+                       else " AND f.documen = 'BOL'" if _un_sing == "boleta"
+                       else " AND f.documen IN ('FAC', 'BOL')")
+            _un_sql = "\n".join([
+                "SELECT DATE_FORMAT(f.fecha, '%d/%m/%Y') AS fecha,",
+                "       f.documen AS tipo_comprobante,",
+                "       CONCAT(f.serie, '-', LPAD(f.numero, 8, '0')) AS numero_comprobante,",
+                "       CONCAT(c.nombre, ' ', COALESCE(c.apellidos, '')) AS cliente,",
+                "       f.total AS total",
+                "FROM factura f",
+                "LEFT JOIN clientes c ON c.idcliente = f.idcliente",
+                "WHERE f.estado != 'ANU'" + _un_doc + _un_suc.format(alias=_un_alias),
+                "ORDER BY f.fecha DESC, f.idfactura DESC",
+                f"LIMIT {_un_n}",
+            ])
+            _un_categoria = "ventas"
+            _un_cat_txt = _un_cat
+        elif _un_sing == "compra":
+            _un_sql = "\n".join([
+                "SELECT DATE_FORMAT(c.fecemi, '%d/%m/%Y') AS fecha,",
+                "       pr.razonsocial AS proveedor,",
+                "       CONCAT(c.serie, '-', LPAD(c.numero, 8, '0')) AS numero_comprobante,",
+                "       c.total AS total",
+                "FROM compras c",
+                "LEFT JOIN proveedor pr ON pr.idprovee = c.idprovee",
+                "WHERE 1=1" + _un_suc.format(alias="c"),
+                "ORDER BY c.fecemi DESC, c.idcompra DESC",
+                f"LIMIT {_un_n}",
+            ])
+            _un_categoria = "compras"
+            _un_cat_txt = _un_cat
+        else:  # clientes: la tabla clientes no tiene columna idsucursal
+            _un_sql = "\n".join([
+                "SELECT DATE_FORMAT(cl.fecha_crea, '%d/%m/%Y') AS fecha_registro,",
+                "       CONCAT(cl.nombre, ' ', COALESCE(cl.apellidos, '')) AS cliente,",
+                "       cl.ruc, cl.distrito, cl.idcliente",
+                "FROM clientes cl",
+                "WHERE 1=1",
+                "ORDER BY cl.fecha_crea DESC, cl.idcliente DESC",
+                f"LIMIT {_un_n}",
+            ])
+            _un_categoria = "clientes"
+            _un_cat_txt = _un_cat
+
+        try:
+            _un_cols, _un_rows = _revalidar_y_ejecutar(_un_sql, context, max_rows)
+            _un_rc = len(_un_rows)
+            _un_elapsed = round((time.time() - start_time) * 1000, 2)
+            _un_es_cliente = _un_cat_txt.startswith("cliente")
+            _un_art = "los últimos" if _un_es_cliente else "las últimas"
+            if _n_explicita:
+                _un_pref = ""
+            else:
+                _un_pref = ("No indicaste cuántos; te muestro " if _un_es_cliente
+                            else "No indicaste cuántas; te muestro ")
+            _un_resp = (
+                f"{_un_pref}{_un_art} {_un_n} {_un_cat_txt} "
+                "(de la más reciente a la más antigua)."
+            )
+            if _un_cat_txt.startswith("cliente"):
+                _un_resp += " La tabla clientes no tiene columna de sucursal, así que no hay filtro por sede."
+            if _un_rc == 0:
+                _un_resp += " No encontré registros con esos criterios."
+            _un_resp += " ¿Lo quieres también en gráfico o comparado con el periodo anterior?"
+            _un_log_id = log_query(
+                user_id=context["user_id"], username=context["username"],
+                sucursal_id=context["sucursal_id"], pregunta=pregunta,
+                sql_generado=_un_sql, estado="OK", filas_devueltas=_un_rc,
+                tiempo_ejecucion_ms=_un_elapsed, categoria=_un_categoria,
+                resumen=_un_resp,
+            )
+            if _un_rc > 0 and _un_log_id and _un_log_id > 0:
+                crear_conversacion(context["user_id"], _un_log_id)
+            _ta_un = {k: v for k, v in ((contexto_activo or {}).get("tema_activo") or {}).items()
+                      if k != "reporte_conv"}
+            upsert_contexto(
+                context["user_id"],
+                nuevo_turno={"pregunta": pregunta[:300], "resumen": _un_resp[:300],
+                             "ts": datetime.now().isoformat()},
+                tema_activo={**_ta_un, "categoria": _un_categoria, "sql": _un_sql,
+                             "columnas": _un_cols, "filas_devueltas": _un_rc},
+                pregunta_pendiente=None,
+            )
+            return {
+                "success": True, "tipo_respuesta": "consulta", "pregunta": pregunta,
+                "explicacion": f"Últimas {_un_n} {_un_cat_txt}", "respuesta": _un_resp,
+                "mostrar": "tabla", "mostrar_tabla": True, "ofrecer_reporte": False,
+                "sugerencia": None, "puede_generar_reporte": _un_rc > 0,
+                "plantilla_disponible": None,
+                "sql": _un_sql if context["is_admin"] else None,
+                "columnas": _un_cols, "filas": _un_rows, "total_filas": _un_rc,
+                "tiempo_ms": _un_elapsed, "sucursal": context["sucursal_nombre"],
+                "max_rows_alcanzado": _un_rc >= max_rows,
+                "totales": calcular_totales_y_kpis(_un_cols, _un_rows),
+                "tiene_grafico": False, "log_id": _un_log_id,
+                "columnas_opcionales": [], "preguntas_relacionadas": [],
+            }
+        except Exception as _e_un:
+            logger.warning("Python-first últimas N falló, siguiendo flujo normal: %s", _e_un)
 
     # ── Pre-checks Python (cancelar / plantilla) antes de llamar a Gemini ────
     _norm_pre = pregunta.strip().lower().rstrip(".")
@@ -2749,6 +2907,66 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
     _pide_reporte_con_conv = False
     _modelo_detectado = _modelo_reporte_desde_texto(pregunta)
     _m_cat_reporte_check = _RE_REPORTE_CATEGORIA.match(pregunta)
+
+    # (b1) Sinónimos sueltos con categoría: entran a la máquina conversada en B2
+    # (tipo ya conocido), en vez de convertirse en una consulta suelta.
+    _m_sinonimo_suelto = (
+        _m_cat_reporte_check
+        and (_m_cat_reporte_check.group("tipo") or "").lower() in _REPORTE_SINONIMOS_SUELTOS
+        and not (_m_cat_reporte_check.group("resto") or "").strip(" .!,")
+    )
+    if _m_sinonimo_suelto:
+        _cat_sin = _m_cat_reporte_check.group("categoria").lower().rstrip("s")
+        if _cat_sin in ("venta", "factura", "boleta", "comprobante", "producto"):
+            _tipo_sin = "ventas" if _cat_sin != "producto" else "inventario"
+        elif _cat_sin == "compra":
+            _tipo_sin = "compras"
+        elif _cat_sin == "cliente":
+            _tipo_sin = "clientes"
+        else:
+            _tipo_sin = "inventario"
+        _princ_sin = {
+            "ventas": "Fecha, Tipo, Número, Cliente, Total",
+            "compras": "Fecha, Proveedor, Total",
+            "clientes": "Nombre, Apellidos",
+            "inventario": "Producto, Unidad, Stock actual",
+        }[_tipo_sin]
+        _opc_sin = {
+            "ventas": ["Vendedor", "RUC cliente", "Forma de pago", "IGV"],
+            "compras": ["IGV", "Serie y número"],
+            "clientes": ["RUC", "Dirección", "Teléfono"],
+            "inventario": ["Stock mínimo", "Último costo", "Fecha vencimiento"],
+        }[_tipo_sin]
+        _resp_sin = (
+            f"Reporte de {_tipo_sin}. Columnas fijas: {_princ_sin}.\n\n"
+            "Columnas opcionales:\n"
+            + "".join(f"• {c}\n" for c in _opc_sin)
+            + "\n¿Cuáles quieres agregar? Escríbelas o di «ninguna»."
+        )
+        _ta_sin = (contexto_activo or {}).get("tema_activo") or {}
+        _rc_sin = {"paso": "B2", "tipo_reporte": _tipo_sin}
+        if _modelo_detectado:
+            _rc_sin["modelo_reporte"] = _modelo_detectado
+        upsert_contexto(
+            context["user_id"],
+            nuevo_turno={"pregunta": pregunta, "respuesta": _resp_sin},
+            tema_activo={**_ta_sin, "reporte_conv": _rc_sin},
+            pregunta_pendiente=None,
+        )
+        log_query(
+            user_id=context["user_id"], username=context["username"],
+            sucursal_id=context["sucursal_id"], pregunta=pregunta,
+            sql_generado="", estado="OK", categoria="conversacion",
+            tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+        )
+        return {
+            "success": True, "tipo_respuesta": "conversacion", "respuesta": _resp_sin,
+            "tabla_opciones": {"columnas": ["Columna"], "filas": [[c] for c in _opc_sin]},
+            "puede_generar_reporte": False, "sugerencia": None,
+            "plantilla_disponible": None, "columnas": [], "filas": [],
+            "total_filas": 0, "totales": {}, "tiene_grafico": False, "log_id": None,
+        }
+
     if (_pide_reporte and conv
             and conv.get("estado") in ("respondido", "vista_previa", "generado")
             and _m_cat_reporte_check):
@@ -3503,13 +3721,17 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                     def _fmt_et(n):
                         return f"S/ {n:,.2f}"
 
-                    def _var_str_et(va, vb):
+                    def _vars_et(va, vb):
+                        """Devuelve (Variación S/, Variación %) con ▲/▼; 'nuevo' si antes era 0."""
                         if va == 0 and vb == 0:
-                            return "—"
+                            return "—", "—"
+                        _diff_et = va - vb
+                        _flecha_et = "▲ " if _diff_et >= 0 else "▼ "
+                        _diff_txt_et = _flecha_et + f"S/ {abs(_diff_et):,.2f}"
                         if vb == 0:
-                            return "—"
-                        pct = round((va - vb) / vb * 100, 1)
-                        return ("▲ " if pct >= 0 else "▼ ") + f"{abs(pct)} %"
+                            return _diff_txt_et, "nuevo"
+                        _pct_et = round(_diff_et / vb * 100, 1)
+                        return _diff_txt_et, _flecha_et + f"{abs(_pct_et)} %"
 
                     _filas_et = []
                     for _k_et in _claves_et:
@@ -3517,12 +3739,14 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                         _vb_et = _map_b_et.get(_k_et, 0.0)
                         if _va_et == 0.0 and _vb_et == 0.0:
                             continue
-                        _filas_et.append([_lbl_clave_et(_k_et), _fmt_et(_va_et), _fmt_et(_vb_et), _var_str_et(_va_et, _vb_et)])
-                    # Fila TOTAL
+                        _d_et, _p_et = _vars_et(_va_et, _vb_et)
+                        _filas_et.append([_lbl_clave_et(_k_et), _fmt_et(_va_et), _fmt_et(_vb_et), _d_et, _p_et])
+                    # Fila TOTAL con su variación
                     _tot_a_et = sum(_map_a_et.values())
                     _tot_b_et = sum(_map_b_et.values())
-                    _filas_et.append(["TOTAL", _fmt_et(_tot_a_et), _fmt_et(_tot_b_et), _var_str_et(_tot_a_et, _tot_b_et)])
-                    _cols_et  = ["Día", _lbl_a_et, _lbl_b_et, "Variación"]
+                    _d_tot_et, _p_tot_et = _vars_et(_tot_a_et, _tot_b_et)
+                    _filas_et.append(["TOTAL", _fmt_et(_tot_a_et), _fmt_et(_tot_b_et), _d_tot_et, _p_tot_et])
+                    _cols_et  = ["Día", _lbl_a_et, _lbl_b_et, "Variación S/", "Variación %"]
                     _rc_et    = len(_filas_et)
                     log_query(
                         user_id=context["user_id"],
