@@ -236,6 +236,31 @@ _SEMANA_NUM = {
     "1era": 1, "1ra": 1, "2da": 2, "3ra": 3, "3era": 3, "4ta": 4, "5ta": 5,
 }
 
+# Descripción de las columnas opcionales que se ofrecen al crear un reporte
+# conversado. Se usa tanto en el estado B2 como en el atajo "cuadro/listado de X".
+_OPCIONALES_TABLA = {
+    "ventas": {
+        "Vendedor":      "Quién realizó la venta",
+        "RUC cliente":   "Control tributario del comprador",
+        "Forma de pago": "Contado o Crédito",
+        "IGV":           "Impuesto de cada comprobante",
+    },
+    "compras": {
+        "IGV":            "Impuesto de cada compra",
+        "Serie y número": "Identificador del comprobante",
+    },
+    "clientes": {
+        "RUC":        "identificación tributaria",
+        "Dirección":  "ubicación para entregas",
+        "Teléfono":   "contacto",
+    },
+    "inventario": {
+        "Stock mínimo":      "Cantidad mínima requerida",
+        "Último costo":      "Último precio de compra",
+        "Fecha vencimiento": "Fecha de caducidad",
+    },
+}
+
 
 def _qt(s: str) -> str:
     """Quita tildes y devuelve la cadena normalizada en minúsculas."""
@@ -276,11 +301,11 @@ def _parsear_periodo_libre(texto: str, today=None) -> "dict | None":
         wd = today.weekday()
         lunes = today - _td(days=wd)
         domingo = lunes + _td(days=6)
-        return {
+        return _cap_periodo_fin({
             "inicio": str(lunes), "fin": str(domingo),
             "label": f"esta semana ({lunes.strftime('%d/%m')}–{domingo.strftime('%d/%m')})",
             "granularidad": "semana",
-        }
+        }, today)
 
     # "mes pasado" / "mes anterior"
     if "mes pasado" in t or "mes anterior" in t:
@@ -297,11 +322,11 @@ def _parsear_periodo_libre(texto: str, today=None) -> "dict | None":
     if t in ("este mes", "mes actual", "mes de este mes"):
         m, y = today.month, today.year
         ultimo = _cal.monthrange(y, m)[1]
-        return {
+        return _cap_periodo_fin({
             "inicio": str(_d(y, m, 1)), "fin": str(_d(y, m, ultimo)),
             "label": f"{_MESES_NOMBRE[m - 1].capitalize()} {y}",
             "granularidad": "mes",
-        }
+        }, today)
 
     # "primera|segunda|… semana de <mes> [<año>]"
     for _sn, _snum in _SEMANA_NUM.items():
@@ -323,13 +348,13 @@ def _parsear_periodo_libre(texto: str, today=None) -> "dict | None":
             mes_nom = _MESES_NOMBRE[mes_num - 1].capitalize()
             _ORDINAL_LABEL = {1: "Primera", 2: "Segunda", 3: "Tercera", 4: "Cuarta", 5: "Quinta"}
             orig_sn = _ORDINAL_LABEL.get(_snum, _sn.capitalize())
-            return {
+            return _cap_periodo_fin({
                 "inicio": str(_d(anio, mes_num, d_ini)),
                 "fin":    str(_d(anio, mes_num, d_fin)),
                 "label":  f"{orig_sn} semana de {mes_nom} {anio} ({d_ini:02d}/{mes_num:02d}–{d_fin:02d}/{mes_num:02d})",
                 "label_corto": f"{orig_sn} semana de {mes_nom} {anio}",
                 "granularidad": "semana",
-            }
+            }, today)
 
     # Año: "2025" / "2026" / "año 2025"
     _pat_anio = _re.match(r"^(?:(?:el\s+)?a[n\u00f1]o\s+)?(\d{4})$", t.strip())
@@ -337,10 +362,10 @@ def _parsear_periodo_libre(texto: str, today=None) -> "dict | None":
         anio = int(_pat_anio.group(1))
         if 2000 <= anio <= 2100:
             from datetime import date as _d2
-            return {
+            return _cap_periodo_fin({
                 "inicio": str(_d2(anio, 1, 1)), "fin": str(_d2(anio, 12, 31)),
                 "label": str(anio), "granularidad": "año",
-            }
+            }, today)
 
     # Mes: "<mes>" / "<mes> <año>" / "<mes> de <año>"
     _pat_mes = _re.match(r"^(\w+)(?:\s+(?:de(?:l?\s+a[n\u00f1]o)?\s+)?(\d{4}))?$", t.strip())
@@ -351,13 +376,13 @@ def _parsear_periodo_libre(texto: str, today=None) -> "dict | None":
         if mes_num:
             ultimo = _cal.monthrange(anio, mes_num)[1]
             mes_nom = _MESES_NOMBRE[mes_num - 1].capitalize()
-            return {
+            return _cap_periodo_fin({
                 "inicio": str(_d(anio, mes_num, 1)),
                 "fin":    str(_d(anio, mes_num, ultimo)),
                 "label":  f"{mes_nom} {anio} (01/{mes_num:02d}–{ultimo:02d}/{mes_num:02d})",
                 "label_corto": f"{mes_nom} {anio}",
                 "granularidad": "mes",
-            }
+            }, today)
 
     return None
 
@@ -401,13 +426,13 @@ def _parsear_con_contexto_a(texto: str, per_a: dict, today=None) -> "dict | None
         if mes_num:
             ultimo = _cal.monthrange(anio_a, mes_num)[1]
             mes_nom = _MESES_NOMBRE[mes_num - 1].capitalize()
-            return {
+            return _cap_periodo_fin({
                 "inicio": str(_d(anio_a, mes_num, 1)),
                 "fin":    str(_d(anio_a, mes_num, ultimo)),
                 "label":  f"{mes_nom} {anio_a} (01/{mes_num:02d}–{ultimo:02d}/{mes_num:02d})",
                 "label_corto": f"{mes_nom} {anio_a}",
                 "granularidad": "mes",
-            }
+            }, today)
 
     elif gran_a == "año":
         ini_parts = per_a["inicio"].split("-")
@@ -417,12 +442,145 @@ def _parsear_con_contexto_a(texto: str, per_a: dict, today=None) -> "dict | None
         if _m_yr:
             anio_b = int(_m_yr.group(1))
             if 2000 <= anio_b <= 2100:
-                return {
+                return _cap_periodo_fin({
                     "inicio": str(_d(anio_b, 1, 1)), "fin": str(_d(anio_b, 12, 31)),
                     "label": str(anio_b), "label_corto": str(anio_b), "granularidad": "año",
-                }
+                }, today)
 
     return None
+
+
+def _cap_periodo_fin(periodo: dict, today=None) -> dict:
+    """Corta en hoy los periodos que todavía no han terminado y lo indica en la etiqueta."""
+    from datetime import date as _d
+    if not periodo:
+        return periodo
+    if today is None:
+        today = _d.today()
+    fin = _d.fromisoformat(periodo["fin"])
+    if fin <= today:
+        return periodo
+    periodo = dict(periodo)
+    inicio = _d.fromisoformat(periodo["inicio"])
+    tipo = {"semana": "semana", "mes": "mes", "año": "año"}.get(
+        periodo.get("granularidad"), "periodo"
+    )
+    periodo["fin"] = str(today)
+    periodo["label"] = (
+        f"del {inicio.day:02d}/{inicio.month:02d} al "
+        f"{today.day:02d}/{today.month:02d} ({tipo} en curso)"
+    )
+    return periodo
+
+
+def _detectar_periodo_en_curso(pregunta: str):
+    """Devuelve el periodo que incluye hoy, si la pregunta lo referencia.
+
+    Ejemplos: "este mes", "esta semana", "noviembre" (siendo noviembre el mes
+    actual) o "2026" (siendo el año actual).
+    """
+    from datetime import date as _d, timedelta as _td
+    import calendar as _cal
+    hoy = _d.today()
+    t = _qt(pregunta or "")
+
+    if any(k in t for k in ("esta semana", "semana actual", "semana en curso")):
+        inicio = hoy - _td(days=hoy.weekday())
+        return _cap_periodo_fin({
+            "inicio": str(inicio), "fin": str(inicio + _td(days=6)),
+            "granularidad": "semana",
+        }, hoy)
+
+    if any(k in t for k in ("este mes", "mes actual", "mes en curso")):
+        inicio = hoy.replace(day=1)
+        return _cap_periodo_fin({
+            "inicio": str(inicio),
+            "fin": str(inicio.replace(day=_cal.monthrange(hoy.year, hoy.month)[1])),
+            "granularidad": "mes",
+        }, hoy)
+
+    for _mes_txt, _mes_num in _MESES_ESP.items():
+        if _mes_num != hoy.month:
+            continue
+        if not _re.search(rf"\b{_re.escape(_mes_txt)}\b", t):
+            continue
+        _anio_m = _re.search(r"\b(20\d{2})\b", t)
+        if _anio_m and int(_anio_m.group(1)) != hoy.year:
+            continue
+        inicio = hoy.replace(day=1)
+        return _cap_periodo_fin({
+            "inicio": str(inicio),
+            "fin": str(inicio.replace(day=_cal.monthrange(hoy.year, hoy.month)[1])),
+            "granularidad": "mes",
+        }, hoy)
+
+    if any(k in t for k in ("este año", "año actual", "año en curso")) or (
+        _re.search(rf"\b{hoy.year}\b", t) and not any(c.isalpha() for c in t)
+    ):
+        return _cap_periodo_fin({
+            "inicio": f"{hoy.year}-01-01", "fin": f"{hoy.year}-12-31",
+            "granularidad": "año",
+        }, hoy)
+
+    return None
+
+
+def _limitar_sql_a_hoy(sql: str, pregunta: str) -> str:
+    """Añade un tope DATE(columna) <= CURDATE() a consultas de periodos en curso.
+
+    Se aplica después de validar el SQL y antes de ejecutarlo, para que ninguna
+    fecha posterior a hoy (datos cargados por error) entre en el resultado.
+    """
+    if not sql or not _detectar_periodo_en_curso(pregunta):
+        return sql
+    _col_m = _re.search(
+        r"\b([a-zA-Z][a-zA-Z0-9_]*)\.(fecha|fecemi|feccrea|fecha_crea|fecven|fecha_vencimiento)\b",
+        sql, _re.IGNORECASE,
+    )
+    if not _col_m:
+        return sql
+    _col = f"{_col_m.group(1)}.{_col_m.group(2)}"
+    _guard = f"DATE({_col}) <= CURDATE()"
+    if _re.search(rf"DATE\(\s*{_re.escape(_col)}\s*\)\s*<=\s*CURDATE\(\)", sql, _re.IGNORECASE):
+        return sql
+    _where_m = _re.search(r"\bWHERE\b", sql, _re.IGNORECASE)
+    if _where_m:
+        return sql[:_where_m.end()] + f" {_guard} AND" + sql[_where_m.end():]
+    _fin_m = _re.search(r"\b(GROUP\s+BY|ORDER\s+BY|HAVING|LIMIT)\b", sql, _re.IGNORECASE)
+    if _fin_m:
+        return sql[:_fin_m.start()] + f"WHERE {_guard} " + sql[_fin_m.start():]
+    return f"{sql.rstrip()} WHERE {_guard}"
+
+
+def _anotar_periodo_en_curso(texto: str, pregunta: str) -> str:
+    """Reemplaza el rango de fechas del texto por el periodo real hasta hoy."""
+    if not texto:
+        return texto
+    _per = _detectar_periodo_en_curso(pregunta)
+    if not _per:
+        return texto
+    _cap = _cap_periodo_fin(_per)
+    _ini = _d_from_iso(_cap["inicio"])
+    _fin = _d_from_iso(_cap["fin"])
+    _frase = f"del {_ini.day:02d}/{_ini.month:02d} al {_fin.day:02d}/{_fin.month:02d}"
+    _frase += (
+        " (semana en curso)" if _per["granularidad"] == "semana"
+        else " (año en curso)" if _per["granularidad"] == "año"
+        else " (mes en curso)"
+    )
+    _rango = (
+        r"\(?\s*\d{1,2}/\d{1,2}(?:/\d{2,4})?\s*(?:al|a|-|–|—)\s*"
+        r"\d{1,2}/\d{1,2}(?:/\d{2,4})?\s*\)?"
+    )
+    _nuevo, _n = _re.subn(_rango, _frase, texto, count=1, flags=_re.IGNORECASE)
+    if _n:
+        return _re.sub(r"\s{2,}", " ", _nuevo).strip()
+    return f"Periodo {_frase}. {texto}"
+
+
+def _d_from_iso(valor: str):
+    from datetime import date as _d
+    return _d.fromisoformat(str(valor))
 
 
 def _detectar_comparacion_libre(pregunta: str, today=None) -> "dict | None":
@@ -1659,6 +1817,14 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             _dt_cl.strptime(_fb_str, "%Y-%m-%d")
         except ValueError:
             return {"success": False, "error": "Fechas inválidas para comparar_libre.", "status_code": 400}
+        # Ningún periodo puede consultar días posteriores a hoy.
+        _hoy_cl = _dt_cl.now().date()
+        for _clave_fin in ("fin_a", "fin_b"):
+            _valor_fin = _params_cl[_clave_fin]
+            if _dt_cl.strptime(_valor_fin, "%Y-%m-%d").date() > _hoy_cl:
+                _params_cl[_clave_fin] = str(_hoy_cl)
+        _fa_str = _params_cl["fin_a"]
+        _fb_str = _params_cl["fin_b"]
         if _gran_cl == "año":
             _dfmt_cl = "%%m/%%Y"
             _grp_cl  = "YEAR(f.fecha), MONTH(f.fecha)"
@@ -2078,7 +2244,9 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 "       f.total AS total",
                 "FROM factura f",
                 "LEFT JOIN clientes c ON c.idcliente = f.idcliente",
-                "WHERE f.estado != 'ANU'" + _un_doc + _un_suc.format(alias=_un_alias),
+                "WHERE f.estado != 'ANU'"
+                + " AND DATE(f.fecha) <= CURDATE()"
+                + _un_doc + _un_suc.format(alias=_un_alias),
                 "ORDER BY f.fecha DESC, f.idfactura DESC",
                 f"LIMIT {_un_n}",
             ])
@@ -2092,7 +2260,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 "       c.total AS total",
                 "FROM compras c",
                 "LEFT JOIN proveedor pr ON pr.idprovee = c.idprovee",
-                "WHERE 1=1" + _un_suc.format(alias="c"),
+                "WHERE DATE(c.fecemi) <= CURDATE()" + _un_suc.format(alias="c"),
                 "ORDER BY c.fecemi DESC, c.idcompra DESC",
                 f"LIMIT {_un_n}",
             ])
@@ -2104,7 +2272,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 "       CONCAT(cl.nombre, ' ', COALESCE(cl.apellidos, '')) AS cliente,",
                 "       cl.ruc, cl.distrito, cl.idcliente",
                 "FROM clientes cl",
-                "WHERE 1=1",
+                "WHERE DATE(cl.fecha_crea) <= CURDATE()",
                 "ORDER BY cl.fecha_crea DESC, cl.idcliente DESC",
                 f"LIMIT {_un_n}",
             ])
@@ -2123,7 +2291,8 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 _un_pref = ("No indicaste cuántos; te muestro " if _un_es_cliente
                             else "No indicaste cuántas; te muestro ")
             _un_resp = (
-                f"{_un_pref}{_un_art} {_un_n} {_un_cat_txt} "
+                f"{_un_pref}{'Estos son' if _un_es_cliente else 'Estas son'} "
+                f"{_un_art} {_un_n} {_un_cat_txt} "
                 "(de la más reciente a la más antigua)."
             )
             if _un_cat_txt.startswith("cliente"):
@@ -2472,28 +2641,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
             )
 
-        _RC_OPC_DESC = {
-            "ventas": {
-                "Vendedor":      "Quién realizó la venta",
-                "RUC cliente":   "Control tributario del comprador",
-                "Forma de pago": "Contado o Crédito",
-                "IGV":           "Impuesto de cada comprobante",
-            },
-            "compras": {
-                "IGV":            "Impuesto de cada compra",
-                "Serie y número": "Identificador del comprobante",
-            },
-            "clientes": {
-                "RUC":        "RUC del cliente",
-                "Dirección":  "Dirección registrada",
-                "Teléfono":   "Teléfono o celular",
-            },
-            "inventario": {
-                "Stock mínimo":      "Cantidad mínima requerida",
-                "Último costo":      "Último precio de compra",
-                "Fecha vencimiento": "Fecha de caducidad",
-            },
-        }
+        _RC_OPC_DESC = _OPCIONALES_TABLA
         _B1_TABLA_OPC = {
             "columnas": ["Tipo", "Qué incluye"],
             "filas": [
@@ -2931,12 +3079,8 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             "clientes": "Nombre, Apellidos",
             "inventario": "Producto, Unidad, Stock actual",
         }[_tipo_sin]
-        _opc_sin = {
-            "ventas": ["Vendedor", "RUC cliente", "Forma de pago", "IGV"],
-            "compras": ["IGV", "Serie y número"],
-            "clientes": ["RUC", "Dirección", "Teléfono"],
-            "inventario": ["Stock mínimo", "Último costo", "Fecha vencimiento"],
-        }[_tipo_sin]
+        _opc_sin_desc = _OPCIONALES_TABLA[_tipo_sin]
+        _opc_sin = list(_opc_sin_desc)
         _resp_sin = (
             f"Reporte de {_tipo_sin}. Columnas fijas: {_princ_sin}.\n\n"
             "Columnas opcionales:\n"
@@ -2961,7 +3105,8 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         )
         return {
             "success": True, "tipo_respuesta": "conversacion", "respuesta": _resp_sin,
-            "tabla_opciones": {"columnas": ["Columna"], "filas": [[c] for c in _opc_sin]},
+            "tabla_opciones": {"columnas": ["Columna", "Para qué sirve"],
+                               "filas": [[c, v] for c, v in _opc_sin_desc.items()]},
             "puede_generar_reporte": False, "sugerencia": None,
             "plantilla_disponible": None, "columnas": [], "filas": [],
             "total_filas": 0, "totales": {}, "tiene_grafico": False, "log_id": None,
@@ -3733,14 +3878,43 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                         _pct_et = round(_diff_et / vb * 100, 1)
                         return _diff_txt_et, _flecha_et + f"{abs(_pct_et)} %"
 
+                    from datetime import date as _date_et, timedelta as _td_et
+                    _fi_a_d = _date_et.fromisoformat(_ia_et)
+                    _ff_a_d = _date_et.fromisoformat(_fa_et)
+                    _fi_b_d = _date_et.fromisoformat(_ib_et)
+                    _ff_b_d = _date_et.fromisoformat(_fb_et)
+
+                    def _valida_clave_et(clave, inicio, fin):
+                        """La clave existe en el periodo; los días futuros/inexistentes no."""
+                        try:
+                            if _gran_et == "semana":
+                                _dia = inicio + _td_et(days=int(clave))
+                            elif _gran_et == "año":
+                                _dia = _date_et(inicio.year, int(clave), 1)
+                            else:
+                                _dia = _date_et(inicio.year, inicio.month, int(clave))
+                        except ValueError:
+                            return False  # p. ej. día 31 de un mes de 30 días
+                        return inicio <= _dia <= fin
+
                     _filas_et = []
                     for _k_et in _claves_et:
-                        _va_et = _map_a_et.get(_k_et, 0.0)
-                        _vb_et = _map_b_et.get(_k_et, 0.0)
-                        if _va_et == 0.0 and _vb_et == 0.0:
+                        _ok_a_et = _valida_clave_et(_k_et, _fi_a_d, _ff_a_d)
+                        _ok_b_et = _valida_clave_et(_k_et, _fi_b_d, _ff_b_d)
+                        if not _ok_a_et and not _ok_b_et:
                             continue
-                        _d_et, _p_et = _vars_et(_va_et, _vb_et)
-                        _filas_et.append([_lbl_clave_et(_k_et), _fmt_et(_va_et), _fmt_et(_vb_et), _d_et, _p_et])
+                        _va_et = _map_a_et.get(_k_et, 0.0) if _ok_a_et else 0.0
+                        _vb_et = _map_b_et.get(_k_et, 0.0) if _ok_b_et else 0.0
+                        if _ok_a_et and _ok_b_et:
+                            _d_et, _p_et = _vars_et(_va_et, _vb_et)
+                        else:
+                            _d_et, _p_et = "—", "—"
+                        _filas_et.append([
+                            _lbl_clave_et(_k_et),
+                            _fmt_et(_va_et) if _ok_a_et else "—",
+                            _fmt_et(_vb_et) if _ok_b_et else "—",
+                            _d_et, _p_et,
+                        ])
                     # Fila TOTAL con su variación
                     _tot_a_et = sum(_map_a_et.values())
                     _tot_b_et = sum(_map_b_et.values())
@@ -3898,7 +4072,40 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         _ta_fi_cc = _ta_cc.get("fecha_inicio") or ""
         _ta_ff_cc = _ta_cc.get("fecha_fin") or ""
         _ta_lbl_cc = _ta_cc.get("periodo_etiqueta") or ""
+
+        def _gran_cc_desde_contexto():
+            """La etiqueta manda; si no, se infiere del rango (mes en curso < 25 días)."""
+            import calendar as _cal_cc2
+            from datetime import date as _d_cc2
+            _lbl = _qt(_ta_lbl_cc)
+            if "año en curso" in _lbl:
+                return "año"
+            if "semana en curso" in _lbl:
+                return "semana"
+            if "mes en curso" in _lbl:
+                return "mes"
+            try:
+                _d1 = _d_cc2.fromisoformat(_ta_fi_cc)
+                _d2 = _d_cc2.fromisoformat(_ta_ff_cc)
+                if _d1.month == 1 and _d1.day == 1 and _d2.month == 12:
+                    return "año"
+                if _d1.day == 1 and _d2.day == _cal_cc2.monthrange(_d1.year, _d1.month)[1]:
+                    return "mes"
+                return "semana" if (_d2 - _d1).days <= 7 else "mes"
+            except Exception:
+                return "mes"
+
         if _ta_fi_cc and _ta_ff_cc:
+            # Contextos guardados antes de esta corrección pueden traer el fin
+            # del mes completo; se recorta al día de hoy si el periodo sigue abierto.
+            try:
+                from datetime import date as _d_cc
+                _fi_cc_d = _d_cc.fromisoformat(_ta_fi_cc)
+                _ff_cc_d = _d_cc.fromisoformat(_ta_ff_cc)
+                if _fi_cc_d <= _d_cc.today() < _ff_cc_d:
+                    _ta_ff_cc = str(_d_cc.today())
+            except Exception:
+                pass
             _target_txt_cc = _m_compara_con.group(1).strip()
             _per_b_cc = _parsear_periodo_libre(_target_txt_cc)
             if not _per_b_cc:
@@ -3907,7 +4114,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                     from datetime import datetime as _dtcc
                     _d_fi_cc = _dtcc.strptime(_ta_fi_cc, "%Y-%m-%d").date()
                     _d_ff_cc = _dtcc.strptime(_ta_ff_cc, "%Y-%m-%d").date()
-                    _gran_a_cc = "mes" if (_d_ff_cc - _d_fi_cc).days >= 25 else "semana"
+                    _gran_a_cc = _gran_cc_desde_contexto()
                     _per_a_ctx = {
                         "inicio": _ta_fi_cc, "fin": _ta_ff_cc,
                         "label": _ta_lbl_cc, "granularidad": _gran_a_cc,
@@ -3916,15 +4123,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 except Exception:
                     pass
             if _per_b_cc:
-                try:
-                    from datetime import datetime as _dtcc2
-                    _days_cc = (
-                        _dtcc2.strptime(_ta_ff_cc, "%Y-%m-%d").date()
-                        - _dtcc2.strptime(_ta_fi_cc, "%Y-%m-%d").date()
-                    ).days
-                    _gran_cc = "mes" if _days_cc >= 25 else "semana"
-                except Exception:
-                    _gran_cc = "mes"
+                _gran_cc = _gran_cc_desde_contexto()
                 _lbl_a_cc = _ta_lbl_cc or _ta_fi_cc
                 _lbl_b_cc = _per_b_cc.get("label_corto") or _per_b_cc["label"]
                 # Capitalizar nombres de mes en las etiquetas
@@ -4138,6 +4337,15 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
 
         if not entender_tipo:
             entender_tipo = _fallback_tipo(pregunta, conv)
+
+    # El periodo en curso se guarda en el contexto hasta hoy, no hasta el final
+    # del mes/año que pudo proponer el modelo. Así "compáralo con octubre"
+    # hereda un fin de noviembre correcto.
+    _per_cur_ent = _detectar_periodo_en_curso(pregunta)
+    if _per_cur_ent:
+        entender_resp["fecha_inicio"] = _per_cur_ent["inicio"]
+        entender_resp["fecha_fin"] = _per_cur_ent["fin"]
+        entender_resp["periodo_etiqueta"] = _per_cur_ent.get("label") or entender_resp.get("periodo_etiqueta", "")
 
     # ── Dispatch por tipo ─────────────────────────────────────────────────────
     if entender_tipo == "conversacion":
@@ -4820,6 +5028,9 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
     _sql_fix_tried = False
     while True:
         try:
+            # Los periodos en curso nunca deben traer fechas posteriores a hoy,
+            # incluso si la base contiene datos cargados por error.
+            validated_sql = _limitar_sql_a_hoy(validated_sql, pregunta)
             with connection.cursor() as cursor:
                 cursor.execute(validated_sql)
                 if cursor.description:
@@ -5007,6 +5218,9 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             f"Solo tienes acceso a la Sucursal {_suc_aviso_display}. "
             f"Te muestro sus datos. {respuesta_texto}"
         )
+
+    # Si el texto menciona el periodo en curso, se corrige el rango hasta hoy.
+    respuesta_texto = _anotar_periodo_en_curso(respuesta_texto, pregunta)
 
     # 5. Registro de auditoría exitoso en SQLite (NUNCA en MySQL de la empresa)
     log_id = log_query(
