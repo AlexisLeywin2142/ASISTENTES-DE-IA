@@ -133,12 +133,12 @@ _RE_REPORTE_CATEGORIA = _re.compile(
     r"(?P<resto>.*)$",
     _re.IGNORECASE,
 )
-# Sinónimos sueltos ("dame el listado de compras", "un resumen del inventario")
-# inician la creación conversada del reporte; "reporte de ventas" no (ese sigue
-# siendo un atajo a consulta suelta).
+# Sinónimos sueltos ("dame el listado de compras", "un resumen del inventario",
+# "hazme un reporte de ventas") inician la creación conversada del reporte.
 _REPORTE_SINONIMOS_SUELTOS = {
-    "registro", "listado", "lista", "informe", "documento", "cuadro",
+    "reporte", "registro", "listado", "lista", "informe", "documento", "cuadro",
     "resena", "resumen", "consolidado", "relacion", "registo",
+    "repirte", "reprote", "repote",
 }
 # "últimas N" / "las 10 últimas" / "últimos 3 clientes registrados".
 # Se aplica sobre _qt(pregunta), por eso las palabras van sin tildes.
@@ -641,21 +641,47 @@ def _limitar_sql_a_hoy(sql: str, pregunta: str = "") -> str:
 
 
 def _anotar_periodo_en_curso(texto: str, pregunta: str) -> str:
-    """Reemplaza el rango de fechas del texto por el periodo real hasta hoy."""
+    """Reemplaza el rango de fechas del texto por el periodo real hasta hoy.
+
+    También anota meses pasados nombrados explícitamente ("octubre"), para que
+    la respuesta siempre diga el periodo exacto consultado.
+    """
     if not texto:
         return texto
+    from datetime import date as _d
+    import calendar as _cal
+
+    _hoy_an = _d.today()
+    _t_an = _qt(pregunta or "")
     _per = _detectar_periodo_en_curso(pregunta)
+    _es_actual = bool(_per)
     if not _per:
-        return texto
+        for _mes_txt_an, _mes_num_an in _MESES_ESP.items():
+            if _mes_num_an == _hoy_an.month:
+                continue
+            if not _re.search(rf"\b{_re.escape(_mes_txt_an)}\b", _t_an):
+                continue
+            _anio_m_an = _re.search(r"\b(20\d{2})\b", _t_an)
+            _anio_an = int(_anio_m_an.group(1)) if _anio_m_an else _hoy_an.year
+            _ult_an = _cal.monthrange(_anio_an, _mes_num_an)[1]
+            _per = {
+                "inicio": str(_d(_anio_an, _mes_num_an, 1)),
+                "fin": str(_d(_anio_an, _mes_num_an, _ult_an)),
+                "granularidad": "mes",
+            }
+            break
+        if not _per:
+            return texto
     _cap = _cap_periodo_fin(_per)
     _ini = _d_from_iso(_cap["inicio"])
     _fin = _d_from_iso(_cap["fin"])
     _frase = f"del {_ini.day:02d}/{_ini.month:02d} al {_fin.day:02d}/{_fin.month:02d}"
-    _frase += (
-        " (semana en curso)" if _per["granularidad"] == "semana"
-        else " (año en curso)" if _per["granularidad"] == "año"
-        else " (mes en curso)"
-    )
+    if _es_actual:
+        _frase += (
+            " (semana en curso)" if _per["granularidad"] == "semana"
+            else " (año en curso)" if _per["granularidad"] == "año"
+            else " (mes en curso)"
+        )
     _rango = (
         r"\(?\s*\d{1,2}/\d{1,2}(?:/\d{2,4})?\s*(?:al|a|-|–|—)\s*"
         r"\d{1,2}/\d{1,2}(?:/\d{2,4})?\s*\)?"
@@ -1321,9 +1347,10 @@ def _fallback_texto_natural(pregunta: str, columns: list, rows: list,
     if len(_partes) > 3:
         _texto += ". " + " ".join(_partes[3:]).rstrip(".")
     _texto += "."
-    # El rango ya está calculado aquí; evitar que _anotar_periodo_en_curso lo
-    # vuelva a insertar (duplicaba "del ... (semana en curso)").
-    return "\x00SIN_ANOTAR_PERIODO" + _texto + (
+    # El rango ya está calculado aquí solo si es periodo en curso; evitar que
+    # _anotar_periodo_en_curso lo vuelva a insertar. Para meses pasados se deja
+    # que la limpieza final añada el rango exacto.
+    return ("\x00SIN_ANOTAR_PERIODO" if _per else "") + _texto + (
         " ¿Lo quieres ver en tabla, en gráfico o comparado con la semana anterior?"
         if _per and _per.get("granularidad") == "semana"
         else " ¿Lo quieres ver en tabla, en gráfico o comparado con el periodo anterior?"
@@ -2104,6 +2131,332 @@ def _sql_periodo_simple(inicio, fin, context, max_rows):
     ])
 
 
+# ── Python-first: mensajes vagos ("ventas", "clientes", ...) ──────────────────
+# Solo se activa con una o dos palabras que nombran un tema, sin periodo, filtro
+# ni acción. Responde preguntando, sin traer datos ni llamar a Gemini.
+_TEMAS_VAGOS = (
+    "ventas", "venta", "compras", "compra", "clientes", "cliente",
+    "articulos", "articulo", "productos", "producto", "stock", "stok",
+    "inventario", "proveedores", "proveedor", "vendedores", "vendedor",
+    "facturas", "factura", "boletas", "boleta",
+)
+_GRUPO_VAGO = {
+    "venta": "ventas", "factura": "ventas", "boleta": "ventas",
+    "compra": "compras", "cliente": "clientes",
+    "articulo": "productos", "producto": "productos",
+    "stock": "productos", "stok": "productos", "inventario": "productos",
+    "proveedor": "proveedores", "vendedor": "vendedores",
+}
+_VAGO_OPCIONES = {
+    "ventas": [
+        ("resumen", "Resumen de un periodo (cuánto vendimos)",
+         "Total vendido y número de comprobantes del periodo, hasta hoy."),
+        ("ultimas", "Últimas ventas",
+         "Los comprobantes de venta más recientes de tu sucursal."),
+        ("comparacion", "Comparación con otro periodo",
+         "Dos periodos lado a lado con variación en S/ y %."),
+        ("por_cliente", "Ventas por cliente o por vendedor",
+         "Total vendido agrupado por cliente o por vendedor."),
+        ("productos", "Productos más vendidos",
+         "Productos con mayor cantidad vendida en el periodo."),
+        ("credito", "Ventas al crédito pendientes de cobro",
+         "Comprobantes con saldo pendiente y su fecha de vencimiento."),
+    ],
+    "compras": [
+        ("resumen", "Resumen de un periodo (cuánto compramos)",
+         "Total comprado y número de comprobantes del periodo, hasta hoy."),
+        ("ultimas", "Últimas compras",
+         "Los comprobantes de compra más recientes de tu sucursal."),
+        ("por_proveedor", "Compras por proveedor",
+         "Total comprado agrupado por proveedor."),
+        ("productos", "Productos más comprados",
+         "Productos con mayor cantidad comprada en el periodo."),
+        ("comparacion", "Comparación con otro periodo",
+         "Dos periodos lado a lado con variación en S/ y %."),
+    ],
+    "productos": [
+        ("stock_actual", "Stock actual de mi sucursal",
+         "Saldo disponible de cada producto en tu sucursal."),
+        ("stock_bajo", "Productos con stock bajo",
+         "Artículos por debajo del stock mínimo de tu sucursal."),
+        ("por_vencer", "Productos por vencer",
+         "Artículos con fecha de vencimiento próxima."),
+        ("precio", "Precio de un producto",
+         "Precio de venta y costo del producto que me indiques."),
+        ("mas_vendidos", "Productos más vendidos",
+         "Productos con mayor cantidad vendida en un periodo."),
+    ],
+    "clientes": [
+        ("directorio", "Directorio de clientes",
+         "Lista de clientes con RUC, teléfono y dirección."),
+        ("mas_compran", "Clientes que más compran",
+         "Clientes con mayor total comprado en el periodo."),
+        ("con_deuda", "Clientes con deuda (crédito)",
+         "Clientes con saldo pendiente de cobro."),
+        ("buscar", "Buscar un cliente por nombre o RUC",
+         "Datos del cliente que me indiques."),
+    ],
+    "proveedores": [
+        ("directorio", "Directorio de proveedores",
+         "Lista de proveedores con RUC, contacto y teléfono."),
+        ("mas_compran", "A quién le compramos más",
+         "Proveedores con mayor total comprado en el periodo."),
+        ("por_proveedor", "Compras por proveedor",
+         "Comprobantes de compra agrupados por proveedor."),
+    ],
+    "vendedores": [
+        ("resumen", "Ventas por vendedor en un periodo",
+         "Total vendido por cada vendedor, hasta hoy."),
+    ],
+}
+_VAGO_SIN_PERIODO = {
+    "productos": ("stock_actual", "stock_bajo", "por_vencer", "precio"),
+    "clientes": ("directorio", "buscar", "con_deuda"),
+    "proveedores": ("directorio",),
+}
+
+def _detectar_tema_vago(pregunta: str):
+    """Devuelve el grupo de tema si el mensaje es solo un tema vago."""
+    import difflib
+    t = _qt(pregunta or "").strip()
+    t = _re.sub(r"^[¿?¡!\s]+|[¿?¡!.\s]+$", "", t)
+    t = _re.sub(r"^(el|la|los|las|un|una|unos|unas)\s+", "", t)
+    if not t or " " in t:
+        return None
+    canon = t if t in _TEMAS_VAGOS else None
+    if canon is None:
+        _match = difflib.get_close_matches(t, _TEMAS_VAGOS, n=1, cutoff=0.8)
+        canon = _match[0] if _match else None
+    if canon is None:
+        return None
+    if canon == "stok":
+        canon = "stock"
+    if canon.endswith("s") and canon not in ("stock", "inventario"):
+        canon = canon[:-1]
+    return _GRUPO_VAGO.get(canon)
+
+
+def _detectar_opcion_vago(texto: str, grupo: str):
+    """Detecta la opción elegida dentro de la respuesta del usuario."""
+    t = _qt(texto or "")
+    _ords = (
+        ("stock_bajo", ("stock bajo", "bajo stock", "stock critico", "stock crítico",
+                        "los de stock", "que falten", "stock minimo", "stock mínimo")),
+        ("por_vencer", ("por vencer", "vencer", "vencimiento", "vencidos")),
+        ("precio", ("precio", "costo", "cuesta")),
+        ("stock_actual", ("stock actual", "disponible", "existencia", "de mi sucursal",
+                          "los que hay", "lo que hay")),
+        ("mas_vendidos", ("mas vendidos", "más vendidos", "se venden mas", "se venden más")),
+        ("mas_compran", ("mas compran", "más compran", "lo que mas compran",
+                         "que mas compran", "que más compran")),
+        ("con_deuda", ("con deuda", "deben", "credito pendiente", "crédito pendiente",
+                       "pendiente de cobro", "saldo pendiente")),
+        ("buscar", ("buscar", "busco", "nombre", "ruc", "en particular")),
+        ("directorio", ("directorio", "listado", "lista", "todos", "los clientes",
+                        "los proveedores")),
+        ("comparacion", ("comparar", "comparacion", "comparación", "compara",
+                         "otro periodo")),
+        ("por_vendedor", ("por vendedor", "vendedores", "vendedor")),
+        ("por_cliente", ("por cliente", "clientes", "cliente")),
+        ("por_proveedor", ("por proveedor", "proveedores", "proveedor")),
+        ("ultimas", ("ultimas", "últimas", "ultimos", "últimos", "recientes", "reciente")),
+        ("resumen", ("resumen", "cuanto", "cuánto", "total", "como nos fue",
+                     "cómo nos fue", "vendimos", "compramos")),
+    )
+    _validas = {op for op, _, _ in _VAGO_OPCIONES.get(grupo, [])}
+    for _key, _kws in _ords:
+        if _key in _validas and any(_k in t for _k in _kws):
+            return _key
+    return None
+
+
+def _periodo_en_respuesta_vago(texto: str):
+    """Etiqueta de periodo reconocible en la respuesta, o None."""
+    _per = _detectar_periodo_simple(texto)
+    if _per:
+        return _per[2]
+    t = _qt(texto or "")
+    _m = _re.search(r"del\s+(\d{1,2})\s+al\s+(\d{1,2})\s+de\s+([a-záéíóú]+)", t)
+    if _m:
+        return f"del {_m.group(1)} al {_m.group(2)} de {_m.group(3)}"
+    return None
+
+
+def _respuesta_opciones_vago(grupo: str, periodo: str = ""):
+    """Texto con viñetas + tabla OPCIÓN | QUÉ TE MUESTRO + pregunta final."""
+    _titulos = {
+        "ventas": "¿Qué quieres saber de las ventas?",
+        "compras": "¿Qué quieres saber de las compras?",
+        "productos": "¿Qué quieres saber de los productos?",
+        "clientes": "¿Qué quieres saber de los clientes?",
+        "proveedores": "¿Qué quieres saber de los proveedores?",
+        "vendedores": "¿Qué quieres saber de los vendedores?",
+    }
+    _titulo = _titulos.get(grupo, "¿Qué quieres consultar?")
+    if periodo:
+        _titulo = _titulo[:-1] + f" de {periodo}?"
+    _ops = _VAGO_OPCIONES[grupo]
+    lineas = [_titulo]
+    lineas += [f"• {label}" for _, label, _ in _ops]
+    if grupo in ("productos",):
+        _preg = "¿Buscas algún producto en particular?"
+    elif grupo in ("clientes",):
+        _preg = "¿Quieres buscar a alguien en particular o ver los que más compran?"
+    elif grupo in ("vendedores",):
+        _preg = "¿De qué fecha a qué fecha? (ej.: esta semana, octubre)"
+    else:
+        _preg = "¿De qué fecha a qué fecha? (ej.: hoy, esta semana, octubre, del 1 al 15 de noviembre)"
+    lineas.append(_preg)
+    tabla = {
+        "columnas": ["OPCIÓN", "QUÉ TE MUESTRO"],
+        "filas": [[label, desc] for _, label, desc in _ops],
+    }
+    return "\n".join(lineas), tabla
+
+
+def _pregunta_periodo_vago(grupo: str, opcion: str) -> str:
+    if grupo == "productos" and opcion == "mas_vendidos":
+        return "¿De qué fecha a qué fecha? (ej.: esta semana, octubre)"
+    if grupo == "clientes" and opcion == "mas_compran":
+        return "¿De qué fecha a qué fecha? (ej.: esta semana, este mes, octubre)"
+    if grupo == "proveedores":
+        return "¿De qué fecha a qué fecha? (ej.: este mes, octubre)"
+    if grupo == "vendedores":
+        return "¿De qué fecha a qué fecha? (ej.: esta semana, octubre)"
+    return "¿De qué fecha a qué fecha? (ej.: hoy, esta semana, octubre, del 1 al 15 de noviembre)"
+
+
+def _pregunta_concreta_vaga(grupo: str, opcion: str, periodo: str) -> str:
+    """Traduce opción + periodo a una pregunta concreta que el flujo ya entiende."""
+    p = periodo or ""
+    if grupo == "ventas":
+        return {
+            "resumen": f"ventas de {p}",
+            "ultimas": f"ultimas ventas de {p}",
+            "comparacion": f"ventas de {p} comparadas con el mes anterior",
+            "por_cliente": f"ventas por cliente de {p}",
+            "por_vendedor": f"ventas por vendedor de {p}",
+            "productos": f"productos mas vendidos de {p}",
+            "credito": "ventas al credito pendientes de cobro",
+        }.get(opcion, f"ventas de {p}")
+    if grupo == "compras":
+        return {
+            "resumen": f"compras de {p}",
+            "ultimas": f"ultimas compras de {p}",
+            "por_proveedor": f"compras por proveedor de {p}",
+            "productos": f"productos mas comprados de {p}",
+            "comparacion": f"compras de {p} comparadas con el mes anterior",
+        }.get(opcion, f"compras de {p}")
+    if grupo == "productos":
+        return {
+            "stock_actual": "stock de mi sucursal",
+            "stock_bajo": "stock bajo",
+            "por_vencer": "productos por vencer",
+            "precio": "precio de producto",
+            "mas_vendidos": f"productos mas vendidos de {p}",
+        }.get(opcion, f"productos de {p}")
+    if grupo == "clientes":
+        return {
+            "directorio": "directorio de clientes",
+            "mas_compran": f"clientes que mas compran {p}",
+            "con_deuda": "clientes con deuda",
+            "buscar": "buscar cliente",
+        }.get(opcion, f"clientes {p}")
+    if grupo == "proveedores":
+        return {
+            "directorio": "directorio de proveedores",
+            "mas_compran": f"proveedores que mas compran {p}",
+            "por_proveedor": f"compras por proveedor de {p}",
+        }.get(opcion, f"proveedores {p}")
+    if grupo == "vendedores":
+        return f"ventas por vendedor {p}"
+    return f"{grupo} de {p}"
+
+
+def _resp_vaga(texto: str, tabla: dict = None) -> dict:
+    """Respuesta conversacional sin datos ni grafico."""
+    return {
+        "success": True,
+        "tipo_respuesta": "conversacion",
+        "respuesta": texto,
+        "tabla_opciones": tabla or {"columnas": [], "filas": []},
+        "puede_generar_reporte": False,
+        "sugerencia": None,
+        "plantilla_disponible": None,
+        "columnas": [], "filas": [], "total_filas": 0,
+        "totales": {}, "tiene_grafico": False, "log_id": None,
+    }
+
+
+def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float,
+                                 periodo: str = "") -> dict:
+    """Top de clientes por total comprado, SQL fijo y filtro de sucursal."""
+    _hoy = date.today()
+    _per = _detectar_periodo_simple(f"clientes que mas compran {periodo or 'este mes'}")
+    if _per:
+        _ini, _fin = _per[0], _per[1]
+        _etq = (f"{_MESES_NOMBRE[_ini.month - 1].lower()} {_ini.year}"
+                if _per[2] == "este mes" else _per[2])
+    else:
+        _ini, _fin = _hoy.replace(day=1), _hoy
+        _etq = f"{_MESES_NOMBRE[_ini.month - 1].lower()} {_ini.year}"
+    _hasta = ""
+    if _fin >= _hoy:
+        _fin = _hoy
+        _hasta = f" (hasta {_hoy.day:02d}/{_hoy.month:02d})"
+    _sql = (
+        "SELECT COALESCE(c.nombre,'') AS nombre, COALESCE(c.apellidos,'') AS apellidos, "
+        "COUNT(*) AS comprobantes, ROUND(SUM(f.total),2) AS total_comprado "
+        "FROM factura f JOIN clientes c ON c.idcliente = f.idcliente "
+        "WHERE f.estado != 'ANU' AND f.documen IN ('FAC','BOL') "
+        "AND f.fecha BETWEEN %s AND %s AND DATE(f.fecha) <= CURDATE()"
+    )
+    _params = [_ini.isoformat(), _fin.isoformat()]
+    if not context.get("is_admin") and context.get("sucursal_id"):
+        _sql += " AND f.idsucursal = %s"
+        _params.append(context["sucursal_id"])
+    _sql += " GROUP BY c.idcliente, c.nombre, c.apellidos ORDER BY total_comprado DESC LIMIT 10"
+    try:
+        with connection.cursor() as _cur:
+            _cur.execute(_sql, _params)
+            _filas = _cur.fetchall()
+    except Exception as _e_tc:
+        logger.error("top clientes vago: falló la consulta: %s", _e_tc)
+        return _resp_vaga("No pude obtener los clientes en este momento. ¿Lo intentamos de nuevo?")
+    if not _filas:
+        return _resp_vaga(
+            f"No hay clientes con compras en {_etq}{_hasta} en tu sucursal. "
+            "¿Quieres probar con otro periodo?"
+        )
+    _partes = []
+    for _f in _filas[:3]:
+        _nom = " ".join(str(x or "").strip() for x in (_f[0], _f[1])).strip() or "Cliente"
+        _partes.append(f"{_nom} con S/ {float(_f[3] or 0):,.2f}")
+    _txt = (
+        f"Los clientes que más compraron en {_etq}{_hasta} son: "
+        + ", ".join(_partes)
+        + f". Hay {len(_filas)} clientes con compras. "
+        "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior?"
+    )
+    log_query(
+        user_id=context["user_id"], username=context["username"],
+        sucursal_id=context["sucursal_id"], pregunta=f"clientes que mas compran {periodo}",
+        sql_generado=_sql, estado="OK", categoria="clientes",
+        filas_devueltas=len(_filas),
+        tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+    )
+    return {
+        "success": True, "tipo_respuesta": "consulta", "respuesta": _txt,
+        "mostrar": "texto", "mostrar_tabla": False, "ofrecer_reporte": False,
+        "sugerencia": None, "puede_generar_reporte": False,
+        "plantilla_disponible": None,
+        "columnas": ["Cliente", "Apellidos", "comprobantes", "total_comprado"],
+        "filas": [list(r) for r in _filas[:max_rows]],
+        "total_filas": len(_filas), "totales": {}, "tiene_grafico": False,
+        "log_id": None,
+    }
+
+
 def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None, diseno_config=None, guardar_plantilla=True, accion=None) -> dict:
     """
     Orquesta el flujo completo de consulta del Asistente:
@@ -2726,6 +3079,98 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
 
     conv = get_conversacion_activa(context["user_id"])
     contexto_activo = get_contexto_activo(context["user_id"])
+
+    # ── Python-first: temas vagos ("ventas", "clientes", ...) antes de Gemini ─
+    # El usuario solo nombró un tema: se pregunta qué quiere ver, sin filas ni
+    # datos. La elección se guarda en pregunta_pendiente para el siguiente turno.
+    import json as _json_vago
+    _pend_raw_vago = (contexto_activo or {}).get("pregunta_pendiente")
+    _pend_vago = None
+    if _pend_raw_vago:
+        try:
+            _cand_vago = _json_vago.loads(_pend_raw_vago)
+            if (isinstance(_cand_vago, dict)
+                    and _cand_vago.get("handler") == "tema_vago"):
+                _pend_vago = _cand_vago
+        except (TypeError, ValueError):
+            _pend_vago = None
+
+    _norm_vago = _re.sub(r"\s+", " ", _qt(pregunta).strip().lower())
+    _es_reporte_vago = any(kw in _norm_vago for kw in _REPORTE_KEYWORDS)
+    _ta_vago = {k: v for k, v in ((contexto_activo or {}).get("tema_activo") or {}).items()
+                if k != "reporte_conv"}
+
+    def _guardar_turno_vago(texto_resp: str, pendiente: dict | None) -> None:
+        upsert_contexto(
+            context["user_id"],
+            nuevo_turno={"pregunta": pregunta[:300], "respuesta": (texto_resp or "")[:300],
+                         "ts": datetime.now().isoformat()},
+            tema_activo=_ta_vago,
+            pregunta_pendiente=(_json_vago.dumps(pendiente, ensure_ascii=False)
+                                if pendiente else None),
+        )
+        log_query(
+            user_id=context["user_id"], username=context["username"],
+            sucursal_id=context["sucursal_id"], pregunta=pregunta,
+            sql_generado="", estado="OK", categoria="conversacion",
+            tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+        )
+
+    _vago_resuelto = False
+    # Si pide un reporte o viene una acción del frontend, el flujo de reporte
+    # manda y se descarta cualquier pendiente de tema vago.
+    if _pend_vago and (_es_reporte_vago or accion):
+        upsert_contexto(context["user_id"], nuevo_turno=None,
+                        tema_activo=_ta_vago, pregunta_pendiente=None)
+        _pend_vago = None
+
+    if _pend_vago:
+        _grupo_pend = _pend_vago.get("tema")
+        if _grupo_pend not in _VAGO_OPCIONES:
+            _pend_vago = None
+        else:
+            _opcion_vago = _pend_vago.get("opcion") or _detectar_opcion_vago(
+                pregunta, _grupo_pend)
+            _periodo_vago = _periodo_en_respuesta_vago(pregunta)
+
+            if not _opcion_vago:
+                _txt_vago, _tbl_vago = _respuesta_opciones_vago(
+                    _grupo_pend, _periodo_vago or "")
+                _guardar_turno_vago(_txt_vago, {
+                    "handler": "tema_vago", "tema": _grupo_pend, "opcion": None,
+                })
+                return _resp_vaga(_txt_vago, _tbl_vago)
+
+            _sin_periodo_vago = _opcion_vago in _VAGO_SIN_PERIODO.get(_grupo_pend, ())
+            if not _periodo_vago and not _sin_periodo_vago:
+                _txt_vago = _pregunta_periodo_vago(_grupo_pend, _opcion_vago)
+                _guardar_turno_vago(_txt_vago, {
+                    "handler": "tema_vago", "tema": _grupo_pend,
+                    "opcion": _opcion_vago,
+                })
+                return _resp_vaga(_txt_vago)
+
+            if _grupo_pend == "clientes" and _opcion_vago == "mas_compran":
+                _resp_top_vago = _respuesta_top_clientes_vago(
+                    context, max_rows, start_time, _periodo_vago or "")
+                _guardar_turno_vago(_resp_top_vago.get("respuesta", ""), None)
+                return _resp_top_vago
+
+            pregunta = _pregunta_concreta_vaga(
+                _grupo_pend, _opcion_vago, _periodo_vago or "")
+            _guardar_turno_vago("", None)
+            _pend_vago = None
+            _vago_resuelto = True
+
+    if (not _pend_vago and not _vago_resuelto and not accion
+            and not _es_reporte_vago):
+        _tema_vago = _detectar_tema_vago(pregunta)
+        if _tema_vago:
+            _txt_vago, _tbl_vago = _respuesta_opciones_vago(_tema_vago)
+            _guardar_turno_vago(_txt_vago, {
+                "handler": "tema_vago", "tema": _tema_vago, "opcion": None,
+            })
+            return _resp_vaga(_txt_vago, _tbl_vago)
 
     # ── Python-first: periodos simples (sin llamar a Gemini) ────────────────
     # Preguntas fijas reconocidas: hoy, esta semana, este mes, mes pasado y
