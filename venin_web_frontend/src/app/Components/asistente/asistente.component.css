@@ -2147,3 +2147,9 @@ hr.line {
     white-space: normal;
 }
 .tabla-opciones-conv tbody tr:nth-child(even) td { background: #f8f9fa; }
+.tabla-opciones-pregunta {
+    margin-top: 8px;
+    font-size: 0.86rem;
+    color: #1f3b57;
+    font-weight: 600;
+}

@@ -146,7 +146,7 @@ class MensajeChat {
   comparacionLibreError: string | null;
   tablaLibreVisible: boolean;
   // ── Reporte conversacional ────────────────────────────────────────────────
-  tablaOpciones: { columnas: string[]; filas: string[][] } | null;
+  tablaOpciones: { columnas: string[]; filas: string[][]; pregunta_final?: string } | null;
   desdeReporteConv: boolean;
   modoEditor: boolean;
 
@@ -2780,13 +2780,15 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       return `${lA}: ${fmt(totalActual)} vs ${lB}: ${fmt(totalAnterior)} (${arrow} ${pct} %)`;
     }
     const lbl = msg.periodoTipo === 'semana' ? 'semana' : 'mes';
+    const lA = labelA || (msg.periodoTipo === 'semana' ? 'Esta semana' : 'Este mes');
+    const lB = labelB || (msg.periodoTipo === 'semana' ? 'Semana anterior' : 'Mes anterior');
     if (totalAnterior === 0) {
-      return `Esta ${lbl}: ${fmt(totalActual)} — sin ventas en el período anterior.`;
+      return `${lA}: ${fmt(totalActual)} — sin ventas en el período anterior.`;
     }
     const diff  = totalActual - totalAnterior;
     const pct   = Math.abs(Math.round((diff / totalAnterior) * 1000) / 10);
     const arrow = diff >= 0 ? '▲' : '▼';
-    return `Esta ${lbl}: ${fmt(totalActual)} vs ${lbl} pasada: ${fmt(totalAnterior)} (${arrow} ${pct} %)`;
+    return `${lA}: ${fmt(totalActual)} vs ${lB}: ${fmt(totalAnterior)} (${arrow} ${pct} %)`;
   }
 
   _comparacionClase(msg: MensajeChat): string {
@@ -4058,8 +4060,17 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     const serie: any = vp.serie_grafico;
+    // El backend puede entregar la comparación ya armada en vista_previa.comparacion.
+    const cmpFuente: any = vp.comparacion || (serie && serie.comparacion);
     if (!serie || !Array.isArray(serie.labels) || serie.labels.length === 0) {
       this._buildVistaPreviaChartDesdeFilas(msg, elegido);
+      if (elegido === 'comparacion' && cmpFuente) {
+        const cmpSolo = this._comparacionDesdeSerieVP({ comparacion: cmpFuente });
+        if (cmpSolo) {
+          msg.comparacionDatos = cmpSolo;
+          msg.comparacionError = null;
+        }
+      }
       return;
     }
 
@@ -4078,8 +4089,8 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     msg.graficSinDatos = false;
     msg.comparacionCargando = false;
 
-    if (elegido === 'comparacion' || (_cmpPrevioReporte && serie.comparacion)) {
-      const cmp = this._comparacionDesdeSerieVP(serie);
+    if (elegido === 'comparacion' || (_cmpPrevioReporte && cmpFuente)) {
+      const cmp = this._comparacionDesdeSerieVP({ comparacion: cmpFuente });
       if (cmp) {
         msg.comparacionDatos = cmp;
         msg.comparacionError = null;

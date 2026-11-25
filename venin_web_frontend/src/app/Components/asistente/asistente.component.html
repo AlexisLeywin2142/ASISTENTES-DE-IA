@@ -301,6 +301,9 @@
                                             </tr>
                                         </tbody>
                                     </table>
+                                    <div *ngIf="msg.tablaOpciones.pregunta_final" class="tabla-opciones-pregunta">
+                                        {{ msg.tablaOpciones.pregunta_final }}
+                                    </div>
                                 </div>
                                 <div *ngIf="msg.disambigOpciones && msg.disambigOpciones.length > 0" class="mt-2 d-flex gap-2">
                                     <button *ngFor="let op of msg.disambigOpciones"
@@ -425,7 +428,7 @@
                             </div>
 
                             <!-- Resumen de comparación -->
-                            <div *ngIf="msg.comparacionDatos" class="comparacion-resumen" [ngClass]="_comparacionClase(msg)">
+                            <div *ngIf="msg.comparacionDatos && msg.tipoRespuesta !== 'vista_previa'" class="comparacion-resumen" [ngClass]="_comparacionClase(msg)">
                                 <span>{{ _comparacionTexto(msg) }}</span>
                                 <button *ngIf="!msg.comparacionDatos.esLibre && msg.tipoRespuesta !== 'vista_previa'"
                                         type="button" class="btn-quitar-comparacion" (click)="quitarComparacion(msg)">Quitar comparación</button>
@@ -833,7 +836,7 @@
                             </div>
 
                             <!-- Tarjeta de vista previa -->
-                            <div *ngIf="msg.tipo === 'assistant' && msg.tipoRespuesta === 'vista_previa' && msg.vistaPreviaDatos && msg.wizardPaso !== 30 && !msg.desdeReporteConv"
+                            <div *ngIf="msg.tipo === 'assistant' && msg.tipoRespuesta === 'vista_previa' && msg.vistaPreviaDatos && msg.wizardPaso !== 30"
                                  class="vista-previa-card">
                                 <div class="vista-previa-titulo">{{ msg.vistaPreviaDatos.titulo }}</div>
                                 <div class="vista-previa-resumen-wrap">
@@ -841,7 +844,10 @@
                                          class="vista-previa-resumen">
                                         {{ msg.vistaPreviaDatos.resumen }}
                                     </div>
-                                    <div *ngIf="msg.colInfos && msg.colInfos.length > 0 && !msg.desdeReporteConv" class="columnas-picker">
+                                    <div *ngIf="msg.comparacionDatos" class="comparacion-resumen" [ngClass]="_comparacionClase(msg)">
+                                        <span>{{ _comparacionTexto(msg) }}</span>
+                                    </div>
+                                    <div *ngIf="msg.colInfos && msg.colInfos.length > 0" class="columnas-picker">
                                         <button type="button" class="btn btn-columnas-pill"
                                                 (click)="toggleMenuColumnas(msg, $event)">
                                             <span class="col-pill-label">Columnas</span>
@@ -931,7 +937,7 @@
                                     </div>
                                 </div>
                                 <!-- Punto 6: selector de gráfico VP -->
-                                <div *ngIf="msg.vistaPreviaGraficoOpciones && msg.vistaPreviaGraficoOpciones.length > 0 && !msg.desdeReporteConv"
+                                <div *ngIf="msg.vistaPreviaGraficoOpciones && msg.vistaPreviaGraficoOpciones.length > 0"
                                      class="vp-grafico-toolbar">
                                     <div class="grafico-vp-picker">
                                         <button type="button" class="btn btn-columnas-pill"
@@ -997,10 +1003,10 @@
                                 <div *ngIf="msg.vistaPreviaAnterior" class="vista-previa-anterior-badge">
                                     Versión anterior
                                 </div>
-                                <div *ngIf="!msg.vistaPreviaAnterior && !msg.desdeReporteConv" class="vista-previa-ayuda">
+                                <div *ngIf="!msg.vistaPreviaAnterior" class="vista-previa-ayuda">
                                     Puedes pedir cambios: cambia el título, quita la columna X, ordena por Y descendente, quita la tabla, limita a 10 filas.
                                 </div>
-                                <div *ngIf="!msg.vistaPreviaAnterior && !msg.desdeReporteConv" class="vista-previa-acciones">
+                                <div *ngIf="!msg.vistaPreviaAnterior" class="vista-previa-acciones">
                                     <button type="button" class="btn btn-sm btn-si-reporte"
                                             (click)="enviarRespuesta('genéralo', buildColumnaConfig(msg), null, !msg.desdeWizard)" [disabled]="consultando">
                                         Generar reporte
