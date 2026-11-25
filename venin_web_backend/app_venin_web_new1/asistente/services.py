@@ -2162,7 +2162,7 @@ _VAGO_OPCIONES = {
         ("productos", "Productos más vendidos",
          "Productos con mayor cantidad vendida en el periodo."),
         ("credito", "Ventas al crédito pendientes de cobro",
-         "Comprobantes con saldo pendiente de cobro, hasta hoy."),
+         "Ventas emitidas al crédito y por cobrar, hasta hoy."),
     ],
     "compras": [
         ("resumen", "Resumen de un periodo (cuánto compramos)",
@@ -2432,58 +2432,68 @@ def _es_credito_pendente(texto: str) -> bool:
 
 def _respuesta_credito_pendiente_vago(context: dict, max_rows: int,
                                       start_time: float) -> dict:
-    """SQL fijo: facturas al crédito con saldo > 0, sucursal y hasta hoy."""
-    _hoy = date.today()
+    """Ventas CRE emitidas y no cobradas, con saldo o total como pendiente."""
+    _filtro_cr = (
+        "WHERE f.clasepago = 'CRE' AND f.estado = 'EMI' "
+        "AND f.documen IN ('FAC', 'BOL') "
+        "AND DATE(f.fecha) <= CURDATE()"
+    )
+    if not context.get("is_admin") and context.get("sucursal_id"):
+        _filtro_cr += f" AND f.idsucursal = {int(context['sucursal_id'])}"
+    _sql_count = (
+        "SELECT COUNT(*), COALESCE(SUM(COALESCE(f.saldo, f.total)), 0) "
+        f"FROM factura f {_filtro_cr}"
+    )
     _sql = "\n".join([
-        "SELECT CONCAT(c.nombre, ' ', COALESCE(c.apellidos, '')) AS cliente,",
+        "SELECT TRIM(CONCAT(c.nombre, ' ', COALESCE(c.apellidos, ''))) AS cliente,",
         "       DATE_FORMAT(f.fecha, '%d/%m/%Y') AS fecha,",
         "       ROUND(f.total, 2) AS total,",
-        "       ROUND(f.saldo, 2) AS saldo",
+        "       ROUND(COALESCE(f.saldo, f.total), 2) AS pendiente",
         "FROM factura f",
         "LEFT JOIN clientes c ON c.idcliente = f.idcliente",
-        "WHERE f.estado != 'ANU' AND f.documen IN ('FAC', 'BOL')",
-        "  AND f.clasepago = 'CRE' AND f.saldo > 0",
-        "  AND DATE(f.fecha) <= CURDATE()",
-        (f"  AND f.idsucursal = {int(context['sucursal_id'])}"
-         if not context.get("is_admin") and context.get("sucursal_id") else ""),
-        "ORDER BY f.fecha DESC, f.idfactura DESC",
+        _filtro_cr,
+        "ORDER BY f.fecha ASC, f.idfactura ASC",
         f"LIMIT {int(max_rows)}",
     ])
     try:
         with connection.cursor() as _cur_cr:
-            _cur_cr.execute(_sql)
-            _cols_cr = [d[0] for d in _cur_cr.description]
-            _filas_cr = [list(r) for r in _cur_cr.fetchall()]
+            _cur_cr.execute(_sql_count)
+            _agg_cr = _cur_cr.fetchone() or (0, 0)
+            _n_cr = int(_agg_cr[0] or 0)
+            _suma_cr = float(_agg_cr[1] or 0)
+            _cols_cr = []
+            _filas_cr = []
+            if _n_cr:
+                _cur_cr.execute(_sql)
+                _cols_cr = [d[0] for d in _cur_cr.description]
+                _filas_cr = [list(r) for r in _cur_cr.fetchall()]
     except Exception as _e_cr:
         logger.error("crédito pendiente vago: falló la consulta: %s", _e_cr)
         return _resp_vaga("No pude obtener los comprobantes al crédito en este momento. ¿Lo intentamos de nuevo?")
-    if not _filas_cr:
+    if not _n_cr or not _filas_cr:
         return _resp_vaga(
-            f"No hay comprobantes al crédito por cobrar hasta el "
-            f"{_hoy.day:02d}/{_hoy.month:02d} en tu sucursal. ¿Quieres filtrar por fecha?"
+            "No hay ventas al crédito por cobrar en tu sucursal. ¿Quieres filtrar por fecha?"
         )
-    try:
-        _suma_cr = sum(float(r[3] or 0) for r in _filas_cr)
-    except (TypeError, ValueError):
-        _suma_cr = 0.0
-    _n_cr = len(_filas_cr)
+    _mas_cr = _filas_cr[0]
+    _cliente_cr = str(_mas_cr[0] or "").strip() or "un cliente sin nombre"
+    _fecha_cr = str(_mas_cr[1] or "")[:5]
+    _venta_cr = "venta" if _n_cr == 1 else "ventas"
     _txt_cr = (
-        f"Hay {_n_cr} comprobante{'s' if _n_cr != 1 else ''} al crédito con "
-        f"S/ {_suma_cr:,.2f} por cobrar en tu sucursal "
-        f"(hasta {_hoy.day:02d}/{_hoy.month:02d}). "
-        "¿Quieres ver más o filtrar por fecha?"
+        f"Hay {_n_cr} {_venta_cr} al crédito por cobrar por "
+        f"S/ {_suma_cr:,.2f}. La más antigua es del {_fecha_cr} de {_cliente_cr}. "
+        f"¿{'La' if _n_cr == 1 else 'Las'} quieres ver en tabla?"
     )
     log_query(
         user_id=context["user_id"], username=context["username"],
         sucursal_id=context["sucursal_id"],
         pregunta="ventas al credito pendientes de cobro",
-        sql_generado=_sql, estado="OK", categoria="ventas",
+        sql_generado=_sql_count + "\n" + _sql, estado="OK", categoria="ventas",
         filas_devueltas=_n_cr,
         tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
     )
     return {
         "success": True, "tipo_respuesta": "consulta", "respuesta": _txt_cr,
-        "mostrar": "tabla", "mostrar_tabla": True, "ofrecer_reporte": False,
+        "mostrar": "texto", "mostrar_tabla": False, "ofrecer_reporte": False,
         "sugerencia": None, "puede_generar_reporte": False,
         "plantilla_disponible": None,
         "columnas": _cols_cr, "filas": _filas_cr[:max_rows],
@@ -2588,6 +2598,62 @@ def _texto_stock_bajo_natural(columns: list, rows: list) -> str:
         if len(_nombres) > 4:
             _txt += f" y {len(_nombres) - 4} más"
     return _txt + ". ¿Lo quieres en tabla, en gráfico o comparado con el mes anterior?"
+
+
+def _texto_ventas_por_vendedor(pregunta: str, columns: list, rows: list) -> str:
+    """Texto natural para ventas agrupadas por vendedor, sin jerga de consulta."""
+    if not rows:
+        return ""
+    _cl = [str(c).lower() for c in columns]
+    _idx_vend = next((i for i, c in enumerate(_cl) if "vendedor" in c), None)
+    _idx_comp = next((i for i, c in enumerate(_cl) if "comprobante" in c), None)
+    _idx_total = next(
+        (i for i, c in enumerate(_cl)
+         if any(k in c for k in ("total", "importe", "monto", "subtotal", "vendido"))),
+        None,
+    )
+    if _idx_vend is None or _idx_total is None:
+        return ""
+
+    def _num(val):
+        try:
+            return float(val or 0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    _fmt = lambda n: f"S/ {n:,.2f}"
+    _total = sum(_num(r[_idx_total]) for r in rows)
+    if _idx_comp is not None:
+        _n_comp = int(round(sum(_num(r[_idx_comp]) for r in rows)))
+    else:
+        _n_comp = len(rows)
+    _comp_txt = "comprobante" if _n_comp == 1 else "comprobantes"
+
+    _per = _detectar_periodo_en_curso(pregunta)
+    if _per and _per.get("label"):
+        _pref = _per["label"][0].upper() + _per["label"][1:]
+    else:
+        _pref = "En el periodo consultado"
+
+    _pag = " ¿Lo quieres en tabla, en gráfico o comparado con el mes anterior?"
+    if len(rows) == 1:
+        _vend = str(rows[0][_idx_vend] or "").strip() or "el vendedor"
+        return (
+            f"{_pref}, el vendedor {_vend} registró {_n_comp} {_comp_txt} "
+            f"por {_fmt(_total)}." + _pag
+        )
+
+    _ordenados = sorted(rows, key=lambda r: _num(r[_idx_total]), reverse=True)
+    _partes = []
+    for _f in _ordenados[:3]:
+        _nom = str(_f[_idx_vend] or "").strip() or "Sin nombre"
+        _partes.append(f"{_nom} ({_fmt(_num(_f[_idx_total]))})")
+    _enc = ("Los 3 vendedores con más ventas son"
+            if len(_ordenados) > 3 else "Los vendedores con ventas son")
+    return (
+        f"{_pref}, se registraron {_n_comp} {_comp_txt} por {_fmt(_total)}. "
+        f"{_enc}: " + ", ".join(_partes) + "." + _pag
+    )
 
 
 def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float,
@@ -3551,7 +3617,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             _un_elapsed = round((time.time() - start_time) * 1000, 2)
             _un_es_cliente = _un_cat_txt.startswith("cliente")
             _un_art = "los últimos" if _un_es_cliente else "las últimas"
-            if _n_explicita:
+            if _n_explicita or _un_categoria == "ventas":
                 _un_pref = ""
             else:
                 _un_pref = ("No indicaste cuántos; te muestro " if _un_es_cliente
@@ -6789,6 +6855,13 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         _txt_sb = _texto_stock_bajo_natural(columns, rows)
         if _txt_sb:
             respuesta_texto = _txt_sb
+
+    # Ventas agrupadas por vendedor: texto natural, sin "Consulta de la sucursal".
+    if (row_count > 0 and "vendedor" in _pregunta_lower
+            and any("vendedor" in str(c).lower() for c in columns)):
+        _txt_vend = _texto_ventas_por_vendedor(pregunta, columns, rows)
+        if _txt_vend:
+            respuesta_texto = _txt_vend
 
     # 5. Registro de auditoría exitoso en SQLite (NUNCA en MySQL de la empresa)
     log_id = log_query(
