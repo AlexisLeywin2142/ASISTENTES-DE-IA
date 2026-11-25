@@ -224,6 +224,12 @@ _MOSTRAR_ESOS_RE = _re.compile(
     r'|(?:y\s+)?(?:en\s+)?tabla\??'
     r'|(?:mu[eé]strame?\s+)?tambi[eé]n\s+(?:la\s+)?tabla'
     r'|quiero\s+ver\s+(?:la\s+)?tabla'
+    # Tolerancia a faltas de ortografía del usuario
+    r'|(?:me\s+(?:lo\s+)?)?(?:p[áa]sa(?:me|r|lo|rlo|s)?(?:lo)?)\s+(?:sen|en|un)\s+tablas?'
+    r'|(?:ponlo|ponerlo|pon|mu[eé]strame)\s+(?:sen|en)\s+tablas?'
+    r'|(?:en|sen)\s+tablas?'
+    r'|tablas?\s+por\s+favor'
+    r'|por\s+d[ií]as'
     r')\s*$',
     _re.IGNORECASE,
 )
@@ -241,8 +247,15 @@ _TEMPORAL_KEYS = (
 )
 # Python-first: "compáralo con X" / "comparado con X" / "vs X" → usa contexto activo
 _RE_COMPARAR_CON = _re.compile(
-    r'^\s*(?:comp[áa]ral[ao]s?\s+con|comparad[ao]s?\s+con|vs\.?\s+|versus\s+)'
-    r'(?:el\s+|la\s+|los\s+|las\s+)?(.+)$',
+    r'^\s*(?:'
+    r'comp[áa]ral[ao]s?\s+con|comparad[ao]s?\s+con'
+    # tolerancia a faltas: coparnacion / conparacion
+    r'|coparnaci[oó]n\s+con|conparaci[oó]n\s+con'
+    r'|(?:ahora\s+)?(?:lo\s+)?puedes?\s+hacer\s+una\s+(?:coparnaci[oó]n|comparaci[oó]n)\s+con'
+    r'|(?:haz|hacer|hazme|hacerme)\s+una\s+(?:coparnaci[oó]n|comparaci[oó]n)\s+con'
+    r'|vs\.?\s+|versus\s+|contra\s+'
+    r')'
+    r'(?:el\s+|la\s+|los\s+|las\s+|la\s+el\s+|el\s+la\s+)?(.+)$',
     _re.IGNORECASE,
 )
 
@@ -653,6 +666,28 @@ def _anotar_periodo_en_curso(texto: str, pregunta: str) -> str:
     return f"Periodo {_frase}. {texto}"
 
 
+def _resumen_claro_o_total(texto: str, totales: dict = None) -> str:
+    """Descarta resúmenes de Gemini que solo repiten filas con '% vs' y devuelve el total."""
+    if not texto:
+        return texto
+    _s = str(texto)
+    _ruido = (
+        _re.search(r"\d{1,2}/\d{1,2}/\d{4}[^.]{0,120}\bvendi[oó]\b", _s, _re.IGNORECASE)
+        and _re.search(r"\bvs\b", _s, _re.IGNORECASE)
+        and _re.search(r"\d+(?:\.\d+)?\s*%", _s)
+    )
+    if not _ruido:
+        return _s
+    _tot = None
+    for _col, _val in (totales or {}).items():
+        if any(k in str(_col).lower() for k in ("total", "vendido", "importe")):
+            _tot = _val
+            break
+    if _tot is None:
+        return ""
+    return f"Total del período: S/ {float(_tot):,.2f}."
+
+
 def _limpiar_texto_respuesta(texto: str, pregunta: str = "", filas: int = 0) -> str:
     """Deja el texto final listo para mostrar: sin dobles espacios/puntos y con singular coherente."""
     if not texto:
@@ -683,6 +718,18 @@ def _limpiar_texto_respuesta(texto: str, pregunta: str = "", filas: int = 0) -> 
     limpio = _re.sub(r"(?<![\w])([+-]?\d+(?:\.\d+)?)\s*%", _pct_txt, limpio)
     if not _ya_anotado:
         limpio = _anotar_periodo_en_curso(limpio, pregunta)
+    # Tope global: ninguna fecha explícita (incluido texto de Gemini) puede ser
+    # posterior a hoy. Cubre respuestas tipo "(01/10 al 30/11/2026)".
+    from datetime import date as _d_fecha
+    _hoy_txt = _d_fecha.today()
+    def _tope_fecha(m):
+        try:
+            if _d_fecha(int(m.group(3)), int(m.group(2)), int(m.group(1))) > _hoy_txt:
+                return f"{_hoy_txt.day:02d}/{_hoy_txt.month:02d}/{_hoy_txt.year}"
+        except ValueError:
+            pass
+        return m.group(0)
+    limpio = _re.sub(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b", _tope_fecha, limpio)
     limpio = _re.sub(r"[ \t]{2,}", " ", limpio).strip()
     return (limpio[0].upper() + limpio[1:]) if limpio else limpio
 
@@ -1085,34 +1132,36 @@ def _llamar_responder(pregunta: str, columns: list, rows: list, totales: dict) -
         return None, None, None
 
 
-def _total_semana_anterior_mismos_dias(context: dict, hoy=None):
-    """Total de la semana anterior en los mismos días transcurridos de la actual.
+def _desglose_tipo_doc_semana(context: dict, hoy=None):
+    """Desglose de facturas/boletas de la semana en curso hasta hoy.
 
     SQL fijo, solo SELECT, con filtro de sucursal para no-admin. Devuelve
-    (total, dia_fin) o (None, None) si no hay datos o falla la consulta.
+    (n_fact, tot_fact, n_bol, tot_bol) o None si falla la consulta.
     """
     from datetime import date as _d_ant, timedelta as _td_ant
     hoy = hoy or _d_ant.today()
     _lunes = hoy - _td_ant(days=hoy.weekday())
-    _fin_a = hoy
-    _ini_b = _lunes - _td_ant(days=7)
-    _fin_b = _ini_b + _td_ant(days=(_fin_a - _lunes).days)
     _sql = (
-        "SELECT COALESCE(SUM(f.total),0) FROM factura f "
+        "SELECT f.documen, COUNT(*) AS n, COALESCE(SUM(f.total),0) AS total "
+        "FROM factura f "
         "WHERE f.estado != 'ANU' AND f.documen IN ('FAC','BOL') "
         "AND f.fecha BETWEEN %s AND %s"
     )
-    _p = [str(_ini_b), str(_fin_b)]
+    _p = [str(_lunes), str(hoy)]
     if not context.get("is_admin") and context.get("sucursal_id"):
         _sql += " AND f.idsucursal = %s"
         _p.append(context["sucursal_id"])
+    _sql += " GROUP BY f.documen"
     try:
         with connection.cursor() as _cur:
             _cur.execute(_sql, _p)
-            _fila = _cur.fetchone()
-        return round(float(_fila[0] or 0), 2) if _fila else 0.0, _fin_b
+            _filas = _cur.fetchall()
+        _res = {"FAC": (0, 0.0), "BOL": (0, 0.0)}
+        for _f in _filas:
+            _res[str(_f[0])] = (int(_f[1] or 0), round(float(_f[2] or 0), 2))
+        return (*_res["FAC"], *_res["BOL"])
     except Exception:
-        return None, None
+        return None
 
 
 def _fallback_texto_natural(pregunta: str, columns: list, rows: list,
@@ -1159,26 +1208,62 @@ def _fallback_texto_natural(pregunta: str, columns: list, rows: list,
             f" del {_ini.day:02d}/{_ini.month:02d} al "
             f"{_fin.day:02d}/{_fin.month:02d} ({_tipo_per} en curso)"
         )
-    # Semana en curso: comparar con los mismos días de la semana anterior.
-    # Texto determinista (sin IA) con el formato que pide la tesis.
+    # Semana en curso: texto determinista, sin comparar (la comparación se pide
+    # después). Incluye periodo exacto, total, desglose por tipo y mejor día.
     if (_per and _per.get("granularidad") == "semana" and categoria == "financiero"
             and _tot_val is not None and context):
-        _total_ant, _fin_ant = _total_semana_anterior_mismos_dias(context)
-        if _total_ant is not None:
-            _dias_sem = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
-            _hoy_sem = _d_from_iso(_cap["fin"])
-            _ultimo_dia_sem = _dias_sem[_hoy_sem.weekday()]
-            _diff_sem = round(_tot_val - _total_ant, 2)
-            _pct_sem = round(abs(_diff_sem) / _total_ant * 100, 1) if _total_ant > 0 else 0.0
-            _mas_menos = "más" if _diff_sem >= 0 else "menos"
-            _txt_sem = (
-                f"Esta semana (lunes a {_ultimo_dia_sem}) vendimos "
-                f"{_fmt_sol(_tot_val)}, un {_pct_sem:.1f} % {_mas_menos} "
-                f"que los mismos días de la semana anterior ({_fmt_sol(_total_ant)})."
-            )
-            return "\x00SIN_ANOTAR_PERIODO" + _txt_sem + (
-                " ¿Lo quieres en tabla, en gráfico o comparado con la semana anterior?"
-            )
+        _cl_local = [str(c).lower() for c in columns]
+        _idx_comp_local = next(
+            (i for i, c in enumerate(_cl_local) if "comprobante" in c), None
+        )
+        _n_comp_local = None
+        if _idx_comp_local is not None and rows:
+            try:
+                _n_comp_local = int(round(sum(float(r[_idx_comp_local] or 0) for r in rows)))
+            except (TypeError, ValueError, IndexError):
+                _n_comp_local = None
+        if _n_comp_local is None:
+            _n_comp_local = len(rows)
+        _idx_total_local = next(
+            (i for i, c in enumerate(_cl_local)
+             if any(k in c for k in ("total", "importe", "monto", "subtotal"))), None
+        )
+        _idx_dia_local = next(
+            (i for i, c in enumerate(_cl_local)
+             if any(k in c for k in ("fecha", "dia", "periodo"))), None
+        )
+        _mejor_txt = ""
+        if _idx_total_local is not None and _idx_dia_local is not None and rows:
+            try:
+                _mejor = max(rows, key=lambda r: float(r[_idx_total_local] or 0))
+                _dia_corto = str(_mejor[_idx_dia_local])[:5]
+                _mejor_txt = (
+                    f"; el mejor día fue el {_dia_corto} con "
+                    f"{_fmt_sol(float(_mejor[_idx_total_local] or 0))}"
+                )
+            except (TypeError, ValueError, IndexError):
+                pass
+        _desg = _desglose_tipo_doc_semana(context)
+        _tipos_txt = ""
+        if _desg:
+            _nf, _tf, _nb, _tb = _desg
+            if _nf:
+                _tipos_txt += f" {_nf} {'factura' if _nf == 1 else 'facturas'} por {_fmt_sol(_tf)}"
+            if _nb:
+                _tipos_txt += f" y {_nb} {'boleta' if _nb == 1 else 'boletas'} por {_fmt_sol(_tb)}" if _tipos_txt else f" {_nb} {'boleta' if _nb == 1 else 'boletas'} por {_fmt_sol(_tb)}"
+            _tipos_txt = _tipos_txt.strip()
+        _txt_sem = (
+            f"Esta semana (del {_ini.day:02d}/{_ini.month:02d} al "
+            f"{_fin.day:02d}/{_fin.month:02d}, en curso) vendimos {_fmt_sol(_tot_val)} "
+            f"en {_n_comp_local} {'comprobante' if _n_comp_local == 1 else 'comprobantes'}."
+        )
+        if _tipos_txt:
+            _txt_sem += f" Tuvimos {_tipos_txt}{_mejor_txt}."
+        elif _mejor_txt:
+            _txt_sem += f" El mejor día fue el{_mejor_txt.lstrip('; ')}."
+        return "\x00SIN_ANOTAR_PERIODO" + _txt_sem + (
+            " ¿Lo quieres ver en tabla, en gráfico o comparado con la semana anterior?"
+        )
 
     _sujeto = {
         "financiero": "vendimos", "compras": "compramos",
@@ -2335,6 +2420,12 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
 
         _label_a_cl = _cap_label_txt_cl(_label_a_cl)
         _label_b_cl = _cap_label_txt_cl(_label_b_cl)
+        # "Semana anterior"/"Mes anterior" van en minúscula a mitad de frase.
+        _label_b_en_frase_cl = _label_b_cl
+        if _label_b_en_frase_cl.lower().startswith(("semana", "mes")):
+            _label_b_en_frase_cl = (
+                _label_b_en_frase_cl[:1].lower() + _label_b_en_frase_cl[1:]
+            )
         # Mes en curso: aclarar que la comparación llega solo hasta hoy.
         _comparar_hasta_cl = ""
         if _gran_cl == "mes":
@@ -2351,7 +2442,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 pass
         _resp_txt_cl = (
             f"{_label_a_cl} ({_fmt_sol(_total_a_cl)}) vendió {_pct_cl}% {_mas_cl} "
-            f"que {_label_b_cl} ({_fmt_sol(_total_b_cl)}), {_signo_cl}{_fmt_sol(abs(_diff_cl))}"
+            f"que {_label_b_en_frase_cl} ({_fmt_sol(_total_b_cl)}), {_signo_cl}{_fmt_sol(abs(_diff_cl))}"
             f"{_comparar_hasta_cl}."
         )
         # Día de mayor diferencia — alinear por número de día del mes (1..31)
@@ -4202,6 +4293,10 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             _pf_tipo_txt = {"barras": "barras", "barras_h": "barras horizontales",
                             "lineas": "líneas", "apiladas": "barras apiladas"}.get(_new_grafico, _new_grafico)
             _pf_respuesta = f"Aquí tienes los datos en gráfico de {_pf_tipo_txt}."
+            if _new_grafico in ("barras", "barras_h", "apiladas"):
+                _pf_respuesta += " ¿Lo quieres en línea, en tabla o comparado con el mes anterior?"
+            else:
+                _pf_respuesta += " ¿Lo quieres en barras, en tabla o comparado con el periodo anterior?"
             upsert_contexto(
                 context["user_id"],
                 nuevo_turno={"pregunta": pregunta[:300], "resumen": _pf_respuesta[:300], "ts": datetime.now().isoformat()},
@@ -4256,7 +4351,10 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 _sd_rc = len(_sd_rows)
                 _sd_elapsed = round((time.time() - start_time) * 1000, 2)
                 _sd_tipo_txt = "facturas" if _sd_documen == "FAC" else "boletas"
-                _sd_respuesta = f"Aquí tienes los datos filtrando solo {_sd_tipo_txt} ({_sd_rc} registros)."
+                _sd_respuesta = (
+                    f"Aquí tienes los datos filtrando solo {_sd_tipo_txt} ({_sd_rc} registros)."
+                    " ¿Lo quieres en gráfico o te lo preparo como reporte?"
+                )
                 _sd_log_id = log_query(
                     user_id=context["user_id"],
                     username=context["username"],
@@ -4352,6 +4450,9 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             _fa_et  = _ta_et.get("fecha_fin") or ""
             _ib_et  = _ta_et.get("inicio_b") or ""
             _fb_et  = _ta_et.get("fin_b") or ""
+            # Misma regla que el texto: la tabla compara solo los días que van
+            # en el período actual (en curso), no la semana/mes completa de B.
+            _fb_comp_et = _ta_et.get("fin_b_comparado") or _fb_et
             _lbl_a_et = _ta_et.get("label_a") or "Período A"
             _lbl_b_et = _ta_et.get("label_b") or "Período B"
             _gran_et  = _ta_et.get("granularidad") or "mes"
@@ -4385,7 +4486,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                         return {int(r[0]): float(r[1] or 0) for r in _rows_et}
 
                     _map_a_et = _run_et(_ia_et, _fa_et)
-                    _map_b_et = _run_et(_ib_et, _fb_et)
+                    _map_b_et = _run_et(_ib_et, _fb_comp_et)
 
                     # Rango de claves y etiquetas según granularidad
                     _DIAS_SEM_ET  = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
@@ -4424,7 +4525,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                     _fi_a_d = _date_et.fromisoformat(_ia_et)
                     _ff_a_d = _date_et.fromisoformat(_fa_et)
                     _fi_b_d = _date_et.fromisoformat(_ib_et)
-                    _ff_b_d = _date_et.fromisoformat(_fb_et)
+                    _ff_b_d = _date_et.fromisoformat(_fb_comp_et)
 
                     def _valida_clave_et(clave, inicio, fin):
                         """La clave existe en el periodo; los días futuros/inexistentes no."""
@@ -4531,7 +4632,11 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 if _me_rc > 0 and _me_log_id and _me_log_id > 0:
                     crear_conversacion(context["user_id"], _me_log_id)
                 _me_totales = calcular_totales_y_kpis(_me_cols, _me_rows)
-                _me_respuesta = f"Aquí tienes los {_me_rc} registros de {conv.get('explicacion') or 'la consulta anterior'}."
+                _me_respuesta = (
+                    f"Aquí tienes los {_me_rc} registros de "
+                    f"{conv.get('explicacion') or 'la consulta anterior'}."
+                    " ¿Lo quieres en gráfico o te lo preparo como reporte?"
+                )
                 _me_aditivo = bool(_re.search(
                     r"agreg|pon(?:le|er)?|a[ñn]ad|con\s+(?:la\s+)?tabla|tambien\s+(?:la\s+)?tabla|quiero\s+ver\s+(?:la\s+)?tabla",
                     _qt(pregunta.lower()),
@@ -5931,6 +6036,9 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
     ))
     _mostrar_campo = "tabla" if _pide_tabla_m else ("grafico" if _pide_grafico_m else "texto")
     ofrecer_reporte = False  # nunca auto-ofrecer; el usuario pide reporte explícitamente
+
+    # Descartar resúmenes de Gemini que solo repiten una fila con porcentaje.
+    respuesta_texto = _resumen_claro_o_total(respuesta_texto, _totales_resp)
 
     # [F5] Anteponer aviso de sucursal si el no-admin preguntó por otra sucursal
     if _suc_aviso_display:

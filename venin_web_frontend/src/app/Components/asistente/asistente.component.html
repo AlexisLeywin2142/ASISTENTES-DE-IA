@@ -1,0 +1,1252 @@
+<div class="content-area m-3">
+    <div class="container-fluid d-flex justify-content-center">
+        <div class="card asistente-container w-100" translate="no">
+
+            <!-- Input file oculto para verificación de archivos -->
+            <input type="file" #inputArchivo style="display:none"
+                   accept=".pdf,.xlsx,.xls"
+                   (change)="onArchivoSeleccionado($event)">
+
+            <!-- ── Encabezado ───────────────────────────────────────────────── -->
+            <div class="asistente-header">
+                <div class="header-izquierda">
+                    <h1 class="titulo">Asistente</h1>
+                    <span class="estado-badge" [class.estado-ok]="estadoOk" [class.estado-off]="!estadoOk">
+                        {{ estadoTexto }}
+                    </span>
+                </div>
+                <div class="acciones-header d-flex align-items-center">
+                    <button type="button"
+                            class="btn btn-sm btn-mis-reportes"
+                            (click)="mostrandoReportes ? cerrarMisReportes() : abrirMisReportes()"
+                            [disabled]="consultando">
+                        {{ mostrandoReportes ? 'Volver al chat' : 'Mis reportes' }}
+                    </button>
+                    <button type="button"
+                            class="btn btn-sm btn-vaciar ml-2"
+                            (click)="vaciarHistorial()"
+                            [disabled]="consultando">
+                        Vaciar historial
+                    </button>
+                </div>
+            </div>
+            <hr class="line w-100 m-0">
+
+            <!-- ── Alertas proactivas ────────────────────────────────────────── -->
+            <div *ngFor="let alerta of alertas" class="alerta" [ngClass]="alerta.tipo">
+                {{ alerta.mensaje }}
+            </div>
+
+            <!-- ══════════════════════════════════════════════════════════════════
+                 MIS REPORTES
+            ═══════════════════════════════════════════════════════════════════ -->
+            <div *ngIf="mostrandoReportes" class="mis-reportes-wrap">
+
+                <div class="reportes-cabecera">
+                    <h2 class="reportes-titulo">Mis reportes</h2>
+                </div>
+
+                <!-- Filtros + búsqueda + rango -->
+                <div class="reportes-filtros-row">
+                    <div class="filtros-pills">
+                        <button type="button" class="filtro-pill filtro-todos"
+                                [class.activo]="filtroTipo === 'todos'"
+                                (click)="setFiltroTipo('todos')">
+                            Todos ({{ contarTipoReporte('todos') }})
+                        </button>
+                        <button type="button" class="filtro-pill filtro-pdf"
+                                [class.activo]="filtroTipo === 'pdf'"
+                                (click)="setFiltroTipo('pdf')">
+                            PDF ({{ contarTipoReporte('pdf') }})
+                        </button>
+                        <button type="button" class="filtro-pill filtro-excel"
+                                [class.activo]="filtroTipo === 'excel'"
+                                (click)="setFiltroTipo('excel')">
+                            Excel ({{ contarTipoReporte('excel') }})
+                        </button>
+                    </div>
+                    <div class="reportes-busqueda-rango">
+                        <input type="text"
+                               class="buscar-reporte"
+                               [(ngModel)]="buscarTexto"
+                               (input)="aplicarFiltroReportes()"
+                               placeholder="Buscar reporte…">
+                        <select class="rango-select"
+                                [(ngModel)]="rangoDias"
+                                (ngModelChange)="cargarMisReportes()">
+                            <option value="1">Hoy</option>
+                            <option value="7">Últimos 7 días</option>
+                            <option value="30">Últimos 30 días</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Cargando -->
+                <div *ngIf="cargandoReportes" class="reportes-cargando">
+                    <span class="spinner-css"></span> Cargando reportes…
+                </div>
+
+                <!-- Sin resultados -->
+                <div *ngIf="!cargandoReportes && reportesFiltrados.length === 0"
+                     class="reportes-vacio">
+                    Aún no tienes reportes guardados.
+                </div>
+
+                <!-- Lista agrupada por fecha -->
+                <div *ngFor="let grupo of gruposReportes" class="reportes-grupo">
+                    <div class="reportes-fecha-label">{{ grupo.label }}</div>
+
+                    <div *ngFor="let r of grupo.items" class="reporte-fila">
+
+                        <!-- Iconos CSS (uno por formato disponible) -->
+                        <div class="reporte-iconos">
+                            <div class="reporte-icono icono-pdf" *ngIf="r.pdf_filename">PDF</div>
+                            <div class="reporte-icono icono-xls" *ngIf="r.excel_filename">XLS</div>
+                        </div>
+
+                        <!-- Info -->
+                        <div class="reporte-info">
+                            <div class="reporte-titulo-item" title="{{ r.titulo }}">{{ r.titulo }}</div>
+                            <div class="reporte-meta">
+                                <span *ngIf="r.categoria" class="reporte-categoria">
+                                    {{ r.categoria }}
+                                </span>
+                                <span class="reporte-hora">{{ r.hora }}</span>
+                                <span *ngIf="r.filas_devueltas > 0" class="reporte-filas">
+                                    {{ r.filas_devueltas }} filas
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Acciones -->
+                        <div class="reporte-acciones">
+                                <span *ngIf="!r.pdf_existe && !r.excel_existe"
+                                      class="archivo-vencido">Archivo vencido</span>
+                                <button *ngIf="r.pdf_existe"
+                                        type="button"
+                                        class="btn btn-sm btn-descargar-pdf-item"
+                                        (click)="descargarPdfItem(r)">
+                                    PDF
+                                </button>
+                                <button *ngIf="r.excel_existe"
+                                        type="button"
+                                        class="btn btn-sm btn-descargar-excel-item"
+                                        (click)="descargarExcelItem(r)">
+                                    Excel
+                                </button>
+                                <button type="button"
+                                        class="btn btn-sm btn-ver-chat-reporte"
+                                        (click)="verEnChatReporte(r)">
+                                    Ver en el chat
+                                </button>
+                                <button type="button"
+                                        class="btn btn-sm btn-eliminar-reporte"
+                                        (click)="confirmarEliminarReporte(r)">
+                                    Eliminar
+                                </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal confirmación eliminar reporte -->
+            <div *ngIf="mostrarConfirmEliminar" class="modal-overlay" (click)="cancelarEliminarReporte()">
+                <div class="modal-confirm" (click)="$event.stopPropagation()">
+                    <div class="modal-confirm-titulo">Eliminar reporte</div>
+                    <div class="modal-confirm-texto">
+                        ¿Eliminar este reporte? Los archivos se borrarán permanentemente. El registro de auditoría se conserva.
+                    </div>
+                    <div class="modal-confirm-acciones">
+                        <button type="button"
+                                class="btn btn-sm btn-cancelar-modal mr-2"
+                                (click)="cancelarEliminarReporte()">
+                            Cancelar
+                        </button>
+                        <button type="button"
+                                class="btn btn-sm btn-confirmar-vaciar"
+                                (click)="ejecutarEliminarReporte()">
+                            Eliminar
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ══════════════════════════════════════════════════════════════════
+                 PANTALLA DE BIENVENIDA  (sin mensajes del usuario aún)
+            ═══════════════════════════════════════════════════════════════════ -->
+            <div *ngIf="!hayMensajesUsuario && !mostrandoReportes" class="bienvenida-wrap">
+
+                <div class="bienvenida-titulo">
+                    <span *ngIf="nombreUsuario">¡Hola, {{ nombreUsuario }}!</span>
+                    <span *ngIf="!nombreUsuario">¡Hola!</span>
+                </div>
+                <p class="bienvenida-subtitulo">Soy tu asistente. ¿En qué puedo ayudarte hoy?</p>
+
+                <!-- Caja de texto centrada -->
+                <div class="input-centrado-wrap">
+                    <div *ngIf="archivoParaVerificar" class="archivo-chip">
+                        <span class="chip-nombre">{{ archivoParaVerificar.name }}</span>
+                        <button type="button" class="chip-quitar" (click)="quitarArchivo()">×</button>
+                    </div>
+                    <div class="chat-input-modern">
+                        <div class="btn-mas-wrap">
+                            <button type="button" class="btn-input-mas"
+                                    (click)="toggleMenuMas($event)"
+                                    [disabled]="consultando" title="Adjuntar archivo">+</button>
+                            <div class="menu-mas" *ngIf="mostrarMenuMas">
+                                <button type="button" class="menu-mas-item"
+                                        (click)="seleccionarArchivoPorTipo('pdf')">
+                                    <span class="menu-mas-icono menu-mas-icono-pdf">PDF</span>Subir archivo PDF</button>
+                                <button type="button" class="menu-mas-item"
+                                        (click)="seleccionarArchivoPorTipo('excel')">
+                                    <span class="menu-mas-icono menu-mas-icono-xls">XLS</span>Subir archivo Excel</button>
+                                <button type="button" class="menu-mas-item"
+                                        (click)="inputArchivo.click()">Elegir mis archivos</button>
+                            </div>
+                        </div>
+                        <textarea
+                            class="chat-input-area"
+                            rows="1"
+                            maxlength="500"
+                            [(ngModel)]="pregunta"
+                            (keydown)="onEnter($event)"
+                            placeholder="Escribe tu pregunta…"
+                            [disabled]="consultando"></textarea>
+
+                        <button type="button"
+                                class="btn-input-mic"
+                                [class.escuchando]="estaEscuchando"
+                                (click)="iniciarDictado()"
+                                [disabled]="consultando"
+                                [title]="estaEscuchando ? 'Detener grabación' : 'Dictado por voz'">
+                            <svg *ngIf="!estaEscuchando"
+                                 xmlns="http://www.w3.org/2000/svg" width="16" height="16"
+                                 viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                                <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                                <line x1="12" y1="19" x2="12" y2="23"></line>
+                                <line x1="8"  y1="23" x2="16" y2="23"></line>
+                            </svg>
+                            <svg *ngIf="estaEscuchando"
+                                 xmlns="http://www.w3.org/2000/svg" width="14" height="14"
+                                 viewBox="0 0 24 24" fill="currentColor">
+                                <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+                            </svg>
+                        </button>
+
+                        <button type="button"
+                                class="btn-input-enviar"
+                                (click)="consultar()"
+                                [disabled]="consultando"
+                                title="Enviar">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"
+                                 viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="22" y1="2" x2="11" y2="13"></line>
+                                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Atajos tipo chip -->
+                <div class="atajos-wrap">
+                    <button type="button" class="atajo-chip"
+                            (click)="enviarAtajo('Ventas del día')"
+                            [disabled]="consultando">Ventas del día</button>
+                    <button type="button" class="atajo-chip"
+                            (click)="enviarAtajo('Stock bajo')"
+                            [disabled]="consultando">Stock bajo</button>
+                    <button type="button" class="atajo-chip"
+                            (click)="enviarAtajo('Compras del mes')"
+                            [disabled]="consultando">Compras del mes</button>
+                    <button type="button" class="atajo-chip"
+                            (click)="enviarAtajo('Clientes principales')"
+                            [disabled]="consultando">Clientes principales</button>
+                </div>
+
+            </div>
+
+            <!-- ══════════════════════════════════════════════════════════════════
+                 CHAT NORMAL  (a partir del primer mensaje del usuario)
+            ═══════════════════════════════════════════════════════════════════ -->
+            <div *ngIf="hayMensajesUsuario && !mostrandoReportes" class="chat-area-wrap">
+
+                <div #chatBox class="chat-box">
+
+                    <div *ngFor="let msg of mensajes"
+                         class="msg-row"
+                         [ngClass]="{'msg-row-user': msg.tipo === 'user', 'msg-row-separator': msg.tipo === 'separator'}">
+
+                        <div *ngIf="msg.tipo === 'separator'" class="historial-separator">{{ msg.texto }}</div>
+
+                        <div *ngIf="msg.tipo !== 'separator'" class="msg-bubble"
+                            [class.bubble-user]="msg.tipo === 'user'"
+                            [class.bubble-assistant]="msg.tipo === 'assistant'"
+                            [class.bubble-error]="msg.tipo === 'error'">
+
+                            <div *ngIf="!msg.wizardOculto && !(msg.modoEleccionTipo || (msg.wizardPaso >= 10 && (msg.wizardGrupoActivo || (msg.wizardPaso === 25 && msg.wizardGraficoActivo) || (msg.wizardPaso === 27 && msg.wizardDudaActiva) || msg.wizardPaso === 28 || msg.wizardPaso === 30)))" class="msg-texto">
+                                {{ msg.texto }}
+                                <div *ngIf="msg.tablaOpciones" class="tabla-opciones-conv">
+                                    <table class="table table-sm table-bordered mb-0">
+                                        <thead>
+                                            <tr>
+                                                <th *ngFor="let col of msg.tablaOpciones.columnas">{{ col }}</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr *ngFor="let fila of msg.tablaOpciones.filas">
+                                                <td *ngFor="let celda of fila">{{ celda }}</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div *ngIf="msg.disambigOpciones && msg.disambigOpciones.length > 0" class="mt-2 d-flex gap-2">
+                                    <button *ngFor="let op of msg.disambigOpciones"
+                                            type="button" class="btn btn-sm btn-outline-primary"
+                                            (click)="_resolverDisambig(msg, op.colKey, op.label)">
+                                        {{op.label}}
+                                    </button>
+                                </div>
+                                <div *ngIf="msg.suggestCol" class="mt-2 d-flex gap-2">
+                                    <button type="button" class="btn btn-sm btn-si-reporte"
+                                            (click)="_confirmarSugest(msg, true)">Sí</button>
+                                    <button type="button" class="btn btn-sm btn-no-reporte"
+                                            (click)="_confirmarSugest(msg, false)">No</button>
+                                </div>
+                                <button *ngIf="msg.esRespuestaWizard"
+                                        type="button" class="wizard-editar-bubble-btn"
+                                        title="Cambiar esta respuesta"
+                                        (click)="_wizEditarPaso(msg)">✎</button>
+                            </div>
+
+                            <div *ngIf="msg.tipo === 'assistant' && msg.totalFilas > 0" class="msg-meta">
+                                {{ msg.totalFilas }} filas
+                                <span *ngIf="msg.tiempoMs"> · {{ msg.tiempoMs | number:'1.0-0' }} ms</span>
+                                <span *ngIf="msg.sucursal"> · {{ msg.sucursal }}</span>
+                            </div>
+
+                            <div *ngIf="msg.maxRowsAlcanzado" class="msg-aviso">
+                                El resultado fue acotado por política de rendimiento. Descarga el Excel para el detalle disponible.
+                            </div>
+
+                            <div *ngIf="msg.columnas.length > 0 && msg.mostrar !== 'texto' && msg.mostrar !== 'tabla' && msg.mostrar !== 'grafico' && !msg.modoEleccionTipo && !msg.wizardElegido" class="tabla-toggle">
+                                <button type="button"
+                                        [ngClass]="msg.tablaVisible ? 'btn btn-sm btn-ocultar-tabla' : 'btn btn-sm btn-ver-tabla'"
+                                        (click)="toggleTabla(msg)">
+                                    {{ msg.tablaVisible ? 'Ocultar tabla' : 'Ver tabla' }}
+                                </button>
+                                <button *ngIf="msg.graficoDatos"
+                                        type="button"
+                                        [ngClass]="msg.graficVisible ? 'btn btn-sm btn-ocultar-tabla' : 'btn btn-sm btn-ver-grafico'"
+                                        (click)="toggleGrafico(msg)">
+                                    {{ msg.graficVisible ? 'Ocultar gráfico' : 'Ver gráfico' }}
+                                </button>
+                                <!-- Botones de comparación de períodos -->
+                                <ng-container *ngIf="msg.graficoDatos && msg.periodoTipo && !msg.comparacionDatos && !msg.comparacionLibre">
+                                    <span class="comparar-label">Comparar con:</span>
+                                    <button *ngIf="msg.periodoTipo === 'semana'"
+                                            type="button" class="btn btn-sm btn-comparar"
+                                            (click)="compararPeriodo(msg, 'semana')"
+                                            [disabled]="consultando || msg.comparacionCargando">
+                                        {{ msg.comparacionCargando ? 'Cargando…' : 'Semana anterior' }}
+                                    </button>
+                                    <button *ngIf="msg.periodoTipo === 'mes'"
+                                            type="button" class="btn btn-sm btn-comparar"
+                                            (click)="compararPeriodo(msg, 'mes')"
+                                            [disabled]="consultando || msg.comparacionCargando">
+                                        {{ msg.comparacionCargando ? 'Cargando…' : 'Mes anterior' }}
+                                    </button>
+                                </ng-container>
+                                <div *ngIf="msg.comparacionError" class="comparacion-error">
+                                    No pude comparar: {{ msg.comparacionError }}
+                                </div>
+                            </div>
+
+                            <div *ngIf="msg.tablaVisible && msg.columnas.length > 0 && msg.filas.length > 0" class="table-wrap">
+                                <table class="table table-sm table-bordered mb-2">
+                                    <thead>
+                                        <tr>
+                                            <ng-container *ngFor="let col of colsVisibles(msg)">
+                                                <th *ngIf="col.toUpperCase() !== 'PORCENTAJE_TOTAL'"
+                                                    class="th-sticky"
+                                                    [ngClass]="colClass(col)">{{ labelCol(msg, col) }}</th>
+                                            </ng-container>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr *ngFor="let fila of filasPreview(msg)">
+                                            <ng-container *ngFor="let col of colsVisibles(msg)">
+                                                <td *ngIf="col.toUpperCase() !== 'PORCENTAJE_TOTAL'"
+                                                    [ngClass]="colClass(col)">{{ formatCelda(col, fila[msg.columnas.indexOf(col)]) }}</td>
+                                            </ng-container>
+                                        </tr>
+                                    </tbody>
+                                    <tfoot *ngIf="hasTotales(msg)">
+                                        <tr class="fila-total">
+                                            <ng-container *ngFor="let col of colsVisibles(msg); let i = index">
+                                                <td *ngIf="col.toUpperCase() !== 'PORCENTAJE_TOTAL'"
+                                                    [ngClass]="colClass(col)">
+                                                    {{ i === 0 ? 'TOTAL' : (msg.totales[col] !== undefined ? formatCelda(col, msg.totales[col]) : '') }}
+                                                </td>
+                                            </ng-container>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                                <div *ngIf="msg.filas.length > maxPreviewRows" class="msg-aviso">
+                                    Mostrando los primeros {{ maxPreviewRows }} registros de {{ msg.totalFilas }} en total.
+                                    Descarga el Excel para ver el reporte completo.
+                                </div>
+                                <div *ngIf="msg.mostrar === 'tabla'" class="tabla-ocultar-wrap">
+                                    <button type="button" class="btn btn-sm btn-ocultar-tabla" (click)="toggleTabla(msg)">Ocultar</button>
+                                </div>
+                            </div>
+
+                            <!-- Sin datos para graficar -->
+                            <div *ngIf="msg.graficSinDatos" class="grafico-sin-datos">
+                                No hay datos para graficar.
+                            </div>
+
+                            <!-- Gráfico en pantalla (excluye vista previa, que tiene su propio canvas) -->
+                            <div *ngIf="msg.graficVisible && msg.graficoDatos && msg.tipoRespuesta !== 'vista_previa' && msg.wizardPaso !== 30 && !msg.wizardOculto" class="chart-wrap">
+                                <div *ngIf="msg.mostrar === 'grafico'" class="chart-ocultar-wrap">
+                                    <button type="button" class="btn btn-sm btn-ocultar-tabla" (click)="toggleGrafico(msg)">Ocultar</button>
+                                </div>
+                                <div *ngIf="msg.comparacionLibreCargando" class="comparacion-libre-loading">
+                                    Cargando comparación…
+                                </div>
+                                <div *ngIf="msg.comparacionLibreError" class="comparacion-error">
+                                    {{ msg.comparacionLibreError }}
+                                </div>
+                                <canvas #chartCanvas *ngIf="!msg.comparacionLibreCargando && !msg.comparacionLibreError"
+                                        [id]="'chart-' + msg.chartId" [attr.data-chart-id]="msg.chartId"
+                                        style="width:100%; height:260px"></canvas>
+                            </div>
+
+                            <!-- Resumen de comparación -->
+                            <div *ngIf="msg.comparacionDatos" class="comparacion-resumen" [ngClass]="_comparacionClase(msg)">
+                                <span>{{ _comparacionTexto(msg) }}</span>
+                                <button *ngIf="!msg.comparacionDatos.esLibre && msg.tipoRespuesta !== 'vista_previa'"
+                                        type="button" class="btn-quitar-comparacion" (click)="quitarComparacion(msg)">Quitar comparación</button>
+                                <button *ngIf="msg.comparacionDatos.esLibre"
+                                        type="button" class="btn-ver-tabla-libre"
+                                        (click)="msg.tablaLibreVisible = !msg.tablaLibreVisible">
+                                    {{ msg.tablaLibreVisible ? 'Ocultar tabla' : 'Ver tabla' }}
+                                </button>
+                            </div>
+                            <table *ngIf="msg.comparacionDatos?.esLibre && msg.tablaLibreVisible && msg.comparacionDatos?.tablaVariacion" class="tabla-libre-mini">
+                                <thead>
+                                    <tr>
+                                        <th *ngFor="let c of msg.comparacionDatos.tablaVariacion.columnas">{{ c }}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr *ngFor="let fila of msg.comparacionDatos.tablaVariacion.filas"
+                                        [style.fontWeight]="fila[0] === 'TOTAL' ? 'bold' : 'normal'">
+                                        <td>{{ fila[0] }}</td>
+                                        <td>{{ fila[1] }}</td>
+                                        <td>{{ fila[2] }}</td>
+                                        <td [style.color]="_variacionColor(fila[3])">{{ fila[3] }}</td>
+                                        <td [style.color]="_variacionColor(fila[4])">{{ fila[4] }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                            <!-- Chips de preguntas relacionadas -->
+                            <div *ngIf="msg.preguntasRelacionadas && msg.preguntasRelacionadas.length > 0 && msg.mostrar !== 'texto' && !msg.modoEleccionTipo" class="preguntas-relacionadas">
+                                <button *ngFor="let p of msg.preguntasRelacionadas"
+                                        type="button" class="btn-pregunta-chip"
+                                        (click)="reejecutarPregunta(p)"
+                                        [disabled]="consultando">{{ p }}</button>
+                            </div>
+
+                            <!-- PASO 1: Ofrecer reporte — solo "Sí / No" -->
+                            <div *ngIf="false && msg.tipo === 'assistant' && msg.ofrecerReporte && !msg.esperandoTipoDiseno"
+                                 class="sugerencia-reporte">
+                                <span>¿Quieres que genere un reporte?</span>
+                                <div class="sugerencia-btns">
+                                    <button type="button" class="btn btn-sm btn-si-reporte"
+                                            (click)="generarReporte(msg)" [disabled]="consultando">
+                                        Sí, generar reporte
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-no-reporte"
+                                            (click)="rechazarSugerencia(msg)">
+                                        No, gracias
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Elección de tipo de reporte (4 opciones) -->
+                            <div *ngIf="false && msg.tipo === 'assistant' && msg.modoEleccionTipo"
+                                 class="sugerencia-reporte">
+                                <span>¿Cómo quieres armar tu reporte?</span>
+                                <div class="sugerencia-btns">
+                                    <button type="button" class="btn btn-sm btn-si-reporte"
+                                            (click)="elegirArmarlo(msg)" [disabled]="consultando">
+                                        Armarlo conmigo
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-crear-nuevo"
+                                            (click)="elegirTablaEstandar(msg)" [disabled]="consultando">
+                                        Usar el estándar
+                                    </button>
+                                    <button *ngIf="msg.plantillaDisponible"
+                                            type="button" class="btn btn-sm btn-crear-nuevo"
+                                            (click)="elegirMiPlantilla(msg)" [disabled]="consultando">
+                                        Usar mi plantilla
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-crear-nuevo"
+                                            (click)="elegirCrearNuevo(msg)" [disabled]="consultando">
+                                        Crear uno nuevo
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Wizard v2: pregunta de grupo (pasos 10–19) -->
+                            <div *ngIf="false && msg.tipo === 'assistant' && msg.wizardPaso >= 10 && msg.wizardPaso < 20 && msg.wizardGrupoActivo"
+                                 class="wizard-grupo-bloque">
+                                <div class="wizard-pregunta-texto">{{ msg.texto }}</div>
+                                <div class="wizard-opciones-lista">
+                                    <button *ngFor="let opt of msg.wizardGrupoOpciones"
+                                            type="button"
+                                            class="wizard-opcion-btn"
+                                            [class.wizard-opcion-sugerido]="opt.sugerido"
+                                            [class.wizard-opcion-seleccionado]="msg.wizardGrupoOpcionSeleccionada === opt.key"
+                                            (click)="_wizResponderGrupo(msg, opt.key)"
+                                            [disabled]="consultando">
+                                        <span class="wizard-opcion-label">{{ opt.label }}</span>
+                                        <span *ngIf="opt.detail" class="wizard-opcion-detail">{{ opt.detail }}</span>
+                                    </button>
+                                </div>
+                                <div class="wizard-usar-sugerido-wrap">
+                                    <a href="#" class="wizard-usar-sugerido-link"
+                                       (click)="$event.preventDefault(); _wizUsarSugerido(msg)">Usar lo sugerido</a>
+                                </div>
+                            </div>
+
+                            <!-- Wizard v2: orden (paso 20) -->
+                            <div *ngIf="false && msg.tipo === 'assistant' && msg.wizardPaso === 20 && msg.wizardGrupoActivo"
+                                 class="wizard-grupo-bloque">
+                                <div class="wizard-pregunta-texto">{{ msg.texto }}</div>
+                                <div class="wizard-opciones-lista">
+                                    <button *ngFor="let opt of msg.wizardOpcionesOrden"
+                                            type="button"
+                                            class="wizard-opcion-btn"
+                                            [class.wizard-opcion-sugerido]="opt.sugerido"
+                                            [class.wizard-opcion-seleccionado]="msg.wizardOrdenSeleccionado === opt.key"
+                                            (click)="_wizResponderOrden(msg, opt.key)"
+                                            [disabled]="consultando">
+                                        <span class="wizard-opcion-label">{{ opt.label }}</span>
+                                        <span *ngIf="opt.detail" class="wizard-opcion-detail">{{ opt.detail }}</span>
+                                    </button>
+                                </div>
+                                <div class="wizard-usar-sugerido-wrap">
+                                    <a href="#" class="wizard-usar-sugerido-link"
+                                       (click)="$event.preventDefault(); _wizUsarSugerido(msg)">Usar lo sugerido</a>
+                                </div>
+                            </div>
+
+                            <!-- Wizard v2: gráfico (paso 25) -->
+                            <div *ngIf="false && msg.tipo === 'assistant' && msg.wizardPaso === 25 && msg.wizardGraficoActivo"
+                                 class="wizard-grupo-bloque">
+                                <div class="wizard-pregunta-texto">{{ msg.texto }}</div>
+                                <div class="wizard-opciones-lista">
+                                    <button *ngFor="let opt of msg.wizardGraficoOpciones"
+                                            type="button"
+                                            class="wizard-opcion-btn"
+                                            [class.wizard-opcion-sugerido]="opt.recomendado"
+                                            [class.wizard-opcion-seleccionado]="msg.wizardTipoGrafico === opt.key"
+                                            (click)="_wizResponderGrafico(msg, opt.key)"
+                                            [disabled]="consultando">
+                                        <span class="wizard-opcion-label">{{ opt.label }}</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Wizard v2: duda sí/no (paso 27) -->
+                            <div *ngIf="false && msg.tipo === 'assistant' && msg.wizardPaso === 27 && msg.wizardDudaActiva"
+                                 class="wizard-grupo-bloque">
+                                <div class="wizard-pregunta-texto">{{ msg.texto }}</div>
+                                <div class="wizard-opciones-lista">
+                                    <button type="button" class="wizard-opcion-btn"
+                                            (click)="_wizResponderDuda(msg, true)" [disabled]="consultando">
+                                        <span class="wizard-opcion-label">Sí</span>
+                                    </button>
+                                    <button type="button" class="wizard-opcion-btn"
+                                            (click)="_wizResponderDuda(msg, false)" [disabled]="consultando">
+                                        <span class="wizard-opcion-label">No</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Wizard v2: duda texto libre (paso 28) — input via main chat bar -->
+                            <div *ngIf="false && msg.tipo === 'assistant' && msg.wizardPaso === 28"
+                                 class="wizard-duda-instruccion">
+                                {{ msg.texto }}
+                            </div>
+
+                            <!-- Wizard v2: confirmación (paso 30) -->
+                            <div *ngIf="msg.tipo === 'assistant' && msg.wizardPaso === 30 && !msg.wizardOculto"
+                                 class="wizard-conf-outer">
+                                <!-- Orange check icon outside the card -->
+                                <div class="wizard-conf-check-circle">&#10003;</div>
+
+                                <div class="wizard-confirmacion-card">
+                                    <!-- Title row inside card -->
+                                    <div class="wizard-conf-title-row">
+                                        <span class="wizard-conf-title-text">Tu reporte está listo para generar</span>
+                                    </div>
+
+                                    <!-- Chips de columnas -->
+                                    <div class="wizard-conf-cols">
+                                        <span *ngFor="let col of colsVisibles(msg)"
+                                              class="wizard-col-chip" [ngClass]="colChipClass(msg, col)">
+                                            {{ etiquetaCol(msg, col) }}
+                                        </span>
+                                    </div>
+
+                                    <!-- Orden y gráfico en dos líneas -->
+                                    <div class="wizard-conf-meta">
+                                        <div *ngIf="msg.wizardConfOrdenLabel" class="wizard-conf-meta-line">
+                                            <span class="wiz-meta-label">Ordenado:</span>
+                                            <span class="wiz-meta-value">{{ msg.wizardConfOrdenLabel.replace('Ordenado: ', '') }}</span>
+                                        </div>
+                                        <div class="wizard-conf-meta-line">
+                                            <span class="wiz-meta-label">Gráfico:</span>
+                                            <span class="wiz-meta-value">{{ _wizGraficoLabel(msg.wizardTipoGrafico) }}</span>
+                                        </div>
+                                    </div>
+
+                                    <!-- Título editable en barra negra -->
+                                    <div class="wizard-conf-titulo-bar">
+                                        <input type="text" class="wizard-titulo-bar-input"
+                                               [(ngModel)]="msg.wizardTituloCustom"
+                                               [placeholder]="msg.wizardTituloSugerido"
+                                               maxlength="80">
+                                    </div>
+
+                                    <!-- Modo edición tabla (always above preview when active) -->
+                                    <div *ngIf="msg.wizardEditandoTabla" class="wizard-conf-edicion-wrap">
+                                        <div class="wizard-conf-edicion-hint">Escribe en el chat para hacer cambios, o usa los botones:</div>
+                                        <div class="wizard-conf-edicion-btns">
+                                            <button type="button" class="btn btn-sm btn-wiz-secondary"
+                                                    (click)="toggleMenuColumnas(msg, $event)">
+                                                <span class="col-pill-label">Columnas</span>
+                                                <span class="col-count-badge">{{ colsVisibles(msg).length }} de {{ msg.colInfos ? msg.colInfos.length : 0 }}</span>
+                                                <span class="col-arrow">&#9660;</span>
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-si-reporte"
+                                                    (click)="_wizTerminarEdicion(msg)">
+                                                &#10003; Listo
+                                            </button>
+                                        </div>
+                                        <div *ngIf="msg.mostrarMenuColumnas" class="col-menu wiz-col-menu" (click)="$event.stopPropagation()">
+                                            <!-- Buscar -->
+                                            <div class="col-menu-search">
+                                                <input type="text" class="col-menu-search-input" placeholder="Buscar columna"
+                                                       [value]="msg.colFiltro || ''"
+                                                       (input)="msg.colFiltro = $any($event.target).value"
+                                                       (click)="$event.stopPropagation()">
+                                            </div>
+                                            <!-- Seleccionar todo -->
+                                            <div class="col-menu-selectall-row">
+                                                <label class="col-menu-label">
+                                                    <input type="checkbox" class="col-checkbox"
+                                                           [checked]="esTodoSeleccionado(msg)"
+                                                           [indeterminate]="esIndeterminado(msg)"
+                                                           (change)="toggleSeleccionarTodo(msg)">
+                                                    <span class="col-menu-span col-selectall-span">[Seleccionar todo]</span>
+                                                </label>
+                                            </div>
+                                            <div class="col-menu-divider"></div>
+                                            <!-- Columnas del reporte -->
+                                            <ng-container *ngIf="colsFiltradas(msg, false).length > 0">
+                                                <div class="col-menu-section-header">Columnas del reporte</div>
+                                                <div *ngFor="let col of colsFiltradas(msg, false)" class="col-menu-row">
+                                                    <div *ngIf="msg.colEditando === col.key" class="col-rename-row" (click)="$event.stopPropagation()">
+                                                        <input type="text" class="col-rename-input" autofocus
+                                                               [value]="msg.colEditandoTexto"
+                                                               (input)="msg.colEditandoTexto = $any($event.target).value"
+                                                               (keydown.enter)="confirmarRenombre(msg)"
+                                                               (keydown.escape)="cancelarRenombre(msg); $event.stopPropagation()">
+                                                        <button type="button" class="col-btn-confirmar" (click)="confirmarRenombre(msg); $event.stopPropagation()">&#10003;</button>
+                                                        <button type="button" class="col-btn-cancelar" (click)="cancelarRenombre(msg); $event.stopPropagation()">&#10005;</button>
+                                                    </div>
+                                                    <ng-container *ngIf="msg.colEditando !== col.key">
+                                                        <label class="col-menu-label">
+                                                            <input type="checkbox" class="col-checkbox"
+                                                                   [checked]="col.visible"
+                                                                   (change)="toggleCol(msg, col.key)">
+                                                            <span class="col-menu-span">{{ col.etiqueta }}</span>
+                                                            <span *ngIf="col.etiqueta !== col.originalEtiqueta" class="col-original-label">({{ col.originalEtiqueta }})</span>
+                                                        </label>
+                                                        <button type="button" class="col-btn-renombrar"
+                                                                [attr.aria-label]="'Renombrar columna ' + col.etiqueta"
+                                                                (click)="iniciarRenombrar(msg, col.key, $event)">&#9998;</button>
+                                                    </ng-container>
+                                                </div>
+                                            </ng-container>
+                                            <!-- Más columnas (opcionales) -->
+                                            <ng-container *ngIf="colsFiltradas(msg, true).length > 0">
+                                                <div class="col-menu-divider"></div>
+                                                <div class="col-menu-section-header">Más columnas</div>
+                                                <div *ngFor="let col of colsFiltradas(msg, true)" class="col-menu-row">
+                                                    <div *ngIf="msg.colEditando === col.key" class="col-rename-row" (click)="$event.stopPropagation()">
+                                                        <input type="text" class="col-rename-input" autofocus
+                                                               [value]="msg.colEditandoTexto"
+                                                               (input)="msg.colEditandoTexto = $any($event.target).value"
+                                                               (keydown.enter)="confirmarRenombre(msg)"
+                                                               (keydown.escape)="cancelarRenombre(msg); $event.stopPropagation()">
+                                                        <button type="button" class="col-btn-confirmar" (click)="confirmarRenombre(msg); $event.stopPropagation()">&#10003;</button>
+                                                        <button type="button" class="col-btn-cancelar" (click)="cancelarRenombre(msg); $event.stopPropagation()">&#10005;</button>
+                                                    </div>
+                                                    <ng-container *ngIf="msg.colEditando !== col.key">
+                                                        <label class="col-menu-label">
+                                                            <input type="checkbox" class="col-checkbox"
+                                                                   [checked]="col.visible"
+                                                                   (change)="toggleCol(msg, col.key)">
+                                                            <span class="col-menu-span">{{ col.etiqueta }}</span>
+                                                            <span *ngIf="col.etiqueta !== col.originalEtiqueta" class="col-original-label">({{ col.originalEtiqueta }})</span>
+                                                        </label>
+                                                        <button type="button" class="col-btn-renombrar"
+                                                                [attr.aria-label]="'Renombrar columna ' + col.etiqueta"
+                                                                (click)="iniciarRenombrar(msg, col.key, $event)">&#9998;</button>
+                                                    </ng-container>
+                                                </div>
+                                            </ng-container>
+                                            <!-- Sin resultados -->
+                                            <div *ngIf="msg.colFiltro && colsFiltradas(msg, false).length === 0 && colsFiltradas(msg, true).length === 0"
+                                                 class="col-menu-empty">
+                                                Sin resultados
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Barra superior: los botones siguen visibles aunque se oculte tabla o gráfico -->
+                                    <div class="wizard-conf-preview-header"
+                                         *ngIf="(msg.vistaPreviaDatos && msg.vistaPreviaDatos.primeras_filas && msg.vistaPreviaDatos.primeras_filas.length > 0) || msg.graficoDatos">
+                                        <span class="wiz-preview-label">Vista previa
+                                            <span class="wiz-preview-count" *ngIf="msg.vistaPreviaDatos && msg.vistaPreviaDatos.primeras_filas">{{ msg.vistaPreviaDatos.primeras_filas.length > 5 ? 5 : msg.vistaPreviaDatos.primeras_filas.length }} filas</span>
+                                        </span>
+                                        <div class="wiz-preview-actions">
+                                            <button type="button" class="btn-wiz-ocultar-tabla"
+                                                    (click)="msg.wizardTablaOculta = !msg.wizardTablaOculta">
+                                                <span>{{ msg.wizardTablaOculta ? 'Mostrar tabla' : 'Ocultar tabla' }}</span>
+                                            </button>
+                                            <button *ngIf="msg.wizardGraficoDisponible"
+                                                    type="button" class="btn-wiz-ocultar-tabla"
+                                                    (click)="_wizToggleGraficoVisible(msg)">
+                                                <span>{{ (msg.wizardTipoGrafico === 'ninguno' || msg.wizardGraficoOculto) ? 'Mostrar gráfico' : 'Ocultar gráfico' }}</span>
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <!-- Vista previa de tabla y gráfico (el gráfico no depende de que haya filas) -->
+                                    <ng-container *ngIf="(msg.vistaPreviaDatos && msg.vistaPreviaDatos.primeras_filas && msg.vistaPreviaDatos.primeras_filas.length > 0) || (msg.wizardPaso === 30 && msg.graficVisible && msg.graficoDatos)">
+                                        <div *ngIf="!msg.wizardTablaOculta && msg.vistaPreviaDatos && msg.vistaPreviaDatos.primeras_filas && msg.vistaPreviaDatos.primeras_filas.length > 0" class="wizard-conf-preview-wrap">
+                                            <div class="wizard-conf-preview-scroll">
+                                                <table class="wizard-conf-preview-table">
+                                                    <thead>
+                                                        <tr>
+                                                            <th *ngFor="let col of colsVisibles(msg)"
+                                                                [ngClass]="colChipClass(msg, col)">
+                                                                {{ etiquetaCol(msg, col) }}
+                                                            </th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        <tr *ngFor="let fila of msg.vistaPreviaDatos.primeras_filas.slice(0, 5)">
+                                                            <td *ngFor="let col of colsVisibles(msg)">
+                                                                {{ formatCelda(col, fila[msg.vistaPreviaDatos.columnas_visibles.indexOf(col)]) }}
+                                                            </td>
+                                                        </tr>
+                                                        <tr *ngIf="msg.vistaPreviaDatos.totales" class="wizard-conf-total-row">
+                                                            <td *ngFor="let col of colsVisibles(msg); let first = first">
+                                                                <span *ngIf="first">TOTAL</span>
+                                                                <span *ngIf="!first && msg.vistaPreviaDatos.totales[col] != null">
+                                                                    {{ formatCelda(col, msg.vistaPreviaDatos.totales[col]) }}
+                                                                </span>
+                                                            </td>
+                                                        </tr>
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                        <!-- Chart below table (independent hide) -->
+                                        <div *ngIf="msg.wizardPaso === 30 && !msg.wizardOculto && !msg.wizardGraficoOculto && msg.graficVisible && msg.graficoDatos"
+                                             class="wizard-conf-chart-wrap">
+                                            <canvas #chartCanvas [id]="'chart-' + msg.chartId"
+                                                    [attr.data-chart-id]="msg.chartId"
+                                                    style="width:100%;height:100%"></canvas>
+                                        </div>
+                                        <div *ngIf="msg.wizardGraficoDisponible && msg.vistaPreviaGraficoOpciones && msg.vistaPreviaGraficoOpciones.length"
+                                             class="wizard-conf-chart-toolbar">
+                                            <div class="grafico-vp-picker">
+                                                <button type="button" class="btn btn-columnas-pill"
+                                                        (click)="msg.vistaPreviaGraficoDropdown = !msg.vistaPreviaGraficoDropdown">
+                                                    <span class="col-pill-label">Gráfico</span>
+                                                    <span class="col-count-badge">{{ _wizGraficoLabel(msg.wizardTipoGrafico) }}</span>
+                                                    <span class="col-arrow">&#9660;</span>
+                                                </button>
+                                                <div *ngIf="msg.vistaPreviaGraficoDropdown"
+                                                     class="col-menu grafico-vp-menu"
+                                                     (click)="$event.stopPropagation()">
+                                                    <div *ngFor="let opt of msg.vistaPreviaGraficoOpciones" class="col-menu-row">
+                                                        <label class="col-menu-label">
+                                                            <input type="radio" class="col-checkbox"
+                                                                   [checked]="msg.wizardTipoGrafico === opt.key"
+                                                                   (change)="_wizCambiarGrafico(msg, opt.key)">
+                                                            <span class="col-menu-span">{{ opt.label }}</span>
+                                                        </label>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div *ngIf="msg.comparacionCargando" class="comparacion-error">Cargando comparación…</div>
+                                        <div *ngIf="msg.comparacionError" class="comparacion-error">No se pudo comparar: {{ msg.comparacionError }}</div>
+                                    </ng-container>
+
+                                    <!-- Ayuda -->
+                                    <p class="wizard-conf-ayuda">Puedes pedir cambios: cambia el título, quita la columna X, ordena por Y descendente, quita la tabla, limita a 10 filas.</p>
+
+                                    <!-- Botones de acción -->
+                                    <div class="wizard-conf-btns">
+                                        <button type="button" class="btn btn-sm btn-wiz-generar"
+                                                (click)="_wizGenerarReporte(msg)" [disabled]="consultando">
+                                            Generar reporte
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-wiz-editar"
+                                                (click)="_wizEditarTabla(msg)" [disabled]="consultando || msg.wizardEditandoTabla">
+                                            Editar tabla
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-wiz-reiniciar"
+                                                (click)="_wizReiniciar(msg)">
+                                            Empezar de nuevo
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Indicador de generación en curso -->
+                            <div *ngIf="msg.tipo === 'assistant' && msg.generandoReporte" class="generando-badge">
+                                <span class="spinner-css"></span> Generando...
+                            </div>
+
+                            <!-- Tarjeta de vista previa -->
+                            <div *ngIf="msg.tipo === 'assistant' && msg.tipoRespuesta === 'vista_previa' && msg.vistaPreviaDatos && msg.wizardPaso !== 30 && !msg.desdeReporteConv"
+                                 class="vista-previa-card">
+                                <div class="vista-previa-titulo">{{ msg.vistaPreviaDatos.titulo }}</div>
+                                <div class="vista-previa-resumen-wrap">
+                                    <div *ngIf="msg.vistaPreviaDatos.secciones?.resumen !== false && msg.vistaPreviaDatos.resumen"
+                                         class="vista-previa-resumen">
+                                        {{ msg.vistaPreviaDatos.resumen }}
+                                    </div>
+                                    <div *ngIf="msg.colInfos && msg.colInfos.length > 0 && !msg.desdeReporteConv" class="columnas-picker">
+                                        <button type="button" class="btn btn-columnas-pill"
+                                                (click)="toggleMenuColumnas(msg, $event)">
+                                            <span class="col-pill-label">Columnas</span>
+                                            <span class="col-count-badge">{{ colsVisibles(msg).length }} de {{ msg.colInfos.length }}</span>
+                                            <span class="col-arrow">&#9660;</span>
+                                        </button>
+                                        <div *ngIf="msg.mostrarMenuColumnas" class="col-menu" (click)="$event.stopPropagation()">
+                                            <!-- Buscar -->
+                                            <div class="col-menu-search">
+                                                <input type="text" class="col-menu-search-input" placeholder="Buscar columna"
+                                                       [value]="msg.colFiltro || ''"
+                                                       (input)="msg.colFiltro = $any($event.target).value"
+                                                       (click)="$event.stopPropagation()">
+                                            </div>
+                                            <!-- Seleccionar todo -->
+                                            <div class="col-menu-selectall-row">
+                                                <label class="col-menu-label">
+                                                    <input type="checkbox" class="col-checkbox"
+                                                           [checked]="esTodoSeleccionado(msg)"
+                                                           [indeterminate]="esIndeterminado(msg)"
+                                                           (change)="toggleSeleccionarTodo(msg)">
+                                                    <span class="col-menu-span col-selectall-span">[Seleccionar todo]</span>
+                                                </label>
+                                            </div>
+                                            <div class="col-menu-divider"></div>
+                                            <!-- Columnas del reporte -->
+                                            <ng-container *ngIf="colsFiltradas(msg, false).length > 0">
+                                                <div class="col-menu-section-header">Columnas del reporte</div>
+                                                <div *ngFor="let col of colsFiltradas(msg, false)" class="col-menu-row">
+                                                    <div *ngIf="msg.colEditando === col.key" class="col-rename-row" (click)="$event.stopPropagation()">
+                                                        <input type="text" class="col-rename-input" autofocus
+                                                               [value]="msg.colEditandoTexto"
+                                                               (input)="msg.colEditandoTexto = $any($event.target).value"
+                                                               (keydown.enter)="confirmarRenombre(msg)"
+                                                               (keydown.escape)="cancelarRenombre(msg); $event.stopPropagation()">
+                                                        <button type="button" class="col-btn-confirmar" (click)="confirmarRenombre(msg); $event.stopPropagation()">&#10003;</button>
+                                                        <button type="button" class="col-btn-cancelar" (click)="cancelarRenombre(msg); $event.stopPropagation()">&#10005;</button>
+                                                    </div>
+                                                    <ng-container *ngIf="msg.colEditando !== col.key">
+                                                        <label class="col-menu-label">
+                                                            <input type="checkbox" class="col-checkbox"
+                                                                   [checked]="col.visible"
+                                                                   (change)="toggleCol(msg, col.key)">
+                                                            <span class="col-menu-span">{{ col.etiqueta }}</span>
+                                                            <span *ngIf="col.etiqueta !== col.originalEtiqueta" class="col-original-label">({{ col.originalEtiqueta }})</span>
+                                                        </label>
+                                                        <button type="button" class="col-btn-renombrar"
+                                                                [attr.aria-label]="'Renombrar columna ' + col.etiqueta"
+                                                                (click)="iniciarRenombrar(msg, col.key, $event)">&#9998;</button>
+                                                    </ng-container>
+                                                </div>
+                                            </ng-container>
+                                            <!-- Más columnas (opcionales) -->
+                                            <ng-container *ngIf="colsFiltradas(msg, true).length > 0">
+                                                <div class="col-menu-divider"></div>
+                                                <div class="col-menu-section-header">Más columnas</div>
+                                                <div *ngFor="let col of colsFiltradas(msg, true)" class="col-menu-row">
+                                                    <div *ngIf="msg.colEditando === col.key" class="col-rename-row" (click)="$event.stopPropagation()">
+                                                        <input type="text" class="col-rename-input" autofocus
+                                                               [value]="msg.colEditandoTexto"
+                                                               (input)="msg.colEditandoTexto = $any($event.target).value"
+                                                               (keydown.enter)="confirmarRenombre(msg)"
+                                                               (keydown.escape)="cancelarRenombre(msg); $event.stopPropagation()">
+                                                        <button type="button" class="col-btn-confirmar" (click)="confirmarRenombre(msg); $event.stopPropagation()">&#10003;</button>
+                                                        <button type="button" class="col-btn-cancelar" (click)="cancelarRenombre(msg); $event.stopPropagation()">&#10005;</button>
+                                                    </div>
+                                                    <ng-container *ngIf="msg.colEditando !== col.key">
+                                                        <label class="col-menu-label">
+                                                            <input type="checkbox" class="col-checkbox"
+                                                                   [checked]="col.visible"
+                                                                   (change)="toggleCol(msg, col.key)">
+                                                            <span class="col-menu-span">{{ col.etiqueta }}</span>
+                                                            <span *ngIf="col.etiqueta !== col.originalEtiqueta" class="col-original-label">({{ col.originalEtiqueta }})</span>
+                                                        </label>
+                                                        <button type="button" class="col-btn-renombrar"
+                                                                [attr.aria-label]="'Renombrar columna ' + col.etiqueta"
+                                                                (click)="iniciarRenombrar(msg, col.key, $event)">&#9998;</button>
+                                                    </ng-container>
+                                                </div>
+                                            </ng-container>
+                                            <!-- Sin resultados -->
+                                            <div *ngIf="msg.colFiltro && colsFiltradas(msg, false).length === 0 && colsFiltradas(msg, true).length === 0"
+                                                 class="col-menu-empty">
+                                                Sin resultados
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <!-- Punto 6: selector de gráfico VP -->
+                                <div *ngIf="msg.vistaPreviaGraficoOpciones && msg.vistaPreviaGraficoOpciones.length > 0 && !msg.desdeReporteConv"
+                                     class="vp-grafico-toolbar">
+                                    <div class="grafico-vp-picker">
+                                        <button type="button" class="btn btn-columnas-pill"
+                                                (click)="toggleGraficoVP(msg, $event)">
+                                            <span class="col-pill-label">Gráfico</span>
+                                            <span class="col-count-badge">{{ msg.vistaPreviaTipoGrafico || 'ninguno' }}</span>
+                                            <span class="col-arrow">&#9660;</span>
+                                        </button>
+                                        <div *ngIf="msg.vistaPreviaGraficoDropdown" class="col-menu grafico-vp-menu"
+                                             (click)="$event.stopPropagation()">
+                                            <div *ngFor="let opt of msg.vistaPreviaGraficoOpciones" class="col-menu-row">
+                                                <label class="col-menu-label">
+                                                    <input type="radio" class="col-checkbox"
+                                                           [checked]="msg.vistaPreviaTipoGrafico === opt.key"
+                                                           (change)="seleccionarGraficoVP(msg, opt.key)">
+                                                    <span class="col-menu-span">{{ opt.label }}</span>
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <!-- Canvas del gráfico dentro de la vista previa (solo lectura) -->
+                                <div *ngIf="msg.tipoRespuesta === 'vista_previa' && msg.wizardPaso !== 30 && msg.graficVisible && msg.graficoDatos" class="chart-wrap chart-wrap-vp">
+                                    <canvas #chartCanvas [id]="'chart-' + msg.chartId"
+                                            [attr.data-chart-id]="msg.chartId"
+                                            style="width:100%; height:100%"></canvas>
+                                </div>
+                                <div *ngIf="msg.vistaPreviaDatos.secciones?.tabla !== false && msg.vistaPreviaDatos.columnas_visibles?.length > 0 && msg.vistaPreviaDatos.primeras_filas?.length > 0"
+                                     class="table-wrap">
+                                    <table class="table table-sm table-bordered mb-2">
+                                        <thead>
+                                            <tr>
+                                                <th *ngFor="let col of colsVisibles(msg)"
+                                                    class="th-sticky" [ngClass]="colClass(col)"
+                                                    [class.th-renamed]="msg.colsRenombradas && msg.colsRenombradas.includes(col)">
+                                                    {{ etiquetaCol(msg, col) }}
+                                                </th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr *ngFor="let fila of msg.vistaPreviaDatos.primeras_filas">
+                                                <td *ngFor="let col of colsVisibles(msg)"
+                                                    [ngClass]="colClass(col)">
+                                                    {{ formatCelda(col, fila[msg.vistaPreviaDatos.columnas_visibles.indexOf(col)]) }}
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                        <tfoot *ngIf="msg.vistaPreviaDatos.secciones?.totales !== false && hasTotalesVista(msg)">
+                                            <tr class="fila-total">
+                                                <td *ngFor="let col of colsVisibles(msg); let i = index"
+                                                    [ngClass]="colClass(col)">
+                                                    {{ i === 0 ? 'TOTAL' : (msg.vistaPreviaDatos.totales[col] !== undefined ? formatCelda(col, msg.vistaPreviaDatos.totales[col]) : '') }}
+                                                </td>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
+                                    <div *ngIf="msg.vistaPreviaDatos.total_con_limite > 5 || msg.vistaPreviaDatos.total_filas > 5"
+                                         class="msg-aviso">
+                                        Mostrando 5 de {{ msg.vistaPreviaDatos.total_con_limite || msg.vistaPreviaDatos.total_filas }} registros<span *ngIf="msg.vistaPreviaDatos.total_con_limite && msg.vistaPreviaDatos.total_con_limite < msg.vistaPreviaDatos.total_filas"> (top {{ msg.vistaPreviaDatos.total_con_limite }} de {{ msg.vistaPreviaDatos.total_filas }} total)</span>.
+                                        El reporte incluirá todos los datos visibles.
+                                    </div>
+                                </div>
+                                <div *ngIf="msg.vistaPreviaAnterior" class="vista-previa-anterior-badge">
+                                    Versión anterior
+                                </div>
+                                <div *ngIf="!msg.vistaPreviaAnterior && !msg.desdeReporteConv" class="vista-previa-ayuda">
+                                    Puedes pedir cambios: cambia el título, quita la columna X, ordena por Y descendente, quita la tabla, limita a 10 filas.
+                                </div>
+                                <div *ngIf="!msg.vistaPreviaAnterior && !msg.desdeReporteConv" class="vista-previa-acciones">
+                                    <button type="button" class="btn btn-sm btn-si-reporte"
+                                            (click)="enviarRespuesta('genéralo', buildColumnaConfig(msg), null, !msg.desdeWizard)" [disabled]="consultando">
+                                        Generar reporte
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-no-reporte"
+                                            (click)="enviarRespuesta('cancelar')" [disabled]="consultando">
+                                        Cancelar
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Lista de plantillas guardadas -->
+                            <div *ngIf="msg.tipo === 'assistant' && msg.tipoRespuesta === 'lista_plantillas'"
+                                 class="lista-plantillas">
+                                <div *ngIf="msg.listadoPlantillas.length === 0" class="plantilla-vacia">
+                                    Aún no tienes reportes guardados.
+                                </div>
+                                <div *ngFor="let p of msg.listadoPlantillas; let i = index" class="plantilla-item">
+                                    <div class="plantilla-info">
+                                        <div class="plantilla-nombre">{{ p.nombre }}</div>
+                                        <div class="plantilla-meta">{{ p.resumen }}</div>
+                                        <div class="plantilla-meta">Última vez: {{ p.ultima_vez }} · Usado {{ p.veces_usada }} {{ p.veces_usada === 1 ? 'vez' : 'veces' }}</div>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-eliminar-plantilla"
+                                            (click)="eliminarPlantilla(p.id, msg.listadoPlantillas, i)">
+                                        Eliminar
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Resultado de verificación de archivo -->
+                            <div *ngIf="msg.tipo === 'assistant' && msg.tipoRespuesta === 'verificacion' && msg.verificacionDatos"
+                                 class="verificacion-card">
+                                <div class="verif-archivo">
+                                    <span class="verif-icon">&#128196;</span>
+                                    <span class="verif-nombre">{{ msg.archivoNombre }}</span>
+                                </div>
+                                <div class="verif-resumen">{{ msg.verificacionDatos.resumen }}</div>
+
+                                <!-- Tabla de diferencias -->
+                                <div *ngIf="msg.tablaVerificacion?.filas?.length > 0" class="verif-section">
+                                    <button type="button"
+                                            [ngClass]="msg.tablaVisible ? 'btn btn-sm btn-ocultar-tabla' : 'btn btn-sm btn-ver-tabla'"
+                                            (click)="toggleTabla(msg)">
+                                        {{ msg.tablaVisible ? 'Ocultar diferencias' : 'Ver diferencias (' + msg.tablaVerificacion.filas.length + ')' }}
+                                    </button>
+                                    <div *ngIf="msg.tablaVisible" class="tabla-wrapper">
+                                        <table class="tabla-resultado">
+                                            <thead>
+                                                <tr>
+                                                    <th *ngFor="let col of msg.tablaVerificacion.columnas">{{ col }}</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr *ngFor="let fila of msg.tablaVerificacion.filas">
+                                                    <td *ngFor="let celda of fila">{{ celda }}</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+
+                                <div class="verif-acciones">
+                                    <ng-container *ngIf="!msg.reporteGenerado">
+                                        <button type="button" class="btn btn-sm btn-si-reporte"
+                                                (click)="generarReporteVerificacion(msg)"
+                                                [disabled]="consultando || msg.generandoReporte">
+                                            {{ msg.generandoReporte ? 'Generando...' : 'Generar reporte' }}
+                                        </button>
+                                    </ng-container>
+                                    <ng-container *ngIf="msg.reporteGenerado">
+                                        <div class="dropdown-descarga" [class.abierto]="msg.mostrarDropdown">
+                                            <button type="button" class="btn btn-sm btn-descarga"
+                                                    (click)="toggleDropdown(msg, $event)">
+                                                Descargar &#9660;
+                                            </button>
+                                            <div class="dropdown-menu-descarga">
+                                                <button *ngIf="msg.excelUrl || msg.excelNombre"
+                                                        type="button" class="dropdown-item-descarga item-excel"
+                                                        (click)="descargarExcel(msg); msg.mostrarDropdown = false"
+                                                        translate="no">
+                                                    Excel
+                                                </button>
+                                                <button *ngIf="msg.pdfNombre || msg.pdfUrl"
+                                                        type="button" class="dropdown-item-descarga item-pdf"
+                                                        (click)="descargarPdf(msg); msg.mostrarDropdown = false">
+                                                    PDF
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <span *ngIf="msg.avisoReporte" class="verif-aviso">{{ msg.avisoReporte }}</span>
+                                    </ng-container>
+                                </div>
+                            </div>
+
+                            <div *ngIf="msg.tipo === 'assistant' || msg.tipo === 'error'" class="msg-actions">
+                                <span *ngIf="msg.tipoRespuesta === 'reporte_generado'"
+                                      class="badge-reporte-ok">Reporte generado</span>
+                                <button *ngIf="msg.tipo === 'error' && msg.preguntaOriginal && !msg.modoEleccionTipo && !msg.wizardElegido"
+                                        type="button" class="btn btn-sm btn-reejecutar"
+                                        (click)="reejecutarPregunta(msg.preguntaOriginal)"
+                                        [disabled]="consultando">
+                                    Volver a ejecutar
+                                </button>
+                                <div *ngIf="msg.tipoRespuesta === 'reporte_generado'"
+                                     class="dropdown-descarga" [class.abierto]="msg.mostrarDropdown">
+                                    <button type="button" class="btn btn-sm btn-descarga"
+                                            (click)="toggleDropdown(msg, $event)">
+                                        Descargar &#9660;
+                                    </button>
+                                    <div class="dropdown-menu-descarga">
+                                        <button *ngIf="msg.excelUrl || msg.excelNombre"
+                                                type="button" class="dropdown-item-descarga item-excel"
+                                                (click)="descargarExcel(msg); msg.mostrarDropdown = false"
+                                                translate="no">
+                                            Excel
+                                        </button>
+                                        <button *ngIf="msg.pdfNombre || msg.pdfUrl"
+                                                type="button" class="dropdown-item-descarga item-pdf"
+                                                (click)="descargarPdf(msg); msg.mostrarDropdown = false">
+                                            PDF
+                                        </button>
+                                        <button *ngIf="(msg.excelGraficoUrl || msg.excelGraficoNombre) && tieneGrafico(msg)"
+                                                type="button" class="dropdown-item-descarga item-excel"
+                                                (click)="descargarExcelGrafico(msg); msg.mostrarDropdown = false"
+                                                translate="no">
+                                            Excel con Gráfico
+                                        </button>
+                                        <button *ngIf="(msg.pdfGraficoUrl || msg.pdfGraficoNombre) && tieneGrafico(msg)"
+                                                type="button" class="dropdown-item-descarga item-pdf"
+                                                (click)="descargarPdfGrafico(msg); msg.mostrarDropdown = false">
+                                            PDF con Gráfico
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div *ngIf="msg.tipo === 'assistant' && msg.plantillaGuardada === true"
+                                 class="sugerencia-reporte">
+                                <span>Plantilla guardada correctamente.</span>
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <div *ngIf="consultando" class="msg-row">
+                        <div class="msg-bubble bubble-assistant">
+                            <div class="msg-texto">Consultando...</div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Caja de texto inferior -->
+                <div class="chat-input-bottom-wrap">
+                    <div *ngIf="archivoParaVerificar" class="archivo-chip">
+                        <span class="chip-nombre">{{ archivoParaVerificar.name }}</span>
+                        <button type="button" class="chip-quitar" (click)="quitarArchivo()">×</button>
+                    </div>
+                    <div class="chat-input-modern">
+                        <div class="btn-mas-wrap">
+                            <button type="button" class="btn-input-mas"
+                                    (click)="toggleMenuMas($event)"
+                                    [disabled]="consultando" title="Adjuntar archivo">+</button>
+                            <div class="menu-mas" *ngIf="mostrarMenuMas">
+                                <button type="button" class="menu-mas-item"
+                                        (click)="seleccionarArchivoPorTipo('pdf')">
+                                    <span class="menu-mas-icono menu-mas-icono-pdf">PDF</span>Subir archivo PDF</button>
+                                <button type="button" class="menu-mas-item"
+                                        (click)="seleccionarArchivoPorTipo('excel')">
+                                    <span class="menu-mas-icono menu-mas-icono-xls">XLS</span>Subir archivo Excel</button>
+                                <button type="button" class="menu-mas-item"
+                                        (click)="inputArchivo.click()">Elegir mis archivos</button>
+                            </div>
+                        </div>
+                        <textarea
+                            class="chat-input-area"
+                            rows="1"
+                            maxlength="500"
+                            [(ngModel)]="pregunta"
+                            (keydown)="onEnter($event)"
+                            placeholder="Escribe tu pregunta…"
+                            [disabled]="consultando"></textarea>
+
+                        <button type="button"
+                                class="btn-input-mic"
+                                [class.escuchando]="estaEscuchando"
+                                (click)="iniciarDictado()"
+                                [disabled]="consultando"
+                                [title]="estaEscuchando ? 'Detener grabación' : 'Dictado por voz'">
+                            <svg *ngIf="!estaEscuchando"
+                                 xmlns="http://www.w3.org/2000/svg" width="16" height="16"
+                                 viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                                <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                                <line x1="12" y1="19" x2="12" y2="23"></line>
+                                <line x1="8"  y1="23" x2="16" y2="23"></line>
+                            </svg>
+                            <svg *ngIf="estaEscuchando"
+                                 xmlns="http://www.w3.org/2000/svg" width="14" height="14"
+                                 viewBox="0 0 24 24" fill="currentColor">
+                                <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+                            </svg>
+                        </button>
+
+                        <button type="button"
+                                class="btn-input-enviar"
+                                (click)="consultar()"
+                                [disabled]="consultando"
+                                title="Enviar">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"
+                                 viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="22" y1="2" x2="11" y2="13"></line>
+                                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+            <!-- fin chat-area-wrap -->
+
+        </div>
+
+        <!-- Modal confirmación vaciar historial -->
+        <div *ngIf="mostrarConfirmacionVaciar" class="modal-overlay">
+            <div class="modal-confirm">
+                <h5 class="modal-confirm-titulo">Vaciar Historial</h5>
+                <p class="modal-confirm-texto">
+                    ¿Estás seguro de que deseas eliminar todo el historial guardado?
+                    Esta acción no se puede deshacer.
+                </p>
+                <div class="modal-confirm-acciones">
+                    <button type="button" class="btn btn-sm btn-cancelar-modal"
+                            (click)="cerrarConfirmacionVaciar()">
+                        Cancelar
+                    </button>
+                    <button type="button" class="btn btn-sm btn-confirmar-vaciar ml-2"
+                            (click)="ejecutarVaciarHistorial()">
+                        Sí, vaciar
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>

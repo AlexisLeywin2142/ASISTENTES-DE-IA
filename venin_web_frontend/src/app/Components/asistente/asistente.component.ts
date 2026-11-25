@@ -2559,7 +2559,12 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
           if (r.fin_b)    { msg.comparacionLibreFinB = r.fin_b; }
           this._buildComparacionDatosLibre(msg, r.granularidad, r.periodo_a, r.periodo_b);
           msg.tablaLibreVisible = true;
-          if (r.respuesta_texto) { msg.texto = r.respuesta_texto; }
+          // Solo reemplaza el texto del marcador genérico "Comparando ...".
+          // Si el backend ya puso una respuesta concreta (p. ej. "Aquí tienes
+          // la comparación en gráfico. ¿Lo preparo como reporte..."), se conserva.
+          if (r.respuesta_texto && /^Comparando\b/i.test((msg.texto || '').trim())) {
+            msg.texto = r.respuesta_texto;
+          }
           this._scheduleChart(msg);
         } else {
           msg.comparacionLibreError = (r && r.error) ? r.error : 'No se obtuvieron datos.';
@@ -2611,6 +2616,11 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     const inicioAnterior = aEsMasReciente ? inicioB : inicioA;
     const finActual      = aEsMasReciente ? finA : finB;
     const finAnterior    = aEsMasReciente ? finB : finA;
+    // El gráfico muestra la semana anterior completa; la tabla y el total
+    // comparan solo los mismos días transcurridos del período actual.
+    const finComparadoAnterior = (aEsMasReciente
+      ? ((msg as any).comparacionLibreFinBComparado || '')
+      : '') || finAnterior;
     const labelActual   = aEsMasReciente
       ? (msg.comparacionLibreLabelA || 'Período A')
       : (msg.comparacionLibreLabelB || 'Período B');
@@ -2681,8 +2691,19 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       }
     }
 
-    const totalActual   = valoresActual.reduce((a, b) => a + b, 0);
-    const totalAnterior = valoresAnterior.reduce((a, b) => a + b, 0);
+    const isoDesdeDDMMYYYY = (s: string): string => {
+      const p = String(s || '').split('/');
+      if (p.length < 3) { return ''; }
+      return p[2] + '-' + p[1] + '-' + p[0];
+    };
+    const comparableAnterior: boolean[] = fechasAnterior.map((f, i) =>
+      validosAnterior[i] !== false
+      && (!finComparadoAnterior || isoDesdeDDMMYYYY(f) <= finComparadoAnterior)
+    );
+    const totalActual   = valoresActual.reduce((a, b) => a + (b || 0), 0);
+    const totalAnterior = valoresAnterior.reduce(
+      (a, b, i) => a + (comparableAnterior[i] ? (b || 0) : 0), 0
+    );
 
     // Tabla comparativa: actual | anterior | variación S/ | variación %.
     const fmtS = (n: number) => 'S/ ' + n.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -2698,7 +2719,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     const filasVariacion: any[][] = [];
     for (let i = 0; i < labelsDisplay.length; i++) {
       const okA = validosActual[i] !== false;
-      const okB = validosAnterior[i] !== false;
+      const okB = comparableAnterior[i] !== false;
       if (!okA && !okB) { continue; }  // días fuera del corte (p. ej. 26–31 en mes en curso)
       const [d, p] = (okA && okB)
         ? vars(valoresActual[i] || 0, valoresAnterior[i] || 0)
