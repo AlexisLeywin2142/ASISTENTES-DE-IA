@@ -3,6 +3,7 @@ import random as _random
 import time
 import unicodedata as _unicodedata
 import logging
+import json as _json_global
 from datetime import date, datetime
 from decimal import Decimal
 from django.db import connection
@@ -2400,6 +2401,165 @@ def _resp_vaga(texto: str, tabla: dict = None) -> dict:
     }
 
 
+# ── Memoria del último resultado ofrecido ────────────────────────────────────
+# El usuario puede responder «sí», «en tabla», «en gráfico» o «en barras» sobre
+# LOS DATOS del mensaje anterior. Esos datos se guardan en pregunta_pendiente
+# para que nunca se vuelvan a ejecutar consultas stale de una conversación vieja.
+_PENDIENTE_RESULTADO_HANDLER = "resultado_ofrecido"
+_AFIRMATIVAS_RESULTADO = frozenset({
+    "sí", "si", "sip", "dale", "ok", "okay", "claro", "va", "vale",
+    "por favor", "porfavor", "sí dale", "si dale", "dale ok",
+})
+_VER_RESULTADO_TABLA_RE = _re.compile(
+    r"^\s*(?:en|sen|pon|muestra?me?|dame|quiero\s+ver|ver)\s+"
+    r"(?:la\s+)?(?:tabla|listado|detalle|registro|filas?|datos?)\b.*$",
+    _re.IGNORECASE,
+)
+_VER_RESULTADO_GRAFICO_RE = _re.compile(
+    r"^\s*(?:en|sen|pon|muestra?me?|dame|quiero\s+ver|ver|agrega|agregar|a[ñn]ade)\s+"
+    r"(?:la\s+)?(?:grafic[oa]|gr[aá]fic[oa]|barras?|lineas?|l[ií]neas?|lineal|puntos)\b.*$",
+    _re.IGNORECASE,
+)
+_VER_RESULTADO_COMP_RE = _re.compile(
+    r"^\s*(?:en\s+)?(?:comparad[oa]|comparar|compara|comparaci[oó]n|comparacion)\b.*$",
+    _re.IGNORECASE,
+)
+
+
+def _armar_pendiente_resultado(respuesta: dict, ofrecido, sujeto: str = "",
+                               categoria: str = "") -> dict | None:
+    """Construye el pendiente con los datos ya calculados (nunca re-ejecuta SQL)."""
+    if not isinstance(respuesta, dict):
+        return None
+    columnas = [str(c) for c in (respuesta.get("columnas") or [])]
+    filas_crudas = respuesta.get("filas") or []
+    filas = []
+    for fila in filas_crudas:
+        if isinstance(fila, (list, tuple)):
+            filas.append([serialize_cell_value(v) for v in fila])
+    if not columnas or not filas:
+        return None
+    ofrecido_lista = [str(x) for x in (ofrecido or ["tabla"])]
+    pendiente = {
+        "handler": _PENDIENTE_RESULTADO_HANDLER,
+        "ofrecido": ofrecido_lista,
+        "sujeto": str(sujeto or "los datos"),
+        "columnas": columnas,
+        "filas": filas,
+        "total_filas": int(respuesta.get("total_filas") or len(filas)),
+        "totales": {str(k): serialize_cell_value(v)
+                    for k, v in (respuesta.get("totales") or {}).items()},
+        "respuesta": str(respuesta.get("respuesta") or "")[:300],
+        "categoria": str(categoria or respuesta.get("categoria") or ""),
+        "log_id": respuesta.get("log_id") or None,
+        "mostrar": respuesta.get("mostrar") or "texto",
+    }
+    respuesta["pendiente_resultado"] = pendiente
+    return pendiente
+
+
+def _guardar_pendiente_resultado(context: dict, respuesta: dict, ofrecido,
+                                 sujeto: str = "", categoria: str = "",
+                                 nuevo_turno: dict | None = None,
+                                 tema_activo: dict | None = None) -> dict | None:
+    """Guarda el pendiente del resultado y deja constancia en la respuesta."""
+    pendiente = _armar_pendiente_resultado(
+        respuesta, ofrecido, sujeto=sujeto, categoria=categoria,
+    )
+    upsert_contexto(
+        context["user_id"],
+        nuevo_turno=nuevo_turno,
+        tema_activo=tema_activo or {},
+        pregunta_pendiente=(_json_global.dumps(pendiente, ensure_ascii=False)
+                            if pendiente else None),
+    )
+    return pendiente
+
+
+def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
+                                   context: dict, start_time: float) -> dict | None:
+    """Atiende afirmativas y comandos de vista sobre el ÚLTIMO resultado.
+
+    Devuelve None si el texto es una pregunta nueva: en ese caso el flujo normal
+    debe ejecutarse y sobrescribir el pendiente con los datos nuevos.
+    """
+    if (not isinstance(pendiente, dict)
+            or pendiente.get("handler") != _PENDIENTE_RESULTADO_HANDLER):
+        return None
+    columnas = pendiente.get("columnas") or []
+    filas = pendiente.get("filas") or []
+    if not columnas or not filas:
+        return None
+    t = _qt(pregunta or "").lower().strip().rstrip(".!?")
+    if not t:
+        return None
+
+    objetivo = None
+    grafico_tipo = "ninguno"
+    if t in _AFIRMATIVAS_RESULTADO:
+        ofrecido = pendiente.get("ofrecido") or ["tabla"]
+        objetivo = str(ofrecido[0]) if ofrecido else "tabla"
+    elif (_VER_RESULTADO_TABLA_RE.match(t)
+          or _MOSTRAR_ESOS_RE.match(pregunta or "")):
+        objetivo = "tabla"
+    elif _VER_RESULTADO_GRAFICO_RE.match(t):
+        objetivo = "grafico"
+        grafico_tipo = ("lineas" if any(k in t for k in ("linea", "lineas", "lineal"))
+                        else "barras")
+    elif _VER_RESULTADO_COMP_RE.match(t):
+        # La comparación recursiva usa el mismo SQL que el resultado guardado.
+        objetivo = "comparacion"
+
+    if objetivo is None:
+        return None
+
+    sujeto = pendiente.get("sujeto") or "los datos"
+    n = int(pendiente.get("total_filas") or len(filas))
+    if objetivo == "grafico":
+        texto = (f"Aquí tienes el gráfico de {sujeto}. "
+                 "¿Lo quieres en tabla o comparado con el mes anterior?")
+        mostrar = "grafico"
+    elif objetivo == "comparacion":
+        texto = (f"Aquí tienes la comparación de {sujeto}. "
+                 "¿Lo quieres en tabla o en gráfico?")
+        mostrar = "tabla_grafico"
+    else:
+        texto = (f"Aquí tienes la tabla de {sujeto} "
+                 f"({n} fila{'s' if n != 1 else ''}). "
+                 "¿Lo quieres en gráfico o comparado con el mes anterior?")
+        mostrar = "tabla"
+
+    respuesta = {
+        "success": True,
+        "tipo_respuesta": "consulta",
+        "respuesta": texto,
+        "mostrar": mostrar,
+        "mostrar_tabla": objetivo == "tabla",
+        "ofrecer_reporte": False,
+        "sugerencia": None,
+        "puede_generar_reporte": False,
+        "plantilla_disponible": None,
+        "columnas": list(columnas),
+        "filas": [list(f) for f in filas],
+        "total_filas": n,
+        "totales": pendiente.get("totales") or {},
+        "tiene_grafico": objetivo == "grafico",
+        "grafico_tipo": grafico_tipo,
+        "log_id": pendiente.get("log_id"),
+        "tiempo_ms": round((time.time() - start_time) * 1000, 2),
+        "sucursal": context.get("sucursal_nombre") or "",
+        "max_rows_alcanzado": False,
+        "columnas_opcionales": [],
+        "preguntas_relacionadas": [],
+    }
+    # Conserva el pendiente: el usuario puede pedir otro formato sobre lo mismo.
+    _armar_pendiente_resultado(
+        respuesta, pendiente.get("ofrecido") or ["tabla"],
+        sujeto=sujeto, categoria=pendiente.get("categoria") or "",
+    )
+    return respuesta
+
+
 def _es_pregunta_completa_vaga(texto: str, grupo: str = "") -> bool:
     """Distinguir una pregunta nueva de una respuesta corta al menú vago."""
     t = _qt(texto or "").lower().strip()
@@ -2483,7 +2643,7 @@ def _respuesta_credito_pendiente_vago(context: dict, max_rows: int,
         f"S/ {_suma_cr:,.2f}. La más antigua es del {_fecha_cr} de {_cliente_cr}. "
         f"¿{'La' if _n_cr == 1 else 'Las'} quieres ver en tabla?"
     )
-    log_query(
+    _log_cr = log_query(
         user_id=context["user_id"], username=context["username"],
         sucursal_id=context["sucursal_id"],
         pregunta="ventas al credito pendientes de cobro",
@@ -2491,6 +2651,8 @@ def _respuesta_credito_pendiente_vago(context: dict, max_rows: int,
         filas_devueltas=_n_cr,
         tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
     )
+    if _log_cr and _log_cr > 0:
+        crear_conversacion(context["user_id"], _log_cr)
     return {
         "success": True, "tipo_respuesta": "consulta", "respuesta": _txt_cr,
         "mostrar": "texto", "mostrar_tabla": False, "ofrecer_reporte": False,
@@ -2498,7 +2660,7 @@ def _respuesta_credito_pendiente_vago(context: dict, max_rows: int,
         "plantilla_disponible": None,
         "columnas": _cols_cr, "filas": _filas_cr[:max_rows],
         "total_filas": _n_cr, "totales": {}, "tiene_grafico": False,
-        "log_id": None,
+        "log_id": _log_cr,
     }
 
 
@@ -2558,7 +2720,7 @@ def _respuesta_top_productos_vago(context: dict, max_rows: int,
         + f". Hay {len(_filas_tp)} productos con ventas. "
         "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior?"
     )
-    log_query(
+    _log_tp = log_query(
         user_id=context["user_id"], username=context["username"],
         sucursal_id=context["sucursal_id"],
         pregunta=f"productos mas vendidos {periodo}",
@@ -2566,6 +2728,8 @@ def _respuesta_top_productos_vago(context: dict, max_rows: int,
         filas_devueltas=len(_filas_tp),
         tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
     )
+    if _log_tp and _log_tp > 0:
+        crear_conversacion(context["user_id"], _log_tp)
     return {
         "success": True, "tipo_respuesta": "consulta", "respuesta": _txt_tp,
         "mostrar": "texto", "mostrar_tabla": False, "ofrecer_reporte": False,
@@ -2573,7 +2737,7 @@ def _respuesta_top_productos_vago(context: dict, max_rows: int,
         "plantilla_disponible": None,
         "columnas": ["producto", "cantidad_vendida", "monto_total"],
         "filas": _filas_tp[:max_rows], "total_filas": len(_filas_tp),
-        "totales": {}, "tiene_grafico": False, "log_id": None,
+        "totales": {}, "tiene_grafico": False, "log_id": _log_tp,
     }
 
 
@@ -2608,10 +2772,22 @@ def _texto_ventas_por_vendedor(pregunta: str, columns: list, rows: list) -> str:
     _idx_vend = next((i for i, c in enumerate(_cl) if "vendedor" in c), None)
     _idx_comp = next((i for i, c in enumerate(_cl) if "comprobante" in c), None)
     _idx_total = next(
-        (i for i, c in enumerate(_cl)
-         if any(k in c for k in ("total", "importe", "monto", "subtotal", "vendido"))),
-        None,
-    )
+        (i for i, c in enumerate(_cl) if c == "total_vendido"), None)
+    if _idx_total is None:
+        _idx_total = next(
+            (i for i, c in enumerate(_cl)
+             if any(k in c for k in ("total_ventas", "monto_total", "importe_total"))
+             and not any(malo in c for malo in ("facturas", "boletas"))),
+            None,
+        )
+    if _idx_total is None:
+        # Evita "total_facturas"/"total_boletas": son parciales por tipo de documento.
+        _idx_total = next(
+            (i for i, c in enumerate(_cl)
+             if any(k in c for k in ("total", "importe", "monto", "subtotal", "vendido"))
+             and not any(malo in c for malo in ("facturas", "boletas"))),
+            None,
+        )
     if _idx_vend is None or _idx_total is None:
         return ""
 
@@ -3348,6 +3524,26 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
     conv = get_conversacion_activa(context["user_id"])
     contexto_activo = get_contexto_activo(context["user_id"])
 
+    # ── Affirmativas / comandos de vista sobre el ÚLTIMO resultado ────────────
+    # Debe ir ANTES del pre-check antiguo de "generar_reporte": un "sí" después
+    # de "¿Las quieres ver en tabla?" nunca debe abrir la tarjeta de reporte con
+    # datos de una consulta anterior.
+    _pend_raw_resultado = (contexto_activo or {}).get("pregunta_pendiente")
+    _pend_resultado = None
+    if _pend_raw_resultado:
+        try:
+            _cand_resultado = _json_global.loads(_pend_raw_resultado)
+            if (isinstance(_cand_resultado, dict)
+                    and _cand_resultado.get("handler") == _PENDIENTE_RESULTADO_HANDLER):
+                _pend_resultado = _cand_resultado
+        except (TypeError, ValueError):
+            _pend_resultado = None
+    if _pend_resultado:
+        _resp_pend_resultado = _responder_pendiente_resultado(
+            _pend_resultado, pregunta, context, start_time)
+        if _resp_pend_resultado is not None:
+            return _resp_pend_resultado
+
     # ── Python-first: temas vagos ("ventas", "clientes", ...) antes de Gemini ─
     # El usuario solo nombró un tema: se pregunta qué quiere ver, sin filas ni
     # datos. La elección se guarda en pregunta_pendiente para el siguiente turno.
@@ -3426,7 +3622,10 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             if _grupo_pend == "ventas" and _opcion_vago == "credito":
                 _resp_cr_vago = _respuesta_credito_pendiente_vago(
                     context, max_rows, start_time)
-                _guardar_turno_vago(_resp_cr_vago.get("respuesta", ""), None)
+                _pend_cr_vago = _armar_pendiente_resultado(
+                    _resp_cr_vago, ["tabla"],
+                    sujeto="las ventas al crédito por cobrar", categoria="ventas")
+                _guardar_turno_vago(_resp_cr_vago.get("respuesta", ""), _pend_cr_vago)
                 return _resp_cr_vago
 
             _sin_periodo_vago = _opcion_vago in _VAGO_SIN_PERIODO.get(_grupo_pend, ())
@@ -3441,13 +3640,19 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             if _grupo_pend == "clientes" and _opcion_vago == "mas_compran":
                 _resp_top_vago = _respuesta_top_clientes_vago(
                     context, max_rows, start_time, _periodo_vago or "")
-                _guardar_turno_vago(_resp_top_vago.get("respuesta", ""), None)
+                _pend_top_vago = _armar_pendiente_resultado(
+                    _resp_top_vago, ["tabla", "grafico", "comparacion"],
+                    sujeto="los clientes que más compraron", categoria="clientes")
+                _guardar_turno_vago(_resp_top_vago.get("respuesta", ""), _pend_top_vago)
                 return _resp_top_vago
 
             if _grupo_pend == "ventas" and _opcion_vago == "productos":
                 _resp_tp_vago = _respuesta_top_productos_vago(
                     context, max_rows, start_time, _periodo_vago or "")
-                _guardar_turno_vago(_resp_tp_vago.get("respuesta", ""), None)
+                _pend_tp_vago = _armar_pendiente_resultado(
+                    _resp_tp_vago, ["tabla", "grafico", "comparacion"],
+                    sujeto="los productos más vendidos", categoria="productos")
+                _guardar_turno_vago(_resp_tp_vago.get("respuesta", ""), _pend_tp_vago)
                 return _resp_tp_vago
 
             pregunta = _pregunta_concreta_vaga(
@@ -3471,12 +3676,17 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             and _es_credito_pendente(pregunta)):
         _resp_cr_directa = _respuesta_credito_pendiente_vago(
             context, max_rows, start_time)
+        _pend_cr_directa = _armar_pendiente_resultado(
+            _resp_cr_directa, ["tabla"],
+            sujeto="las ventas al crédito por cobrar", categoria="ventas")
         upsert_contexto(
             context["user_id"],
             nuevo_turno={"pregunta": pregunta[:300],
                          "resumen": _resp_cr_directa.get("respuesta", "")[:300],
                          "ts": datetime.now().isoformat()},
-            tema_activo=_ta_vago, pregunta_pendiente=None,
+            tema_activo=_ta_vago,
+            pregunta_pendiente=(_json_global.dumps(_pend_cr_directa, ensure_ascii=False)
+                                if _pend_cr_directa else None),
         )
         return _resp_cr_directa
 
@@ -3484,12 +3694,17 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             and any(k in _norm_vago for k in ("mas vendidos", "productos top", "top productos"))):
         _resp_tp_directa = _respuesta_top_productos_vago(
             context, max_rows, start_time, _periodo_en_respuesta_vago(pregunta) or "")
+        _pend_tp_directa = _armar_pendiente_resultado(
+            _resp_tp_directa, ["tabla", "grafico", "comparacion"],
+            sujeto="los productos más vendidos", categoria="productos")
         upsert_contexto(
             context["user_id"],
             nuevo_turno={"pregunta": pregunta[:300],
                          "resumen": _resp_tp_directa.get("respuesta", "")[:300],
                          "ts": datetime.now().isoformat()},
-            tema_activo=_ta_vago, pregunta_pendiente=None,
+            tema_activo=_ta_vago,
+            pregunta_pendiente=(_json_global.dumps(_pend_tp_directa, ensure_ascii=False)
+                                if _pend_tp_directa else None),
         )
         return _resp_tp_directa
 
@@ -3522,6 +3737,11 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 crear_conversacion(context["user_id"], _ps_log)
             _ta_ps = {k: v for k, v in ((contexto_activo or {}).get("tema_activo") or {}).items()
                       if k != "reporte_conv"}
+            _pend_ps = _armar_pendiente_resultado(
+                {"respuesta": _ps_resp, "columnas": _ps_cols, "filas": _ps_rows,
+                 "total_filas": len(_ps_rows), "totales": _ps_tot, "log_id": _ps_log},
+                ["tabla", "grafico", "comparacion"],
+                sujeto=f"las ventas de {_ps_etq}", categoria=_ps_cat)
             upsert_contexto(
                 context["user_id"],
                 nuevo_turno={"pregunta": pregunta[:300], "resumen": _ps_resp[:300],
@@ -3530,10 +3750,12 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                              "fecha_inicio": str(_ps_ini), "fecha_fin": str(_ps_fin),
                              "periodo_etiqueta": _ps_etq, "granularidad": _ps_gran,
                              "columnas": _ps_cols, "filas_devueltas": len(_ps_rows)},
-                pregunta_pendiente=None,
+                pregunta_pendiente=(_json_global.dumps(_pend_ps, ensure_ascii=False)
+                                    if _pend_ps else None),
             )
             return {
                 "success": True, "tipo_respuesta": "consulta", "pregunta": pregunta,
+                "pendiente_resultado": _pend_ps,
                 "explicacion": f"Ventas de {_ps_etq} por día", "respuesta": _ps_resp,
                 "mostrar": "texto", "mostrar_tabla": False, "ofrecer_reporte": False,
                 "sugerencia": None, "puede_generar_reporte": bool(_ps_rows),
@@ -3646,16 +3868,24 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 crear_conversacion(context["user_id"], _un_log_id)
             _ta_un = {k: v for k, v in ((contexto_activo or {}).get("tema_activo") or {}).items()
                       if k != "reporte_conv"}
+            _un_totales = calcular_totales_y_kpis(_un_cols, _un_rows)
+            _pend_un = _armar_pendiente_resultado(
+                {"respuesta": _un_resp, "columnas": _un_cols, "filas": _un_rows,
+                 "total_filas": _un_rc, "totales": _un_totales, "log_id": _un_log_id},
+                ["tabla", "grafico", "comparacion"],
+                sujeto=f"las últimas {_un_n} {_un_cat_txt}", categoria=_un_categoria)
             upsert_contexto(
                 context["user_id"],
                 nuevo_turno={"pregunta": pregunta[:300], "resumen": _un_resp[:300],
                              "ts": datetime.now().isoformat()},
                 tema_activo={**_ta_un, "categoria": _un_categoria, "sql": _un_sql,
                              "columnas": _un_cols, "filas_devueltas": _un_rc},
-                pregunta_pendiente=None,
+                pregunta_pendiente=(_json_global.dumps(_pend_un, ensure_ascii=False)
+                                    if _pend_un else None),
             )
             return {
                 "success": True, "tipo_respuesta": "consulta", "pregunta": pregunta,
+                "pendiente_resultado": _pend_un,
                 "explicacion": f"Últimas {_un_n} {_un_cat_txt}", "respuesta": _un_resp,
                 "mostrar": "tabla", "mostrar_tabla": True, "ofrecer_reporte": False,
                 "sugerencia": None, "puede_generar_reporte": _un_rc > 0,
@@ -3664,7 +3894,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 "columnas": _un_cols, "filas": _un_rows, "total_filas": _un_rc,
                 "tiempo_ms": _un_elapsed, "sucursal": context["sucursal_nombre"],
                 "max_rows_alcanzado": _un_rc >= max_rows,
-                "totales": calcular_totales_y_kpis(_un_cols, _un_rows),
+                "totales": _un_totales,
                 "tiene_grafico": False, "log_id": _un_log_id,
                 "columnas_opcionales": [], "preguntas_relacionadas": [],
             }
@@ -4687,8 +4917,10 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 }
         if _plantilla_id_pre and _norm_pre in _NUEVO_DISENO:
             _entender_tipo_pre = "generar_reporte"
-        elif _norm_pre in _AFIRMATIVAS_RESPONDIDO:
-            _entender_tipo_pre = "generar_reporte"
+        # Las afirmativas sueltas ("sí", "dale", "ok") ya NO abren la tarjeta
+        # antigua de reporte: ese camino reutilizaba el SQL de la conversación
+        # anterior y mostraba datos stale. La tarjeta solo sale del flujo
+        # explícito de creación/edición de reporte (reporte_conv / B0..B5).
     elif conv and conv.get("estado") == "vista_previa" and _norm_pre in _AFIRMATIVAS_VISTAPREVIA:
         _entender_tipo_pre = "generar_reporte"
 
@@ -6952,14 +7184,29 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             "filtros_activos": entender_resp.get("filtros_activos", {}),
             "grafico_tipo": grafico_tipo or "ninguno",
         }
-        upsert_contexto(context["user_id"], nuevo_turno=_ctx_turno, tema_activo=_ctx_tema, pregunta_pendiente=None)
+        _sujeto_final = str(explicacion or "").strip()
+        if (not _sujeto_final
+                or "consulta de la sucursal" in _sujeto_final.lower()):
+            _sujeto_final = str(pregunta_completa or pregunta or "los datos").strip()
+        _pend_final = _armar_pendiente_resultado(
+            {"respuesta": respuesta_texto, "columnas": columns, "filas": rows,
+             "total_filas": row_count, "totales": totales, "log_id": log_id},
+            ["tabla", "grafico", "comparacion"],
+            sujeto=_sujeto_final, categoria=categoria or "")
+        upsert_contexto(
+            context["user_id"], nuevo_turno=_ctx_turno, tema_activo=_ctx_tema,
+            pregunta_pendiente=(_json_global.dumps(_pend_final, ensure_ascii=False)
+                                if _pend_final else None),
+        )
     except Exception as _e_ctx:
         logger.warning("upsert_contexto final falló (no crítico): %s", _e_ctx)
+        _pend_final = None
 
     return {
         "success": True,
         "tipo_respuesta": "consulta",
         "pregunta": pregunta,
+        "pendiente_resultado": _pend_final if row_count > 0 else None,
         "explicacion": explicacion,
         "respuesta": respuesta_texto,
         "mostrar": _mostrar_campo,
