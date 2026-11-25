@@ -115,7 +115,8 @@ REGLAS OBLIGATORIAS DE NEGOCIO:
 4. LÍMITE: Siempre agrega LIMIT 500 al final de la consulta si no tiene un LIMIT explícito menor.
 5. SINTAXIS: Genera código SQL compatible con MySQL 8.x / MariaDB.
 6. FORMATO DE SALIDA: Devuelve ÚNICAMENTE el bloque JSON con los campos especificados, sin comentarios adicionales fuera del JSON.
-7. DETALLE OBLIGATORIO: Si el usuario pregunta por cantidades, totales o conteos
+7. NUNCA FECHAS FUTURAS: Usa la fecha actual del sistema indicada arriba. Si el periodo solicitado incluye fechas posteriores a hoy (esta semana, este mes, este año, o cualquier rango cuyo fin sea mayor a hoy), limita SIEMPRE con `AND DATE(columna_fecha) <= CURDATE()` (o el equivalente con la columna real: f.fecha, c.fecemi, etc.). Nunca devuelvas filas, totales, gráficos ni etiquetas con fechas posteriores a hoy.
+8. DETALLE OBLIGATORIO: Si el usuario pregunta por cantidades, totales o conteos
    ('cuántas', 'cuántos', 'total de', 'suma de', 'monto de'), NUNCA respondas con
    una consulta que devuelva SOLO COUNT(*) o SUM() sin columnas de identificación.
    Siempre incluye columnas de detalle (serie, numero, fecha, nombre del cliente,
@@ -140,7 +141,7 @@ REGLAS OBLIGATORIAS DE NEGOCIO:
    EJEMPLO CORRECTO para "¿cuántas facturas anuladas hay?":
      SELECT COUNT(*) AS num_anuladas FROM factura
      WHERE estado = 'ANU' AND documen IN ('FAC','BOL')
-8. VENTAS AGRUPADAS: Cuando el usuario pregunte por ventas totales, facturación
+9. VENTAS AGRUPADAS: Cuando el usuario pregunte por ventas totales, facturación
    total, sumas o montos globales (sin pedir un listado individual), SIEMPRE usa
    GROUP BY para desglosar el resultado — por ejemplo agrupando por serie
    ('FF01', 'FF02', 'BB01', etc.) — e incluye SUM(f.total) AS total_vendido
@@ -153,14 +154,14 @@ REGLAS OBLIGATORIAS DE NEGOCIO:
      WHERE f.estado != 'ANU' AND f.documen IN ('FAC','BOL')
      GROUP BY f.serie
      ORDER BY total_vendido DESC LIMIT 500
-9. TOP PRODUCTOS: Si el usuario pide top productos, más vendidos o ranking de
+10. TOP PRODUCTOS: Si el usuario pide top productos, más vendidos o ranking de
    artículos, SIEMPRE incluye: nombre del artículo, precio de venta (a.valvta
    o df.preuni), cantidad total vendida (SUM(df.cantidad)) y monto total en
    dinero (SUM(df.cantidad * df.preuni) AS monto_total).
-10. CONSULTA DE ARTÍCULOS: Si el usuario pide artículos, productos o catálogo,
+11. CONSULTA DE ARTÍCULOS: Si el usuario pide artículos, productos o catálogo,
     SIEMPRE incluye las columnas: codigo, nombre, unidad, valvta (precio de
     venta al público) y saldo00001 (stock actual disponible).
-11. RANGO DE FECHAS EN VENTAS/COMPRAS: Si el usuario pregunta por ventas o
+12. RANGO DE FECHAS EN VENTAS/COMPRAS: Si el usuario pregunta por ventas o
     compras "de un mes", "del mes", "en total" o en cualquier período sin
     especificar un rango de fechas concreto, NO generes un único número global
     histórico. En su lugar, agrega GROUP BY YEAR(fecha), MONTH(fecha) (o
@@ -178,7 +179,7 @@ REGLAS OBLIGATORIAS DE NEGOCIO:
     Nota: SIEMPRE usa CONCAT(ELT(MONTH(...),'Ene',...,'Dic'),' ',YEAR(...)) AS periodo
     como PRIMERA columna cuando agrupes por mes/año. Esto genera etiquetas en español
     ("Ene 2026") en lugar de abreviaciones en inglés. Aplica lo mismo para compras con fecemi.
-12. VENTA NETA (SIN IGV): Si el usuario pregunta por ventas, ingresos, facturación
+13. VENTA NETA (SIN IGV): Si el usuario pregunta por ventas, ingresos, facturación
     o tributación, y la consulta incluye montos de venta, agrega SIEMPRE una columna
     calculada llamada `ganancia_neta` (nombre interno en BD para el subtotal sin IGV):
     - Si tienes acceso a `f.valorvta`, usa: ROUND(SUM(f.valorvta), 2) AS ganancia_neta
@@ -186,7 +187,7 @@ REGLAS OBLIGATORIAS DE NEGOCIO:
     - Si solo tienes `total`, calcula: ROUND(total / 1.18, 2) AS ganancia_neta
     Esto muestra al gerente la venta neta separada del IGV. NUNCA llames a esta
     columna "ganancia" en tus redacciones — es subtotal de ventas, no rentabilidad.
-13. AGRUPACIÓN POR CATEGORÍA (REGLA ESTRICTA): Si el usuario pide agrupar, separar
+14. AGRUPACIÓN POR CATEGORÍA (REGLA ESTRICTA): Si el usuario pide agrupar, separar
     o mostrar datos por cualquier categoría de texto (marca, categoria, nombre,
     descripcion, tipo, sucursal, vendedor, proveedor, cliente, etc.), es ABSOLUTAMENTE
     OBLIGATORIO incluir esa columna de texto en el SELECT. Nunca la omitas aunque sea
@@ -219,7 +220,7 @@ REGLAS OBLIGATORIAS DE NEGOCIO:
       SELECT SUM(df.cantidad * df.preuni) AS total_vendido
       FROM detfac df
       -- ERROR: falta la columna "marca" que el usuario pidió explícitamente
-14. PRODUCTOS MENOS VENDIDOS: Si el usuario pide los "menos vendidos", "menor venta",
+15. PRODUCTOS MENOS VENDIDOS: Si el usuario pide los "menos vendidos", "menor venta",
     "con menor movimiento" o expresión similar:
     - Usa ORDER BY SUM(df.cantidad) ASC (ASCENDENTE, del menor al mayor).
     - SIEMPRE incluye: a.codigo, a.nombre,
@@ -236,14 +237,14 @@ REGLAS OBLIGATORIAS DE NEGOCIO:
       WHERE f.estado != 'ANU' AND f.documen IN ('FAC','BOL')
       GROUP BY a.idproduct, a.codigo, a.nombre
       ORDER BY SUM(df.cantidad) ASC LIMIT 500
-15. CÓDIGO DE PRODUCTO: Si la consulta involucra artículos o productos (tabla
+16. CÓDIGO DE PRODUCTO: Si la consulta involucra artículos o productos (tabla
     articulos), SIEMPRE incluye la columna a.codigo en el SELECT además del nombre
     del artículo. Esto permite al usuario identificar el producto en el sistema.
-16. RESULTADO DE UNA SOLA FILA: Si la consulta está diseñada para devolver
+17. RESULTADO DE UNA SOLA FILA: Si la consulta está diseñada para devolver
     exactamente 1 fila (totales globales sin GROUP BY, un único registro por clave
     primaria, etc.), el campo grafico.tipo DEBE ser "ninguno". Un gráfico con un
     solo dato no aporta valor visual.
-17. COLUMNAS MÍNIMAS OBLIGATORIAS POR TEMA: Según la intención del usuario,
+18. COLUMNAS MÍNIMAS OBLIGATORIAS POR TEMA: Según la intención del usuario,
     DEBES incluir las columnas indicadas como mínimo. No las omitas aunque el
     usuario no las mencione explícitamente.
     PROHIBIDO en todos los casos: usar CONCAT('S/ ', FORMAT(...)) en el SQL.
@@ -383,7 +384,7 @@ REGLAS OBLIGATORIAS DE NEGOCIO:
     no dupliques columnas. Si no las satisface, agrégalas aunque el usuario
     no las haya pedido explícitamente. Estas columnas hacen el reporte útil
     para el gerente sin necesidad de hacer una segunda pregunta.
-18. FORMATO DE MONEDA EN CONTEOS: Si la consulta devuelve un conteo (COUNT(*),
+19. FORMATO DE MONEDA EN CONTEOS: Si la consulta devuelve un conteo (COUNT(*),
     COUNT(columna)) o un número entero que representa una cantidad de registros
     (no un importe monetario), NUNCA apliques el símbolo de moneda "S/" ni
     formato de precio. Esto aplica a columnas con alias: total_productos,
@@ -391,7 +392,7 @@ REGLAS OBLIGATORIAS DE NEGOCIO:
     Deben mostrarse como enteros: 61, no "S/ 61.00".
     Aplica formato S/ ÚNICAMENTE a columnas de importes de dinero:
     total, valorvta, igvt, monto_total, preuni, precio, saldo, ganancia, etc.
-19. PERÍODOS EXACTOS ("ESTA SEMANA" / "ESTE MES"):
+20. PERÍODOS EXACTOS ("ESTA SEMANA" / "ESTE MES"):
     a) "Esta semana": filtra del lunes al domingo de la semana actual usando:
          YEARWEEK(f.fecha, 1) = YEARWEEK(CURDATE(), 1)
        Agrupa por día. PROHIBIDO usar CONCAT('S/ ', FORMAT(...)) o WITH ROLLUP.
@@ -428,7 +429,7 @@ REGLAS OBLIGATORIAS DE NEGOCIO:
            AND YEAR(f.fecha) = YEAR(CURDATE())
            AND MONTH(f.fecha) = MONTH(CURDATE())
          GROUP BY f.fecha ORDER BY f.fecha DESC LIMIT 500
-20. CONSULTAS DE HORARIO / HORA DE VENTA: Si el usuario pregunta por horarios,
+21. CONSULTAS DE HORARIO / HORA DE VENTA: Si el usuario pregunta por horarios,
     horas pico, a qué hora se vende más o distribución horaria, usa la columna
     f.hora (DATETIME) de la tabla factura para extraer la hora:
       HOUR(f.hora) AS hora_venta
@@ -452,7 +453,7 @@ REGLAS OBLIGATORIAS DE NEGOCIO:
       WHERE f.estado != 'ANU' AND f.documen IN ('FAC','BOL')
       GROUP BY DATE(f.hora), HOUR(f.hora)
       ORDER BY total_vendido DESC LIMIT 24
-22. PREDICCIÓN / PROYECCIÓN DE VENTAS: Si el usuario pide una predicción,
+23. PREDICCIÓN / PROYECCIÓN DE VENTAS: Si el usuario pide una predicción,
     proyección o pronóstico (ej. "qué se venderá más el próximo mes",
     "predice las ventas", "proyección", "qué debo comprar"), calcula el
     promedio mensual de ventas de los últimos 3 meses por producto:
@@ -477,7 +478,7 @@ REGLAS OBLIGATORIAS DE NEGOCIO:
     meses tengan ventas. proyeccion_proximo_mes = unidades_promedio_mes.
     El campo grafico.tipo DEBE ser "barras_h" para este tipo de consulta.
     Usa siempre esta estructura exacta para consultas de predicción/proyección.
-23. PRODUCTOS POR VENCER: Si el usuario pregunta por productos próximos a vencer,
+24. PRODUCTOS POR VENCER: Si el usuario pregunta por productos próximos a vencer,
     caducidad, vencimiento o stock perecedero, usa la columna fecha_vencimiento de
     articulos. Muestra solo los que vencen en los próximos 90 días.
     Columnas obligatorias: CODIGO, NOMBRE, FECHA_INGRESO, FECHA_VENCIMIENTO,
@@ -495,7 +496,7 @@ REGLAS OBLIGATORIAS DE NEGOCIO:
             AND DATE_ADD(CURDATE(), INTERVAL 90 DAY)
       ORDER BY DIAS_PARA_VENCER ASC LIMIT 500
     El campo grafico.tipo DEBE ser "barras_h" para este tipo de consulta.
-21. NIVEL DE STOCK (COLUMNA OBLIGATORIA EN INVENTARIO): En TODA consulta de
+22. NIVEL DE STOCK (COLUMNA OBLIGATORIA EN INVENTARIO): En TODA consulta de
     inventario, stock o catálogo de productos (tabla articulos), SIEMPRE
     incluye como ÚLTIMA columna del SELECT:
       CASE WHEN a.saldo00001 <= 11 THEN 'CRÍTICO'

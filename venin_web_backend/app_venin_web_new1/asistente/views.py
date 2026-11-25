@@ -90,6 +90,19 @@ class ConsultarAsistenteView(APIView):
             http_status = resultado.get("status_code", status.HTTP_400_BAD_REQUEST)
             return Response(resultado, status=http_status)
 
+        # Limpieza final de texto (cubre también las respuestas de los atajos Python-first).
+        if isinstance(resultado.get("respuesta"), str):
+            import re as _re_resp
+            _txt = _re_resp.sub(r"[ \t]{2,}", " ", resultado["respuesta"]).strip()
+            _txt = _re_resp.sub(r"\.{2,}", ".", _txt)
+            _txt = _re_resp.sub(r"\b1\s+registros\b", "1 registro", _txt, flags=_re_resp.I)
+            # Misma normalización que el orquestador: porcentajes con 1 decimal.
+            _txt = _re_resp.sub(
+                r"(?<![\w])([+-]?\d+(?:\.\d+)?)\s*%",
+                lambda m: f"{round(float(m.group(1)), 1)} %", _txt,
+            )
+            resultado["respuesta"] = _txt
+
         return Response(resultado, status=status.HTTP_200_OK)
 
 

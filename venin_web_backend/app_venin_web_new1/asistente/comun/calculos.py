@@ -11,17 +11,35 @@ _COLUMNAS_IMPORTE = (
     "total", "subtotal", "igv", "monto", "importe", "cantidad", "saldo",
     "ganancia", "neto", "stock", "venta", "compra",
 )
+# Columnas de conteo (número de comprobantes, días, clientes, etc.) también se suman.
+_COLUMNAS_CONTEO = (
+    "facturas", "boletas", "comprobantes", "num_comprobantes", "num_clientes",
+    "clientes", "productos", "articulos", "registros", "dias", "num_",
+)
 _PRIO_KPIS = ("total_vendido", "totalventa", "totalvta", "total_venta",
               "ganancia", "neto", "cantidad_comprobante", "cantidad",
               "igv", "importe", "monto", "saldo")
 
 
+def _es_excluido_total(col: str) -> bool:
+    """Excluye identificadores/fechas sin confundir 'id' dentro de 'vendido', etc."""
+    import re
+    claves_palabra = {"id", "anio", "año", "mes", "year", "month", "dia", "dias"}
+    for clave in _EXCLUIDOS_TOTALES:
+        if clave in claves_palabra:
+            if re.search(rf"(?:^|_){re.escape(clave)}(?:_|$)", col):
+                return True
+        elif clave in col:
+            return True
+    return False
+
+
 def es_columna_importe(nombre: str) -> bool:
     """True solo para columnas numéricas de importe/cantidad."""
     col = (nombre or "").lower()
-    if any(k in col for k in _EXCLUIDOS_TOTALES):
+    if _es_excluido_total(col):
         return False
-    return any(k in col for k in _COLUMNAS_IMPORTE)
+    return any(k in col for k in _COLUMNAS_IMPORTE + _COLUMNAS_CONTEO)
 
 
 def calcular_totales_y_kpis(columnas: list, filas: list,

@@ -40,6 +40,25 @@ _TIPOS_REPORTE = {
 
 logger = logging.getLogger(__name__)
 
+
+def _call_gemini_con_reintento(*args, **kwargs):
+    """Llama a Gemini y reintenta una vez (≈2 s) si el servicio devolvió 503.
+
+    No modifica gemini_client.py: solo envuelve la llamada desde el orquestador.
+    Si el segundo intento también falla, propaga la excepción para que cada
+    etapa use su respaldo Python correspondiente.
+    """
+    try:
+        return call_gemini(*args, **kwargs)
+    except GeminiClientError as _e:
+        _msg = str(_e)
+        if "no está disponible" not in _msg and "503" not in _msg:
+            raise
+        logger.warning("Gemini 503: reintentando una vez en 2 s...")
+        time.sleep(2)
+        return call_gemini(*args, **kwargs)
+
+
 # ── Intent classification ─────────────────────────────────────────────────────
 _AFIRMATIVAS_RESPONDIDO = frozenset({
     "sí", "si", "sip", "claro", "dale", "ok", "okay", "por favor",
@@ -168,8 +187,12 @@ _TIPO_GRAFICO_MAP = {
     'apilada': 'apiladas', 'apiladas': 'apiladas', 'apilado': 'apiladas',
 }
 _PIDE_GRAFICO_RE = _re.compile(
-    r'^\s*(hazme?\s+(?:el\s+|un\s+)?gr[áa]fico|mu[eé]strame?\s+(?:el\s+)?gr[áa]fico'
-    r'|grafic[aá](?:lo|me)|en\s+gr[áa]fico)\s*$',
+    r'^\s*(?:hazme?\s+(?:el\s+|un\s+)?gr[áa]fico|mu[eé]strame?\s+(?:el\s+)?gr[áa]fico'
+    r'|grafic[aá](?:lo|me)|en\s+gr[áa]fico|con\s+(?:el\s+)?gr[áa]fico'
+    r'|lo\s+quiero\s+(?:con|en)\s+gr[áa]fico'
+    r'|quiero\s+(?:ver(?:lo)?\s+)?(?:con|en)\s+gr[áa]fico'
+    r'|si\s+pero\s+en\s+gr[áa]fico'
+    r'|(?:puedes?|podr[ií]as?)\s+(?:poner(?:le)?|agregar(?:le)?|a[ñn]adir(?:le)?)\s+(?:el\s+)?gr[áa]fico)\s*$',
     _re.IGNORECASE,
 )
 # Cambios de gráfico que no llevan tipo explícito, sobre un reporte activo.
@@ -188,10 +211,20 @@ _QUITAR_COMPARACION_RE = _re.compile(
 )
 # Python-first: "muéstrame esos" / "en tabla" / "el listado" → re-ejecutar última consulta
 _MOSTRAR_ESOS_RE = _re.compile(
-    r'^\s*(mu[eé]strame?\s+(?:esos?|eso|la\s+tabla|los\s+datos?|las?\s+facturas?|las?\s+boletas?|los?\s+comprobantes?)|esos?\s*$'
+    r'^\s*(?:'
+    r'mu[eé]strame?\s+(?:esos?|eso|la\s+tabla|los\s+datos?|las?\s+facturas?|las?\s+boletas?|los?\s+comprobantes?)'
+    r'|esos?\s*'
     r'|en\s+tabla|la\s+tabla|el\s+listado|el\s+detalle'
     r'|dame\s+la\s+lista|p[áa]samelo?\s+en\s+(?:un\s+)?registro'
-    r'|mu[eé]strame?\s+(?:la\s+)?lista|mu[eé]strame?\s+el\s+detalle)\s*$',
+    r'|mu[eé]strame?\s+(?:la\s+)?lista|mu[eé]strame?\s+el\s+detalle'
+    r'|(?:le\s+)?(?:puedes?\s+)?agr[eé]g(?:ale|ale|ar(?:le)?)\s+(?:con\s+)?(?:la\s+)?tabla'
+    r'|agr[eé]gale?\s+tabla'
+    r'|(?:pon(?:le|er)?|a[ñn]ad(?:e|ir(?:le)?))\s+(?:la\s+)?tabla'
+    r'|con\s+(?:la\s+)?tabla'
+    r'|(?:y\s+)?(?:en\s+)?tabla\??'
+    r'|(?:mu[eé]strame?\s+)?tambi[eé]n\s+(?:la\s+)?tabla'
+    r'|quiero\s+ver\s+(?:la\s+)?tabla'
+    r')\s*$',
     _re.IGNORECASE,
 )
 # Python-first: "solo facturas" / "solo boletas" → reemplazar filtro documen sin romper GROUP BY
@@ -284,6 +317,9 @@ def _parsear_periodo_libre(texto: str, today=None) -> "dict | None":
     if today is None:
         today = _d.today()
     t = _qt(texto.strip().lower())
+    # Tolerancia a faltas de ortografía y a preposiciones iniciales ("de octubre").
+    t = _re.sub(r"\bsemn[ao]s?\b|\bsmana\b|\bsemanaa\b", "semana", t)
+    t = _re.sub(r"^(?:(?:de|del|en|para|por|desde)\s+)+", "", t)
 
     # "semana pasada" / "semana anterior"
     if "semana pasada" in t or "semana anterior" in t:
@@ -293,6 +329,7 @@ def _parsear_periodo_libre(texto: str, today=None) -> "dict | None":
         return {
             "inicio": str(lunes), "fin": str(domingo),
             "label": f"semana pasada ({lunes.strftime('%d/%m')}–{domingo.strftime('%d/%m')})",
+            "label_corto": "Semana anterior",
             "granularidad": "semana",
         }
 
@@ -304,6 +341,7 @@ def _parsear_periodo_libre(texto: str, today=None) -> "dict | None":
         return _cap_periodo_fin({
             "inicio": str(lunes), "fin": str(domingo),
             "label": f"esta semana ({lunes.strftime('%d/%m')}–{domingo.strftime('%d/%m')})",
+            "label_corto": "Semana actual",
             "granularidad": "semana",
         }, today)
 
@@ -383,6 +421,28 @@ def _parsear_periodo_libre(texto: str, today=None) -> "dict | None":
                 "label_corto": f"{mes_nom} {anio}",
                 "granularidad": "mes",
             }, today)
+
+    # Fallbacks sueltos: "ventas de semana" / "esta semana" ya capturado arriba,
+    # aquí cubrimos "semana" genérica (actual) y "mes" genérico (actual).
+    if _re.search(r"\bsemana\b", t) and not _re.search(r"\b(pasad|anterior|proxim|siguient)\w*\b", t):
+        wd = today.weekday()
+        lunes = today - _td(days=wd)
+        domingo = lunes + _td(days=6)
+        return _cap_periodo_fin({
+            "inicio": str(lunes), "fin": str(domingo),
+            "label": f"esta semana ({lunes.strftime('%d/%m')}–{domingo.strftime('%d/%m')})",
+            "label_corto": "Semana actual",
+            "granularidad": "semana",
+        }, today)
+    if _re.search(r"\bmes\b", t) and not _re.search(r"\b(pasad|anterior|proxim|siguient)\w*\b", t):
+        m, y = today.month, today.year
+        ultimo = _cal.monthrange(y, m)[1]
+        return _cap_periodo_fin({
+            "inicio": str(_d(y, m, 1)), "fin": str(_d(y, m, ultimo)),
+            "label": f"{_MESES_NOMBRE[m - 1].capitalize()} {y}",
+            "label_corto": f"{_MESES_NOMBRE[m - 1].capitalize()} {y}",
+            "granularidad": "mes",
+        }, today)
 
     return None
 
@@ -525,13 +585,28 @@ def _detectar_periodo_en_curso(pregunta: str):
     return None
 
 
-def _limitar_sql_a_hoy(sql: str, pregunta: str) -> str:
+def _sql_toca_periodo_actual(sql: str) -> bool:
+    """True si el SQL filtra por el periodo actual (semana/mes/año en curso)."""
+    if not sql:
+        return False
+    _s = sql.upper()
+    return any(k in _s for k in (
+        "YEARWEEK(CURDATE()", "MONTH(CURDATE())", "YEAR(CURDATE())",
+        "= CURDATE()", "<= CURDATE()", ">= CURDATE()",
+    ))
+
+
+def _limitar_sql_a_hoy(sql: str, pregunta: str = "") -> str:
     """Añade un tope DATE(columna) <= CURDATE() a consultas de periodos en curso.
 
     Se aplica después de validar el SQL y antes de ejecutarlo, para que ninguna
     fecha posterior a hoy (datos cargados por error) entre en el resultado.
+    También se activa cuando el SQL ya referencia CURDATE() en filtros de periodo.
     """
-    if not sql or not _detectar_periodo_en_curso(pregunta):
+    if not sql:
+        return sql
+    _es_actual = bool(_detectar_periodo_en_curso(pregunta)) or _sql_toca_periodo_actual(sql)
+    if not _es_actual:
         return sql
     _col_m = _re.search(
         r"\b([a-zA-Z][a-zA-Z0-9_]*)\.(fecha|fecemi|feccrea|fecha_crea|fecven|fecha_vencimiento)\b",
@@ -576,6 +651,40 @@ def _anotar_periodo_en_curso(texto: str, pregunta: str) -> str:
     if _n:
         return _re.sub(r"\s{2,}", " ", _nuevo).strip()
     return f"Periodo {_frase}. {texto}"
+
+
+def _limpiar_texto_respuesta(texto: str, pregunta: str = "", filas: int = 0) -> str:
+    """Deja el texto final listo para mostrar: sin dobles espacios/puntos y con singular coherente."""
+    if not texto:
+        return texto
+    _ya_anotado = str(texto).startswith("\x00SIN_ANOTAR_PERIODO")
+    if _ya_anotado:
+        texto = str(texto)[len("\x00SIN_ANOTAR_PERIODO"):]
+    limpio = _re.sub(r"[ \t]{2,}", " ", str(texto)).strip()
+    limpio = _re.sub(r"\s+([.,;:])", r"\1", limpio)
+    limpio = _re.sub(r"\.{2,}", ".", limpio)
+    limpio = _re.sub(r"\b1\s+registros\b", "1 registro", limpio, flags=_re.IGNORECASE)
+    limpio = _re.sub(r"\bun\s+registros\b", "un registro", limpio, flags=_re.IGNORECASE)
+    limpio = _re.sub(r"\b1\s+filas\b", "1 fila", limpio, flags=_re.IGNORECASE)
+    # No capitalizar nombres de mes/día a mitad de frase ("ventas Diarias").
+    _nombres_ctx = ("enero", "febrero", "marzo", "abril", "mayo", "junio",
+                    "julio", "agosto", "septiembre", "octubre", "noviembre",
+                    "diciembre", "lunes", "martes", "miercoles", "miércoles",
+                    "jueves", "viernes", "sabado", "sábado", "domingo",
+                    "ventas", "compras", "registros", "diarias", "diario")
+    for _nombre in _nombres_ctx:
+        limpio = _re.sub(
+            rf"(?<=[^\s.!?;:])\s+{_nombre.capitalize()}\b",
+            " " + _nombre, limpio,
+        )
+    # Unificar porcentajes con 1 decimal y espacio antes del símbolo.
+    def _pct_txt(m):
+        return f"{round(float(m.group(1)), 1)} %"
+    limpio = _re.sub(r"(?<![\w])([+-]?\d+(?:\.\d+)?)\s*%", _pct_txt, limpio)
+    if not _ya_anotado:
+        limpio = _anotar_periodo_en_curso(limpio, pregunta)
+    limpio = _re.sub(r"[ \t]{2,}", " ", limpio).strip()
+    return (limpio[0].upper() + limpio[1:]) if limpio else limpio
 
 
 def _d_from_iso(valor: str):
@@ -737,7 +846,7 @@ def _sanitizar_sql_stock(sql, sucursal_id, is_admin, context, pregunta, system_p
         f" NO uses ninguna otra columna saldoNNNNN."
     )
     try:
-        _retry_resp = call_gemini(system_prompt, _retry_pregunta, temperature=0.0)
+        _retry_resp = _call_gemini_con_reintento(system_prompt, _retry_pregunta, temperature=0.0)
         _retry_resp.pop("_modelo_usado", None)
         _retry_sql = (_retry_resp.get("sql") or "").strip()
         if _retry_sql:
@@ -959,7 +1068,7 @@ def _llamar_responder(pregunta: str, columns: list, rows: list, totales: dict) -
         )
     mensaje += f'Muestra (hasta 20 filas, textos cortados a 60 chars):\n{muestra_str}'
     try:
-        resp = call_gemini(RESPUESTA_PROMPT, mensaje)
+        resp = _call_gemini_con_reintento(RESPUESTA_PROMPT, mensaje)
         resp.pop("_modelo_usado", None)
         texto = (resp.get("respuesta") or "").strip()
         if not texto:
@@ -976,7 +1085,110 @@ def _llamar_responder(pregunta: str, columns: list, rows: list, totales: dict) -
         return None, None, None
 
 
-def _revalidar_y_ejecutar(sql: str, context: dict, max_rows: int):
+def _fallback_texto_natural(pregunta: str, columns: list, rows: list,
+                            totales: dict, categoria: str,
+                            resumen_ejecutivo: str = "") -> str:
+    """Texto de respaldo cuando Gemini falla: natural, con total, periodo y pregunta.
+
+    Usa solo filas/totales ya calculados; nunca inventa datos ni columnas.
+    """
+    _totales = totales or {}
+    _tot_val = None
+    for _col, _val in _totales.items():
+        _cl = str(_col).lower()
+        if any(k in _cl for k in ("total", "importe", "monto", "subtotal", "vendido")):
+            _tot_val = _val
+            break
+    if _tot_val is None and columns and rows:
+        _cl = [str(c).lower() for c in columns]
+        _idx = next(
+            (i for i, c in enumerate(_cl)
+             if any(k in c for k in ("total", "importe", "monto", "subtotal"))),
+            None,
+        )
+        if _idx is not None:
+            try:
+                _tot_val = round(sum(float(r[_idx] or 0) for r in rows), 2)
+                _tot_col = columns[_idx]
+            except (TypeError, ValueError):
+                _tot_val = None
+    _fmt_sol = lambda n: f"S/ {n:,.2f}"
+    _per = _detectar_periodo_en_curso(pregunta)
+    _suf = ""
+    if _per:
+        _cap = _cap_periodo_fin(_per)
+        _ini = _d_from_iso(_cap["inicio"])
+        _fin = _d_from_iso(_cap["fin"])
+        _tipo_per = {
+            "semana": "semana", "mes": "mes", "año": "año",
+        }.get(_per.get("granularidad"), "periodo")
+        _suf = (
+            f" del {_ini.day:02d}/{_ini.month:02d} al "
+            f"{_fin.day:02d}/{_fin.month:02d} ({_tipo_per} en curso)"
+        )
+    _sujeto = {
+        "financiero": "vendimos", "compras": "compramos",
+        "inventario": "tenemos", "clientes": "encontramos",
+    }.get(categoria, "encontramos")
+    _cl = [str(c).lower() for c in columns]
+    _n_comp = None
+    if categoria == "financiero":
+        _idx_comp = next((i for i, c in enumerate(_cl) if "comprobante" in c), None)
+        if _idx_comp is not None:
+            try:
+                _n_comp = int(round(sum(float(r[_idx_comp] or 0) for r in rows)))
+            except (TypeError, ValueError):
+                _n_comp = None
+    _partes = []
+    if _suf and _per:
+        _nombre_per = {
+            "semana": "Esta semana", "mes": "Este mes", "año": "Este año",
+        }.get(_per.get("granularidad"), "Este periodo")
+        _partes.append(_nombre_per + _suf + " " + _sujeto)
+    else:
+        _partes.append(_sujeto[0].upper() + _sujeto[1:])
+    if _tot_val is not None:
+        _partes.append(_fmt_sol(_tot_val))
+    _n = _n_comp if _n_comp is not None else len(rows)
+    _partes[-1] += (
+        f" en {_n} {'comprobante' if _n == 1 else 'comprobantes'}"
+        if categoria == "financiero"
+        else f" en {_n} {'registro' if _n == 1 else 'registros'}"
+    )
+    _idx_total = next(
+        (i for i, c in enumerate(_cl)
+         if any(k in c for k in ("total", "importe", "monto", "subtotal"))),
+        None,
+    )
+    _idx_dia = next(
+        (i for i, c in enumerate(_cl)
+         if any(k in c for k in ("fecha", "dia", "periodo", "mes"))),
+        None,
+    )
+    if (_idx_total is not None and _idx_dia is not None
+            and _per and _per.get("granularidad") == "semana"):
+        try:
+            _mejor = max(rows, key=lambda r: float(r[_idx_total] or 0))
+            _dia = str(_mejor[_idx_dia])
+            _dia_corto = _dia[:5] if "/" in _dia else _dia
+            _partes.append(
+                f"El mejor día fue el {_dia_corto} con {_fmt_sol(float(_mejor[_idx_total] or 0))}"
+            )
+        except (TypeError, ValueError, IndexError):
+            pass
+    _texto = " ".join(_partes[:2]).rstrip(".") + ". " + " ".join(_partes[2:3]).rstrip(".") + "."
+    if len(_partes) > 3:
+        _texto += " " + " ".join(_partes[3:]).rstrip(".") + "."
+    # El rango ya está calculado aquí; evitar que _anotar_periodo_en_curso lo
+    # vuelva a insertar (duplicaba "del ... (semana en curso)").
+    return "\x00SIN_ANOTAR_PERIODO" + _texto + (
+        " ¿Lo quieres ver en tabla, en gráfico o comparado con la semana anterior?"
+        if _per and _per.get("granularidad") == "semana"
+        else " ¿Lo quieres ver en tabla, en gráfico o comparado con el periodo anterior?"
+    )
+
+
+def _revalidar_y_ejecutar(sql: str, context: dict, max_rows: int, pregunta: str = ""):
     """
     Re-valida y re-ejecuta SQL de un log anterior.
     Retorna (columns: list, rows: list) o lanza Exception.
@@ -987,6 +1199,7 @@ def _revalidar_y_ejecutar(sql: str, context: dict, max_rows: int):
         is_admin=context["is_admin"],
         max_rows_limit=max_rows,
     )
+    validated = _limitar_sql_a_hoy(validated, pregunta)
     columns, rows = [], []
     with connection.cursor() as cur:
         cur.execute(validated)
@@ -1093,13 +1306,20 @@ def _construir_serie_grafico(columnas, filas, context, tipo_reporte,
             _act_fechas = [_fmt(p[0]) for p in _pares]
             _ant_fechas = [_fmt(p[1]) for p in _pares]
             _mapa_act = dict(zip(_labels, _valores))
-            _act_vals = [_mapa_act.get(f, 0.0) for f in _act_fechas]
+            # Los días de la serie actual posteriores a hoy se envían como None
+            # para que Chart.js corte la línea/barras en el día de corte.
+            _hoy_serie = date.today()
+            _act_vals = [
+                None if _dt_cmp.strptime(f, "%d/%m/%Y").date() > _hoy_serie
+                else _mapa_act.get(f, 0.0)
+                for f in _act_fechas
+            ]
             _ant_vals = [_mapa_ant.get(f, 0.0) for f in _ant_fechas]
             _serie["comparacion"] = {
                 "labels_display": _etiquetas,
                 "actual": {"fechas": _act_fechas, "valores": _act_vals},
                 "anterior": {"fechas": _ant_fechas, "valores": _ant_vals},
-                "total_actual": round(sum(_act_vals), 2),
+                "total_actual": round(sum(v or 0 for v in _act_vals), 2),
                 "total_anterior": round(sum(_ant_vals), 2),
                 "label_actual": _lbl_a,
                 "label_anterior": _lbl_b,
@@ -1799,6 +2019,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
     if accion == "comparar_libre":
         import json as _json_cl
         from datetime import datetime as _dt_cl
+        _corte_dia_cl = None  # último día válido del mes en curso (oculta 26–31)
         try:
             _params_cl = _json_cl.loads(pregunta)
             _ia_str = _params_cl["inicio_a"]
@@ -1825,6 +2046,32 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 _params_cl[_clave_fin] = str(_hoy_cl)
         _fa_str = _params_cl["fin_a"]
         _fb_str = _params_cl["fin_b"]
+        if _gran_cl == "mes" and _fa_str[:7] == str(_hoy_cl)[:7]:
+            _corte_dia_cl = int(_fa_str[8:10])
+        # Mes en curso vs mes completo: comparar hasta el mismo día.
+        if _gran_cl == "mes":
+            try:
+                import calendar as _cal_cl
+                _ia_d = _dt_cl.strptime(_ia_str, "%Y-%m-%d").date()
+                _fa_d = _dt_cl.strptime(_fa_str, "%Y-%m-%d").date()
+                _ib_d = _dt_cl.strptime(_ib_str, "%Y-%m-%d").date()
+                _fb_d = _dt_cl.strptime(_fb_str, "%Y-%m-%d").date()
+                _ult_a = _cal_cl.monthrange(_ia_d.year, _ia_d.month)[1]
+                _ult_b = _cal_cl.monthrange(_ib_d.year, _ib_d.month)[1]
+                _a_parcial = (_ia_d.day == 1 and _fa_d.day < _ult_a and _ia_d.year == _hoy_cl.year and _ia_d.month == _hoy_cl.month)
+                _b_parcial = (_ib_d.day == 1 and _fb_d.day < _ult_b and _ib_d.year == _hoy_cl.year and _ib_d.month == _hoy_cl.month)
+                if _a_parcial and not _b_parcial:
+                    _fb_d = _fb_d.replace(day=min(_fa_d.day, _ult_b))
+                    _fb_str = str(_fb_d)
+                    _params_cl["fin_b"] = _fb_str
+                    _corte_dia_cl = _fa_d.day
+                elif _b_parcial and not _a_parcial:
+                    _fa_d = _fa_d.replace(day=min(_fb_d.day, _ult_a))
+                    _fa_str = str(_fa_d)
+                    _params_cl["fin_a"] = _fa_str
+                    _corte_dia_cl = _fa_d.day
+            except Exception:
+                pass
         if _gran_cl == "año":
             _dfmt_cl = "%%m/%%Y"
             _grp_cl  = "YEAR(f.fecha), MONTH(f.fecha)"
@@ -1857,6 +2104,14 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         try:
             _cols_a, _rows_a = _run_cl(_ia_str, _fa_str)
             _cols_b, _rows_b = _run_cl(_ib_str, _fb_str)
+            # Mes en curso: descartar días posteriores al corte que pudiera
+            # haber cargado la base por error (la tabla no debe mostrarlos).
+            if _corte_dia_cl:
+                def _dia_cl(r):
+                    _s = str(r[0])
+                    return int(_s.split("/")[0]) if "/" in _s else None
+                _rows_a = [r for r in _rows_a if (_dia_cl(r) or 0) <= _corte_dia_cl]
+                _rows_b = [r for r in _rows_b if (_dia_cl(r) or 0) <= _corte_dia_cl]
         except Exception as _e_cl:
             logger.exception("comparar_libre SQL error: %s", _e_cl)
             return {"success": False, "error": "Error al consultar los períodos.", "status_code": 500}
@@ -1930,11 +2185,36 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             return f"S/ {n:,.2f}"
         _diff_cl   = round(_total_a_cl - _total_b_cl, 2)
         _pct_cl    = round(abs(_diff_cl) / _total_b_cl * 100, 1) if _total_b_cl > 0 else 0.0
-        _signo_cl  = "+" if _diff_cl >= 0 else ""
+        _signo_cl  = "+" if _diff_cl >= 0 else "-"
         _mas_cl    = "más" if _diff_cl >= 0 else "menos"
+
+        def _cap_label_txt_cl(valor):
+            _txt = " ".join(
+                w.capitalize() if w.lower() in _MESES_ESP else w
+                for w in str(valor or "").split()
+            )
+            return (_txt[:1].upper() + _txt[1:]) if _txt else str(valor or "")
+
+        _label_a_cl = _cap_label_txt_cl(_label_a_cl)
+        _label_b_cl = _cap_label_txt_cl(_label_b_cl)
+        # Mes en curso: aclarar que la comparación llega solo hasta hoy.
+        _comparar_hasta_cl = ""
+        if _gran_cl == "mes":
+            try:
+                _fi_msg = _dt_cl.strptime(_ia_str, "%Y-%m-%d").date()
+                _ff_msg = _dt_cl.strptime(_fa_str, "%Y-%m-%d").date()
+                _ult_msg = _cal_cl.monthrange(_fi_msg.year, _fi_msg.month)[1]
+                if _corte_dia_cl or (_fi_msg.day == 1 and _ff_msg.day < _ult_msg):
+                    _dia_corte_msg = _corte_dia_cl or _ff_msg.day
+                    _comparar_hasta_cl = (
+                        f" (comparando del 1 al {_dia_corte_msg:02d} de cada mes)"
+                    )
+            except Exception:
+                pass
         _resp_txt_cl = (
             f"{_label_a_cl} ({_fmt_sol(_total_a_cl)}) vendió {_pct_cl}% {_mas_cl} "
-            f"que {_label_b_cl} ({_fmt_sol(_total_b_cl)}), {_signo_cl}{_fmt_sol(abs(_diff_cl))}."
+            f"que {_label_b_cl} ({_fmt_sol(_total_b_cl)}), {_signo_cl}{_fmt_sol(abs(_diff_cl))}"
+            f"{_comparar_hasta_cl}."
         )
         # Día de mayor diferencia — alinear por número de día del mes (1..31)
         if _gran_cl == "mes" and _rows_a and _rows_b:
@@ -1962,6 +2242,8 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             "tipo_respuesta": "comparacion_libre",
             "periodo_a": {"columnas": _cols_a, "filas": _rows_a},
             "periodo_b": {"columnas": _cols_b, "filas": _rows_b},
+            "inicio_a": _ia_str, "fin_a": _fa_str,
+            "inicio_b": _ib_str, "fin_b": _fb_str,
             "granularidad": _gran_cl,
             "respuesta_texto": _resp_txt_cl,
         }
@@ -2380,12 +2662,13 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
     _ta_p2 = (contexto_activo or {}).get("tema_activo") or {}
     _pendiente_nombre_pt = _ta_p2.get("guardar_plantilla_pendiente")
 
-    # (a) El usuario escribió el nombre de la plantilla que acaba de pedir guardar
-    if (isinstance(_pendiente_nombre_pt, dict) and conv
-            and not isinstance(_ta_p2.get("reporte_conv"), dict)):
+    # (a) Flujo de guardado de plantilla: confirmación → nombre → guardado
+    # El guardado de plantilla tiene prioridad aunque quede estado de wizard activo.
+    if isinstance(_pendiente_nombre_pt, dict):
+        _log_pt_actual = conv["log_id"] if conv else None
         _nombre_pt = pregunta.strip().strip('"«»').strip()[:60]
-        if not _nombre_pt or any(w in _qt(_nombre_pt.lower())
-                                 for w in ("cancela", "cancelar", "olvidalo")):
+        _norm_pt = _qt(_nombre_pt.lower())
+        if not _nombre_pt or any(w in _norm_pt for w in ("cancela", "cancelar", "olvidalo")):
             upsert_contexto(
                 context["user_id"], nuevo_turno=None,
                 tema_activo={k: v for k, v in _ta_p2.items()
@@ -2393,7 +2676,19 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 pregunta_pendiente=None,
             )
             return _resp_texto_p2("No guardé la plantilla. Dime «guárdalo como plantilla» si quieres intentarlo de nuevo.",
-                                  conv["log_id"])
+                                  _log_pt_actual)
+        _afirma_pt = _norm_pt in (_AFIRMATIVAS_RESPONDIDO | _AFIRMATIVAS_VISTAPREVIA)
+        if _afirma_pt and not _pendiente_nombre_pt.get("solicitado_nombre"):
+            # El usuario confirmó: ahora sí pedimos el nombre (flujo tras "en excel").
+            upsert_contexto(
+                context["user_id"],
+                nuevo_turno={"pregunta": pregunta,
+                             "respuesta": "¿Qué nombre le pongo a la plantilla?"},
+                tema_activo={**_ta_p2, "guardar_plantilla_pendiente": {
+                    **_pendiente_nombre_pt, "solicitado_nombre": True}},
+                pregunta_pendiente=None,
+            )
+            return _resp_texto_p2("¿Qué nombre le pongo a la plantilla?", _log_pt_actual)
         _diseno_guardar = dict(_pendiente_nombre_pt.get("diseno") or {})
         _diseno_guardar["titulo"] = _nombre_pt
         _id_pt = guardar_o_actualizar_plantilla(
@@ -2413,7 +2708,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         _msg_pt = (f"Guardé la plantilla «{_nombre_pt}». Puedes usarla diciendo «usa mi plantilla {_nombre_pt}»."
                    if _id_pt and _id_pt > 0
                    else "No pude guardar la plantilla. Inténtalo de nuevo.")
-        return _resp_texto_p2(_msg_pt, conv["log_id"])
+        return _resp_texto_p2(_msg_pt, _log_pt_actual)
 
     # (b) "guárdalo como plantilla" → pedir el nombre
     _pide_guardar_pt = any(k in _qt(pregunta.lower()) for k in (
@@ -2444,6 +2739,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 "categoria": _log_pt.get("categoria") or "" if _log_pt else "",
                 "diseno": _diseno_pt,
                 "pregunta": _log_pt.get("pregunta") or "" if _log_pt else "",
+                "solicitado_nombre": True,
             }},
             pregunta_pendiente=None,
         )
@@ -2571,6 +2867,24 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         }
         _etiqueta = "PDF" if _fmt == "pdf" else "Excel"
         _detalle = " con gráfico" if _con_grafico else " sin gráfico"
+        # Marcar el guardado como pendiente ANTES de responder: el bloque posterior
+        # era inalcanzable y hacía que «sí» cayera en el flujo de generar_reporte.
+        try:
+            _ta_pt_desc = dict(_ta_p2)
+            _ta_pt_desc["guardar_plantilla_pendiente"] = {
+                "firma": "|".join(sorted(_cols_d)),
+                "nombre": _limpiar_titulo_plantilla(
+                    _diseno_d.get("titulo") or _log_d.get("explicacion") or "Reporte"
+                ),
+                "categoria": _log_d.get("categoria") or "",
+                "pregunta": _log_d.get("pregunta") or "",
+                "diseno": _diseno_d,
+                "solicitado_nombre": False,
+            }
+            upsert_contexto(context["user_id"], nuevo_turno=None,
+                            tema_activo=_ta_pt_desc, pregunta_pendiente=None)
+        except Exception as _e_pt_desc:
+            logger.warning("descarga_por_texto: no se pudo marcar plantilla pendiente: %s", _e_pt_desc)
         return {
             "success": True, "tipo_respuesta": "reporte_generado",
             "respuesta": f"Listo, aquí tienes el {_etiqueta}{_detalle}. ¿Quieres guardarlo como plantilla?",
@@ -2871,6 +3185,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             _rc_is_adm  = context.get("is_admin", False)
             _rc_suc_id  = context.get("sucursal_id")
             _rc_par     = []
+            _rc_opcionales_b5 = []
 
             if _rc_tipo_b5 == "ventas":
                 _rc_sel = [
@@ -2903,17 +3218,22 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 _rc_cat_b5 = "financiero"
 
             elif _rc_tipo_b5 == "compras":
+                # Se traen también las columnas opcionales para que el editor
+                # pueda mostrarlas después sin volver a consultar la BD.
                 _rc_sel = [
                     "DATE_FORMAT(cp.fecemi, '%%d/%%m/%%Y') AS fecha",
                     "pr.razonsocial AS proveedor",
                     "cp.total",
+                    "cp.igv AS igv",
+                    "CONCAT(cp.serie, '-', LPAD(cp.numero, 8, '0')) AS numero_comprobante",
                 ]
                 _rc_frm = ["FROM compras cp", "LEFT JOIN proveedor pr ON pr.idprovee = cp.idprovee"]
                 _rc_whe = ["WHERE cp.estado != 'ANU'"]
-                if "igv_compra" in _rc_add_b5:
-                    _rc_sel.append("cp.igv AS igv")
-                if "serie_numero" in _rc_add_b5:
-                    _rc_sel.append("CONCAT(cp.serie, '-', LPAD(cp.numero, 8, '0')) AS numero_comprobante")
+                _rc_opcionales_b5 = []
+                if "igv_compra" not in _rc_add_b5:
+                    _rc_opcionales_b5.append("igv")
+                if "serie_numero" not in _rc_add_b5:
+                    _rc_opcionales_b5.append("numero_comprobante")
                 if _rc_fi_b5 and _rc_ff_b5:
                     _rc_whe.append("  AND cp.fecemi BETWEEN %s AND %s")
                     _rc_par += [_rc_fi_b5, _rc_ff_b5]
@@ -3046,7 +3366,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 "columnas": [], "filas": [],
                 "total_filas": _rc_rc_b5,
                 "totales": {}, "tiene_grafico": _grafico_b5 != "ninguno",
-                "log_id": _rc_log_id_b5, "columnas_opcionales": [],
+                "log_id": _rc_log_id_b5, "columnas_opcionales": _rc_opcionales_b5,
             }
 
     # ── Detección temprana de "crear reporte" (sin llamar a Gemini) ───────────
@@ -3400,6 +3720,22 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                     "pregunta": log_gen.get("pregunta") or "",
                     "diseno": _diseno_cg_save,
                 }
+                try:
+                    _ta_pt_gen = (contexto_activo or {}).get("tema_activo") or {}
+                    upsert_contexto(
+                        context["user_id"], nuevo_turno=None,
+                        tema_activo={**_ta_pt_gen, "guardar_plantilla_pendiente": {
+                            "firma": _firma_cg,
+                            "nombre": _nombre_cg,
+                            "categoria": log_gen.get("categoria") or "",
+                            "pregunta": log_gen.get("pregunta") or "",
+                            "diseno": _diseno_cg_save,
+                            "solicitado_nombre": False,
+                        }},
+                        pregunta_pendiente=None,
+                    )
+                except Exception as _e_pt_pending:
+                    logger.warning(" No se pudo marcar guardado de plantilla pendiente: %s", _e_pt_pending)
             return _resp_gen
 
     # ── Pre-check undo: saltar Gemini para "deshaz" (evita clasificar como "cancelar") ──
@@ -3461,7 +3797,11 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         or _CON_COMPARACION_RE.match(pregunta)
         or _QUITAR_COMPARACION_RE.match(pregunta)
     )
-    if _es_reporte_activo and _cmd_grafico_rc and not _tiene_temporal:
+    _es_comparacion_activa = bool(
+        ((contexto_activo or {}).get("tema_activo") or {}).get("es_comparacion")
+    )
+    if (_es_reporte_activo and _cmd_grafico_rc and not _tiene_temporal
+            and not _es_comparacion_activa):
         _tipo_actual_rc = str(_diseno_rc.get("tipo_grafico") or "ninguno").lower()
         if _m_grafico_a:
             _nuevo_tipo_rc = _TIPO_GRAFICO_MAP.get(
@@ -3569,7 +3909,12 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             logger.warning("Cambio de gráfico del reporte falló, siguiendo flujo normal: %s", _e_rc)
 
     # ── Python-first: cambio de gráfico en comparación libre activa ──────────
-    if (_m_grafico_a or _m_grafico_b) and not _tiene_temporal:
+    _pide_grafico_cmp = bool(
+        _m_grafico_a or _m_grafico_b
+        or _re.search(r"\b(?:en|con|ver(?:lo)?|mu[eé]str(?:ame|alo)?|pon(?:lo)?|haz(?:lo|me)?|quiero)\b.{0,30}\bgr[aá]fic", pregunta, _re.IGNORECASE)
+        or _re.search(r"\bgr[aá]fic[oa]\b", pregunta, _re.IGNORECASE)
+    )
+    if _pide_grafico_cmp and not _tiene_temporal:
         _ta_cg = (contexto_activo or {}).get("tema_activo") or {}
         if _ta_cg.get("es_comparacion"):
             if _m_grafico_a:
@@ -3583,7 +3928,10 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 "barras": "barras", "barras_h": "barras horizontales",
                 "lineas": "líneas", "apiladas": "barras apiladas",
             }.get(_new_tipo_cg, _new_tipo_cg)
-            _resp_cg = f"Listo, aquí está la comparación en gráfico de {_tipo_txt_cg}.\n¿La quieres en tabla o como reporte?"
+            _resp_cg = (
+                "Aquí tienes la comparación en gráfico."
+                "\n¿Lo preparo como reporte o lo quieres en barras?"
+            )
             log_query(
                 user_id=context["user_id"],
                 username=context["username"],
@@ -3942,7 +4290,10 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                     return {
                         "success": True,
                         "tipo_respuesta": "consulta",
-                        "respuesta": f"Tabla comparativa {_lbl_a_et} vs {_lbl_b_et}.\n¿Te lo preparo como reporte en PDF o Excel?",
+                        "respuesta": (
+                            f"Tabla comparativa {_lbl_a_et} vs {_lbl_b_et}."
+                            "\n¿Te lo preparo como reporte en PDF o Excel?"
+                        ),
                         "explicacion": f"Comparación {_lbl_a_et} vs {_lbl_b_et}",
                         "mostrar": "tabla",
                         "mostrar_tabla": True,
@@ -3987,6 +4338,13 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                     crear_conversacion(context["user_id"], _me_log_id)
                 _me_totales = calcular_totales_y_kpis(_me_cols, _me_rows)
                 _me_respuesta = f"Aquí tienes los {_me_rc} registros de {conv.get('explicacion') or 'la consulta anterior'}."
+                _me_aditivo = bool(_re.search(
+                    r"agreg|pon(?:le|er)?|a[ñn]ad|con\s+(?:la\s+)?tabla|tambien\s+(?:la\s+)?tabla|quiero\s+ver\s+(?:la\s+)?tabla",
+                    _qt(pregunta.lower()),
+                ))
+                _ta_me = (contexto_activo or {}).get("tema_activo") or {}
+                _me_grafico_tipo = _ta_me.get("grafico_tipo") or ""
+                _me_tiene_grafico = bool(_me_aditivo and _me_grafico_tipo and _me_grafico_tipo != "ninguno")
                 upsert_contexto(
                     context["user_id"],
                     nuevo_turno={"pregunta": pregunta[:300], "resumen": _me_respuesta[:300], "ts": datetime.now().isoformat()},
@@ -3999,7 +4357,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                     "pregunta": pregunta,
                     "explicacion": conv.get("explicacion") or "",
                     "respuesta": _me_respuesta,
-                    "mostrar": "tabla",
+                    "mostrar": "tabla_grafico" if _me_tiene_grafico else "tabla",
                     "mostrar_tabla": True,
                     "ofrecer_reporte": False,
                     "sugerencia": None,
@@ -4009,7 +4367,8 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                     "columnas": _me_cols,
                     "filas": _me_rows,
                     "total_filas": _me_rc,
-                    "tiene_grafico": False,
+                    "tiene_grafico": _me_tiene_grafico,
+                    "grafico_tipo": _me_grafico_tipo if _me_tiene_grafico else "ninguno",
                     "log_id": _me_log_id,
                     "tiempo_ms": _me_elapsed,
                     "sucursal": context["sucursal_nombre"],
@@ -4072,6 +4431,15 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         _ta_fi_cc = _ta_cc.get("fecha_inicio") or ""
         _ta_ff_cc = _ta_cc.get("fecha_fin") or ""
         _ta_lbl_cc = _ta_cc.get("periodo_etiqueta") or ""
+        # Consultas relativas ("semana pasada") guardan el rango solo en la etiqueta
+        # y dejan fechas explícitas vacías. Recuperar el rango desde la etiqueta
+        # para que "compáralo con..." sea relativo al periodo activo, no a hoy.
+        _per_a_inf = None
+        if not (_ta_fi_cc and _ta_ff_cc) and _ta_lbl_cc:
+            _per_a_inf = _parsear_periodo_libre(_ta_lbl_cc)
+            if _per_a_inf:
+                _ta_fi_cc = _per_a_inf["inicio"]
+                _ta_ff_cc = _per_a_inf["fin"]
 
         def _gran_cc_desde_contexto():
             """La etiqueta manda; si no, se infiere del rango (mes en curso < 25 días)."""
@@ -4095,6 +4463,25 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             except Exception:
                 return "mes"
 
+        def _lbl_corto_cc(fi, ff, gran, etiqueta):
+            """Etiqueta breve y legible para la leyenda del gráfico."""
+            try:
+                from datetime import date as _d_lbl
+                _fi_l = _d_lbl.fromisoformat(fi)
+                if gran == "año":
+                    return str(_fi_l.year)
+                if gran == "mes":
+                    return f"{_MESES_NOMBRE[_fi_l.month - 1].capitalize()} {_fi_l.year}"
+                _ff_l = _d_lbl.fromisoformat(ff)
+                _et = _qt(etiqueta or "")
+                if any(k in _et for k in ("pasad", "anterior", "antepas")):
+                    return "Semana anterior"
+                if any(k in _et for k in ("esta", "actual", "en curso")):
+                    return "Semana actual"
+                return f"{_fi_l.strftime('%d/%m')}–{_ff_l.strftime('%d/%m')}"
+            except Exception:
+                return etiqueta or "Período"
+
         if _ta_fi_cc and _ta_ff_cc:
             # Contextos guardados antes de esta corrección pueden traer el fin
             # del mes completo; se recorta al día de hoy si el periodo sigue abierto.
@@ -4107,7 +4494,53 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             except Exception:
                 pass
             _target_txt_cc = _m_compara_con.group(1).strip()
-            _per_b_cc = _parsear_periodo_libre(_target_txt_cc)
+            _target_norm_cc = _qt(_target_txt_cc.lower())
+            _per_b_cc = None
+            # "anterior/pasada/pasado" relativo al período A (no a hoy)
+            _es_rel_anterior = bool(_re.search(r"\b(anterior|pasad[ao])\b", _target_norm_cc))
+            _gran_a_cc_pre = _gran_cc_desde_contexto()
+            if _es_rel_anterior:
+                try:
+                    import calendar as _cal_cc
+                    from datetime import date as _d_ccr, timedelta as _td_ccr
+                    _fi_a = _d_ccr.fromisoformat(_ta_fi_cc)
+                    _ff_a = _d_ccr.fromisoformat(_ta_ff_cc)
+                    if "semana" in _target_norm_cc or _gran_a_cc_pre == "semana":
+                        _fi_b = _fi_a - _td_ccr(days=7)
+                        _ff_b = _ff_a - _td_ccr(days=7)
+                        _per_b_cc = {
+                            "inicio": str(_fi_b), "fin": str(_ff_b),
+                            "label": f"semana anterior ({_fi_b.strftime('%d/%m')}–{_ff_b.strftime('%d/%m')})",
+                            "label_corto": "Semana anterior",
+                            "granularidad": "semana",
+                        }
+                    elif "mes" in _target_norm_cc or _gran_a_cc_pre == "mes":
+                        _m_b = _fi_a.month - 1 or 12
+                        _y_b = _fi_a.year if _fi_a.month > 1 else _fi_a.year - 1
+                        _ult_b = _cal_cc.monthrange(_y_b, _m_b)[1]
+                        # misma regla de "mismo día" si A es mes en curso
+                        _hoy_ccr = _d_ccr.today()
+                        _dia_fin_b = _ult_b
+                        if _fi_a.year == _hoy_ccr.year and _fi_a.month == _hoy_ccr.month and _ff_a.day < _ult_b:
+                            _dia_fin_b = min(_ff_a.day, _ult_b)
+                        _per_b_cc = {
+                            "inicio": str(_d_ccr(_y_b, _m_b, 1)),
+                            "fin": str(_d_ccr(_y_b, _m_b, _dia_fin_b)),
+                            "label": f"{_MESES_NOMBRE[_m_b - 1].capitalize()} {_y_b}",
+                            "label_corto": f"{_MESES_NOMBRE[_m_b - 1].capitalize()} {_y_b}",
+                            "granularidad": "mes",
+                        }
+                    elif "año" in _target_norm_cc or "anio" in _target_norm_cc or _gran_a_cc_pre == "año":
+                        _y_b = _fi_a.year - 1
+                        _per_b_cc = {
+                            "inicio": str(_d_ccr(_y_b, 1, 1)), "fin": str(_d_ccr(_y_b, 12, 31)),
+                            "label": str(_y_b), "label_corto": str(_y_b),
+                            "granularidad": "año",
+                        }
+                except Exception:
+                    _per_b_cc = None
+            if not _per_b_cc:
+                _per_b_cc = _parsear_periodo_libre(_target_txt_cc)
             if not _per_b_cc:
                 # Intentar con contexto de granularidad de período A
                 try:
@@ -4124,11 +4557,58 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                     pass
             if _per_b_cc:
                 _gran_cc = _gran_cc_desde_contexto()
-                _lbl_a_cc = _ta_lbl_cc or _ta_fi_cc
-                _lbl_b_cc = _per_b_cc.get("label_corto") or _per_b_cc["label"]
+                # Mes en curso vs mes completo: usar el mismo día de corte en B.
+                try:
+                    import calendar as _cal_align
+                    from datetime import date as _d_align
+                    _fi_a_al = _d_align.fromisoformat(_ta_fi_cc)
+                    _ff_a_al = _d_align.fromisoformat(_ta_ff_cc)
+                    _fi_b_al = _d_align.fromisoformat(_per_b_cc["inicio"])
+                    _ff_b_al = _d_align.fromisoformat(_per_b_cc["fin"])
+                    _ult_a_al = _cal_align.monthrange(_fi_a_al.year, _fi_a_al.month)[1]
+                    _ult_b_al = _cal_align.monthrange(_fi_b_al.year, _fi_b_al.month)[1]
+                    if (
+                        _gran_cc == "mes"
+                        and _fi_a_al.day == 1
+                        and _ff_a_al.day < _ult_a_al
+                        and _fi_b_al.day == 1
+                        and _ff_b_al.day == _ult_b_al
+                    ):
+                        _dia_al = min(_ff_a_al.day, _ult_b_al)
+                        _per_b_cc["fin"] = str(_d_align(_fi_b_al.year, _fi_b_al.month, _dia_al))
+                        _mes_al = _MESES_NOMBRE[_fi_b_al.month - 1].capitalize()
+                        _per_b_cc["label"] = (
+                            f"{_mes_al} {_fi_b_al.year} "
+                            f"(01/{_fi_b_al.month:02d}–{_dia_al:02d}/{_fi_b_al.month:02d})"
+                        )
+                except Exception:
+                    pass
+                _lbl_largo_a_cc = _ta_lbl_cc or _ta_fi_cc
+                _lbl_a_cc = (
+                    (_per_a_inf or {}).get("label_corto")
+                    or _lbl_corto_cc(_ta_fi_cc, _ta_ff_cc, _gran_cc, _lbl_largo_a_cc)
+                )
+                _lbl_b_cc = _lbl_corto_cc(
+                    _per_b_cc["inicio"], _per_b_cc["fin"], _gran_cc,
+                    _per_b_cc.get("label_corto") or _per_b_cc["label"],
+                )
                 # Capitalizar nombres de mes en las etiquetas
                 _lbl_a_cc = " ".join(w.capitalize() if w.lower() in _MESES_ESP else w for w in _lbl_a_cc.split())
                 _lbl_b_cc = " ".join(w.capitalize() if w.lower() in _MESES_ESP else w for w in _lbl_b_cc.split())
+                _cmp_txt_cc = f"Comparando {_lbl_a_cc} con {_lbl_b_cc}"
+                if _gran_cc == "mes":
+                    try:
+                        import calendar as _cal_txt_cc
+                        from datetime import date as _d_txt_cc
+                        _fi_txt = _d_txt_cc.fromisoformat(_ta_fi_cc)
+                        _ff_txt = _d_txt_cc.fromisoformat(_ta_ff_cc)
+                        if (_fi_txt.day == 1 and _ff_txt.day
+                                < _cal_txt_cc.monthrange(_fi_txt.year, _fi_txt.month)[1]):
+                            _cmp_txt_cc += (
+                                f" (comparando del 1 al {_ff_txt.day:02d} de cada mes)"
+                            )
+                    except Exception:
+                        pass
                 log_query(
                     user_id=context["user_id"],
                     username=context["username"],
@@ -4144,12 +4624,12 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                     "es_comparacion": True,
                     "fecha_inicio":   _ta_fi_cc,
                     "fecha_fin":      _ta_ff_cc,
-                    "periodo_etiqueta": _lbl_a_cc,
+                    "periodo_etiqueta": _lbl_largo_a_cc,
                     "inicio_b":       _per_b_cc["inicio"],
                     "fin_b":          _per_b_cc["fin"],
                     "label_a":        _lbl_a_cc,
                     "label_b":        _lbl_b_cc,
-                    "label_largo_a":  _ta_lbl_cc,
+                    "label_largo_a":  _lbl_largo_a_cc,
                     "label_largo_b":  _per_b_cc["label"],
                     "granularidad":   _gran_cc,
                     "categoria":      (_ta_cc.get("categoria") or "ventas"),
@@ -4158,19 +4638,19 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 }
                 upsert_contexto(
                     context["user_id"],
-                    nuevo_turno={"pregunta": pregunta[:300], "resumen": f"Comparando {_lbl_a_cc} con {_lbl_b_cc}", "ts": datetime.now().isoformat()},
+                    nuevo_turno={"pregunta": pregunta[:300], "resumen": _cmp_txt_cc[:300], "ts": datetime.now().isoformat()},
                     tema_activo=_ctx_tema_cc,
                     pregunta_pendiente=None,
                 )
                 return {
                     "success": True,
                     "tipo_respuesta": "comparacion_libre",
-                    "respuesta": f"Comparando {_lbl_a_cc} con {_lbl_b_cc}",
+                    "respuesta": _cmp_txt_cc,
                     "grafico_tipo":   "barras",
                     "inicio_a":      _ta_fi_cc,
                     "fin_a":         _ta_ff_cc,
                     "label_a":       _lbl_a_cc,
-                    "label_largo_a": _ta_lbl_cc,
+                    "label_largo_a": _lbl_largo_a_cc,
                     "inicio_b":      _per_b_cc["inicio"],
                     "fin_b":         _per_b_cc["fin"],
                     "label_b":       _lbl_b_cc,
@@ -4308,7 +4788,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         entender_tipo = _entender_directo
     else:
         try:
-            entender_resp = call_gemini(system_prompt, _pregunta_entender)
+            entender_resp = _call_gemini_con_reintento(system_prompt, _pregunta_entender)
             modelo_usado = entender_resp.pop("_modelo_usado", None)
             _t_entender = time.time() - t0_entender
             logger.info("[ENTENDER] Gemini: %.0f ms | modelo: %s | tipo: %s",
@@ -4566,6 +5046,22 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                     "pregunta": log_gen.get("pregunta") or "",
                     "diseno": _diseno_cg_save,
                 }
+                try:
+                    _ta_pt_gen = (contexto_activo or {}).get("tema_activo") or {}
+                    upsert_contexto(
+                        context["user_id"], nuevo_turno=None,
+                        tema_activo={**_ta_pt_gen, "guardar_plantilla_pendiente": {
+                            "firma": _firma_cg,
+                            "nombre": _nombre_cg,
+                            "categoria": log_gen.get("categoria") or "",
+                            "pregunta": log_gen.get("pregunta") or "",
+                            "diseno": _diseno_cg_save,
+                            "solicitado_nombre": False,
+                        }},
+                        pregunta_pendiente=None,
+                    )
+                except Exception as _e_pt_pending:
+                    logger.warning(" ENTENDER/generar_reporte: no se pudo marcar plantilla pendiente: %s", _e_pt_pending)
             return _resp_gen
         else:
             return {
@@ -4686,7 +5182,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 ],
             }
             try:
-                _diseno_raw = call_gemini(
+                _diseno_raw = _call_gemini_con_reintento(
                     DISENO_PROMPT,
                     _json.dumps({"pedido": pregunta, "contexto": _ctx_diseno}, ensure_ascii=False),
                     temperature=0.1,
@@ -4712,6 +5208,21 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         else:
             _ops_et = entender_resp.get("operaciones") or []
             _origen_ops = "entender"
+
+        # Fallback determinista para columnas opcionales que el LLM no mapeó
+        # (p. ej. «agrega la serie y numero» → numero_comprobante).
+        if not _ops_et and _opcionales_et:
+            _q_norm_opc = _qt(pregunta.lower())
+            for _col_opc in _opcionales_et:
+                _etq_opc = _qt(formatear_encabezado(_col_opc).lower())
+                _palabras_opc = [
+                    p for p in _re.findall(r"[a-z]{4,}", _etq_opc)
+                    if p not in ("columna", "campo", "mostrar", "agregar")
+                ]
+                if any(p in _q_norm_opc for p in _palabras_opc):
+                    _ops_et = [{"tipo": "mostrar_columna", "columna": _col_opc}]
+                    _origen_ops = "python_opcional"
+                    break
 
         if not _ops_et:
             _encab_list = [_encabezados_et.get(c, formatear_encabezado(c)) for c in _cols_vis_et]
@@ -4778,6 +5289,14 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             elif _t == "ordenar":
                 _dir_s = "descendente" if _op.get("direccion") == "desc" else "ascendente"
                 _otros_conf.append(f"ordené por {_vis_enc(_op.get('columna', ''))} {_dir_s}")
+            elif _t in ("quitar_seccion", "mostrar_seccion"):
+                _sec_s = str(_op.get("seccion", ""))
+                _accion_s = "quité" if _t == "quitar_seccion" else "activé"
+                _otros_conf.append(f"{_accion_s} la sección {_sec_s}")
+            elif _t == "limitar_filas":
+                _otros_conf.append(f"limité la tabla a {_op.get('n', '')} filas")
+            elif _t == "cambiar_tipo_grafico":
+                _otros_conf.append("cambié el tipo de gráfico")
 
         def _join_y(items):
             if not items: return ""
@@ -4793,6 +5312,8 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             _partes_conf.append(_o[0].lower() + _o[1:])
 
         if _aplicados_et:
+            if not _partes_conf:
+                _partes_conf.append("apliqué los cambios que pediste")
             if len(_partes_conf) == 1:
                 _cuerpo = _partes_conf[0]
             else:
@@ -4946,7 +5467,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 f"Regenera la consulta SQL e incluye OBLIGATORIAMENTE 'idsucursal = {context['sucursal_id']}' en el WHERE."
             )
             try:
-                retry_response = call_gemini(system_prompt, retry_prompt)
+                retry_response = _call_gemini_con_reintento(system_prompt, retry_prompt)
                 modelo_usado = retry_response.pop("_modelo_usado", modelo_usado)
                 raw_sql = retry_response.get("sql", "")
                 explicacion = retry_response.get("explicacion", explicacion)
@@ -5003,7 +5524,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 f"OBLIGATORIO: incluye en el WHERE 'idsucursal = {sucursal_pedida_id}'."
             )
             try:
-                _r2 = call_gemini(system_prompt, _r2_prompt)
+                _r2 = _call_gemini_con_reintento(system_prompt, _r2_prompt)
                 _r2.pop("_modelo_usado", None)
                 _sql2 = validate_and_sanitize_sql(
                     _r2.get("sql", ""),
@@ -5068,7 +5589,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 f"Corrige el SQL para que funcione. Responde SOLO con JSON con campos 'sql', 'explicacion', 'categoria'."
             )
             try:
-                _r_fix = call_gemini(system_prompt, _fix_prompt)
+                _r_fix = _call_gemini_con_reintento(system_prompt, _fix_prompt)
                 _r_fix.pop("_modelo_usado", None)
                 _sql_corregido = (_r_fix.get("sql") or "").strip()
                 if not _sql_corregido:
@@ -5192,11 +5713,10 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             mostrar_tabla = False
             ofrecer_reporte = False
         else:
-            _cls = _TIPOS_REPORTE.get(categoria, ReporteFinanciero)
-            _hallazgos = _cls().hallazgos(columns, rows)
-            respuesta_texto = (
-                f"Encontré {row_count} registros. {_hallazgos}"
-                if _hallazgos else f"Encontré {row_count} registros."
+            # Tras un 503 con filas ya obtenidas, usar texto natural (total,
+            # periodo y pregunta) en vez del listado de hallazgos técnico.
+            respuesta_texto = _fallback_texto_natural(
+                pregunta, columns, rows, _totales_resp, categoria, resumen_ejecutivo
             )
             mostrar_tabla = row_count <= 20
             ofrecer_reporte = row_count > 0
@@ -5219,8 +5739,9 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             f"Te muestro sus datos. {respuesta_texto}"
         )
 
-    # Si el texto menciona el periodo en curso, se corrige el rango hasta hoy.
-    respuesta_texto = _anotar_periodo_en_curso(respuesta_texto, pregunta)
+    # Si el texto menciona el periodo en curso, se corrige el rango hasta hoy
+    # y se deja el texto sin dobles puntos ni plurales incoherentes.
+    respuesta_texto = _limpiar_texto_respuesta(respuesta_texto, pregunta, row_count)
 
     # 5. Registro de auditoría exitoso en SQLite (NUNCA en MySQL de la empresa)
     log_id = log_query(
@@ -5309,6 +5830,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             "fecha_inicio": entender_resp.get("fecha_inicio", ""),
             "fecha_fin": entender_resp.get("fecha_fin", ""),
             "filtros_activos": entender_resp.get("filtros_activos", {}),
+            "grafico_tipo": grafico_tipo or "ninguno",
         }
         upsert_contexto(context["user_id"], nuevo_turno=_ctx_turno, tema_activo=_ctx_tema, pregunta_pendiente=None)
     except Exception as _e_ctx:
