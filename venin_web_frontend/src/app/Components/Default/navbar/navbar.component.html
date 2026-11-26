@@ -21,12 +21,18 @@
 									(click)="openLink('/proveedor', $event)">Proveedores</a></li>
 							<li aria-haspopup="true"><a style="cursor: pointer;" 
 									(click)="openLink('/clientes', $event)">Clientes</a></li>
+							<!-- ===== INICIO OCULTO: Transportistas | ocultado 26/11/2026 a pedido de gerencia | para reintegrar: quitar este comentario =====
 							<li aria-haspopup="true"><a style="cursor: pointer;" 
 									(click)="openLink('/transportistas', $event)">Transportistas</a></li>
+							===== FIN OCULTO: Transportistas ===== -->
+							<!-- ===== INICIO OCULTO: Conductores | ocultado 26/11/2026 a pedido de gerencia | para reintegrar: quitar este comentario =====
 							<li aria-haspopup="true"><a style="cursor: pointer;" 
 									(click)="openLink('/conductores', $event)">Conductores</a></li>
+							===== FIN OCULTO: Conductores ===== -->
+							<!-- ===== INICIO OCULTO: Vehículos | ocultado 26/11/2026 a pedido de gerencia | para reintegrar: quitar este comentario =====
 							<li aria-haspopup="true"><a style="cursor: pointer;" 
 									(click)="openLink('/vehiculos', $event)">Vehiculos</a></li>
+							===== FIN OCULTO: Vehículos ===== -->
 							<li *ngIf="usuario.aprobador" aria-haspopup="true"><a style="cursor: pointer;" 
 									(click)="showmodal_unidades()">Unidades de medida</a></li>
 							<li *ngIf="usuario.aprobador" aria-haspopup="true"><a class="btn"
@@ -59,8 +65,10 @@
 							<li aria-haspopup="true"><a style="cursor: pointer;" 
 								(click)="openLink('/facturacion', $event)">Comprobantes
 								electrónicos</a></li>
+							<!-- ===== INICIO OCULTO: Guías electrónicas | ocultado 26/11/2026 a pedido de gerencia | para reintegrar: quitar este comentario =====
 							<li aria-haspopup="true"><a style="cursor: pointer;" 
 								(click)="openLink('/guias', $event)">Guias electrónicas</a></li>
+							===== FIN OCULTO: Guías electrónicas ===== -->
 							<li aria-haspopup="true"><a style="cursor: pointer;" 
 								(click)="openLink('/notascredito', $event)">Notas de crédito</a></li>
 							<li aria-haspopup="true"><a style="cursor: pointer;" 
