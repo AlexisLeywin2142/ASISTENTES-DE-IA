@@ -1781,11 +1781,13 @@ hr.line {
     color: #4c1d95;
 }
 
-/* Chart below table */
+/* Chart below table: altura fija para evitar el bucle de resize de Chart.js */
 .wizard-conf-chart-wrap {
     margin: 10px 16px;
-    height: 260px;
+    height: 320px;
     position: relative;
+    width: 100%;
+    box-sizing: border-box;
 }
 
 .wizard-conf-chart-toolbar {
@@ -2083,15 +2085,31 @@ hr.line {
     margin-top: 10px;
     width: 100%;
     position: relative;
-    height: auto;
-    min-height: 290px;
+    /* Altura SIEMPRE fija: Chart.js con responsive + maintainAspectRatio:false
+       necesita un contenedor con altura propia, si no el canvas crece sin fin. */
+    height: 320px;
     padding: 6px 10px 8px;
     box-sizing: border-box;
 }
-/* Botón rojo "Ocultar" arriba a la derecha, DENTRO de la tarjeta */
+/* El canvas ocupa el contenedor; Chart.js solo ajusta el ancho, nunca la altura. */
+.chart-wrap canvas,
+.wizard-conf-chart-wrap canvas {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+}
+.chart-wrap-comparacion {
+    height: 380px;
+}
+/* Botón rojo "Ocultar" arriba a la derecha, DENTRO de la tarjeta.
+   Posicionado para no restar altura al canvas. */
 .chart-ocultar-wrap {
+    position: absolute;
+    top: 0;
+    right: 10px;
+    z-index: 2;
     text-align: right;
-    margin: 0 0 6px;
+    margin: 0;
 }
 .chart-ocultar-wrap .btn-ocultar-tabla {
     height: 26px;
@@ -2100,7 +2118,7 @@ hr.line {
 }
 .chart-wrap-vp {
     margin-top: 12px;
-    height: 260px;
+    height: 320px;
 }
 .vp-grafico-toolbar {
     display: flex;

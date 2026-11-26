@@ -4,6 +4,17 @@ import { Subscription } from 'rxjs';
 import { DataService } from 'src/app/Service/data.service';
 import { AuthService } from 'src/app/Service/auth.service';
 
+/** Serie de un gráfico. nombresCompletos conserva la etiqueta sin recortar
+ *  para mostrarla en el tooltip cuando el nombre va truncado en el eje. */
+type GraficoDatos = {
+  labels: string[];
+  valores: number[];
+  tipo: string;
+  titulo: string;
+  nombresCompletos?: string[];
+  horizontal?: boolean;
+};
+
 class MensajeChat {
   tipo: string;
   texto: string;
@@ -106,7 +117,7 @@ class MensajeChat {
   vistaPreviaAnterior: boolean;
   // Chips de preguntas relacionadas + gráfico
   preguntasRelacionadas: string[];
-  graficoDatos: { labels: string[]; valores: number[]; tipo: string; titulo: string } | null;
+  graficoDatos: GraficoDatos | null;
   graficVisible: boolean;
   graficSinDatos: boolean;
   chartId: number;
@@ -1682,7 +1693,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     msg.graficoDatos   = this._buildGraficoDatos(msg.columnas, msg.filas);
     if (msg.graficoDatos && r.grafico_tipo) {
       const _gmap: {[k: string]: string} = {
-        barras: 'bar', barras_h: 'bar', apiladas: 'bar',
+        barras: 'bar', barras_h: 'horizontalBar', apiladas: 'bar',
         lineas: 'line', lineal: 'line'
       };
       const _gt = _gmap[r.grafico_tipo as string];
@@ -2066,7 +2077,71 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
 
   // ── Gráfico en pantalla (Chart.js) ────────────────────────────────────────
 
-  private _buildGraficoDatos(columnas: string[], filas: any[][]): { labels: string[]; valores: number[]; tipo: string; titulo: string } | null {
+  /** Altura del contenedor del canvas. Siempre fija para un mismo mensaje:
+   *  Chart.js no debe recalcular su alto desde un padre con height:auto. */
+  _chartWrapHeightPx(msg: MensajeChat): number {
+    if (!msg) { return 320; }
+    if (msg.comparacionDatos) { return 380; }
+    const d = msg.graficoDatos;
+    if (d && (d.horizontal || d.tipo === 'horizontalBar')) {
+      return Math.max(260, d.labels.length * 32 + 56);
+    }
+    return 320;
+  }
+
+  private _esEtiquetaNombre(valor: any): boolean {
+    const s = String(valor == null ? '' : valor).trim();
+    if (!s) { return false; }
+    if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(s) || /^\d{4}-\d{2}-\d{2}$/.test(s)) { return false; }
+    if (/^[0-9.,%S/ ]+$/.test(s)) { return false; }
+    return /[A-Za-zÁÉÍÓÚáéíóúÑñ]/.test(s);
+  }
+
+  /** Barras horizontales para nombres o más de 8 categorías: orden descendente,
+   *  como máximo 10 (el resto se agrupa en "Otros") y etiquetas de ~28 caracteres. */
+  private _prepararSerieBarra(labels0: string[], valores0: number[], tipo0: string): GraficoDatos | null {
+    if (!labels0 || !labels0.length) { return null; }
+    const forzado = tipo0 === 'horizontalBar' || tipo0 === 'bar_h';
+    const primera = String(labels0[0] == null ? '' : labels0[0]);
+    const esFecha = /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(primera) || /^\d{4}-\d{2}-\d{2}$/.test(primera);
+    const esNombre = labels0.some(l => this._esEtiquetaNombre(l));
+    const horizontal = forzado || (!esFecha && (esNombre || labels0.length > 8));
+    if (!horizontal) { return null; }
+    const pares = labels0.map((l, i) => ({
+      label: String(l == null ? '' : l),
+      valor: Number(valores0[i]) || 0,
+    }));
+    pares.sort((a, b) => b.valor - a.valor);
+    let elegidos = pares;
+    if (pares.length > 10) {
+      const otros = pares.slice(9).reduce((s, p) => s + p.valor, 0);
+      elegidos = pares.slice(0, 9).concat([{
+        label: 'Otros', valor: Math.round(otros * 100) / 100,
+      }]);
+    }
+    const nombresCompletos = elegidos.map(p => p.label);
+    const labels = nombresCompletos.map(n =>
+      n.length > 28 ? n.slice(0, 27).replace(/\s+$/, '') + '…' : n
+    );
+    return {
+      labels,
+      valores: elegidos.map(p => p.valor),
+      tipo: 'horizontalBar',
+      titulo: '',
+      horizontal: true,
+      nombresCompletos,
+    };
+  }
+
+  private _prepararGrafico(d: GraficoDatos): GraficoDatos {
+    if (d.tipo !== 'bar' && d.tipo !== 'horizontalBar') { return d; }
+    const preparado = this._prepararSerieBarra(d.labels, d.valores, d.tipo);
+    if (!preparado) { return d; }
+    preparado.titulo = d.titulo;
+    return preparado;
+  }
+
+  private _buildGraficoDatos(columnas: string[], filas: any[][]): GraficoDatos | null {
     if (!columnas || !filas || filas.length < 2 || filas.length > 31) { return null; }
     const cl = columnas.map(c => c.toLowerCase());
     // Buscar columna etiqueta: primero fecha/día, luego categoría
@@ -2160,7 +2235,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       }
     }
     if (tipo === 'line' && labels.length <= 2) { tipo = 'bar'; }
-    return { labels, valores, tipo, titulo };
+    return this._prepararGrafico({ labels, valores, tipo, titulo });
   }
 
   private _opcionesGrafico(tieneComparacion: boolean): Array<{ key: string; label: string }> {
@@ -2245,11 +2320,30 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!canvas) { return; }
     const C = (window as any).Chart;
     if (!C) { return; }
-    if ((canvas as any)._chartInst) { (canvas as any)._chartInst.destroy(); }
+    // Destruir cualquier instancia previa en este mismo canvas (Chart.js 2
+    // mantiene C.instances y también guardamos la nuestra en _chartInst).
+    if (C.instances) {
+      Object.keys(C.instances).forEach(k => {
+        const inst = C.instances[k];
+        if (inst && inst.canvas === canvas) { inst.destroy(); }
+      });
+    }
+    if ((canvas as any)._chartInst) {
+      (canvas as any)._chartInst.destroy();
+      (canvas as any)._chartInst = null;
+    }
     const d    = msg.graficoDatos!;
     const comp = msg.comparacionDatos;
     const esPuntos = !comp && d.tipo === 'puntos';
+    const esHorizontal = d.tipo === 'horizontalBar' || d.horizontal === true
+      || !!(comp && (comp as any).tipoGrafico === 'horizontalBar');
+    const nombresCompletos = d.nombresCompletos || d.labels;
     const yFmt = (v: any) => v >= 1000 ? 'S/ ' + v.toLocaleString('es-PE') : String(v);
+    const valorFmt = (v: any) => {
+      const n = Number(v);
+      if (isNaN(n)) { return '—'; }
+      return 'S/ ' + n.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    };
     const datasets = comp ? [
       {
         label: comp.labelA || 'Período A',
@@ -2302,7 +2396,29 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
           return `${lbl}: ${fmt}`;
         }
       }
+    } : esHorizontal ? {
+      mode: 'nearest',
+      intersect: false,
+      callbacks: {
+        // El eje muestra el nombre recortado; el tooltip muestra el completo.
+        title: (items: any[]) => {
+          if (!items.length) { return ''; }
+          const idx = items[0].index;
+          return nombresCompletos[idx] || d.labels[idx] || '';
+        },
+        label: (item: any) => {
+          const valor = item.xLabel != null ? item.xLabel : item.yLabel;
+          return valorFmt(valor);
+        },
+      },
     } : {};
+    const escalas: any = esHorizontal ? {
+      xAxes: [{ ticks: { beginAtZero: true, callback: yFmt } }],
+      yAxes: [{ ticks: { autoSkip: false, maxTicksLimit: 12 }, gridLines: { display: false } }],
+    } : {
+      yAxes: [{ ticks: { beginAtZero: true, callback: yFmt } }],
+      xAxes: [{ ticks: { maxRotation: 45, autoSkip: true, maxTicksLimit: 15 } }]
+    };
     this.ngZone.runOutsideAngular(() => {
       (canvas as any)._chartInst = new C(canvas, {
         type: (comp && comp.esLibre) ? (comp.tipoGrafico || 'bar')
@@ -2313,10 +2429,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
           maintainAspectRatio: false,
           legend: { display: true, position: 'top' },
           tooltips: tooltipsCfg,
-          scales: {
-            yAxes: [{ ticks: { beginAtZero: true, callback: yFmt } }],
-            xAxes: [{ ticks: { maxRotation: 45, autoSkip: true, maxTicksLimit: 15 } }]
-          }
+          scales: escalas
         }
       });
     });
@@ -4074,13 +4187,13 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
-    msg.graficoDatos = {
+    msg.graficoDatos = this._prepararGrafico({
       labels: serie.labels.slice(),
       valores: (Array.isArray(serie.valores) ? serie.valores : [])
         .map((v: any) => { const n = Number(v); return isNaN(n) ? 0 : n; }),
       tipo: this._tipoChartVP(elegido),
       titulo: serie.titulo || '',
-    };
+    });
     msg.vistaPreviaTipoGrafico = elegido;
     msg.wizardTipoGrafico = elegido;
     msg.wizardGraficoDisponible = true;
@@ -4190,11 +4303,11 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       const v = r[numCol];
       return typeof v === 'number' ? v : parseFloat(String(v).replace(/[^0-9.-]/g, '')) || 0;
     });
-    msg.graficoDatos = {
+    msg.graficoDatos = this._prepararGrafico({
       labels, valores,
       tipo: this._tipoChartVP(tipo),
       titulo: this._etiquetaCol(numCol),
-    };
+    });
     msg.vistaPreviaTipoGrafico = tipo;
     msg.wizardTipoGrafico = tipo;
     msg.wizardGraficoDisponible = true;

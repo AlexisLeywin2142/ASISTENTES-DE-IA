@@ -412,7 +412,9 @@
                             </div>
 
                             <!-- Gráfico en pantalla (excluye vista previa, que tiene su propio canvas) -->
-                            <div *ngIf="msg.graficVisible && msg.graficoDatos && msg.tipoRespuesta !== 'vista_previa' && msg.wizardPaso !== 30 && !msg.wizardOculto" class="chart-wrap">
+                            <div *ngIf="msg.graficVisible && msg.graficoDatos && msg.tipoRespuesta !== 'vista_previa' && msg.wizardPaso !== 30 && !msg.wizardOculto"
+                                 class="chart-wrap" [class.chart-wrap-comparacion]="!!msg.comparacionDatos"
+                                 [style.height.px]="_chartWrapHeightPx(msg)">
                                 <div *ngIf="msg.mostrar === 'grafico'" class="chart-ocultar-wrap">
                                     <button type="button" class="btn btn-sm btn-ocultar-tabla" (click)="toggleGrafico(msg)">Ocultar</button>
                                 </div>
@@ -424,7 +426,7 @@
                                 </div>
                                 <canvas #chartCanvas *ngIf="!msg.comparacionLibreCargando && !msg.comparacionLibreError"
                                         [id]="'chart-' + msg.chartId" [attr.data-chart-id]="msg.chartId"
-                                        style="width:100%; height:260px"></canvas>
+                                        style="width:100%; height:100%"></canvas>
                             </div>
 
                             <!-- Resumen de comparación -->
@@ -777,7 +779,8 @@
                                         </div>
                                         <!-- Chart below table (independent hide) -->
                                         <div *ngIf="msg.wizardPaso === 30 && !msg.wizardOculto && !msg.wizardGraficoOculto && msg.graficVisible && msg.graficoDatos"
-                                             class="wizard-conf-chart-wrap">
+                                             class="chart-wrap wizard-conf-chart-wrap"
+                                              [style.height.px]="_chartWrapHeightPx(msg)">
                                             <canvas #chartCanvas [id]="'chart-' + msg.chartId"
                                                     [attr.data-chart-id]="msg.chartId"
                                                     style="width:100%;height:100%"></canvas>
@@ -960,7 +963,8 @@
                                     </div>
                                 </div>
                                 <!-- Canvas del gráfico dentro de la vista previa (solo lectura) -->
-                                <div *ngIf="msg.tipoRespuesta === 'vista_previa' && msg.wizardPaso !== 30 && msg.graficVisible && msg.graficoDatos" class="chart-wrap chart-wrap-vp">
+                                <div *ngIf="msg.tipoRespuesta === 'vista_previa' && msg.wizardPaso !== 30 && msg.graficVisible && msg.graficoDatos" class="chart-wrap chart-wrap-vp"
+                                     [style.height.px]="_chartWrapHeightPx(msg)">
                                     <canvas #chartCanvas [id]="'chart-' + msg.chartId"
                                             [attr.data-chart-id]="msg.chartId"
                                             style="width:100%; height:100%"></canvas>

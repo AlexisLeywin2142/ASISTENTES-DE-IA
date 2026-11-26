@@ -2073,6 +2073,11 @@ _RE_PERIODO_SIMPLE = _re.compile(
 )
 
 
+# Primer día con datos cargados en la base de prueba. Se usa solo cuando el
+# usuario pide explícitamente "todo el historial", para decirlo con honestidad.
+_HISTORIAL_DESDE = date(2026, 7, 1)
+
+
 def _detectar_periodo_simple(pregunta: str):
     """Devuelve (inicio, fin, etiqueta, granularidad) para periodos reconocibles.
 
@@ -2084,9 +2089,12 @@ def _detectar_periodo_simple(pregunta: str):
 
     t = _qt(pregunta or "")
     hoy = _d.today()
+    if any(k in t for k in ("todo el historial", "toda la historia", "todo el tiempo",
+                            "desde el inicio", "todos los meses", "historial completo")):
+        return _HISTORIAL_DESDE, hoy, "Desde el 01/07/2026 hasta hoy", "historial"
     if ("hoy" in t or "hoy mismo" in t) and not any(
         k in t for k in ("semana", "mes", "año", "anio")
-    ):
+    ) and "hasta hoy" not in t and "desde" not in t:
         return hoy, hoy, "hoy", "dia"
     if any(k in t for k in ("esta semana", "semana actual", "semana en curso")):
         _ini = hoy - _td(days=hoy.weekday())
@@ -2285,6 +2293,57 @@ def _detectar_opcion_vago(texto: str, grupo: str):
     return None
 
 
+def _es_solo_intencion_grafico(texto: str) -> bool:
+    """Detecta 'quiero/generame un gráfico' sin tema ni periodo todavía.
+
+    Tolera faltas: 'quierp', 'generamente', 'grafico' sin tilde, etc.
+    """
+    t = _qt(texto or "").lower().strip()
+    t = _re.sub(r"^[¿?¡!\s]+|[¿?¡!.\s]+$", "", t)
+    if not t:
+        return False
+    if not any(k in t for k in ("grafic", "barras", "lineas", "lineal")):
+        return False
+    # Si ya llegó un tema o un periodo, ya no es una intención suelta.
+    if _detectar_tema_vago(texto) or _detectar_periodo_simple(texto):
+        return False
+    if any(k in t for k in ("reporte", "informe", "documento", "cuadro", "resena", "resumen")):
+        return False
+    if any(k in t for k in ("tabla", "listado", "detalle", "registro")):
+        return False
+    # "un gráfico", "hazme un gráfico", "generame un gráfico", "quiero un gripho".
+    return any(k in t for k in (
+        "gener", "haz", "hacer", "crea", "muest", "dame", "pon", "quier",
+        "necesit", "sac", "un grafic", "el grafic", "del grafic",
+    ))
+
+
+def _detectar_tipo_grafico(texto: str) -> str:
+    """Tipo pedido en el texto: 'barras', 'lineas' o '' si no lo dice."""
+    t = _qt(texto or "").lower()
+    if any(k in t for k in ("linea", "lineas", "lineal", "tendencia")):
+        return "lineas"
+    if any(k in t for k in ("barras", "barra", "horizontal")):
+        return "barras"
+    return ""
+
+
+def _es_mejores_clientes(texto: str) -> bool:
+    """Reconoce 'los mejores clientes' (y variantes con errores) como tema+opción."""
+    import difflib
+    t = _qt(texto or "").lower().strip()
+    t = _re.sub(r"^[¿?¡!\s]+|[¿?¡!.\s]+$", "", t)
+    t = _re.sub(r"^(el|la|los|las|un|una|unos|unas)\s+", "", t)
+    if not any(k in t for k in ("mejor", "top")):
+        return False
+    tokens = _re.findall(r"[a-zñ]+", t)
+    for tok in tokens:
+        if tok.startswith("client") or difflib.get_close_matches(
+                tok, ("clientes", "cliente"), n=1, cutoff=0.72):
+            return True
+    return False
+
+
 def _periodo_en_respuesta_vago(texto: str):
     """Etiqueta de periodo reconocible en la respuesta, o None."""
     _per = _detectar_periodo_simple(texto)
@@ -2331,7 +2390,7 @@ def _pregunta_periodo_vago(grupo: str, opcion: str) -> str:
     if grupo == "productos" and opcion == "mas_vendidos":
         return "¿De qué fecha a qué fecha? (ej.: esta semana, octubre)"
     if grupo == "clientes" and opcion == "mas_compran":
-        return "¿De qué fecha a qué fecha? (ej.: esta semana, este mes, octubre)"
+        return "¿De qué periodo? (ej.: este mes, octubre, este año)"
     if grupo == "proveedores":
         return "¿De qué fecha a qué fecha? (ej.: este mes, octubre)"
     if grupo == "vendedores":
@@ -2406,6 +2465,8 @@ def _resp_vaga(texto: str, tabla: dict = None) -> dict:
 # LOS DATOS del mensaje anterior. Esos datos se guardan en pregunta_pendiente
 # para que nunca se vuelvan a ejecutar consultas stale de una conversación vieja.
 _PENDIENTE_RESULTADO_HANDLER = "resultado_ofrecido"
+# El usuario pidió "un gráfico" antes de decir de qué tema/periodo.
+_PENDIENTE_INTENCION_GRAFICO_HANDLER = "intencion_grafico"
 _AFIRMATIVAS_RESULTADO = frozenset({
     "sí", "si", "sip", "dale", "ok", "okay", "claro", "va", "vale",
     "por favor", "porfavor", "sí dale", "si dale", "dale ok",
@@ -2833,19 +2894,31 @@ def _texto_ventas_por_vendedor(pregunta: str, columns: list, rows: list) -> str:
 
 
 def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float,
-                                 periodo: str = "") -> dict:
-    """Top de clientes por total comprado, SQL fijo y filtro de sucursal."""
+                                 periodo: str = "", con_grafico: bool = False,
+                                 tipo_grafico: str = "barras") -> dict:
+    """Top de clientes por total comprado, SQL fijo y filtro de sucursal.
+
+    con_grafico=True entrega YA el gráfico (el usuario lo pidió en un turno
+    anterior). Sin periodo, nunca se suma todo el historial en silencio: se
+    dice explícitamente desde qué fecha se está contando.
+    """
     _hoy = date.today()
-    _per = _detectar_periodo_simple(f"clientes que mas compran {periodo or 'este mes'}")
+    # La etiqueta del pendiente puede ser "Desde el 01/07/2026 hasta hoy";
+    # no debe reinterpretarse como "hoy".
+    _per = _detectar_periodo_simple(periodo) if periodo else None
+    if periodo and ("01/07/2026" in periodo or "historial" in periodo.lower()):
+        _per = (_HISTORIAL_DESDE, _hoy, "Desde el 01/07/2026 hasta hoy", "historial")
+    _es_historial = bool(_per and _per[3] == "historial")
     if _per:
         _ini, _fin = _per[0], _per[1]
         _etq = (f"{_MESES_NOMBRE[_ini.month - 1].lower()} {_ini.year}"
                 if _per[2] == "este mes" else _per[2])
     else:
-        _ini, _fin = _hoy.replace(day=1), _hoy
-        _etq = f"{_MESES_NOMBRE[_ini.month - 1].lower()} {_ini.year}"
+        _ini, _fin = _HISTORIAL_DESDE, _hoy
+        _etq = "Desde el 01/07/2026 hasta hoy"
+        _es_historial = True
     _hasta = ""
-    if _fin >= _hoy:
+    if _fin >= _hoy and not _es_historial:
         _fin = _hoy
         _hasta = f" (hasta {_hoy.day:02d}/{_hoy.month:02d})"
     _sql = (
@@ -2876,29 +2949,42 @@ def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float
     for _f in _filas[:3]:
         _nom = " ".join(str(x or "").strip() for x in (_f[0], _f[1])).strip() or "Cliente"
         _partes.append(f"{_nom} con S/ {float(_f[3] or 0):,.2f}")
-    _txt = (
-        f"Los clientes que más compraron en {_etq}{_hasta} son: "
-        + ", ".join(_partes)
-        + f". Hay {len(_filas)} clientes con compras. "
-        "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior?"
+    _prefijo = (
+        "Desde el 01/07/2026 hasta hoy, los clientes que más compraron son: "
+        if _es_historial else f"Los clientes que más compraron en {_etq}{_hasta} son: "
     )
-    log_query(
+    _pag = ("¿Lo quieres en tabla o comparado con el mes anterior?" if con_grafico
+            else "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior?")
+    _txt = (_prefijo + ", ".join(_partes)
+            + f". Hay {len(_filas)} cliente{'s' if len(_filas) != 1 else ''} con compras. " + _pag)
+    _log_tc = log_query(
         user_id=context["user_id"], username=context["username"],
         sucursal_id=context["sucursal_id"], pregunta=f"clientes que mas compran {periodo}",
         sql_generado=_sql, estado="OK", categoria="clientes",
         filas_devueltas=len(_filas),
         tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
     )
-    return {
+    _resp = {
         "success": True, "tipo_respuesta": "consulta", "respuesta": _txt,
-        "mostrar": "texto", "mostrar_tabla": False, "ofrecer_reporte": False,
+        "mostrar": "grafico" if con_grafico else "texto",
+        "mostrar_tabla": False, "ofrecer_reporte": False,
         "sugerencia": None, "puede_generar_reporte": False,
         "plantilla_disponible": None,
         "columnas": ["Cliente", "Apellidos", "comprobantes", "total_comprado"],
         "filas": [list(r) for r in _filas[:max_rows]],
-        "total_filas": len(_filas), "totales": {}, "tiene_grafico": False,
-        "log_id": None,
+        "total_filas": len(_filas), "totales": {}, "tiene_grafico": con_grafico,
+        "log_id": _log_tc,
     }
+    if con_grafico:
+        # Los nombres de cliente van en barras horizontales (ver _prepararSerieBarra).
+        _resp["grafico_tipo"] = ("lineas" if str(tipo_grafico).lower() in ("lineas", "lineal")
+                                 else "barras_h")
+    _armar_pendiente_resultado(
+        _resp,
+        ["tabla", "comparacion"] if con_grafico else ["tabla", "grafico", "comparacion"],
+        sujeto="los clientes que más compraron", categoria="clientes",
+    )
+    return _resp
 
 
 def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None, diseno_config=None, guardar_plantilla=True, accion=None) -> dict:
@@ -3528,21 +3614,47 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
     # Debe ir ANTES del pre-check antiguo de "generar_reporte": un "sí" después
     # de "¿Las quieres ver en tabla?" nunca debe abrir la tarjeta de reporte con
     # datos de una consulta anterior.
-    _pend_raw_resultado = (contexto_activo or {}).get("pregunta_pendiente")
+    _ta_int = {k: v for k, v in ((contexto_activo or {}).get("tema_activo") or {}).items()
+               if k != "reporte_conv"}
+    _pend_raw_pend = (contexto_activo or {}).get("pregunta_pendiente")
     _pend_resultado = None
-    if _pend_raw_resultado:
+    _pend_intencion = None
+    if _pend_raw_pend:
         try:
-            _cand_resultado = _json_global.loads(_pend_raw_resultado)
-            if (isinstance(_cand_resultado, dict)
-                    and _cand_resultado.get("handler") == _PENDIENTE_RESULTADO_HANDLER):
-                _pend_resultado = _cand_resultado
+            _cand_pend = _json_global.loads(_pend_raw_pend)
+            if isinstance(_cand_pend, dict):
+                if _cand_pend.get("handler") == _PENDIENTE_RESULTADO_HANDLER:
+                    _pend_resultado = _cand_pend
+                elif _cand_pend.get("handler") == _PENDIENTE_INTENCION_GRAFICO_HANDLER:
+                    _pend_intencion = _cand_pend
         except (TypeError, ValueError):
-            _pend_resultado = None
+            pass
     if _pend_resultado:
         _resp_pend_resultado = _responder_pendiente_resultado(
             _pend_resultado, pregunta, context, start_time)
         if _resp_pend_resultado is not None:
             return _resp_pend_resultado
+
+    # ── Intención suelta de gráfico: se memoriza antes de preguntar el tema ────
+    if not _pend_intencion and _es_solo_intencion_grafico(pregunta):
+        _txt_int = "¿De qué tema quieres el gráfico? (ej.: ventas, clientes, productos)"
+        upsert_contexto(
+            context["user_id"],
+            nuevo_turno={"pregunta": pregunta[:300], "respuesta": _txt_int[:300],
+                         "ts": datetime.now().isoformat()},
+            tema_activo=_ta_int,
+            pregunta_pendiente=_json_global.dumps({
+                "handler": _PENDIENTE_INTENCION_GRAFICO_HANDLER,
+                "tipo_grafico": _detectar_tipo_grafico(pregunta),
+            }, ensure_ascii=False),
+        )
+        log_query(
+            user_id=context["user_id"], username=context["username"],
+            sucursal_id=context["sucursal_id"], pregunta=pregunta,
+            sql_generado="", estado="OK", categoria="conversacion",
+            tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+        )
+        return _resp_vaga(_txt_int)
 
     # ── Python-first: temas vagos ("ventas", "clientes", ...) antes de Gemini ─
     # El usuario solo nombró un tema: se pregunta qué quiere ver, sin filas ni
@@ -3580,12 +3692,48 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
         )
 
+    # Convertir la intención de gráfico en tema+opción cuando llega el tema.
+    # "los mejores clientes" se entiende como clientes + mas_compran.
+    if _pend_intencion:
+        _tema_int = None
+        _opcion_int = None
+        if _es_mejores_clientes(pregunta):
+            _tema_int, _opcion_int = "clientes", "mas_compran"
+        else:
+            _tema_int = _detectar_tema_vago(pregunta)
+            if _tema_int:
+                _opcion_int = _detectar_opcion_vago(pregunta, _tema_int)
+        if _tema_int:
+            _pend_vago = {
+                "handler": "tema_vago",
+                "tema": _tema_int,
+                "opcion": _opcion_int,
+                "grafico": True,
+                "tipo_grafico": (_detectar_tipo_grafico(pregunta)
+                                 or _pend_intencion.get("tipo_grafico") or "barras"),
+            }
+            upsert_contexto(
+                context["user_id"], nuevo_turno=None, tema_activo=_ta_vago,
+                pregunta_pendiente=_json_vago.dumps(_pend_vago, ensure_ascii=False),
+            )
+            _pend_intencion = None
+        else:
+            _txt_int = "¿De qué tema quieres el gráfico? (ej.: ventas, clientes, productos)"
+            _guardar_turno_vago(_txt_int, {
+                "handler": _PENDIENTE_INTENCION_GRAFICO_HANDLER,
+                "tipo_grafico": (_detectar_tipo_grafico(pregunta)
+                                 or _pend_intencion.get("tipo_grafico") or ""),
+            })
+            return _resp_vaga(_txt_int)
+
     _vago_resuelto = False
     # Reporte/acción, pregunta completa o cambio de tema: el pendiente se descarta.
+    # Si el pendiente ya trae un gráfico pedido, una frase como "dame los mejores
+    # clientes" no debe descartarlo: solo añade el tema.
     _tema_nuevo_vago = _detectar_tema_vago(pregunta)
     if _pend_vago and (
             _es_reporte_vago or accion
-            or _es_pregunta_completa_vaga(pregunta)
+            or (_es_pregunta_completa_vaga(pregunta) and not _pend_vago.get("grafico"))
             or (_tema_nuevo_vago and _tema_nuevo_vago != _pend_vago.get("tema"))):
         upsert_contexto(context["user_id"], nuevo_turno=None,
                         tema_activo=_ta_vago, pregunta_pendiente=None)
@@ -3599,6 +3747,11 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             _opcion_vago = _pend_vago.get("opcion") or _detectar_opcion_vago(
                 pregunta, _grupo_pend)
             _periodo_vago = _periodo_en_respuesta_vago(pregunta)
+            # Si en este turno pide "grafico de barras", actualiza el tipo sin
+            # perder la intención de gráfico guardada en el turno anterior.
+            _tipo_grafico_vago = (_detectar_tipo_grafico(pregunta)
+                                  or _pend_vago.get("tipo_grafico") or "")
+            _con_grafico_vago = bool(_pend_vago.get("grafico"))
             _validas_pend = {op for op, _, _ in _VAGO_OPCIONES[_grupo_pend]}
 
             # "de noviembre" (solo periodo) se entiende como resumen de ese periodo.
@@ -3634,14 +3787,19 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 _guardar_turno_vago(_txt_vago, {
                     "handler": "tema_vago", "tema": _grupo_pend,
                     "opcion": _opcion_vago,
+                    "grafico": _con_grafico_vago,
+                    "tipo_grafico": _tipo_grafico_vago,
                 })
                 return _resp_vaga(_txt_vago)
 
             if _grupo_pend == "clientes" and _opcion_vago == "mas_compran":
                 _resp_top_vago = _respuesta_top_clientes_vago(
-                    context, max_rows, start_time, _periodo_vago or "")
-                _pend_top_vago = _armar_pendiente_resultado(
-                    _resp_top_vago, ["tabla", "grafico", "comparacion"],
+                    context, max_rows, start_time, _periodo_vago or "",
+                    con_grafico=_con_grafico_vago,
+                    tipo_grafico=_tipo_grafico_vago or "barras")
+                _pend_top_vago = _resp_top_vago.get("pendiente_resultado") or _armar_pendiente_resultado(
+                    _resp_top_vago, ["tabla", "comparacion"] if _con_grafico_vago
+                    else ["tabla", "grafico", "comparacion"],
                     sujeto="los clientes que más compraron", categoria="clientes")
                 _guardar_turno_vago(_resp_top_vago.get("respuesta", ""), _pend_top_vago)
                 return _resp_top_vago
@@ -3660,6 +3818,24 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             _guardar_turno_vago("", None)
             _pend_vago = None
             _vago_resuelto = True
+
+    # "los mejores clientes" sin pendiente previo: tema + opción mas_compran.
+    if (not _pend_vago and not _vago_resuelto and not accion
+            and not _es_reporte_vago and _es_mejores_clientes(pregunta)):
+        _per_mc = _periodo_en_respuesta_vago(pregunta)
+        if not _per_mc:
+            _txt_mc = _pregunta_periodo_vago("clientes", "mas_compran")
+            _guardar_turno_vago(_txt_mc, {
+                "handler": "tema_vago", "tema": "clientes", "opcion": "mas_compran",
+            })
+            return _resp_vaga(_txt_mc)
+        _resp_mc = _respuesta_top_clientes_vago(
+            context, max_rows, start_time, _per_mc)
+        _pend_mc = _resp_mc.get("pendiente_resultado") or _armar_pendiente_resultado(
+            _resp_mc, ["tabla", "grafico", "comparacion"],
+            sujeto="los clientes que más compraron", categoria="clientes")
+        _guardar_turno_vago(_resp_mc.get("respuesta", ""), _pend_mc)
+        return _resp_mc
 
     if (not _pend_vago and not _vago_resuelto and not accion
             and not _es_reporte_vago):
