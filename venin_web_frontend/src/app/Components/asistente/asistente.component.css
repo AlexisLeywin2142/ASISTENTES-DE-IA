@@ -1240,6 +1240,14 @@ hr.line {
   transition: background-color 0.3s ease;
 }
 
+/* Botones persistentes de contenido en la tarjeta de vista previa. */
+.vista-previa-toggle-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+
 /* ── Botones Ver/Ocultar tabla ────────────────────────────────────────────── */
 .btn-ver-tabla {
     background-color: #0d6efd;

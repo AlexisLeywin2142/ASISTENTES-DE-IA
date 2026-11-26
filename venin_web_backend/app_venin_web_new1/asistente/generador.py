@@ -8,6 +8,7 @@ from .tipos.inventario import ReporteInventario
 from .tipos.compras import ReporteCompras
 from .tipos.conteo import ReporteConteo
 from .tipos.clientes import ReporteClientes
+from .tipos.comparacion import ReporteComparacion
 
 logger = logging.getLogger(__name__)
 
@@ -17,6 +18,7 @@ _TIPOS = {
     "compras":    ReporteCompras,
     "conteo":     ReporteConteo,
     "clientes":   ReporteClientes,
+    "comparacion": ReporteComparacion,
 }
 
 

@@ -1,3 +1,5 @@
+import re as _re
+
 from .base import ReporteBase
 
 
@@ -59,7 +61,10 @@ class ReporteFinanciero(ReporteBase):
         if ult_periodo:
             partes.append(f"{ult_periodo} vendió S/ {ult_total:,.2f}")
 
-        if len(filas) >= 2:
+        # Nunca comparar filas consecutivas de una serie diaria: eso producía
+        # resúmenes tipo "03/11/2026 vendió S/ 1,162.30, ▲357.1 % vs 04/11/2026".
+        _es_serie_diaria = bool(_re.search(r"\d{1,2}/\d{1,2}", str(ult_periodo)))
+        if len(filas) >= 2 and not _es_serie_diaria:
             prev_total = _num(filas[1], idx_total)
             if prev_total > 0:
                 var      = round(100 * (ult_total - prev_total) / prev_total, 1)

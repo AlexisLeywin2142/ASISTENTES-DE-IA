@@ -23,44 +23,9 @@ def insertar_grafico(workbook, worksheet, columnas, filas, start_row,
         except (TypeError, ValueError):
             return None
 
-    # Elegir columna numérica (la proyectada que recibe esta función).
-    num_col_idx = None
-    for c_idx, col_name in enumerate(columnas):
-        if any(k in str(col_name).lower() for k in KEYWORDS):
-            if c_idx < len(filas[0]) and _num(filas[0][c_idx]) is not None:
-                num_col_idx = c_idx
-                break
-    if num_col_idx is None:
-        best_max = None
-        for c_idx in range(len(columnas)):
-            vals = [_num(fila[c_idx]) for fila in filas if c_idx < len(fila)]
-            vals = [v for v in vals if v is not None]
-            if not vals:
-                continue
-            cmax = max(vals)
-            if best_max is None or cmax > best_max:
-                best_max = cmax
-                num_col_idx = c_idx
-    if num_col_idx is None:
-        return
-
-    # Primera columna de texto como etiquetas; si no hay, se numeran.
-    label_col_idx = None
-    for c_idx in range(len(columnas)):
-        if c_idx == num_col_idx:
-            continue
-        muestra = [fila[c_idx] for fila in filas[:10] if c_idx < len(fila)]
-        if muestra and all(_num(v) is None for v in muestra):
-            label_col_idx = c_idx
-            break
-
-    _enc = encabezados or {}
-    _display = _enc.get(columnas[num_col_idx]) or str(columnas[num_col_idx]).replace("_", " ").title()
-    tg = str(tipo_grafico or "").strip().lower()
-    if tg == "ninguno":
-        return
-
-    # Serie de comparación (si viene completa).
+    # Serie de comparación (si viene completa). Se detecta ANTES de buscar una
+    # columna numérica: la tabla de variación guarda importes como texto
+    # ("S/ 1,234.56", "▲ ...") y no tiene una columna numérica detectable.
     comp = None
     if isinstance(comparacion, dict):
         c_labels = [str(x) for x in (comparacion.get("labels") or [])]
@@ -75,6 +40,48 @@ def insertar_grafico(workbook, worksheet, columnas, filas, start_row,
                 "label_a":   str(comparacion.get("label_a") or "Periodo actual")[:40],
                 "label_b":   str(comparacion.get("label_b") or "Periodo anterior")[:40],
             }
+
+    # Elegir columna numérica (la proyectada que recibe esta función).
+    num_col_idx = None
+    if not comp:
+        for c_idx, col_name in enumerate(columnas):
+            if any(k in str(col_name).lower() for k in KEYWORDS):
+                if c_idx < len(filas[0]) and _num(filas[0][c_idx]) is not None:
+                    num_col_idx = c_idx
+                    break
+        if num_col_idx is None:
+            best_max = None
+            for c_idx in range(len(columnas)):
+                vals = [_num(fila[c_idx]) for fila in filas if c_idx < len(fila)]
+                vals = [v for v in vals if v is not None]
+                if not vals:
+                    continue
+                cmax = max(vals)
+                if best_max is None or cmax > best_max:
+                    best_max = cmax
+                    num_col_idx = c_idx
+        if num_col_idx is None:
+            return
+
+    # Primera columna de texto como etiquetas; si no hay, se numeran.
+    label_col_idx = None
+    if num_col_idx is not None:
+        for c_idx in range(len(columnas)):
+            if c_idx == num_col_idx:
+                continue
+            muestra = [fila[c_idx] for fila in filas[:10] if c_idx < len(fila)]
+            if muestra and all(_num(v) is None for v in muestra):
+                label_col_idx = c_idx
+                break
+
+    _enc = encabezados or {}
+    _display = (
+        (_enc.get(columnas[num_col_idx]) or str(columnas[num_col_idx]).replace("_", " ").title())
+        if num_col_idx is not None else "Comparación"
+    )
+    tg = str(tipo_grafico or "").strip().lower()
+    if tg == "ninguno":
+        return
 
     data_sheet = workbook.add_worksheet("DatosGrafico")
     data_sheet.hide()

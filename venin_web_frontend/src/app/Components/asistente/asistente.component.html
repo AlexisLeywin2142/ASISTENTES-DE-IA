@@ -334,17 +334,20 @@
                                 El resultado fue acotado por política de rendimiento. Descarga el Excel para el detalle disponible.
                             </div>
 
-                            <div *ngIf="msg.columnas.length > 0 && msg.mostrar !== 'texto' && msg.mostrar !== 'tabla' && msg.mostrar !== 'grafico' && !msg.modoEleccionTipo && !msg.wizardElegido" class="tabla-toggle">
-                                <button type="button"
+                            <!-- Botones persistentes: al ocultar el contenido siguen
+                                 visibles para poder volver a mostrarlo. -->
+                            <div *ngIf="(msg.columnas.length > 0 || msg.graficoDatos) && !msg.modoEleccionTipo && !msg.wizardElegido && msg.wizardPaso !== 30 && msg.tipoRespuesta !== 'vista_previa'" class="tabla-toggle">
+                                <button *ngIf="msg.columnas.length > 0"
+                                        type="button"
                                         [ngClass]="msg.tablaVisible ? 'btn btn-sm btn-ocultar-tabla' : 'btn btn-sm btn-ver-tabla'"
                                         (click)="toggleTabla(msg)">
-                                    {{ msg.tablaVisible ? 'Ocultar tabla' : 'Ver tabla' }}
+                                    {{ msg.tablaVisible ? 'Ocultar tabla' : 'Mostrar tabla' }}
                                 </button>
                                 <button *ngIf="msg.graficoDatos"
                                         type="button"
                                         [ngClass]="msg.graficVisible ? 'btn btn-sm btn-ocultar-tabla' : 'btn btn-sm btn-ver-grafico'"
                                         (click)="toggleGrafico(msg)">
-                                    {{ msg.graficVisible ? 'Ocultar gráfico' : 'Ver gráfico' }}
+                                    {{ msg.graficVisible ? 'Ocultar gráfico' : 'Mostrar gráfico' }}
                                 </button>
                                 <!-- Botones de comparación de períodos -->
                                 <ng-container *ngIf="msg.graficoDatos && msg.periodoTipo && !msg.comparacionDatos && !msg.comparacionLibre">
@@ -401,9 +404,6 @@
                                     Mostrando los primeros {{ maxPreviewRows }} registros de {{ msg.totalFilas }} en total.
                                     Descarga el Excel para ver el reporte completo.
                                 </div>
-                                <div *ngIf="msg.mostrar === 'tabla'" class="tabla-ocultar-wrap">
-                                    <button type="button" class="btn btn-sm btn-ocultar-tabla" (click)="toggleTabla(msg)">Ocultar</button>
-                                </div>
                             </div>
 
                             <!-- Sin datos para graficar -->
@@ -415,9 +415,6 @@
                             <div *ngIf="msg.graficVisible && msg.graficoDatos && msg.tipoRespuesta !== 'vista_previa' && msg.wizardPaso !== 30 && !msg.wizardOculto"
                                  class="chart-wrap" [class.chart-wrap-comparacion]="!!msg.comparacionDatos"
                                  [style.height.px]="_chartWrapHeightPx(msg)">
-                                <div *ngIf="msg.mostrar === 'grafico'" class="chart-ocultar-wrap">
-                                    <button type="button" class="btn btn-sm btn-ocultar-tabla" (click)="toggleGrafico(msg)">Ocultar</button>
-                                </div>
                                 <div *ngIf="msg.comparacionLibreCargando" class="comparacion-libre-loading">
                                     Cargando comparación…
                                 </div>
@@ -437,7 +434,7 @@
                                 <button *ngIf="msg.comparacionDatos.esLibre"
                                         type="button" class="btn-ver-tabla-libre"
                                         (click)="msg.tablaLibreVisible = !msg.tablaLibreVisible">
-                                    {{ msg.tablaLibreVisible ? 'Ocultar tabla' : 'Ver tabla' }}
+                                    {{ msg.tablaLibreVisible ? 'Ocultar tabla' : 'Mostrar tabla' }}
                                 </button>
                             </div>
                             <table *ngIf="msg.comparacionDatos?.esLibre && msg.tablaLibreVisible && msg.comparacionDatos?.tablaVariacion" class="tabla-libre-mini">
@@ -842,6 +839,21 @@
                             <div *ngIf="msg.tipo === 'assistant' && msg.tipoRespuesta === 'vista_previa' && msg.vistaPreviaDatos && msg.wizardPaso !== 30"
                                  class="vista-previa-card">
                                 <div class="vista-previa-titulo">{{ msg.vistaPreviaDatos.titulo }}</div>
+                                <!-- Contenido Ocultar/Mostrar: permanece aunque se oculte tabla o gráfico. -->
+                                <div class="vista-previa-toggle-row">
+                                    <button *ngIf="msg.vistaPreviaDatos.columnas_visibles?.length > 0"
+                                            type="button"
+                                            [ngClass]="msg.tablaVisible ? 'btn btn-sm btn-ocultar-tabla' : 'btn btn-sm btn-ver-tabla'"
+                                            (click)="toggleTabla(msg)">
+                                        {{ msg.tablaVisible ? 'Ocultar tabla' : 'Mostrar tabla' }}
+                                    </button>
+                                    <button *ngIf="msg.graficoDatos"
+                                            type="button"
+                                            [ngClass]="msg.graficVisible ? 'btn btn-sm btn-ocultar-tabla' : 'btn btn-sm btn-ver-grafico'"
+                                            (click)="toggleGrafico(msg)">
+                                        {{ msg.graficVisible ? 'Ocultar gráfico' : 'Mostrar gráfico' }}
+                                    </button>
+                                </div>
                                 <div class="vista-previa-resumen-wrap">
                                     <div *ngIf="msg.vistaPreviaDatos.secciones?.resumen !== false && msg.vistaPreviaDatos.resumen"
                                          class="vista-previa-resumen">
@@ -850,7 +862,7 @@
                                     <div *ngIf="msg.comparacionDatos" class="comparacion-resumen" [ngClass]="_comparacionClase(msg)">
                                         <span>{{ _comparacionTexto(msg) }}</span>
                                     </div>
-                                    <div *ngIf="msg.colInfos && msg.colInfos.length > 0" class="columnas-picker">
+                                    <div *ngIf="(!msg.esComparacionVP || msg.wizardPaso === 30) && msg.colInfos && msg.colInfos.length > 0" class="columnas-picker">
                                         <button type="button" class="btn btn-columnas-pill"
                                                 (click)="toggleMenuColumnas(msg, $event)">
                                             <span class="col-pill-label">Columnas</span>
@@ -940,7 +952,7 @@
                                     </div>
                                 </div>
                                 <!-- Punto 6: selector de gráfico VP -->
-                                <div *ngIf="msg.vistaPreviaGraficoOpciones && msg.vistaPreviaGraficoOpciones.length > 0"
+                                <div *ngIf="(!msg.esComparacionVP || msg.wizardPaso === 30) && msg.vistaPreviaGraficoOpciones && msg.vistaPreviaGraficoOpciones.length > 0"
                                      class="vp-grafico-toolbar">
                                     <div class="grafico-vp-picker">
                                         <button type="button" class="btn btn-columnas-pill"
@@ -969,7 +981,7 @@
                                             [attr.data-chart-id]="msg.chartId"
                                             style="width:100%; height:100%"></canvas>
                                 </div>
-                                <div *ngIf="msg.vistaPreviaDatos.secciones?.tabla !== false && msg.vistaPreviaDatos.columnas_visibles?.length > 0 && msg.vistaPreviaDatos.primeras_filas?.length > 0"
+                                <div *ngIf="msg.tablaVisible && msg.vistaPreviaDatos.secciones?.tabla !== false && msg.vistaPreviaDatos.columnas_visibles?.length > 0 && msg.vistaPreviaDatos.primeras_filas?.length > 0"
                                      class="table-wrap">
                                     <table class="table table-sm table-bordered mb-2">
                                         <thead>
@@ -998,7 +1010,7 @@
                                             </tr>
                                         </tfoot>
                                     </table>
-                                    <div *ngIf="msg.vistaPreviaDatos.total_con_limite > 5 || msg.vistaPreviaDatos.total_filas > 5"
+                                    <div *ngIf="!msg.esComparacionVP && (msg.vistaPreviaDatos.total_con_limite > 5 || msg.vistaPreviaDatos.total_filas > 5)"
                                          class="msg-aviso">
                                         Mostrando 5 de {{ msg.vistaPreviaDatos.total_con_limite || msg.vistaPreviaDatos.total_filas }} registros<span *ngIf="msg.vistaPreviaDatos.total_con_limite && msg.vistaPreviaDatos.total_con_limite < msg.vistaPreviaDatos.total_filas"> (top {{ msg.vistaPreviaDatos.total_con_limite }} de {{ msg.vistaPreviaDatos.total_filas }} total)</span>.
                                         El reporte incluirá todos los datos visibles.
@@ -1007,10 +1019,10 @@
                                 <div *ngIf="msg.vistaPreviaAnterior" class="vista-previa-anterior-badge">
                                     Versión anterior
                                 </div>
-                                <div *ngIf="!msg.vistaPreviaAnterior" class="vista-previa-ayuda">
+                                <div *ngIf="!msg.vistaPreviaAnterior && (!msg.esComparacionVP || msg.wizardPaso === 30)" class="vista-previa-ayuda">
                                     Puedes pedir cambios: cambia el título, quita la columna X, ordena por Y descendente, quita la tabla, limita a 10 filas.
                                 </div>
-                                <div *ngIf="!msg.vistaPreviaAnterior" class="vista-previa-acciones">
+                                <div *ngIf="!msg.vistaPreviaAnterior && (!msg.esComparacionVP || msg.wizardPaso === 30)" class="vista-previa-acciones">
                                     <button type="button" class="btn btn-sm btn-si-reporte"
                                             (click)="enviarRespuesta('genéralo', buildColumnaConfig(msg), null, !msg.desdeWizard)" [disabled]="consultando">
                                         Generar reporte

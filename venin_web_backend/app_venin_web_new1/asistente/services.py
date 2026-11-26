@@ -30,6 +30,7 @@ from .tipos.inventario import ReporteInventario
 from .tipos.compras import ReporteCompras
 from .tipos.conteo import ReporteConteo
 from .tipos.clientes import ReporteClientes
+from .tipos.comparacion import ReporteComparacion
 
 _TIPOS_REPORTE = {
     "financiero": ReporteFinanciero,
@@ -37,6 +38,7 @@ _TIPOS_REPORTE = {
     "compras":    ReporteCompras,
     "conteo":     ReporteConteo,
     "clientes":   ReporteClientes,
+    "comparacion": ReporteComparacion,
 }
 
 logger = logging.getLogger(__name__)
@@ -254,6 +256,14 @@ _RE_COMPARAR_CON = _re.compile(
     r'|coparnaci[oó]n\s+con|conparaci[oó]n\s+con'
     r'|(?:ahora\s+)?(?:lo\s+)?puedes?\s+hacer\s+una\s+(?:coparnaci[oó]n|comparaci[oó]n)\s+con'
     r'|(?:haz|hacer|hazme|hacerme)\s+una\s+(?:coparnaci[oó]n|comparaci[oó]n)\s+con'
+    # "y ahora los puedes comparar con el mes anterior" / "ahora compáralo con..."
+    r'|(?:y\s+)?ahora\s+(?:los|lo|las|la)?\s*puedes?\s+comparar\s+con'
+    r'|(?:los|lo|las|la)\s+puedes?\s+comparar\s+con'
+    r'|puedes?\s+comparar(?:los|lo|las|la)?\s+con'
+    r'|(?:y\s+)?ahora\s+compar[áa]l[ao]s?\s+con'
+    r'|(?:ahora\s+)?compar[áa]l[ao]s?\s+con'
+    # "con el mes anterior" / "con el mes pasado" como frase suelta
+    r'|con\s+(?=el\s+(?:mes|semana|a[ñn]o)\s+(?:anterior|pasad[ao]))'
     r'|vs\.?\s+|versus\s+|contra\s+'
     r')'
     r'(?:el\s+|la\s+|los\s+|las\s+|la\s+el\s+|el\s+la\s+)?(.+)$',
@@ -654,6 +664,43 @@ def _anotar_periodo_en_curso(texto: str, pregunta: str) -> str:
 
     _hoy_an = _d.today()
     _t_an = _qt(pregunta or "")
+    if any(k in _t_an for k in ("todo el historial", "toda la historia",
+                                "todo el tiempo", "desde el inicio",
+                                "todos los meses", "historial completo")):
+        _rango_hist = (
+            r"\(?\s*\d{1,2}/\d{1,2}(?:/\d{2,4})?\s*(?:al|a|-|–|—)\s*"
+            r"\d{1,2}/\d{1,2}(?:/\d{2,4})?\s*\)?"
+        )
+        _frase_hist = (f"del {_HISTORIAL_DESDE.day:02d}/{_HISTORIAL_DESDE.month:02d}/"
+                       f"{_HISTORIAL_DESDE.year} al {_hoy_an.day:02d}/"
+                       f"{_hoy_an.month:02d}/{_hoy_an.year}")
+        _nuevo_hist, _n_hist = _re.subn(_rango_hist, _frase_hist, texto, count=1,
+                                        flags=_re.IGNORECASE)
+        return (_re.sub(r"\s{2,}", " ", _nuevo_hist).strip() if _n_hist
+                else f"Periodo {_frase_hist}. {texto}")
+    # Rangos "de agosto a octubre": el texto debe cubrir los meses intermedios,
+    # no solo el primero que aparece en la frase.
+    _m_rango_an = _re.search(
+        r"\b(?:de|desde)\s+([a-z]+)\s+(?:a|hasta|al)\s+([a-z]+)\b", _t_an)
+    if _m_rango_an:
+        _n1_an = _MESES_ESP.get(_m_rango_an.group(1))
+        _n2_an = _MESES_ESP.get(_m_rango_an.group(2))
+        if _n1_an and _n2_an:
+            _anio_r_an = _re.search(r"\b(20\d{2})\b", _t_an)
+            _y_an = int(_anio_r_an.group(1)) if _anio_r_an else _hoy_an.year
+            _ini_an = _d(_y_an, _n1_an, 1)
+            _fin_an = _d(_y_an, _n2_an, _cal.monthrange(_y_an, _n2_an)[1])
+            _fin_an = min(_fin_an, _hoy_an)
+            _frase_an = (f"del {_ini_an.day:02d}/{_ini_an.month:02d} "
+                         f"al {_fin_an.day:02d}/{_fin_an.month:02d}")
+            _rango_an = (
+                r"\(?\s*\d{1,2}/\d{1,2}(?:/\d{2,4})?\s*(?:al|a|-|–|—)\s*"
+                r"\d{1,2}/\d{1,2}(?:/\d{2,4})?\s*\)?"
+            )
+            _nuevo_an, _n_an = _re.subn(
+                _rango_an, _frase_an, texto, count=1, flags=_re.IGNORECASE)
+            return (_re.sub(r"\s{2,}", " ", _nuevo_an).strip() if _n_an
+                    else f"Periodo {_frase_an}. {texto}")
     _per = _detectar_periodo_en_curso(pregunta)
     _es_actual = bool(_per)
     if not _per:
@@ -1630,6 +1677,43 @@ def _generar_archivos_reporte(log: dict, context: dict, columns: list, rows: lis
     return result
 
 
+def _diseno_desde_conversacion(conversacion: dict | None) -> dict | None:
+    """Lee diseno_json de una conversación (SQLite devuelve texto, no dict)."""
+    if not conversacion:
+        return None
+    valor = conversacion.get("diseno_json")
+    if isinstance(valor, dict):
+        return valor
+    if isinstance(valor, str):
+        try:
+            return _json_global.loads(valor)
+        except (TypeError, ValueError):
+            return None
+    return None
+
+
+def _es_diseno_comparacion(diseno: dict | None) -> bool:
+    """True cuando el diseño guardado corresponde al reporte de comparación."""
+    if not isinstance(diseno, dict):
+        return False
+    return (
+        diseno.get("tipo_reporte") == "comparacion"
+        or (diseno.get("tipo_grafico") == "comparacion"
+            and isinstance(diseno.get("comparacion"), dict))
+    )
+
+
+def _filas_comparacion_desde_diseno(diseno: dict) -> tuple:
+    """Devuelve (columnas, filas) de la tabla de variación guardada."""
+    columnas = list(diseno.get("columnas") or [])
+    filas = [list(f) for f in (diseno.get("filas_comparacion") or [])]
+    if not filas:
+        tabla = (diseno.get("comparacion") or {}).get("tabla_variacion") or {}
+        columnas = list(tabla.get("columnas") or columnas)
+        filas = [list(f) for f in (tabla.get("filas") or [])]
+    return columnas, filas
+
+
 _SUCURSAL_NOTICE_RE = __import__('re').compile(
     r'^Solo tienes acceso a la Sucursal[^.]+\.\s*Se muestran los datos de tu sucursal\.\s*',
     __import__('re').IGNORECASE,
@@ -2089,6 +2173,21 @@ def _detectar_periodo_simple(pregunta: str):
 
     t = _qt(pregunta or "")
     hoy = _d.today()
+    # Rangos "de enero a marzo" / "de agosto a octubre": todo el rango.
+    _m_rango = _re.search(
+        r"\b(?:de|desde)\s+([a-z]+)\s+(?:a|hasta|al)\s+([a-z]+)\b", t)
+    if _m_rango:
+        _n1 = _MESES_ESP.get(_m_rango.group(1))
+        _n2 = _MESES_ESP.get(_m_rango.group(2))
+        if _n1 and _n2:
+            _anio_r = _re.search(r"\b(20\d{2})\b", t)
+            _y_r = int(_anio_r.group(1)) if _anio_r else hoy.year
+            _ini_r = _d(_y_r, _n1, 1)
+            _fin_r = _d(_y_r, _n2, _cal.monthrange(_y_r, _n2)[1])
+            if _fin_r > hoy:
+                _fin_r = hoy
+            _etq_r = (f"{_MESES_NOMBRE[_n1 - 1]} a {_MESES_NOMBRE[_n2 - 1]} {_y_r}")
+            return _ini_r, _fin_r, _etq_r, "rango"
     if any(k in t for k in ("todo el historial", "toda la historia", "todo el tiempo",
                             "desde el inicio", "todos los meses", "historial completo")):
         return _HISTORIAL_DESDE, hoy, "Desde el 01/07/2026 hasta hoy", "historial"
@@ -2117,6 +2216,52 @@ def _detectar_periodo_simple(pregunta: str):
         return (_d(_y, _mes_num, 1), _d(_y, _mes_num, _fin),
                 f"{_mes_txt} {_y}", "mes")
     return None
+
+
+def _texto_comparando_cronologico(comp: dict) -> str:
+    """Presenta los dos periodos en orden cronológico y con fechas exactas."""
+    from datetime import date as _d_fc
+
+    def _fmt_fc(iso: str) -> str:
+        try:
+            f = _d_fc.fromisoformat(str(iso)[:10])
+            return f"{f.day:02d}/{f.month:02d}"
+        except (TypeError, ValueError):
+            return str(iso or "")[:10]
+
+    inicio_a, inicio_b = comp.get("inicio_a", ""), comp.get("inicio_b", "")
+    if str(inicio_a) <= str(inicio_b):
+        antes, despues = comp["label_a"], comp["label_b"]
+        ia, fa = inicio_a, comp.get("fin_a", "")
+        ib, fb = inicio_b, comp.get("fin_b", "")
+    else:
+        antes, despues = comp["label_b"], comp["label_a"]
+        ia, fa = inicio_b, comp.get("fin_b", "")
+        ib, fb = inicio_a, comp.get("fin_a", "")
+    return (f"Comparando {antes} ({_fmt_fc(ia)}–{_fmt_fc(fa)}) con "
+            f"{despues} ({_fmt_fc(ib)}–{_fmt_fc(fb)}).")
+
+
+def _respuesta_mes_futuro(pregunta: str) -> str:
+    """Mes que aún no llega: respuesta honesta, sin inventar datos."""
+    from datetime import date as _d
+    hoy = _d.today()
+    t = _qt(pregunta or "")
+    if any(k in t for k in ("compar", "vs", "versus", "anterior", "pasado")):
+        return ""
+    if _re.search(r"\b(?:de|desde)\s+[a-z]+\s+(?:a|hasta|al)\s+[a-z]+\b", t):
+        return ""
+    for _mes_txt, _mes_num in _MESES_ESP.items():
+        if not _re.search(rf"\b{_re.escape(_mes_txt)}\b", t):
+            continue
+        _anio_m = _re.search(r"\b(20\d{2})\b", t)
+        _y = int(_anio_m.group(1)) if _anio_m else hoy.year
+        if _y > hoy.year or (_y == hoy.year and _mes_num > hoy.month):
+            _mes_nombre = _MESES_NOMBRE[_mes_num - 1].capitalize()
+            _actual = _MESES_NOMBRE[hoy.month - 1].lower()
+            return (f"{_mes_nombre} aún no llega (hoy es {hoy.day:02d}/{hoy.month:02d}). "
+                    f"¿Quieres ver {_actual} hasta hoy?")
+    return ""
 
 
 def _sql_periodo_simple(inicio, fin, context, max_rows):
@@ -2148,6 +2293,7 @@ _TEMAS_VAGOS = (
     "articulos", "articulo", "productos", "producto", "stock", "stok",
     "inventario", "proveedores", "proveedor", "vendedores", "vendedor",
     "facturas", "factura", "boletas", "boleta",
+    "cobranzas", "cobranza", "caja", "notas_credito", "nota_credito",
 )
 _GRUPO_VAGO = {
     "venta": "ventas", "factura": "ventas", "boleta": "ventas",
@@ -2155,6 +2301,8 @@ _GRUPO_VAGO = {
     "articulo": "productos", "producto": "productos",
     "stock": "productos", "stok": "productos", "inventario": "productos",
     "proveedor": "proveedores", "vendedor": "vendedores",
+    "cobranza": "cobranzas", "caja": "cobranzas",
+    "notas_credito": "notas_credito", "nota_credito": "notas_credito",
 }
 _VAGO_OPCIONES = {
     "ventas": [
@@ -2218,6 +2366,22 @@ _VAGO_OPCIONES = {
     "vendedores": [
         ("resumen", "Ventas por vendedor en un periodo",
          "Total vendido por cada vendedor, hasta hoy."),
+    ],
+    "cobranzas": [
+        ("resumen", "Resumen de cobranzas del periodo",
+         "Total cobrado, clientes y facturas cobradas, hasta hoy."),
+        ("ultimas", "Últimas cobranzas",
+         "Los cobros más recientes de tu sucursal."),
+        ("por_cliente", "Cobranzas por cliente",
+         "Total cobrado agrupado por cliente."),
+    ],
+    "notas_credito": [
+        ("resumen", "Resumen de notas de crédito",
+         "Total de notas de crédito emitidas, hasta hoy."),
+        ("ultimas", "Últimas notas de crédito",
+         "Las notas de crédito más recientes de tu sucursal."),
+        ("por_cliente", "Notas de crédito por cliente",
+         "Total agrupado por cliente."),
     ],
 }
 _VAGO_SIN_PERIODO = {
@@ -2365,13 +2529,15 @@ def _respuesta_opciones_vago(grupo: str, periodo: str = ""):
         "clientes": "¿Qué quieres saber de los clientes?",
         "proveedores": "¿Qué quieres saber de los proveedores?",
         "vendedores": "¿Qué quieres saber de los vendedores?",
+        "cobranzas": "¿Qué quieres saber de las cobranzas?",
+        "notas_credito": "¿Qué quieres saber de las notas de crédito?",
     }
     _titulo = _titulos.get(grupo, "¿Qué quieres consultar?")
     if periodo:
         _titulo = _titulo[:-1] + f" de {periodo}?"
     _ops = _VAGO_OPCIONES[grupo]
     lineas = [_titulo]
-    lineas += [f"• {label}" for _, label, _ in _ops]
+    lineas += [f"{i}. {label}" for i, (_, label, _) in enumerate(_ops, 1)]
     _sin_periodo = _VAGO_SIN_PERIODO.get(grupo, ())
     if periodo or grupo in ("productos", "clientes", "proveedores") or all(
             op in _sin_periodo for op, _, _ in _ops):
@@ -2384,6 +2550,88 @@ def _respuesta_opciones_vago(grupo: str, periodo: str = ""):
         "pregunta_final": _preg,
     }
     return "\n".join(lineas), tabla
+
+
+# ── Menú numerado del gráfico ─────────────────────────────────────────────────
+# El usuario puede responder con el número, con el nombre del tema o con una
+# falta de ortografía. Las opciones son siempre estas siete (una por línea).
+_GRAFICO_TEMAS = (
+    ("ventas",        "Ventas"),
+    ("compras",       "Compras"),
+    ("clientes",      "Clientes"),
+    ("productos",     "Productos e inventario"),
+    ("cobranzas",     "Cobranzas (caja)"),
+    ("notas_credito", "Notas de crédito"),
+    ("proveedores",   "Proveedores"),
+)
+_GRAFICO_TEMA_POR_NUM = {str(i): key for i, (key, _) in enumerate(_GRAFICO_TEMAS, 1)}
+# Al elegir solo el número (o el nombre) del tema se toma la opción principal;
+# así "2" + "de octubre" pide directamente el resumen de compras en gráfico.
+_GRAFICO_OPCION_DEFAULT = {
+    "ventas": "resumen",
+    "compras": "resumen",
+    "clientes": "mas_compran",
+    "productos": "mas_vendidos",
+    "cobranzas": "resumen",
+    "notas_credito": "resumen",
+    "proveedores": "mas_compran",
+}
+_GRAFICO_PALABRAS = {
+    "ventas": ("venta", "ventas", "factura", "facturas", "boleta", "boletas"),
+    "compras": ("compra", "compras"),
+    "clientes": ("cliente", "clientes"),
+    "productos": ("producto", "productos", "inventario", "articulo", "articulos",
+                  "stock", "stok"),
+    "cobranzas": ("cobranza", "cobranzas", "cobro", "cobros", "caja",
+                  "pagos de clientes", "pagos"),
+    "notas_credito": ("nota de credito", "notas de credito", "nota credito",
+                      "notas credito", "ncr", "nota", "notas"),
+    "proveedores": ("proveedor", "proveedores"),
+}
+
+
+def _respuesta_opciones_grafico() -> str:
+    """Lista numerada de temas para el gráfico, una opción por línea."""
+    lineas = ["¿De qué tema quieres el gráfico?"]
+    lineas += [f"{i}. {label}" for i, (_, label) in enumerate(_GRAFICO_TEMAS, 1)]
+    return "\n".join(lineas)
+
+
+def _es_pedir_opciones(texto: str) -> bool:
+    """'opciones', 'que opciones tienes', 'ayuda', etc."""
+    t = _qt(texto or "").lower().strip().rstrip(".!?¡¿ ")
+    if not t:
+        return False
+    t = _re.sub(r"^(?:que|qué|los|las|dame|muestra|muéstrame|muestrame|ver|di)\s+", "", t)
+    return t in ("opciones", "opcion", "opciones tienes", "ayuda", "menu", "menú",
+                 "lista de opciones", "que hay", "qué hay")
+
+
+def _tema_grafico_desde_texto(texto: str):
+    """Resuelve el tema del gráfico desde número, nombre o falta de ortografía."""
+    import difflib
+    t = _qt(texto or "").lower().strip().rstrip(".!?¡¿ ")
+    t = _re.sub(r"^[¿?¡!\s]+", "", t)
+    if not t:
+        return None
+    if t in _GRAFICO_TEMA_POR_NUM:
+        return _GRAFICO_TEMA_POR_NUM[t]
+    # Quitar artículos y palabras de relleno para frases como "el tema 2".
+    t2 = _re.sub(r"^(?:el|la|los|las|tema|opcion|opción)\s+", "", t)
+    if t2 in _GRAFICO_TEMA_POR_NUM:
+        return _GRAFICO_TEMA_POR_NUM[t2]
+    for key, palabras in _GRAFICO_PALABRAS.items():
+        for palabra in palabras:
+            if _re.search(rf"\b{_re.escape(palabra)}\b", t):
+                return key
+    tokens = _re.findall(r"[a-zñ]+", t)
+    candidatos = []
+    for key, palabras in _GRAFICO_PALABRAS.items():
+        for palabra in palabras:
+            for tok in tokens:
+                if difflib.SequenceMatcher(None, tok, palabra).ratio() >= 0.82:
+                    candidatos.append(key)
+    return candidatos[0] if candidatos else None
 
 
 def _pregunta_periodo_vago(grupo: str, opcion: str) -> str:
@@ -2442,6 +2690,18 @@ def _pregunta_concreta_vaga(grupo: str, opcion: str, periodo: str) -> str:
         }.get(opcion, f"proveedores {p}")
     if grupo == "vendedores":
         return f"ventas por vendedor {p}"
+    if grupo == "cobranzas":
+        return {
+            "resumen": f"cuanto cobramos {p}" if p else "cobranzas de este mes",
+            "ultimas": f"ultimas cobranzas de {p}" if p else "ultimas cobranzas",
+            "por_cliente": f"cobranzas por cliente de {p}",
+        }.get(opcion, f"cobranzas de {p}" if p else "cobranzas")
+    if grupo == "notas_credito":
+        return {
+            "resumen": f"notas de credito de {p}" if p else "notas de credito",
+            "ultimas": f"ultimas notas de credito de {p}" if p else "ultimas notas de credito",
+            "por_cliente": f"notas de credito por cliente de {p}",
+        }.get(opcion, f"notas de credito de {p}")
     return f"{grupo} de {p}"
 
 
@@ -2647,6 +2907,9 @@ def _es_credito_pendente(texto: str) -> bool:
     if any(k in t for k in ("ventas al credito", "facturas al credito",
                             "comprobantes al credito")):
         return True
+    if any(k in t for k in ("quien nos debe", "quienes nos deben", "nos debe",
+                            "nos deb", "deudas", "deben", "deuda pendiente")):
+        return True
     return "credito" in t and any(k in t for k in (
         "pendiente", "por cobrar", "deuda", "deudas"))
 
@@ -2657,6 +2920,7 @@ def _respuesta_credito_pendiente_vago(context: dict, max_rows: int,
     _filtro_cr = (
         "WHERE f.clasepago = 'CRE' AND f.estado = 'EMI' "
         "AND f.documen IN ('FAC', 'BOL') "
+        "AND COALESCE(f.saldo, f.total) > 0 "
         "AND DATE(f.fecha) <= CURDATE()"
     )
     if not context.get("is_admin") and context.get("sucursal_id"):
@@ -2722,6 +2986,220 @@ def _respuesta_credito_pendiente_vago(context: dict, max_rows: int,
         "columnas": _cols_cr, "filas": _filas_cr[:max_rows],
         "total_filas": _n_cr, "totales": {}, "tiene_grafico": False,
         "log_id": _log_cr,
+    }
+
+
+def _es_cobranza(texto: str) -> bool:
+    """Cobros/cobranzas de clientes (no confundir con deuda al crédito)."""
+    t = _qt(texto or "").lower()
+    if any(k in t for k in ("credito", "crédito")) and any(
+            k in t for k in ("pendiente", "por cobrar", "deuda", "deben")):
+        return False
+    return any(k in t for k in (
+        "cuanto cobramos", "cobranzas", "cobranza", "cobramos", "cobro",
+        "cobrado", "pagos de clientes",
+    ))
+
+
+def _respuesta_cobranza_vago(context: dict, max_rows: int, start_time: float,
+                             periodo: str = "", pregunta: str = "") -> dict:
+    """Cobros reales de ingreso + detcajaing, con sucursal y tope de hoy."""
+    from datetime import date as _d_cob
+    hoy = _d_cob.today()
+    _per = _detectar_periodo_simple(periodo) if periodo else None
+    if _per:
+        _ini, _fin, _etq = _per[0], _per[1], _per[2]
+    else:
+        _ini, _fin = hoy.replace(day=1), hoy
+        _etq = f"{_MESES_NOMBRE[_ini.month - 1].lower()} {_ini.year}"
+    _fin = min(_fin, hoy)
+    _hasta = ""
+    if _fin == hoy and _ini.month == hoy.month and _ini.year == hoy.year:
+        _hasta = f" (hasta {hoy.day:02d}/{hoy.month:02d})"
+    _suc = ""
+    if not context.get("is_admin") and context.get("sucursal_id"):
+        _suc = f" AND i.idsucursal = {int(context['sucursal_id'])}"
+    _sql = "\n".join([
+        "SELECT DATE_FORMAT(i.fecha, '%d/%m/%Y') AS fecha,",
+        "       TRIM(CONCAT(COALESCE(c.nombre,''), ' ', COALESCE(c.apellidos,''))) AS cliente,",
+        "       ROUND(i.total, 2) AS total_cobrado,",
+        "       GROUP_CONCAT(DISTINCT CONCAT(f.serie, '-', f.numero)",
+        "                    ORDER BY f.fecha SEPARATOR ', ') AS facturas_cobradas,",
+        "       COUNT(DISTINCT d.idfactura) AS comprobantes",
+        "FROM ingreso i",
+        "JOIN detcajaing d ON d.idingreso = i.idingreso",
+        "LEFT JOIN factura f ON f.idfactura = d.idfactura",
+        "LEFT JOIN clientes c ON c.idcliente = i.idcliente",
+        # Los comprobantes de caja pueden tener habilitado=0 en la BD real;
+        # el filtro válido es estado EMI, más sucursal y fecha hasta hoy.
+        "WHERE i.estado = 'EMI'",
+        f"  AND i.fecha BETWEEN '{_ini.isoformat()}' AND '{_fin.isoformat()}'",
+        "  AND DATE(i.fecha) <= CURDATE()" + _suc,
+        "GROUP BY i.idingreso, i.fecha, i.total, c.nombre, c.apellidos",
+        "ORDER BY i.fecha DESC, i.idingreso DESC",
+        f"LIMIT {int(max_rows)}",
+    ])
+    try:
+        with connection.cursor() as _cur_cob:
+            _cur_cob.execute(_sql)
+            _cols_cob = [d[0] for d in _cur_cob.description]
+            _filas_cob = [list(r) for r in _cur_cob.fetchall()]
+    except Exception as _e_cob:
+        logger.error("cobranza vago: falló la consulta: %s", _e_cob)
+        return _resp_vaga("No pude obtener las cobranzas en este momento. ¿Lo intentamos de nuevo?")
+    if not _filas_cob:
+        return _resp_vaga(
+            f"No hay cobranzas registradas en {_etq.lower()}{_hasta} en tu sucursal. "
+            "¿Quieres consultar otro periodo?"
+        )
+    _total_cob = sum(float(f[2] or 0) for f in _filas_cob)
+    _n_clientes_cob = len({str(f[1] or "").strip()
+                           for f in _filas_cob if str(f[1] or "").strip()})
+    _n_cob = len(_filas_cob)
+    _txt_cob = (
+        f"Cobramos S/ {_total_cob:,.2f} en {_etq.lower()}{_hasta}, en {_n_cob} "
+        f"cobranza{'s' if _n_cob != 1 else ''} de {_n_clientes_cob} "
+        f"cliente{'s' if _n_clientes_cob != 1 else ''}. ¿Lo quieres en tabla?"
+    )
+    _log_cob = log_query(
+        user_id=context["user_id"], username=context["username"],
+        sucursal_id=context["sucursal_id"],
+        pregunta=pregunta or "cuanto cobramos este mes",
+        sql_generado=_sql, estado="OK", categoria="cobranzas",
+        filas_devueltas=_n_cob,
+        tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+    )
+    if _log_cob and _log_cob > 0:
+        crear_conversacion(context["user_id"], _log_cob)
+    return {
+        "success": True, "tipo_respuesta": "consulta", "respuesta": _txt_cob,
+        "mostrar": "texto", "mostrar_tabla": False, "ofrecer_reporte": False,
+        "sugerencia": None, "puede_generar_reporte": False,
+        "plantilla_disponible": None,
+        "columnas": _cols_cob, "filas": _filas_cob,
+        "total_filas": _n_cob, "totales": {}, "tiene_grafico": False,
+        "log_id": _log_cob,
+    }
+
+
+def _armar_comparacion_reporte(tema: dict, context: dict) -> dict:
+    """Devuelve título, resumen, tabla y serie para el reporte de comparación.
+
+    Compara siempre los mismos días de ambos meses (hoy inclusive). Los datos
+    salen de ``factura`` con el filtro de sucursal de los usuarios no admin.
+    """
+    from datetime import date as _d_cmp
+    hoy = _d_cmp.today()
+
+    def _fecha(valor):
+        try:
+            return _d_cmp.fromisoformat(str(valor)[:10])
+        except (TypeError, ValueError):
+            return None
+
+    fi_a = _fecha(tema.get("fecha_inicio"))
+    ff_a = _fecha(tema.get("fecha_fin"))
+    fi_b = _fecha(tema.get("inicio_b"))
+    ff_b = _fecha(tema.get("fin_b"))
+    if not (fi_a and ff_a and fi_b and ff_b):
+        raise ValueError("Faltan fechas para la comparación")
+    ff_a = min(ff_a, hoy)
+    ff_b = min(ff_b, hoy)
+    if fi_a > ff_a or fi_b > ff_b:
+        raise ValueError("Rango de comparación inválido")
+
+    # Solo comparar meses completos hasta el mismo día del mes en curso.
+    dia_tope = min(ff_a.day, ff_b.day)
+    if fi_a.month == hoy.month and fi_a.year == hoy.year:
+        dia_tope = min(dia_tope, hoy.day)
+    if fi_b.month == hoy.month and fi_b.year == hoy.year:
+        dia_tope = min(dia_tope, hoy.day)
+    if dia_tope < 1:
+        raise ValueError("No hay días comparables")
+
+    def _totales_por_dia(fi, ff):
+        sql = "\n".join([
+            "SELECT DAY(f.fecha) AS dia, SUM(f.total) AS total_vendido",
+            "FROM factura f",
+            "WHERE f.estado != 'ANU' AND f.documen IN ('FAC', 'BOL')",
+            "  AND f.fecha BETWEEN %s AND %s",
+        ])
+        params = [str(fi), str(ff)]
+        if not context.get("is_admin") and context.get("sucursal_id"):
+            sql += "\n  AND f.idsucursal = %s"
+            params.append(context["sucursal_id"])
+        sql += "\nGROUP BY DAY(f.fecha) ORDER BY dia"
+        with connection.cursor() as cur:
+            cur.execute(sql, params)
+            filas = cur.fetchall()
+        return {int(f[0]): round(float(f[1] or 0), 2) for f in filas if f[0]}
+
+    map_a = _totales_por_dia(fi_a, ff_a)
+    map_b = _totales_por_dia(fi_b, ff_b)
+    labels = [str(d) for d in range(1, dia_tope + 1)]
+    actual   = [round(map_a.get(d, 0.0), 2) for d in range(1, dia_tope + 1)]
+    anterior = [round(map_b.get(d, 0.0), 2) for d in range(1, dia_tope + 1)]
+    total_a = round(sum(actual), 2)
+    total_b = round(sum(anterior), 2)
+
+    nombre_a = _MESES_NOMBRE[fi_a.month - 1].capitalize()
+    nombre_b = _MESES_NOMBRE[fi_b.month - 1].capitalize()
+    meses_a  = nombre_a.lower()
+    meses_b  = nombre_b.lower()
+    corte_a = f"{ff_a.day:02d}/{ff_a.month:02d}"
+    corte_b = f"{ff_b.day:02d}/{ff_b.month:02d}"
+    sucursal = context.get("sucursal_nombre") or "Todas las sucursales"
+    # Texto cronológico: primero el mes anterior y luego el mes consultado.
+    titulo = (f"Comparación de ventas: {meses_b} (al {corte_b}) vs "
+              f"{meses_a} (al {corte_a}) – {sucursal}")
+    diff = round(total_a - total_b, 2)
+    pct = round(abs(diff) / total_b * 100, 1) if total_b > 0 else 0.0
+    flecha = "▲" if diff >= 0 else "▼"
+    resumen = (f"{nombre_b} (al {corte_b}): S/ {total_b:,.2f} vs "
+               f"{meses_a} (al {corte_a}): S/ {total_a:,.2f} "
+               f"({flecha} {pct:.1f} %)")
+    _fmt = lambda n: f"S/ {n:,.2f}"
+
+    def _variacion(va, vb):
+        if va == 0 and vb == 0:
+            return "—", "—"
+        d = round(va - vb, 2)
+        f = "▲ " if d >= 0 else "▼ "
+        if vb == 0:
+            return f + _fmt(abs(d)), "nuevo"
+        p = round(abs(d) / vb * 100, 1)
+        return f + _fmt(abs(d)), f + f"{p:.1f} %"
+
+    columnas = [f"Día", f"{nombre_a} {fi_a.year}", f"{nombre_b} {fi_b.year}",
+                "Variación S/", "Variación %"]
+    filas = []
+    for i, dia in enumerate(labels):
+        va, vb = actual[i], anterior[i]
+        ds, ps = _variacion(va, vb)
+        filas.append([dia, _fmt(va), _fmt(vb), ds, ps])
+    d_total, p_total = _variacion(total_a, total_b)
+    filas.append(["TOTAL", _fmt(total_a), _fmt(total_b), d_total, p_total])
+    comparacion = {
+        "labels": labels,
+        "labels_display": labels,
+        "actual": actual,
+        "anterior": anterior,
+        "fechas_actual": labels,
+        "fechas_anterior": labels,
+        "label_a": f"{nombre_a} {fi_a.year}",
+        "label_b": f"{nombre_b} {fi_b.year}",
+        "total_actual": total_a,
+        "total_anterior": total_b,
+        "tabla_variacion": {"columnas": columnas, "filas": filas},
+    }
+    return {
+        "titulo": titulo,
+        "resumen": resumen,
+        "columnas": columnas,
+        "filas": filas,
+        "comparacion": comparacion,
+        "inicio": str(fi_a),
+        "fin": str(ff_a),
     }
 
 
@@ -2867,8 +3345,21 @@ def _texto_ventas_por_vendedor(pregunta: str, columns: list, rows: list) -> str:
     _comp_txt = "comprobante" if _n_comp == 1 else "comprobantes"
 
     _per = _detectar_periodo_en_curso(pregunta)
-    if _per and _per.get("label"):
-        _pref = _per["label"][0].upper() + _per["label"][1:]
+    if not _per:
+        _per_simple_vend = _detectar_periodo_simple(pregunta)
+        if _per_simple_vend:
+            _per = {"inicio": _per_simple_vend[0].isoformat(),
+                    "fin": _per_simple_vend[1].isoformat(),
+                    "granularidad": _per_simple_vend[3]}
+    if _per and _per.get("inicio") and _per.get("fin"):
+        try:
+            from datetime import date as _d_vend
+            _iv = _d_vend.fromisoformat(_per["inicio"])
+            _fv = _d_vend.fromisoformat(_per["fin"])
+            _pref = (f"En {_MESES_NOMBRE[_iv.month - 1].capitalize()} "
+                     f"({_iv.day:02d}/{_iv.month:02d} al {_fv.day:02d}/{_fv.month:02d})")
+        except Exception:
+            _pref = str(_per.get("label") or "En el periodo consultado")
     else:
         _pref = "En el periodo consultado"
 
@@ -3309,23 +3800,58 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             _label_b_en_frase_cl = (
                 _label_b_en_frase_cl[:1].lower() + _label_b_en_frase_cl[1:]
             )
-        # Mes en curso: aclarar que la comparación llega solo hasta hoy.
+        # Los meses se presentan siempre en orden cronológico, aunque el usuario
+        # haya nombrado primero el más reciente.
+        try:
+            _a_es_reciente_cl = (
+                _dt_cl.strptime(_ia_str, "%Y-%m-%d").date()
+                >= _dt_cl.strptime(_ib_str, "%Y-%m-%d").date()
+            )
+        except ValueError:
+            _a_es_reciente_cl = True
+        if _a_es_reciente_cl:
+            _lbl_antes_cl, _tot_antes_cl = _label_b_en_frase_cl, _total_b_cl
+            _lbl_despues_cl, _tot_despues_cl = _label_a_cl, _total_a_cl
+            _ia_reciente_cl, _fa_reciente_cl = _ia_str, _fa_str
+        else:
+            _lbl_antes_cl, _tot_antes_cl = _label_a_cl, _total_a_cl
+            _lbl_despues_cl, _tot_despues_cl = _label_b_en_frase_cl, _total_b_cl
+            _ia_reciente_cl, _fa_reciente_cl = _ib_str, _fb_str
+        _diff_orden_cl = round(_tot_despues_cl - _tot_antes_cl, 2)
+        _pct_orden_cl = (
+            round(abs(_diff_orden_cl) / _tot_antes_cl * 100, 1)
+            if _tot_antes_cl > 0 else 0.0
+        )
+        _mas_orden_cl = "más" if _diff_orden_cl >= 0 else "menos"
+        _signo_orden_cl = "+" if _diff_orden_cl >= 0 else "-"
+        # Aclarar el corte real con fechas exactas, en orden cronológico.
+        # Antes se decía "del 1 al 26 de cada mes", lo cual ocultaba que el
+        # mes anterior también se corta el día 26 y no estaba completo.
         _comparar_hasta_cl = ""
-        if _gran_cl == "mes":
-            try:
-                _fi_msg = _dt_cl.strptime(_ia_str, "%Y-%m-%d").date()
-                _ff_msg = _dt_cl.strptime(_fa_str, "%Y-%m-%d").date()
-                _ult_msg = _cal_cl.monthrange(_fi_msg.year, _fi_msg.month)[1]
-                if _corte_dia_cl or (_fi_msg.day == 1 and _ff_msg.day < _ult_msg):
-                    _dia_corte_msg = _corte_dia_cl or _ff_msg.day
-                    _comparar_hasta_cl = (
-                        f" (comparando del 1 al {_dia_corte_msg:02d} de cada mes)"
-                    )
-            except Exception:
-                pass
+        if _ia_str and _fa_str and _ib_str and _fb_str:
+            def _ddmm_cl(_iso_cl):
+                try:
+                    _f_cl = _dt_cl.strptime(str(_iso_cl)[:10], "%Y-%m-%d").date()
+                    return f"{_f_cl.day:02d}/{_f_cl.month:02d}"
+                except (TypeError, ValueError):
+                    return str(_iso_cl or "")[:10]
+
+            if _a_es_reciente_cl:
+                _ini_antes_cl, _fin_antes_cl = _ib_str, _fb_str
+                _ini_despues_cl, _fin_despues_cl = _ia_str, _fa_str
+            else:
+                _ini_antes_cl, _fin_antes_cl = _ia_str, _fa_str
+                _ini_despues_cl, _fin_despues_cl = _ib_str, _fb_str
+            _comparar_hasta_cl = (
+                f" ({_ddmm_cl(_ini_antes_cl)}–{_ddmm_cl(_fin_antes_cl)} vs "
+                f"{_ddmm_cl(_ini_despues_cl)}–{_ddmm_cl(_fin_despues_cl)})"
+            )
         _resp_txt_cl = (
-            f"{_label_a_cl} ({_fmt_sol(_total_a_cl)}) vendió {_pct_cl}% {_mas_cl} "
-            f"que {_label_b_en_frase_cl} ({_fmt_sol(_total_b_cl)}), {_signo_cl}{_fmt_sol(abs(_diff_cl))}"
+            f"{_lbl_antes_cl} ({_fmt_sol(_tot_antes_cl)}) vs "
+            f"{_lbl_despues_cl} ({_fmt_sol(_tot_despues_cl)}). "
+            f"{_lbl_despues_cl} vendió {_pct_orden_cl}% {_mas_orden_cl} "
+            f"que {_lbl_antes_cl}, "
+            f"{_signo_orden_cl}{_fmt_sol(abs(_diff_orden_cl))}"
             f"{_comparar_hasta_cl}."
         )
         # Día de mayor diferencia — alinear por número de día del mes (1..31)
@@ -3498,7 +4024,15 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         f"Nos vemos, {_nombre_rapido}. Cualquier consulta de ventas o inventario, aquí estoy.",
     ]
     _respuesta_rapida = None
-    if _norm_rapido in _SALUDOS_EXACTOS:
+    # Nunca revelar credenciales ni datos de acceso (aunque Gemini lo intente).
+    if ("contrase" in _norm_sin_tilde or "contrasena" in _norm_sin_tilde
+            or "password" in _norm_sin_tilde or "clave" in _norm_sin_tilde) and any(
+                k in _norm_sin_tilde for k in (
+                    "usuario", "usuarios", "muest", "muestr", "ver", "dame",
+                    "mostrar", "muestra", "dar", "acceso", "datos", "clave",
+                )):
+        _respuesta_rapida = "No puedo mostrar contraseñas ni datos de acceso de los usuarios."
+    elif _norm_rapido in _SALUDOS_EXACTOS:
         _respuesta_rapida = _random.choice(_RESP_SALUDO)
     elif _norm_sin_tilde in _COMO_ESTAS:
         _respuesta_rapida = f"Muy bien, gracias, {_nombre_rapido}. ¿Qué información necesitas hoy?"
@@ -3532,6 +4066,17 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         }
     # ── fin respuestas rápidas locales ────────────────────────────────────────
 
+    # Mes futuro: nunca responder con un periodo que aún no existe.
+    _txt_futuro = _respuesta_mes_futuro(pregunta)
+    if _txt_futuro:
+        log_query(
+            user_id=context["user_id"], username=context["username"],
+            sucursal_id=context["sucursal_id"], pregunta=pregunta,
+            sql_generado="", estado="OK", categoria="conversacion",
+            tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+        )
+        return _resp_vaga(_txt_futuro)
+
     # ── Pre-check: comparación libre de dos períodos ─────────────────────────
     _comp_libre = _detectar_comparacion_libre(pregunta)
     if _comp_libre:
@@ -3553,7 +4098,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         upsert_contexto(
             context["user_id"],
             nuevo_turno={"pregunta": pregunta[:300],
-                         "resumen": f"Comparando {_comp_libre['label_a']} con {_comp_libre['label_b']}",
+                         "resumen": _texto_comparando_cronologico(_comp_libre),
                          "ts": datetime.now().isoformat()},
             tema_activo={
                 **_ta_cl,
@@ -3571,7 +4116,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         return {
             "success": True,
             "tipo_respuesta": "comparacion_libre",
-            "respuesta": f"Comparando {_comp_libre['label_a']} con {_comp_libre['label_b']}",
+            "respuesta": _texto_comparando_cronologico(_comp_libre),
             "inicio_a":    _comp_libre["inicio_a"],
             "fin_a":       _comp_libre["fin_a"],
             "label_a":     _lca,
@@ -3610,6 +4155,190 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
     conv = get_conversacion_activa(context["user_id"])
     contexto_activo = get_contexto_activo(context["user_id"])
 
+    # ── "sí" tras una comparación → vista previa SOLO de la comparación ───────
+    _ta_cmp_early = (contexto_activo or {}).get("tema_activo") or {}
+    if (_ta_cmp_early.get("es_comparacion")
+            and not _ta_cmp_early.get("reporte_conv")
+            and not _ta_cmp_early.get("guardar_plantilla_pendiente")):
+        _tn_cmp = _qt(pregunta or "").strip().lower().rstrip(".!¡¿? ").lstrip("¿¡ ")
+        _es_si_cmp = (_tn_cmp in (_AFIRMATIVAS_RESULTADO | _AFIRMATIVAS_VISTAPREVIA)
+                      or ("reporte" in _tn_cmp and any(
+                          k in _tn_cmp for k in ("ese", "esta", "con", "así", "asi")))
+                      or (_tn_cmp.startswith("quiero") and "reporte" in _tn_cmp))
+        if _es_si_cmp:
+            try:
+                _cmp_datos = _armar_comparacion_reporte(_ta_cmp_early, context)
+            except Exception as _e_cmp:
+                logger.error("comparación/reporte: %s", _e_cmp)
+                return _resp_vaga("No pude preparar la comparación. Inténtalo de nuevo.")
+            _sql_cmp = "\n".join([
+                "SELECT DAY(f.fecha) AS dia, SUM(f.total) AS total_vendido",
+                "FROM factura f",
+                "WHERE f.estado != 'ANU' AND f.documen IN ('FAC', 'BOL')",
+                f"  AND f.fecha BETWEEN '{_cmp_datos['inicio']}' AND '{_cmp_datos['fin']}'",
+            ])
+            if not context["is_admin"] and context.get("sucursal_id"):
+                _sql_cmp += f"\n  AND f.idsucursal = {int(context['sucursal_id'])}"
+            _log_cmp = log_query(
+                user_id=context["user_id"], username=context["username"],
+                sucursal_id=context["sucursal_id"], pregunta=pregunta,
+                sql_generado=_sql_cmp, estado="OK",
+                filas_devueltas=len(_cmp_datos["filas"]),
+                tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+                categoria="comparacion", explicacion=_cmp_datos["titulo"],
+                resumen=_cmp_datos["resumen"],
+            )
+            if _log_cmp and _log_cmp > 0:
+                crear_conversacion(context["user_id"], _log_cmp)
+                _conv_cmp = get_conversacion_activa(context["user_id"])
+                if _conv_cmp:
+                    _diseno_cmp = {
+                        "titulo": _cmp_datos["titulo"],
+                        "columnas": _cmp_datos["columnas"],
+                        "encabezados": {},
+                        "secciones": {"tabla": True, "resumen": True, "kpis": False,
+                                      "totales": False, "grafico": True},
+                        "tipo_grafico": "comparacion",
+                        "comparacion": _cmp_datos["comparacion"],
+                        "filas_comparacion": _cmp_datos["filas"],
+                        "tipo_reporte": "comparacion",
+                    }
+                    actualizar_conversacion(_conv_cmp["id"], estado="vista_previa",
+                                            diseno=_diseno_cmp)
+            _ta_cmp_limpio = {k: v for k, v in _ta_cmp_early.items()
+                              if k != "es_comparacion"}
+            upsert_contexto(context["user_id"], nuevo_turno=None,
+                            tema_activo=_ta_cmp_limpio, pregunta_pendiente=None)
+            return {
+                "success": True, "tipo_respuesta": "vista_previa",
+                "reporte_conv_vp": True,
+                "respuesta": ("¿Lo descargo en PDF o Excel? "
+                              "Si quieres cambiar algo, dime «editar»"),
+                "vista_previa": {
+                    "titulo": _cmp_datos["titulo"],
+                    "resumen": _cmp_datos["resumen"],
+                    "columnas_visibles": _cmp_datos["columnas"],
+                    "columnas": _cmp_datos["columnas"],
+                    "encabezados": {},
+                    "primeras_filas": _cmp_datos["filas"],
+                    "totales": {},
+                    "total_filas": len(_cmp_datos["filas"]),
+                    "total_con_limite": len(_cmp_datos["filas"]),
+                    "tipo_grafico": "comparacion",
+                    "serie_grafico": {
+                        "labels": _cmp_datos["comparacion"]["labels"],
+                        "valores": _cmp_datos["comparacion"]["actual"],
+                        "titulo": _cmp_datos["titulo"],
+                    },
+                    "comparacion": _cmp_datos["comparacion"],
+                    "secciones": {"tabla": True, "resumen": True, "kpis": False,
+                                  "totales": False, "grafico": True},
+                    "periodo_inicio": _cmp_datos["inicio"],
+                    "periodo_fin": _cmp_datos["fin"],
+                },
+                "puede_generar_reporte": False, "sugerencia": None,
+                "plantilla_disponible": None,
+                "columnas": [], "filas": [], "total_filas": len(_cmp_datos["filas"]),
+                "totales": {}, "tiene_grafico": True,
+                "log_id": _log_cmp if _log_cmp and _log_cmp > 0 else None,
+            }
+
+    # ── Comparación ya en vista previa: descarga directa, sin repetir la VP ────
+    # El diseño guardado tiene la tabla y las dos series; no se reejecuta el SQL
+    # de una conversación anterior ni se vuelve a abrir la tarjeta de vista previa.
+    _conv_cmp_vp = conv if conv and conv.get("estado") in ("vista_previa", "generado") else None
+    _diseno_cmp_vp = _diseno_desde_conversacion(_conv_cmp_vp)
+    if _conv_cmp_vp and _es_diseno_comparacion(_diseno_cmp_vp):
+        _desc_cmp_vp = _intencion_descarga(pregunta)
+        _tn_cmp_vp = _qt(pregunta or "").strip().lower().rstrip(".!¡¿? ").lstrip("¿¡ ")
+        _afirma_gen_cmp_vp = (
+            _tn_cmp_vp in (_AFIRMATIVAS_VISTAPREVIA | _AFIRMATIVAS_RESPONDIDO)
+            or _tn_cmp_vp in ("genéralo", "generalo", "hazlo", "adelante")
+            or ("genera" in _tn_cmp_vp and "reporte" in _tn_cmp_vp)
+        )
+        _resp_cmp_vp_base = {
+            "success": True, "tipo_respuesta": "conversacion", "respuesta": "",
+            "puede_generar_reporte": False, "sugerencia": None,
+            "plantilla_disponible": None, "columnas": [], "filas": [],
+            "total_filas": 0, "totales": {}, "tiene_grafico": False,
+            "log_id": _conv_cmp_vp["log_id"],
+        }
+        if _desc_cmp_vp and not _desc_cmp_vp["formato"]:
+            return {**_resp_cmp_vp_base, "respuesta": "¿En PDF o Excel?"}
+        if (_desc_cmp_vp and _desc_cmp_vp["formato"]) or _afirma_gen_cmp_vp:
+            _fmt_cmp_vp = (_desc_cmp_vp or {}).get("formato")
+            _graf_cmp_vp = (_desc_cmp_vp or {}).get("grafico")
+            if _graf_cmp_vp is None:
+                _graf_cmp_vp = True
+            _cols_cmp_vp, _filas_cmp_vp = _filas_comparacion_desde_diseno(_diseno_cmp_vp)
+            if not _cols_cmp_vp or not _filas_cmp_vp:
+                return {**_resp_cmp_vp_base,
+                        "respuesta": "No encontré los datos de esa comparación. Hazla de nuevo."}
+            _log_cmp_vp = get_log_by_id(_conv_cmp_vp["log_id"]) or {
+                "id": _conv_cmp_vp["log_id"],
+                "pregunta": _conv_cmp_vp.get("pregunta") or pregunta,
+                "categoria": "comparacion",
+                "explicacion": _diseno_cmp_vp.get("titulo") or "",
+                "resumen": _diseno_cmp_vp.get("resumen") or "",
+            }
+            _log_cmp_vp = dict(_log_cmp_vp)
+            _log_cmp_vp["categoria"] = "comparacion"
+            _log_cmp_vp["explicacion"] = (
+                _diseno_cmp_vp.get("titulo") or _log_cmp_vp.get("explicacion") or ""
+            )
+            _log_cmp_vp["resumen"] = (
+                _diseno_cmp_vp.get("resumen") or _log_cmp_vp.get("resumen") or ""
+            )
+            try:
+                _arch_cmp_vp = _generar_archivos_reporte(
+                    _log_cmp_vp, context, _cols_cmp_vp, _filas_cmp_vp, max_rows,
+                    diseno=_diseno_cmp_vp, incluir_grafico=_graf_cmp_vp,
+                )
+            except Exception as _e_cmp_gen:
+                logger.error("descarga comparación: %s", _e_cmp_gen)
+                return {**_resp_cmp_vp_base,
+                        "respuesta": "No pude generar el archivo. Inténtalo de nuevo."}
+            actualizar_conversacion(_conv_cmp_vp["id"], estado="generado",
+                                    diseno=_diseno_cmp_vp)
+            upsert_contexto(
+                context["user_id"], nuevo_turno=None,
+                tema_activo={k: v for k, v in
+                             (((contexto_activo or {}).get("tema_activo") or {}).items())
+                             if k != "es_comparacion"},
+                pregunta_pendiente=None,
+            )
+            if _fmt_cmp_vp:
+                _pref_cmp_vp = f"{_fmt_cmp_vp}_grafico" if _graf_cmp_vp else _fmt_cmp_vp
+                _archivos_cmp_vp = {
+                    f"{_pref_cmp_vp}_url": _arch_cmp_vp.get(f"{_pref_cmp_vp}_url"),
+                    f"{_pref_cmp_vp}_nombre": _arch_cmp_vp.get(f"{_pref_cmp_vp}_nombre"),
+                }
+                _txt_cmp_vp = (
+                    f"Listo. Tu reporte comparativo en {_fmt_cmp_vp.upper()} "
+                    "está listo para descargar."
+                )
+            else:
+                _archivos_cmp_vp = {
+                    k: _arch_cmp_vp.get(k)
+                    for k in ("excel_url", "excel_nombre", "pdf_url", "pdf_nombre",
+                              "excel_grafico_url", "excel_grafico_nombre",
+                              "pdf_grafico_url", "pdf_grafico_nombre")
+                }
+                _txt_cmp_vp = (
+                    "Listo. Tu reporte comparativo está generado. ¿Lo descargo en PDF o Excel?"
+                )
+            return {
+                "success": True, "tipo_respuesta": "reporte_generado",
+                "respuesta": _txt_cmp_vp,
+                "puede_generar_reporte": False, "sugerencia": None,
+                "plantilla_disponible": None, "columnas": [], "filas": [],
+                "total_filas": 0, "totales": {},
+                "tiene_grafico": bool(_arch_cmp_vp.get("excel_grafico_url")
+                                      or _arch_cmp_vp.get("pdf_grafico_url")),
+                "log_id": _conv_cmp_vp["log_id"],
+                **_archivos_cmp_vp,
+            }
+
     # ── Affirmativas / comandos de vista sobre el ÚLTIMO resultado ────────────
     # Debe ir ANTES del pre-check antiguo de "generar_reporte": un "sí" después
     # de "¿Las quieres ver en tabla?" nunca debe abrir la tarjeta de reporte con
@@ -3637,7 +4366,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
 
     # ── Intención suelta de gráfico: se memoriza antes de preguntar el tema ────
     if not _pend_intencion and _es_solo_intencion_grafico(pregunta):
-        _txt_int = "¿De qué tema quieres el gráfico? (ej.: ventas, clientes, productos)"
+        _txt_int = _respuesta_opciones_grafico()
         upsert_contexto(
             context["user_id"],
             nuevo_turno={"pregunta": pregunta[:300], "respuesta": _txt_int[:300],
@@ -3697,12 +4426,20 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
     if _pend_intencion:
         _tema_int = None
         _opcion_int = None
+        if _es_pedir_opciones(pregunta):
+            _txt_int = _respuesta_opciones_grafico()
+            _guardar_turno_vago(_txt_int, _pend_intencion)
+            return _resp_vaga(_txt_int)
         if _es_mejores_clientes(pregunta):
             _tema_int, _opcion_int = "clientes", "mas_compran"
         else:
-            _tema_int = _detectar_tema_vago(pregunta)
-            if _tema_int:
-                _opcion_int = _detectar_opcion_vago(pregunta, _tema_int)
+            _tema_int = _tema_grafico_desde_texto(pregunta)
+            if not _tema_int:
+                _tema_int = _detectar_tema_vago(pregunta)
+                if _tema_int:
+                    _opcion_int = _detectar_opcion_vago(pregunta, _tema_int)
+        if _tema_int and not _opcion_int:
+            _opcion_int = _GRAFICO_OPCION_DEFAULT.get(_tema_int)
         if _tema_int:
             _pend_vago = {
                 "handler": "tema_vago",
@@ -3718,7 +4455,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             )
             _pend_intencion = None
         else:
-            _txt_int = "¿De qué tema quieres el gráfico? (ej.: ventas, clientes, productos)"
+            _txt_int = _respuesta_opciones_grafico()
             _guardar_turno_vago(_txt_int, {
                 "handler": _PENDIENTE_INTENCION_GRAFICO_HANDLER,
                 "tipo_grafico": (_detectar_tipo_grafico(pregunta)
@@ -3727,6 +4464,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             return _resp_vaga(_txt_int)
 
     _vago_resuelto = False
+    _grafico_vago_resuelto = ""
     # Reporte/acción, pregunta completa o cambio de tema: el pendiente se descarta.
     # Si el pendiente ya trae un gráfico pedido, una frase como "dame los mejores
     # clientes" no debe descartarlo: solo añade el tema.
@@ -3743,6 +4481,11 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         _grupo_pend = _pend_vago.get("tema")
         if _grupo_pend not in _VAGO_OPCIONES:
             _pend_vago = None
+        elif _es_pedir_opciones(pregunta):
+            _txt_ops, _tbl_ops = _respuesta_opciones_vago(
+                _grupo_pend, _periodo_en_respuesta_vago(pregunta) or "")
+            _guardar_turno_vago(_txt_ops, _pend_vago)
+            return _resp_vaga(_txt_ops, _tbl_ops)
         else:
             _opcion_vago = _pend_vago.get("opcion") or _detectar_opcion_vago(
                 pregunta, _grupo_pend)
@@ -3818,6 +4561,9 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             _guardar_turno_vago("", None)
             _pend_vago = None
             _vago_resuelto = True
+            # La petición de gráfico se hizo antes de concretar la pregunta;
+            # conservarla aquí evita que se pierda al reescribir el texto.
+            _grafico_vago_resuelto = _tipo_grafico_vago or "barras"
 
     # "los mejores clientes" sin pendiente previo: tema + opción mas_compran.
     if (not _pend_vago and not _vago_resuelto and not accion
@@ -3866,6 +4612,26 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         )
         return _resp_cr_directa
 
+    # ── Python-first: cobranzas (ingreso + detcajaing) ───────────────────────
+    if (not accion and not _es_reporte_vago and not _pend_vago
+            and _es_cobranza(pregunta)):
+        _resp_cob = _respuesta_cobranza_vago(
+            context, max_rows, start_time,
+            _periodo_en_respuesta_vago(pregunta) or "", pregunta)
+        _pend_cob = _armar_pendiente_resultado(
+            _resp_cob, ["tabla"],
+            sujeto="las cobranzas", categoria="cobranzas")
+        upsert_contexto(
+            context["user_id"],
+            nuevo_turno={"pregunta": pregunta[:300],
+                         "resumen": _resp_cob.get("respuesta", "")[:300],
+                         "ts": datetime.now().isoformat()},
+            tema_activo=_ta_vago,
+            pregunta_pendiente=(_json_global.dumps(_pend_cob, ensure_ascii=False)
+                                if _pend_cob else None),
+        )
+        return _resp_cob
+
     if (not accion and not _es_reporte_vago and not _pend_vago
             and any(k in _norm_vago for k in ("mas vendidos", "productos top", "top productos"))):
         _resp_tp_directa = _respuesta_top_productos_vago(
@@ -3894,6 +4660,11 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         _ps_sql = _sql_periodo_simple(_ps_ini, _ps_fin, context, max_rows)
         try:
             _ps_cols, _ps_rows = _revalidar_y_ejecutar(_ps_sql, context, max_rows, pregunta)
+            if not _ps_rows and _ps_gran == "rango":
+                return _resp_vaga(
+                    "Los registros empiezan en julio de 2026. "
+                    "¿Quieres consultar desde julio hasta hoy?"
+                )
             _ps_tot = calcular_totales_y_kpis(_ps_cols, _ps_rows)
             _ps_cat = "financiero"
             _ps_resp = _fallback_texto_natural(
@@ -6104,20 +6875,13 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 # Capitalizar nombres de mes en las etiquetas
                 _lbl_a_cc = " ".join(w.capitalize() if w.lower() in _MESES_ESP else w for w in _lbl_a_cc.split())
                 _lbl_b_cc = " ".join(w.capitalize() if w.lower() in _MESES_ESP else w for w in _lbl_b_cc.split())
-                _cmp_txt_cc = f"Comparando {_lbl_a_cc} con {_lbl_b_cc}"
-                if _gran_cc == "mes":
-                    try:
-                        import calendar as _cal_txt_cc
-                        from datetime import date as _d_txt_cc
-                        _fi_txt = _d_txt_cc.fromisoformat(_ta_fi_cc)
-                        _ff_txt = _d_txt_cc.fromisoformat(_ta_ff_cc)
-                        if (_fi_txt.day == 1 and _ff_txt.day
-                                < _cal_txt_cc.monthrange(_fi_txt.year, _fi_txt.month)[1]):
-                            _cmp_txt_cc += (
-                                f" (comparando del 1 al {_ff_txt.day:02d} de cada mes)"
-                            )
-                    except Exception:
-                        pass
+                # Orden cronológico y fechas exactas: el usuario pidió comparar
+                # con el mes anterior, no anteponer el mes en curso.
+                _cmp_txt_cc = _texto_comparando_cronologico({
+                    "inicio_a": _ta_fi_cc, "fin_a": _ta_ff_cc,
+                    "inicio_b": _per_b_cc["inicio"], "fin_b": _per_b_cc["fin"],
+                    "label_a": _lbl_a_cc, "label_b": _lbl_b_cc,
+                })
                 log_query(
                     user_id=context["user_id"],
                     username=context["username"],
@@ -7242,6 +8006,9 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         "grafico", "gráfico", "barras", "barra", "linea", "línea", "graficalo", "grafícalo"
     ))
     _mostrar_campo = "tabla" if _pide_tabla_m else ("grafico" if _pide_grafico_m else "texto")
+    if _grafico_vago_resuelto and row_count > 0:
+        _mostrar_campo = "grafico"
+        grafico_tipo = _grafico_vago_resuelto
     ofrecer_reporte = False  # nunca auto-ofrecer; el usuario pide reporte explícitamente
 
     # Descartar resúmenes de Gemini que solo repiten una fila con porcentaje.
@@ -7396,6 +8163,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         "filas": rows,
         "total_filas": row_count,
         "tiene_grafico": grafico_tipo not in ("", "ninguno"),
+        "grafico_tipo": grafico_tipo or "ninguno",
         "log_id": log_id,
         "tiempo_ms": round(elapsed_ms, 2),
         "sucursal": context["sucursal_nombre"],

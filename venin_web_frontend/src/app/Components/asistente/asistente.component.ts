@@ -159,6 +159,7 @@ class MensajeChat {
   // ── Reporte conversacional ────────────────────────────────────────────────
   tablaOpciones: { columnas: string[]; filas: string[][]; pregunta_final?: string } | null;
   desdeReporteConv: boolean;
+  esComparacionVP: boolean;
   modoEditor: boolean;
 
   constructor() {
@@ -283,6 +284,7 @@ class MensajeChat {
     this.tablaLibreVisible = false;
     this.tablaOpciones = null;
     this.desdeReporteConv = false;
+    this.esComparacionVP = false;
     this.modoEditor = false;
   }
 }
@@ -1585,7 +1587,11 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       );
       msg.vistaPreviaGraficoOpciones = this._opcionesGrafico(hayFuente);
       msg.desdeReporteConv = !!r.reporte_conv_vp;
+      msg.esComparacionVP = !!r.vista_previa.comparacion;
       msg.modoEditor = false;
+      // La tabla de la tarjeta se muestra por defecto; el botón Ocultar/Mostrar
+      // añadido abajo controla esta misma bandera.
+      msg.tablaVisible = true;
       // Extract period data for comparacion chart support
       if (r.vista_previa.periodo_inicio) { msg.periodoInicio = r.vista_previa.periodo_inicio; }
       if (r.vista_previa.periodo_fin)    { msg.periodoFin    = r.vista_previa.periodo_fin; }
@@ -2884,13 +2890,22 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     if (esLibre) {
       const lA = labelA || 'Período A';
       const lB = labelB || 'Período B';
-      if (totalAnterior === 0) {
-        return `${lA}: ${fmt(totalActual)} — ${lB}: sin ventas.`;
+      // labelA/valoresActual son siempre el periodo A pedido; al mostrarlo en
+      // texto se ordena cronológicamente para no anteponer un mes future.
+      const fechaA = msg.comparacionLibreInicio || '';
+      const fechaB = msg.comparacionLibreInicioB || '';
+      const aEsReciente = !!fechaA && !!fechaB && fechaA > fechaB;
+      const lblAnterior = aEsReciente ? lB : lA;
+      const totAnterior = aEsReciente ? totalAnterior : totalActual;
+      const lblActual   = aEsReciente ? lA : lB;
+      const totActual   = aEsReciente ? totalActual : totalAnterior;
+      if (totAnterior === 0) {
+        return `${lblAnterior}: sin ventas — ${lblActual}: ${fmt(totActual)}.`;
       }
-      const diff  = totalActual - totalAnterior;
-      const pct   = Math.abs(Math.round((diff / totalAnterior) * 1000) / 10);
+      const diff  = totActual - totAnterior;
+      const pct   = Math.abs(Math.round((diff / totAnterior) * 1000) / 10);
       const arrow = diff >= 0 ? '▲' : '▼';
-      return `${lA}: ${fmt(totalActual)} vs ${lB}: ${fmt(totalAnterior)} (${arrow} ${pct} %)`;
+      return `${lblAnterior}: ${fmt(totAnterior)} vs ${lblActual}: ${fmt(totActual)} (${arrow} ${pct} %)`;
     }
     const lbl = msg.periodoTipo === 'semana' ? 'semana' : 'mes';
     const lA = labelA || (msg.periodoTipo === 'semana' ? 'Esta semana' : 'Este mes');
@@ -4222,11 +4237,15 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
   private _comparacionDesdeSerieVP(serie: any): any {
     const cmp: any = serie && serie.comparacion;
     if (!cmp) { return null; }
+    // El backend envía actual/anterior como listas (comparación de dos meses);
+    // las respuestas antiguas usaban objetos con { valores, fechas }.
     const actual: any = cmp.actual || {};
     const anterior: any = cmp.anterior || {};
-    const etiquetas: any = cmp.labels_display || cmp.labelsDisplay;
+    const valoresFuenteA = Array.isArray(cmp.actual) ? cmp.actual : actual.valores;
+    const valoresFuenteB = Array.isArray(cmp.anterior) ? cmp.anterior : anterior.valores;
+    const etiquetas: any = cmp.labels_display || cmp.labelsDisplay || cmp.labels;
     const labelsDisplay: string[] = Array.isArray(etiquetas)
-      ? etiquetas.slice()
+      ? etiquetas.slice().map((x: any) => String(x))
       : (Array.isArray(actual.fechas) ? actual.fechas.slice() : []);
     // null = día aún no ocurrido: se conserva para que Chart.js corte la serie.
     const mapSerie = (arr: any): any[] => (Array.isArray(arr) ? arr : [])
@@ -4235,8 +4254,8 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
         const n = Number(v);
         return isNaN(n) ? null : n;
       });
-    const valoresActual: any[] = mapSerie(actual.valores);
-    const valoresAnterior: any[] = mapSerie(anterior.valores);
+    const valoresActual: any[] = mapSerie(valoresFuenteA);
+    const valoresAnterior: any[] = mapSerie(valoresFuenteB);
     if (!labelsDisplay.length || !valoresActual.length) { return null; }
     const totalActual = cmp.total_actual !== undefined && cmp.total_actual !== null
       ? Number(cmp.total_actual) || 0
@@ -4244,16 +4263,23 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     const totalAnterior = cmp.total_anterior !== undefined && cmp.total_anterior !== null
       ? Number(cmp.total_anterior) || 0
       : valoresAnterior.reduce((a: number, b: any) => a + (b || 0), 0);
+    const fechasA = cmp.fechas_actual || actual.fechas || etiquetas || [];
+    const fechasB = cmp.fechas_anterior || anterior.fechas || etiquetas || [];
+    const tabla = cmp.tabla_variacion || cmp.tablaVariacion || null;
     return {
       labelsDisplay,
-      fechasActual: Array.isArray(actual.fechas) ? actual.fechas.slice() : labelsDisplay.slice(),
+      fechasActual: Array.isArray(fechasA) ? fechasA.slice().map((x: any) => String(x)) : labelsDisplay.slice(),
       valoresActual,
-      fechasAnterior: Array.isArray(anterior.fechas) ? anterior.fechas.slice() : labelsDisplay.slice(),
+      fechasAnterior: Array.isArray(fechasB) ? fechasB.slice().map((x: any) => String(x)) : labelsDisplay.slice(),
       valoresAnterior,
       totalActual,
       totalAnterior,
-      labelA: cmp.label_actual || cmp.labelA || 'Actual',
-      labelB: cmp.label_anterior || cmp.labelB || 'Anterior',
+      labelA: cmp.label_a || cmp.label_actual || cmp.labelA || 'Actual',
+      labelB: cmp.label_b || cmp.label_anterior || cmp.labelB || 'Anterior',
+      tablaVariacion: tabla
+        ? { columnas: Array.isArray(tabla.columnas) ? tabla.columnas.slice() : [],
+            filas: Array.isArray(tabla.filas) ? tabla.filas.slice() : [] }
+        : null,
     };
   }
 
