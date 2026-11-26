@@ -157,7 +157,9 @@ class MensajeChat {
   comparacionLibreError: string | null;
   tablaLibreVisible: boolean;
   // ── Reporte conversacional ────────────────────────────────────────────────
-  tablaOpciones: { columnas: string[]; filas: string[][]; pregunta_final?: string } | null;
+  tablaOpciones: { columnas: string[]; filas: string[][]; pregunta_final?: string; intro?: string } | null;
+  graficoSolicitado: boolean;
+  comparacionSolicitada: boolean;
   desdeReporteConv: boolean;
   esComparacionVP: boolean;
   modoEditor: boolean;
@@ -283,6 +285,8 @@ class MensajeChat {
     this.comparacionLibreError = null;
     this.tablaLibreVisible = false;
     this.tablaOpciones = null;
+    this.graficoSolicitado = false;
+    this.comparacionSolicitada = false;
     this.desdeReporteConv = false;
     this.esComparacionVP = false;
     this.modoEditor = false;
@@ -1497,6 +1501,14 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     msg.tipoRespuesta = r.tipo_respuesta || 'consulta';
     msg.logId = r.log_id ? r.log_id : 0;
     msg.texto = r.respuesta || (r.explicacion ? r.explicacion : 'Consulta procesada.');
+    // Menús de opciones (tema del gráfico, temas vagos, "no entendí", periodo).
+    if (r.tabla_opciones && Array.isArray(r.tabla_opciones.columnas)
+        && Array.isArray(r.tabla_opciones.filas)) {
+      msg.tablaOpciones = r.tabla_opciones;
+    }
+    msg.graficoSolicitado = r.grafico_solicitado === true
+      || r.mostrar === 'grafico' || r.mostrar === 'tabla_grafico';
+    msg.comparacionSolicitada = r.comparacion_solicitada === true;
 
     // Elección de tipo de reporte (usuario escribió "quiero generar un reporte")
     if (msg.tipoRespuesta === 'eleccion_tipo') {
@@ -1616,9 +1628,6 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       msg.sugerencia = '';
       msg.resumenEjecutivo = '';
       msg.totales = {};
-      if (r.tabla_opciones && Array.isArray(r.tabla_opciones.columnas) && Array.isArray(r.tabla_opciones.filas)) {
-        msg.tablaOpciones = r.tabla_opciones;
-      }
       return msg;
     }
 
@@ -2189,6 +2198,9 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       valorIdx = cl.findIndex((c, i) => i !== labelIdx && isCount(c));
     }
     if (valorIdx === -1) { return null; }
+    // La fila TOTAL GENERAL es un resumen, no un punto de la serie.
+    filas = filas.filter(f => !/^\s*total\b/i.test(String(f[labelIdx] != null ? f[labelIdx] : '')));
+    if (filas.length < 2) { return null; }
     let labels = filas.map(f => String(f[labelIdx] != null ? f[labelIdx] : ''));
     let valores = filas.map(f => {
       const v = f[valorIdx];
@@ -2545,6 +2557,12 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       labelA: tipo === 'semana' ? 'Esta semana' : 'Este mes',
       labelB: tipo === 'semana' ? 'Semana anterior' : 'Mes anterior',
     };
+  }
+
+  /** Botón único «Comparación»: usa el periodo activo del gráfico. */
+  compararGrafico(msg: MensajeChat): void {
+    if (!msg.periodoTipo) { return; }
+    this.compararPeriodo(msg, msg.periodoTipo);
   }
 
   compararPeriodo(msg: MensajeChat, tipo: 'semana' | 'mes'): void {

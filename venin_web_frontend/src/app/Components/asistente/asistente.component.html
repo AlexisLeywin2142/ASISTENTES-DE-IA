@@ -288,19 +288,16 @@
 
                             <div *ngIf="!msg.wizardOculto && !(msg.modoEleccionTipo || (msg.wizardPaso >= 10 && (msg.wizardGrupoActivo || (msg.wizardPaso === 25 && msg.wizardGraficoActivo) || (msg.wizardPaso === 27 && msg.wizardDudaActiva) || msg.wizardPaso === 28 || msg.wizardPaso === 30)))" class="msg-texto">
                                 {{ msg.texto }}
-                                <div *ngIf="msg.tablaOpciones" class="tabla-opciones-conv">
-                                    <table class="table table-sm table-bordered mb-0">
-                                        <thead>
-                                            <tr>
-                                                <th *ngFor="let col of msg.tablaOpciones.columnas">{{ col }}</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            <tr *ngFor="let fila of msg.tablaOpciones.filas">
-                                                <td *ngFor="let celda of fila">{{ celda }}</td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
+                                <div *ngIf="msg.tablaOpciones" class="lista-opciones-conv">
+                                    <div *ngIf="msg.tablaOpciones.intro" class="lista-opciones-intro">
+                                        {{ msg.tablaOpciones.intro }}
+                                    </div>
+                                    <ol class="lista-opciones-ol">
+                                        <li *ngFor="let fila of msg.tablaOpciones.filas">
+                                            <span class="opcion-principal">{{ fila[0] }}</span>
+                                            <span *ngIf="fila[1]" class="opcion-detalle"> — {{ fila[1] }}</span>
+                                        </li>
+                                    </ol>
                                     <div *ngIf="msg.tablaOpciones.pregunta_final" class="tabla-opciones-pregunta">
                                         {{ msg.tablaOpciones.pregunta_final }}
                                     </div>
@@ -336,35 +333,20 @@
 
                             <!-- Botones persistentes: al ocultar el contenido siguen
                                  visibles para poder volver a mostrarlo. -->
-                            <div *ngIf="(msg.columnas.length > 0 || msg.graficoDatos) && !msg.modoEleccionTipo && !msg.wizardElegido && msg.wizardPaso !== 30 && msg.tipoRespuesta !== 'vista_previa'" class="tabla-toggle">
-                                <button *ngIf="msg.columnas.length > 0"
+                            <div *ngIf="(msg.mostrarTabla || msg.graficoSolicitado) && !msg.modoEleccionTipo && !msg.wizardElegido && msg.wizardPaso !== 30 && msg.tipoRespuesta !== 'vista_previa'" class="tabla-toggle">
+                                <button *ngIf="msg.mostrarTabla && msg.columnas.length > 0"
                                         type="button"
                                         [ngClass]="msg.tablaVisible ? 'btn btn-sm btn-ocultar-tabla' : 'btn btn-sm btn-ver-tabla'"
                                         (click)="toggleTabla(msg)">
                                     {{ msg.tablaVisible ? 'Ocultar tabla' : 'Mostrar tabla' }}
                                 </button>
-                                <button *ngIf="msg.graficoDatos"
-                                        type="button"
-                                        [ngClass]="msg.graficVisible ? 'btn btn-sm btn-ocultar-tabla' : 'btn btn-sm btn-ver-grafico'"
-                                        (click)="toggleGrafico(msg)">
-                                    {{ msg.graficVisible ? 'Ocultar gráfico' : 'Mostrar gráfico' }}
+                                <!-- Un solo botón de comparación, solo si el usuario pidió gráfico -->
+                                <button *ngIf="msg.graficoSolicitado && msg.graficoDatos && msg.periodoTipo && !msg.comparacionDatos && !msg.comparacionLibre"
+                                        type="button" class="btn btn-sm btn-comparar"
+                                        (click)="compararGrafico(msg)"
+                                        [disabled]="consultando || msg.comparacionCargando">
+                                    {{ msg.comparacionCargando ? 'Cargando…' : 'Comparación' }}
                                 </button>
-                                <!-- Botones de comparación de períodos -->
-                                <ng-container *ngIf="msg.graficoDatos && msg.periodoTipo && !msg.comparacionDatos && !msg.comparacionLibre">
-                                    <span class="comparar-label">Comparar con:</span>
-                                    <button *ngIf="msg.periodoTipo === 'semana'"
-                                            type="button" class="btn btn-sm btn-comparar"
-                                            (click)="compararPeriodo(msg, 'semana')"
-                                            [disabled]="consultando || msg.comparacionCargando">
-                                        {{ msg.comparacionCargando ? 'Cargando…' : 'Semana anterior' }}
-                                    </button>
-                                    <button *ngIf="msg.periodoTipo === 'mes'"
-                                            type="button" class="btn btn-sm btn-comparar"
-                                            (click)="compararPeriodo(msg, 'mes')"
-                                            [disabled]="consultando || msg.comparacionCargando">
-                                        {{ msg.comparacionCargando ? 'Cargando…' : 'Mes anterior' }}
-                                    </button>
-                                </ng-container>
                                 <div *ngIf="msg.comparacionError" class="comparacion-error">
                                     No pude comparar: {{ msg.comparacionError }}
                                 </div>

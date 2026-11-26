@@ -327,6 +327,158 @@ def _qt(s: str) -> str:
     )
 
 
+# ── Opciones numeradas estilo chat ────────────────────────────────────────────
+# El frontend pinta un <ol> con el número en negrita; el backend entrega siempre
+# la estructura `opciones` para que la respuesta sea la misma en número o texto.
+_PERIODO_OPCIONES = (
+    ("Hoy", "Hoy"),
+    ("Esta semana", "Esta semana"),
+    ("Este mes", "Este mes"),
+    ("Un mes específico (ej.: octubre)", "Un mes específico (ej.: octubre)"),
+    ("Todo el año", "Todo el año"),
+    ("Un rango de fechas (ej.: del 1 al 15 de noviembre)",
+     "Un rango de fechas (ej.: del 1 al 15 de noviembre)"),
+)
+_PREGUNTA_PERIODO = "¿De qué periodo quieres consultar las ventas?"
+_INTRO_OPCIONES = "Elige una opción escribiendo su número o el texto."
+
+
+def _opciones_struct(items, intro=_INTRO_OPCIONES, pregunta_final=None):
+    """Estructura enviada al frontend para dibujar la lista numerada."""
+    return {
+        "items": list(items),
+        "intro": intro,
+        "pregunta_final": pregunta_final or "",
+    }
+
+
+def _tabla_desde_opciones(items, pregunta_final=None, intro=_INTRO_OPCIONES):
+    """Compatibilidad con la tarjeta de opciones que ya usaba el frontend."""
+    filas = []
+    for item in items:
+        if isinstance(item, (list, tuple)):
+            filas.append([str(item[0]), str(item[1]) if len(item) > 1 else ""])
+        else:
+            filas.append([str(item), ""])
+    tabla = {"columnas": ["OPCIÓN", "QUÉ TE MUESTRO"], "filas": filas}
+    if pregunta_final:
+        tabla["pregunta_final"] = pregunta_final
+    if intro:
+        tabla["intro"] = intro
+    return tabla
+
+
+def _numero_opcion(texto, total):
+    """Devuelve el índice (1-based) si el usuario escribió solo un número válido."""
+    t = _qt(texto or "").lower().strip().rstrip(".!?¡¿ ")
+    if not t.isdigit():
+        return None
+    n = int(t)
+    return n if 1 <= n <= total else None
+
+
+def _periodo_desde_opcion(texto):
+    """Traduce la respuesta numerada/textual del menú de periodo."""
+    t = _qt(texto or "").lower().strip().rstrip(".!?¡¿ ")
+    mapa = {
+        "1": "hoy", "2": "esta semana", "3": "este mes",
+        "4": "mes_especifico", "5": "todo el año", "6": "rango",
+    }
+    if t in mapa:
+        return mapa[t]
+    for etiqueta, valor in _PERIODO_OPCIONES:
+        if t == _qt(etiqueta).lower():
+            return valor
+    return None
+
+
+def _es_anio(texto):
+    """Reconoce 'todo el año', 'todos los meses', 'este año', 'ano/años'.
+
+    Excluye comparaciones ('año anterior'), para no pisar el flujo de comparar.
+    """
+    t = _qt(texto or "").lower()
+    if any(k in t for k in ("anterior", "pasado", "compar", " versus ", " vs ")):
+        return False
+    return bool(_re.search(
+        r"\b(?:ano|anio|anos|todo\s+el\s+ano|todos?\s+los\s+meses)\b", t))
+
+
+def _anio_solicitado(texto):
+    t = _qt(texto or "")
+    hoy = date.today()
+    m = _re.search(r"\b(20\d{2})\b", t)
+    if m:
+        anio = int(m.group(1))
+        if anio <= hoy.year:
+            return anio
+    return hoy.year
+
+
+def _rango_desde_etiqueta(etiqueta):
+    """Convierte la etiqueta del menú de periodo a (inicio, fin, etiqueta)."""
+    if not etiqueta:
+        return None
+    # El menú entrega etiquetas con mayúscula ("Este mes"); el detector de
+    # periodos trabaja en minúsculas y sin tildes.
+    t = _qt(str(etiqueta)).lower()
+    if t == "todo el ano":
+        hoy = date.today()
+        return date(hoy.year, 1, 1), hoy, f"año {hoy.year}"
+    per = _detectar_periodo_simple(t)
+    if per:
+        return per[0], per[1], per[2]
+    per = _detectar_periodo_simple(f"ventas de {t}")
+    if per:
+        return per[0], per[1], per[2]
+    return None
+
+
+def _es_clientes_tengo(texto):
+    t = _qt(texto or "").lower().strip().rstrip(".!?¡¿ ")
+    return bool(_re.match(
+        r"^(?:cuantos?\s+clientes?\s+(?:tengo|hay|tenemos|registrados?)"
+        r"|total\s+de\s+clientes?|clientes?\s+registrados?)\b.*$", t))
+
+
+def _es_clientes_nuevos(texto):
+    t = _qt(texto or "").lower().strip().rstrip(".!?¡¿ ")
+    return bool(_re.search(
+        r"\b(?:nuevos?\s+clientes?|clientes?\s+(?:nuevos?|ganados?|fgane|gane"
+        r"|adquiridos?|captados?)|fgane)\b", t))
+
+
+def _tipo_cambio_grafico(texto):
+    """Detecta 'en barras', 'lo puede hacer en barras', 'cámbialo a línea'."""
+    t = _qt(texto or "").lower().strip().rstrip(".!?¡¿ ")
+    if not _re.search(r"\b(?:barras?|lineas?|lineal)\b", t):
+        return None
+    if "compar" in t or "anterior" in t or "pasado" in t:
+        return None
+    tipo = "lineas" if any(k in t for k in ("linea", "lineas", "lineal")) else "barras"
+    if _re.match(r"^(?:en|con|sen)\s+(?:barras?|lineas?|lineal)\b", t):
+        return tipo
+    if _re.search(
+            r"\b(?:cambia|cambialo|cambiar|hacer|hacelo|hazlo|pon|ponlo"
+            r"|puede|puedes|quiero|ver|deja|dejalo|convertir"
+            r"|agrega|agregale|agregar|agrégale)\b"
+            r".{0,35}?\b(?:en|a|de)\s+(?:barras?|lineas?|lineal)\b", t):
+        return tipo
+    return None
+
+
+def _pide_agregar_grafico(texto):
+    """'agrégale un gráfico' sobre el último resultado, sin tipo explícito."""
+    t = _qt(texto or "").lower().strip().rstrip(".!?¡¿ ")
+    if not _re.search(r"\bgrafic\w*\b", t):
+        return False
+    if any(k in t for k in ("compar", "anterior", "pasado")):
+        return False
+    return bool(_re.search(
+        r"\b(?:agrega|agregale|agregar|anade|anadal|pon|ponle|muestra"
+        r"|muestreme|dame|ver|quiero|haz|hacer|genera|generame)\b", t))
+
+
 def _parsear_periodo_libre(texto: str, today=None) -> "dict | None":
     """
     Parsea referencias de período como:
@@ -2285,6 +2437,202 @@ def _sql_periodo_simple(inicio, fin, context, max_rows):
     ])
 
 
+# ── Python-first: resumen anual y conteo directo de clientes ─────────────────
+_MESES_CORTOS = ("Ene", "Feb", "Mar", "Abr", "May", "Jun",
+                 "Jul", "Ago", "Sep", "Oct", "Nov", "Dic")
+
+
+def _respuesta_resumen_anual(context: dict, pregunta: str, max_rows: int,
+                             start_time: float, con_grafico: bool = False) -> dict:
+    """Resumen mensual del año hasta hoy: tabla cronológica + TOTAL GENERAL."""
+    hoy = date.today()
+    anio = _anio_solicitado(pregunta)
+    fin = hoy if anio == hoy.year else date(anio, 12, 31)
+    _suc = ""
+    if not context.get("is_admin") and context.get("sucursal_id"):
+        _suc = f"\n  AND f.idsucursal = {int(context['sucursal_id'])}"
+    sql = "\n".join([
+        "SELECT DATE_FORMAT(f.fecha, '%m') AS mes_num,",
+        "       COUNT(*) AS comprobantes,",
+        "       SUM(f.documen='FAC') AS facturas,",
+        "       SUM(f.documen='BOL') AS boletas,",
+        "       ROUND(SUM(COALESCE(f.valorvta, 0)), 2) AS venta_neta,",
+        "       ROUND(SUM(COALESCE(f.igvt, 0)), 2) AS igv,",
+        "       ROUND(SUM(COALESCE(f.total, 0)), 2) AS total",
+        "FROM factura f",
+        "WHERE f.estado != 'ANU'",
+        "  AND f.documen IN ('FAC', 'BOL')",
+        f"  AND f.fecha BETWEEN '{anio}-01-01' AND '{fin.isoformat()}'",
+        "  AND DATE(f.fecha) <= CURDATE()" + _suc,
+        "GROUP BY DATE_FORMAT(f.fecha, '%m')",
+        "ORDER BY mes_num ASC",
+        f"LIMIT {int(max_rows)}",
+    ])
+    _cols_sql, _filas_sql = _revalidar_y_ejecutar(sql, context, max_rows, pregunta)
+    _por_mes = {}
+    for fila in _filas_sql:
+        try:
+            _mes = int(fila[0])
+        except (TypeError, ValueError):
+            continue
+        _por_mes[_mes] = [float(fila[i] or 0) for i in range(1, 7)]
+
+    columnas = ["Mes", "Comprobantes", "Facturas", "Boletas",
+                "Venta neta (sin IGV)", "IGV", "Total"]
+    _ultimo_mes = fin.month
+    filas = []
+    acumulado = [0.0] * 6
+    for mes in range(1, _ultimo_mes + 1):
+        vals = _por_mes.get(mes, [0.0] * 6)
+        filas.append([_MESES_CORTOS[mes - 1]] + [round(v, 2) for v in vals])
+        acumulado = [a + v for a, v in zip(acumulado, vals)]
+    filas.append(["TOTAL GENERAL"] + [round(v, 2) for v in acumulado])
+    totales = {
+        "Comprobantes": round(acumulado[0], 2),
+        "Facturas": round(acumulado[1], 2),
+        "Boletas": round(acumulado[2], 2),
+        "Venta neta (sin IGV)": round(acumulado[3], 2),
+        "IGV": round(acumulado[4], 2),
+        "Total": round(acumulado[5], 2),
+    }
+
+    def _fmt(v):
+        return f"{v:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
+
+    texto = (
+        f"Ventas de {anio} del 01/01 al {fin.day:02d}/{fin.month:02d}: "
+        f"total {_fmt(acumulado[5])} (neto {_fmt(acumulado[3])}, IGV {_fmt(acumulado[4])}) "
+        f"en {int(acumulado[0])} comprobantes "
+        f"({int(acumulado[1])} facturas y {int(acumulado[2])} boletas). "
+        "¿Lo comparo con el año anterior o prefieres otro periodo?"
+    )
+    _elapsed = round((time.time() - start_time) * 1000, 2)
+    _log = log_query(
+        user_id=context["user_id"], username=context["username"],
+        sucursal_id=context["sucursal_id"], pregunta=pregunta,
+        sql_generado=sql, estado="OK", filas_devueltas=len(filas) - 1,
+        tiempo_ejecucion_ms=_elapsed, categoria="financiero",
+        explicacion=f"Resumen mensual de ventas de {anio} hasta hoy",
+        resumen=texto,
+    )
+    if _log and _log > 0:
+        crear_conversacion(context["user_id"], _log)
+    upsert_contexto(
+        context["user_id"],
+        nuevo_turno={"pregunta": pregunta[:300], "resumen": texto[:300],
+                     "ts": datetime.now().isoformat()},
+        tema_activo={"categoria": "financiero", "sql": sql,
+                     "fecha_inicio": f"{anio}-01-01", "fecha_fin": str(fin),
+                     "periodo_etiqueta": f"año {anio}", "granularidad": "anio",
+                     "columnas": columnas, "filas_devueltas": len(filas) - 1,
+                     "grafico_tipo": "lineas" if con_grafico else "ninguno"},
+        pregunta_pendiente=None,
+    )
+    return {
+        "success": True, "tipo_respuesta": "consulta", "pregunta": pregunta,
+        "respuesta": texto, "explicacion": f"Resumen mensual de ventas de {anio}",
+        "mostrar": "grafico" if con_grafico else "tabla", "mostrar_tabla": True,
+        "ofrecer_reporte": False, "sugerencia": None,
+        "puede_generar_reporte": False, "plantilla_disponible": None,
+        "columnas": columnas, "filas": filas, "total_filas": len(filas) - 1,
+        "totales": totales, "tiene_grafico": con_grafico,
+        "grafico_tipo": "lineas" if con_grafico else "ninguno",
+        "grafico_solicitado": con_grafico, "log_id": _log,
+        "tiempo_ms": _elapsed, "sucursal": context.get("sucursal_nombre") or "",
+        "max_rows_alcanzado": False, "columnas_opcionales": [],
+        "preguntas_relacionadas": [], "opciones": None,
+    }
+
+
+def _respuesta_clientes_tengo(context: dict, pregunta: str,
+                              start_time: float) -> dict:
+    """Conteo directo de clientes, sin pedir periodo ni ofrecer tabla."""
+    _elapsed = round((time.time() - start_time) * 1000, 2)
+    if context.get("is_admin"):
+        sql = "SELECT COUNT(*) AS total_clientes FROM clientes"
+        base = "registrados en el directorio"
+    else:
+        _sid = int(context["sucursal_id"])
+        sql = "\n".join([
+            "SELECT COUNT(DISTINCT f.idcliente) AS total_clientes",
+            "FROM factura f",
+            "WHERE f.estado != 'ANU' AND f.documen IN ('FAC', 'BOL')",
+            f"  AND f.idsucursal = {_sid}",
+        ])
+        base = f"con compras en tu sucursal ({context.get('sucursal_nombre') or ''})"
+    _cols, _filas = _revalidar_y_ejecutar(sql, context, 1, pregunta)
+    n = int(_filas[0][0]) if _filas else 0
+    texto = (
+        f"Tienes {n} clientes {base}. "
+        "¿Quieres ver el listado o los que más compraron?"
+    )
+    _log = log_query(
+        user_id=context["user_id"], username=context["username"],
+        sucursal_id=context["sucursal_id"], pregunta=pregunta,
+        sql_generado=sql, estado="OK", filas_devueltas=1,
+        tiempo_ejecucion_ms=_elapsed, categoria="conteo", resumen=texto,
+    )
+    return {
+        "success": True, "tipo_respuesta": "consulta", "pregunta": pregunta,
+        "respuesta": texto, "explicacion": "Total de clientes",
+        "mostrar": "texto", "mostrar_tabla": False, "ofrecer_reporte": False,
+        "sugerencia": None, "puede_generar_reporte": False,
+        "plantilla_disponible": None,
+        "columnas": ["Total de clientes"], "filas": [[n]], "total_filas": 1,
+        "totales": {}, "tiene_grafico": False, "grafico_tipo": "ninguno",
+        "grafico_solicitado": False, "log_id": _log, "tiempo_ms": _elapsed,
+        "sucursal": context.get("sucursal_nombre") or "",
+        "max_rows_alcanzado": False, "columnas_opcionales": [],
+        "preguntas_relacionadas": [], "opciones": None,
+    }
+
+
+def _respuesta_clientes_nuevos(context: dict, pregunta: str, inicio, fin,
+                               etiqueta: str, start_time: float) -> dict:
+    """Clientes ganados: primera compra en la sucursal dentro del periodo."""
+    _elapsed = round((time.time() - start_time) * 1000, 2)
+    _suc = ""
+    if not context.get("is_admin") and context.get("sucursal_id"):
+        _suc = f"\n    AND f.idsucursal = {int(context['sucursal_id'])}"
+    sql = "\n".join([
+        "SELECT COUNT(*) AS clientes_nuevos FROM (",
+        "  SELECT f.idcliente, MIN(f.fecha) AS primera_compra",
+        "  FROM factura f",
+        "  WHERE f.estado != 'ANU' AND f.documen IN ('FAC', 'BOL')" + _suc,
+        "  GROUP BY f.idcliente",
+        ") x",
+        f"WHERE x.primera_compra BETWEEN '{inicio.isoformat()}' AND '{fin.isoformat()}'",
+    ])
+    _cols, _filas = _revalidar_y_ejecutar(sql, context, 1, pregunta)
+    n = int(_filas[0][0]) if _filas else 0
+    texto = (
+        f"Ganaste {n} clientes nuevos del {inicio.day:02d}/{inicio.month:02d} "
+        f"al {fin.day:02d}/{fin.month:02d} ({etiqueta}). "
+        "El directorio no asocia clientes a sucursales, así que cuento como "
+        "ganados los que hicieron su primera compra en tu sucursal en ese periodo. "
+        "¿Quieres ver el listado o compararlo con el periodo anterior?"
+    )
+    _log = log_query(
+        user_id=context["user_id"], username=context["username"],
+        sucursal_id=context["sucursal_id"], pregunta=pregunta,
+        sql_generado=sql, estado="OK", filas_devueltas=1,
+        tiempo_ejecucion_ms=_elapsed, categoria="clientes", resumen=texto,
+    )
+    return {
+        "success": True, "tipo_respuesta": "consulta", "pregunta": pregunta,
+        "respuesta": texto, "explicacion": "Clientes nuevos en el periodo",
+        "mostrar": "texto", "mostrar_tabla": False, "ofrecer_reporte": False,
+        "sugerencia": None, "puede_generar_reporte": False,
+        "plantilla_disponible": None,
+        "columnas": ["Clientes nuevos"], "filas": [[n]], "total_filas": 1,
+        "totales": {}, "tiene_grafico": False, "grafico_tipo": "ninguno",
+        "grafico_solicitado": False, "log_id": _log, "tiempo_ms": _elapsed,
+        "sucursal": context.get("sucursal_nombre") or "",
+        "max_rows_alcanzado": False, "columnas_opcionales": [],
+        "preguntas_relacionadas": [], "opciones": None,
+    }
+
+
 # ── Python-first: mensajes vagos ("ventas", "clientes", ...) ──────────────────
 # Solo se activa con una o dos palabras que nombran un tema, sin periodo, filtro
 # ni acción. Responde preguntando, sin traer datos ni llamar a Gemini.
@@ -2510,6 +2858,11 @@ def _es_mejores_clientes(texto: str) -> bool:
 
 def _periodo_en_respuesta_vago(texto: str):
     """Etiqueta de periodo reconocible en la respuesta, o None."""
+    _desde_opcion = _periodo_desde_opcion(texto)
+    if _desde_opcion:
+        return _desde_opcion
+    if _es_anio(texto):
+        return "todo el año"
     _per = _detectar_periodo_simple(texto)
     if _per:
         return _per[2]
@@ -2521,7 +2874,7 @@ def _periodo_en_respuesta_vago(texto: str):
 
 
 def _respuesta_opciones_vago(grupo: str, periodo: str = ""):
-    """Texto con viñetas + tabla OPCIÓN | QUÉ TE MUESTRO; la pregunta va al final."""
+    """Pregunta + estructura `opciones` para la lista numerada del frontend."""
     _titulos = {
         "ventas": "¿Qué quieres saber de las ventas?",
         "compras": "¿Qué quieres saber de las compras?",
@@ -2536,20 +2889,16 @@ def _respuesta_opciones_vago(grupo: str, periodo: str = ""):
     if periodo:
         _titulo = _titulo[:-1] + f" de {periodo}?"
     _ops = _VAGO_OPCIONES[grupo]
-    lineas = [_titulo]
-    lineas += [f"{i}. {label}" for i, (_, label, _) in enumerate(_ops, 1)]
+    _items = [[label, desc] for _, label, desc in _ops]
     _sin_periodo = _VAGO_SIN_PERIODO.get(grupo, ())
     if periodo or grupo in ("productos", "clientes", "proveedores") or all(
             op in _sin_periodo for op, _, _ in _ops):
         _preg = "¿Qué opción te interesa?"
     else:
-        _preg = "¿De qué fecha a qué fecha? (ej.: hoy, esta semana, octubre, del 1 al 15 de noviembre)"
-    tabla = {
-        "columnas": ["OPCIÓN", "QUÉ TE MUESTRO"],
-        "filas": [[label, desc] for _, label, desc in _ops],
-        "pregunta_final": _preg,
-    }
-    return "\n".join(lineas), tabla
+        _preg = "¿De qué fecha a qué fecha?"
+    tabla = _tabla_desde_opciones(_items, _preg)
+    opciones = _opciones_struct(_items, pregunta_final=_preg)
+    return _titulo, tabla, opciones
 
 
 # ── Menú numerado del gráfico ─────────────────────────────────────────────────
@@ -2590,11 +2939,13 @@ _GRAFICO_PALABRAS = {
 }
 
 
-def _respuesta_opciones_grafico() -> str:
-    """Lista numerada de temas para el gráfico, una opción por línea."""
-    lineas = ["¿De qué tema quieres el gráfico?"]
-    lineas += [f"{i}. {label}" for i, (_, label) in enumerate(_GRAFICO_TEMAS, 1)]
-    return "\n".join(lineas)
+def _respuesta_opciones_grafico():
+    """Pregunta + estructura `opciones` con los temas del gráfico."""
+    texto = "¿De qué tema quieres el gráfico?"
+    items = [label for _, label in _GRAFICO_TEMAS]
+    tabla = _tabla_desde_opciones(items, "¿Cuál eliges?")
+    opciones = _opciones_struct(items, pregunta_final="¿Cuál eliges?")
+    return texto, tabla, opciones
 
 
 def _es_pedir_opciones(texto: str) -> bool:
@@ -2634,16 +2985,12 @@ def _tema_grafico_desde_texto(texto: str):
     return candidatos[0] if candidatos else None
 
 
-def _pregunta_periodo_vago(grupo: str, opcion: str) -> str:
-    if grupo == "productos" and opcion == "mas_vendidos":
-        return "¿De qué fecha a qué fecha? (ej.: esta semana, octubre)"
-    if grupo == "clientes" and opcion == "mas_compran":
-        return "¿De qué periodo? (ej.: este mes, octubre, este año)"
-    if grupo == "proveedores":
-        return "¿De qué fecha a qué fecha? (ej.: este mes, octubre)"
-    if grupo == "vendedores":
-        return "¿De qué fecha a qué fecha? (ej.: esta semana, octubre)"
-    return "¿De qué fecha a qué fecha? (ej.: hoy, esta semana, octubre, del 1 al 15 de noviembre)"
+def _pregunta_periodo_vago(grupo: str, opcion: str):
+    """Siempre el mismo menú de periodo, con opciones numeradas."""
+    items = [etiqueta for etiqueta, _ in _PERIODO_OPCIONES]
+    tabla = _tabla_desde_opciones(items, "Escribe el número o el texto.")
+    opciones = _opciones_struct(items, pregunta_final="Escribe el número o el texto.")
+    return _PREGUNTA_PERIODO, tabla, opciones
 
 
 def _pregunta_concreta_vaga(grupo: str, opcion: str, periodo: str) -> str:
@@ -2705,18 +3052,21 @@ def _pregunta_concreta_vaga(grupo: str, opcion: str, periodo: str) -> str:
     return f"{grupo} de {p}"
 
 
-def _resp_vaga(texto: str, tabla: dict = None) -> dict:
+def _resp_vaga(texto: str, tabla: dict = None, opciones: dict = None) -> dict:
     """Respuesta conversacional sin datos ni grafico."""
     return {
         "success": True,
         "tipo_respuesta": "conversacion",
         "respuesta": texto,
         "tabla_opciones": tabla or {"columnas": [], "filas": []},
+        "opciones": opciones or None,
         "puede_generar_reporte": False,
         "sugerencia": None,
         "plantilla_disponible": None,
         "columnas": [], "filas": [], "total_filas": 0,
         "totales": {}, "tiene_grafico": False, "log_id": None,
+        "mostrar": "texto", "mostrar_tabla": False,
+        "grafico_solicitado": False,
     }
 
 
@@ -2727,6 +3077,8 @@ def _resp_vaga(texto: str, tabla: dict = None) -> dict:
 _PENDIENTE_RESULTADO_HANDLER = "resultado_ofrecido"
 # El usuario pidió "un gráfico" antes de decir de qué tema/periodo.
 _PENDIENTE_INTENCION_GRAFICO_HANDLER = "intencion_grafico"
+# Preguntamos el periodo para contar clientes nuevos.
+_PENDIENTE_CLIENTES_NUEVOS_HANDLER = "clientes_nuevos"
 _AFIRMATIVAS_RESULTADO = frozenset({
     "sí", "si", "sip", "dale", "ok", "okay", "claro", "va", "vale",
     "por favor", "porfavor", "sí dale", "si dale", "dale ok",
@@ -2866,6 +3218,8 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
         "totales": pendiente.get("totales") or {},
         "tiene_grafico": objetivo == "grafico",
         "grafico_tipo": grafico_tipo,
+        "grafico_solicitado": objetivo in ("grafico", "comparacion"),
+        "opciones": None,
         "log_id": pendiente.get("log_id"),
         "tiempo_ms": round((time.time() - start_time) * 1000, 2),
         "sucursal": context.get("sucursal_nombre") or "",
@@ -3491,6 +3845,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
     """
     start_time = time.time()
     context = get_user_context(user)
+    pregunta_original = pregunta
 
     if not context["is_authorized"]:
         log_query(
@@ -4364,9 +4719,136 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         if _resp_pend_resultado is not None:
             return _resp_pend_resultado
 
+    # ── Clientes nuevos: el usuario todavía no eligió el periodo ──────────────
+    _pend_clientes_nuevos = None
+    if _pend_raw_pend:
+        try:
+            _cand_cn = _json_global.loads(_pend_raw_pend)
+            if (isinstance(_cand_cn, dict)
+                    and _cand_cn.get("handler") == _PENDIENTE_CLIENTES_NUEVOS_HANDLER):
+                _pend_clientes_nuevos = _cand_cn
+        except (TypeError, ValueError):
+            pass
+    if _pend_clientes_nuevos and not accion:
+        _per_cn = _periodo_en_respuesta_vago(pregunta)
+        _rango_cn = _rango_desde_etiqueta(_per_cn)
+        if _rango_cn:
+            _ini_cn, _fin_cn, _etq_cn = _rango_cn
+            _resp_cn = _respuesta_clientes_nuevos(
+                context, pregunta, _ini_cn, _fin_cn, _etq_cn, start_time)
+            upsert_contexto(context["user_id"], nuevo_turno={
+                "pregunta": pregunta[:300],
+                "resumen": _resp_cn.get("respuesta", "")[:300],
+                "ts": datetime.now().isoformat(),
+            }, tema_activo=_ta_int, pregunta_pendiente=None)
+            return _resp_cn
+        _txt_cn, _tbl_cn, _ops_cn = _pregunta_periodo_vago("clientes", "nuevos")
+        return _resp_vaga(_txt_cn, _tbl_cn, _ops_cn)
+
+    # ── Conteo directo de clientes (sin periodo, sin tabla de una fila) ───────
+    if _es_clientes_tengo(pregunta) and not accion:
+        return _respuesta_clientes_tengo(context, pregunta, start_time)
+
+    # ── Clientes ganados/nuevos: siempre con periodo y base explicada ─────────
+    if _es_clientes_nuevos(pregunta) and not accion:
+        _per_cn2 = _periodo_en_respuesta_vago(pregunta)
+        _rango_cn2 = _rango_desde_etiqueta(_per_cn2)
+        if _rango_cn2:
+            _ini_cn2, _fin_cn2, _etq_cn2 = _rango_cn2
+            _resp_cn2 = _respuesta_clientes_nuevos(
+                context, pregunta, _ini_cn2, _fin_cn2, _etq_cn2, start_time)
+            upsert_contexto(context["user_id"], nuevo_turno={
+                "pregunta": pregunta[:300],
+                "resumen": _resp_cn2.get("respuesta", "")[:300],
+                "ts": datetime.now().isoformat(),
+            }, tema_activo=_ta_int, pregunta_pendiente=None)
+            return _resp_cn2
+        _txt_cn2, _tbl_cn2, _ops_cn2 = _pregunta_periodo_vago("clientes", "nuevos")
+        upsert_contexto(context["user_id"], nuevo_turno={
+            "pregunta": pregunta[:300], "respuesta": _txt_cn2[:300],
+            "ts": datetime.now().isoformat(),
+        }, tema_activo=_ta_int,
+            pregunta_pendiente=_json_global.dumps({
+                "handler": _PENDIENTE_CLIENTES_NUEVOS_HANDLER,
+            }, ensure_ascii=False))
+        return _resp_vaga(_txt_cn2, _tbl_cn2, _ops_cn2)
+
+    # ── Cambio de tipo del gráfico ya mostrado (sin volver al menú de temas) ───
+    _tipo_cambio = _tipo_cambio_grafico(pregunta)
+    _agregar_grafico_sin_tipo = bool(
+        not _tipo_cambio and _pide_agregar_grafico(pregunta))
+    if _agregar_grafico_sin_tipo:
+        _tipo_cambio = "lineas"
+    if (_tipo_cambio and not accion and not _es_anio(pregunta)
+            and not _es_clientes_nuevos(pregunta)):
+        _conv_cg = get_conversacion_activa(context["user_id"])
+        if _conv_cg and _conv_cg.get("sql_generado"):
+            try:
+                _cg_cols, _cg_rows = _revalidar_y_ejecutar(
+                    _conv_cg["sql_generado"], context, max_rows, pregunta)
+                if _cg_rows:
+                    _cg_elapsed = round((time.time() - start_time) * 1000, 2)
+                    _cg_tot = calcular_totales_y_kpis(_cg_cols, _cg_rows)
+                    _cg_log = log_query(
+                        user_id=context["user_id"], username=context["username"],
+                        sucursal_id=context["sucursal_id"], pregunta=pregunta,
+                        sql_generado=_conv_cg["sql_generado"], estado="OK",
+                        filas_devueltas=len(_cg_rows),
+                        tiempo_ejecucion_ms=_cg_elapsed,
+                        categoria=_conv_cg.get("categoria") or "",
+                        explicacion=_conv_cg.get("explicacion") or "",
+                        resumen=_conv_cg.get("resumen") or "",
+                    )
+                    if _cg_log and _cg_log > 0:
+                        crear_conversacion(context["user_id"], _cg_log)
+                    _cg_txt_tipo = ("barras" if _tipo_cambio == "barras" else "líneas")
+                    if _agregar_grafico_sin_tipo:
+                        _cg_resp = (
+                            f"Listo, agregué el gráfico de {_cg_txt_tipo}. "
+                            "¿Lo comparo con el periodo anterior o lo dejo en tabla?"
+                        )
+                    else:
+                        _cg_resp = (
+                            f"Listo, el gráfico ahora está en {_cg_txt_tipo}. "
+                            "¿Lo comparo con el periodo anterior o lo dejo en tabla?"
+                        )
+                    _ta_cg = {k: v for k, v in (
+                        (contexto_activo or {}).get("tema_activo") or {}).items()
+                        if k != "reporte_conv"}
+                    upsert_contexto(
+                        context["user_id"],
+                        nuevo_turno={"pregunta": pregunta[:300],
+                                     "resumen": _cg_resp[:300],
+                                     "ts": datetime.now().isoformat()},
+                        tema_activo=_ta_cg, pregunta_pendiente=None,
+                    )
+                    return {
+                        "success": True, "tipo_respuesta": "consulta",
+                        "pregunta": pregunta,
+                        "respuesta": _cg_resp,
+                        "explicacion": _conv_cg.get("explicacion") or "",
+                        "mostrar": "grafico", "mostrar_tabla": True,
+                        "ofrecer_reporte": False, "sugerencia": None,
+                        "puede_generar_reporte": False,
+                        "plantilla_disponible": None,
+                        "columnas": _cg_cols, "filas": _cg_rows,
+                        "total_filas": len(_cg_rows), "totales": _cg_tot,
+                        "tiene_grafico": True, "grafico_tipo": _tipo_cambio,
+                        "grafico_solicitado": True, "log_id": _cg_log,
+                        "tiempo_ms": _cg_elapsed,
+                        "sucursal": context.get("sucursal_nombre") or "",
+                        "max_rows_alcanzado": len(_cg_rows) >= max_rows,
+                        "columnas_opcionales": [],
+                        "preguntas_relacionadas": [], "opciones": None,
+                    }
+            except Exception as _e_cg:
+                logger.warning("Cambio de gráfico early falló: %s", _e_cg)
+
     # ── Intención suelta de gráfico: se memoriza antes de preguntar el tema ────
-    if not _pend_intencion and _es_solo_intencion_grafico(pregunta):
-        _txt_int = _respuesta_opciones_grafico()
+    _conv_activa_ig = get_conversacion_activa(context["user_id"])
+    if (not _pend_intencion and _es_solo_intencion_grafico(pregunta)
+            and not (_conv_activa_ig and _conv_activa_ig.get("sql_generado"))):
+        _txt_int, _tbl_int, _ops_int = _respuesta_opciones_grafico()
         upsert_contexto(
             context["user_id"],
             nuevo_turno={"pregunta": pregunta[:300], "respuesta": _txt_int[:300],
@@ -4383,7 +4865,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             sql_generado="", estado="OK", categoria="conversacion",
             tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
         )
-        return _resp_vaga(_txt_int)
+        return _resp_vaga(_txt_int, _tbl_int, _ops_int)
 
     # ── Python-first: temas vagos ("ventas", "clientes", ...) antes de Gemini ─
     # El usuario solo nombró un tema: se pregunta qué quiere ver, sin filas ni
@@ -4427,9 +4909,9 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         _tema_int = None
         _opcion_int = None
         if _es_pedir_opciones(pregunta):
-            _txt_int = _respuesta_opciones_grafico()
+            _txt_int, _tbl_int, _ops_int = _respuesta_opciones_grafico()
             _guardar_turno_vago(_txt_int, _pend_intencion)
-            return _resp_vaga(_txt_int)
+            return _resp_vaga(_txt_int, _tbl_int, _ops_int)
         if _es_mejores_clientes(pregunta):
             _tema_int, _opcion_int = "clientes", "mas_compran"
         else:
@@ -4447,21 +4929,37 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 "opcion": _opcion_int,
                 "grafico": True,
                 "tipo_grafico": (_detectar_tipo_grafico(pregunta)
-                                 or _pend_intencion.get("tipo_grafico") or "barras"),
+                                 or _pend_intencion.get("tipo_grafico") or "lineas"),
             }
+            # El número escrito aquí era del menú de temas, no del menú de
+            # periodo: pedir el periodo en este mismo turno evita que "1" se
+            # interprete como "hoy".
+            if (str(pregunta or "").strip().isdigit()
+                    or not _periodo_en_respuesta_vago(pregunta)):
+                _txt_per, _tbl_per, _ops_per = _pregunta_periodo_vago(
+                    _tema_int, _opcion_int)
+                upsert_contexto(
+                    context["user_id"],
+                    nuevo_turno={"pregunta": pregunta[:300],
+                                 "respuesta": _txt_per[:300],
+                                 "ts": datetime.now().isoformat()},
+                    tema_activo=_ta_vago,
+                    pregunta_pendiente=_json_vago.dumps(_pend_vago, ensure_ascii=False),
+                )
+                return _resp_vaga(_txt_per, _tbl_per, _ops_per)
             upsert_contexto(
                 context["user_id"], nuevo_turno=None, tema_activo=_ta_vago,
                 pregunta_pendiente=_json_vago.dumps(_pend_vago, ensure_ascii=False),
             )
             _pend_intencion = None
         else:
-            _txt_int = _respuesta_opciones_grafico()
+            _txt_int, _tbl_int, _ops_int = _respuesta_opciones_grafico()
             _guardar_turno_vago(_txt_int, {
                 "handler": _PENDIENTE_INTENCION_GRAFICO_HANDLER,
                 "tipo_grafico": (_detectar_tipo_grafico(pregunta)
                                  or _pend_intencion.get("tipo_grafico") or ""),
             })
-            return _resp_vaga(_txt_int)
+            return _resp_vaga(_txt_int, _tbl_int, _ops_int)
 
     _vago_resuelto = False
     _grafico_vago_resuelto = ""
@@ -4482,14 +4980,33 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         if _grupo_pend not in _VAGO_OPCIONES:
             _pend_vago = None
         elif _es_pedir_opciones(pregunta):
-            _txt_ops, _tbl_ops = _respuesta_opciones_vago(
+            _txt_ops, _tbl_ops, _ops_ops = _respuesta_opciones_vago(
                 _grupo_pend, _periodo_en_respuesta_vago(pregunta) or "")
             _guardar_turno_vago(_txt_ops, _pend_vago)
-            return _resp_vaga(_txt_ops, _tbl_ops)
+            return _resp_vaga(_txt_ops, _tbl_ops, _ops_ops)
         else:
-            _opcion_vago = _pend_vago.get("opcion") or _detectar_opcion_vago(
-                pregunta, _grupo_pend)
+            _n_opcion = _numero_opcion(
+                pregunta, len(_VAGO_OPCIONES.get(_grupo_pend, ())))
+            _opcion_num = None
+            if _n_opcion is not None:
+                _opcion_num = _VAGO_OPCIONES[_grupo_pend][_n_opcion - 1][0]
+            _opcion_vago = (_pend_vago.get("opcion") or _opcion_num
+                            or _detectar_opcion_vago(pregunta, _grupo_pend))
             _periodo_vago = _periodo_en_respuesta_vago(pregunta)
+            if _periodo_vago in ("mes_especifico", "rango"):
+                _txt_extra = (
+                    "¿Qué mes? (ej.: octubre)"
+                    if _periodo_vago == "mes_especifico"
+                    else "¿Del qué día al qué día? (ej.: del 1 al 15 de noviembre)"
+                )
+                _guardar_turno_vago(_txt_extra, {
+                    "handler": "tema_vago", "tema": _grupo_pend,
+                    "opcion": _opcion_vago,
+                    "grafico": bool(_pend_vago.get("grafico")),
+                    "tipo_grafico": _pend_vago.get("tipo_grafico") or "",
+                })
+                return _resp_vaga(_txt_extra)
+
             # Si en este turno pide "grafico de barras", actualiza el tipo sin
             # perder la intención de gráfico guardada en el turno anterior.
             _tipo_grafico_vago = (_detectar_tipo_grafico(pregunta)
@@ -4503,17 +5020,13 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 _opcion_vago = "resumen"
 
             if not _opcion_vago:
-                if _pend_vago.get("confundido"):
-                    _txt_vago = ("No entendí esa opción. Puedes decir «resumen», "
-                                 "«últimas ventas» o «crédito».")
-                    _guardar_turno_vago(_txt_vago, None)
-                    return _resp_vaga(_txt_vago)
-                _txt_vago = "¿Te refieres al resumen, a las últimas ventas o a otra opción?"
+                _txt_ops, _tbl_ops, _ops_ops = _respuesta_opciones_vago(_grupo_pend)
+                _txt_vago = "No entendí esa opción. " + _txt_ops
                 _guardar_turno_vago(_txt_vago, {
                     "handler": "tema_vago", "tema": _grupo_pend,
                     "opcion": None, "confundido": True,
                 })
-                return _resp_vaga(_txt_vago)
+                return _resp_vaga(_txt_vago, _tbl_ops, _ops_ops)
 
             if _grupo_pend == "ventas" and _opcion_vago == "credito":
                 _resp_cr_vago = _respuesta_credito_pendiente_vago(
@@ -4526,20 +5039,21 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
 
             _sin_periodo_vago = _opcion_vago in _VAGO_SIN_PERIODO.get(_grupo_pend, ())
             if not _periodo_vago and not _sin_periodo_vago:
-                _txt_vago = _pregunta_periodo_vago(_grupo_pend, _opcion_vago)
+                _txt_vago, _tbl_vago, _ops_vago = _pregunta_periodo_vago(
+                    _grupo_pend, _opcion_vago)
                 _guardar_turno_vago(_txt_vago, {
                     "handler": "tema_vago", "tema": _grupo_pend,
                     "opcion": _opcion_vago,
                     "grafico": _con_grafico_vago,
                     "tipo_grafico": _tipo_grafico_vago,
                 })
-                return _resp_vaga(_txt_vago)
+                return _resp_vaga(_txt_vago, _tbl_vago, _ops_vago)
 
             if _grupo_pend == "clientes" and _opcion_vago == "mas_compran":
                 _resp_top_vago = _respuesta_top_clientes_vago(
                     context, max_rows, start_time, _periodo_vago or "",
                     con_grafico=_con_grafico_vago,
-                    tipo_grafico=_tipo_grafico_vago or "barras")
+                    tipo_grafico=_tipo_grafico_vago or "lineas")
                 _pend_top_vago = _resp_top_vago.get("pendiente_resultado") or _armar_pendiente_resultado(
                     _resp_top_vago, ["tabla", "comparacion"] if _con_grafico_vago
                     else ["tabla", "grafico", "comparacion"],
@@ -4563,18 +5077,32 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             _vago_resuelto = True
             # La petición de gráfico se hizo antes de concretar la pregunta;
             # conservarla aquí evita que se pierda al reescribir el texto.
-            _grafico_vago_resuelto = _tipo_grafico_vago or "barras"
+            _grafico_vago_resuelto = _tipo_grafico_vago or "lineas"
+
+    # ── Año completo (hasta hoy), con tabla mensual y gráfico si se pidió ─────
+    # Se coloca después del flujo vagos para que "gráfico → ventas → todo el año"
+    # llegue aquí con la intención de gráfico ya resuelta.
+    if (_es_anio(pregunta) and not accion and not _es_reporte_vago
+            and not _es_clientes_nuevos(pregunta_original)):
+        _con_grafico_anual = bool(
+            _grafico_vago_resuelto
+            or any(k in _qt(pregunta_original).lower() for k in (
+                "grafic", "barras", "linea", "lineas", "lineal", "diagrama"))
+        )
+        return _respuesta_resumen_anual(
+            context, pregunta, max_rows, start_time, _con_grafico_anual)
 
     # "los mejores clientes" sin pendiente previo: tema + opción mas_compran.
     if (not _pend_vago and not _vago_resuelto and not accion
             and not _es_reporte_vago and _es_mejores_clientes(pregunta)):
         _per_mc = _periodo_en_respuesta_vago(pregunta)
         if not _per_mc:
-            _txt_mc = _pregunta_periodo_vago("clientes", "mas_compran")
+            _txt_mc, _tbl_mc, _ops_mc = _pregunta_periodo_vago(
+                "clientes", "mas_compran")
             _guardar_turno_vago(_txt_mc, {
                 "handler": "tema_vago", "tema": "clientes", "opcion": "mas_compran",
             })
-            return _resp_vaga(_txt_mc)
+            return _resp_vaga(_txt_mc, _tbl_mc, _ops_mc)
         _resp_mc = _respuesta_top_clientes_vago(
             context, max_rows, start_time, _per_mc)
         _pend_mc = _resp_mc.get("pendiente_resultado") or _armar_pendiente_resultado(
@@ -4587,11 +5115,11 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             and not _es_reporte_vago):
         _tema_vago = _detectar_tema_vago(pregunta)
         if _tema_vago:
-            _txt_vago, _tbl_vago = _respuesta_opciones_vago(_tema_vago)
+            _txt_vago, _tbl_vago, _ops_vago = _respuesta_opciones_vago(_tema_vago)
             _guardar_turno_vago(_txt_vago, {
                 "handler": "tema_vago", "tema": _tema_vago, "opcion": None,
             })
-            return _resp_vaga(_txt_vago, _tbl_vago)
+            return _resp_vaga(_txt_vago, _tbl_vago, _ops_vago)
 
     # ── Python-first: crédito pendiente y top productos (sin Gemini) ────────
     if (not accion and not _es_reporte_vago and not _pend_vago
@@ -4700,18 +5228,30 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 pregunta_pendiente=(_json_global.dumps(_pend_ps, ensure_ascii=False)
                                     if _pend_ps else None),
             )
+            _ps_grafico = bool(
+                _grafico_vago_resuelto
+                or any(k in _qt(pregunta_original).lower() for k in (
+                    "grafic", "barras", "linea", "lineas", "lineal", "diagrama"))
+            )
+            _ps_tipo_grafico = (_grafico_vago_resuelto
+                                or ("lineas" if "linea" in _qt(pregunta_original).lower()
+                                    else "barras"))
             return {
                 "success": True, "tipo_respuesta": "consulta", "pregunta": pregunta,
                 "pendiente_resultado": _pend_ps,
                 "explicacion": f"Ventas de {_ps_etq} por día", "respuesta": _ps_resp,
-                "mostrar": "texto", "mostrar_tabla": False, "ofrecer_reporte": False,
+                "mostrar": "grafico" if _ps_grafico else "texto",
+                "mostrar_tabla": _ps_grafico, "ofrecer_reporte": False,
                 "sugerencia": None, "puede_generar_reporte": bool(_ps_rows),
                 "plantilla_disponible": None,
                 "sql": _ps_sql if context["is_admin"] else None,
                 "columnas": _ps_cols, "filas": _ps_rows, "total_filas": len(_ps_rows),
                 "tiempo_ms": _ps_elapsed, "sucursal": context["sucursal_nombre"],
                 "max_rows_alcanzado": len(_ps_rows) >= max_rows,
-                "totales": _ps_tot, "tiene_grafico": False, "log_id": _ps_log,
+                "totales": _ps_tot, "tiene_grafico": _ps_grafico,
+                "grafico_tipo": _ps_tipo_grafico if _ps_grafico else "ninguno",
+                "grafico_solicitado": _ps_grafico, "opciones": None,
+                "log_id": _ps_log,
                 "columnas_opcionales": [], "preguntas_relacionadas": [],
             }
         except Exception as _e_ps:
@@ -8005,10 +8545,20 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
     _pide_grafico_m = any(k in _preg_norm_m for k in (
         "grafico", "gráfico", "barras", "barra", "linea", "línea", "graficalo", "grafícalo"
     ))
-    _mostrar_campo = "tabla" if _pide_tabla_m else ("grafico" if _pide_grafico_m else "texto")
+    # El gráfico solo aparece cuando el usuario lo pidió (en esta frase o en el
+    # flujo de intención guardado). Gemini nunca lo decide por su cuenta.
+    _grafico_solicitado_m = bool(_pide_grafico_m or _grafico_vago_resuelto)
+    if not _grafico_solicitado_m:
+        grafico_tipo = "ninguno"
+    _mostrar_campo = "tabla" if _pide_tabla_m else ("grafico" if _grafico_solicitado_m else "texto")
     if _grafico_vago_resuelto and row_count > 0:
         _mostrar_campo = "grafico"
-        grafico_tipo = _grafico_vago_resuelto
+        grafico_tipo = _grafico_vago_resuelto or grafico_tipo
+    if row_count <= 1:
+        mostrar_tabla = False
+        if not _grafico_solicitado_m:
+            _mostrar_campo = "texto"
+            grafico_tipo = "ninguno"
     ofrecer_reporte = False  # nunca auto-ofrecer; el usuario pide reporte explícitamente
 
     # Descartar resúmenes de Gemini que solo repiten una fila con porcentaje.
@@ -8164,6 +8714,8 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         "total_filas": row_count,
         "tiene_grafico": grafico_tipo not in ("", "ninguno"),
         "grafico_tipo": grafico_tipo or "ninguno",
+        "grafico_solicitado": _grafico_solicitado_m,
+        "opciones": None,
         "log_id": log_id,
         "tiempo_ms": round(elapsed_ms, 2),
         "sucursal": context["sucursal_nombre"],
