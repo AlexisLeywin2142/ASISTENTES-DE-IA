@@ -46,6 +46,15 @@
     color: #f39c12; 
 }
 
+/* Icono del item Asistente (imagen del proyecto) */
+.horizontalMenu-list > li > a img.menu-icon-asistente {
+    height: 16px;
+    width: 16px;
+    object-fit: contain;
+    margin-right: 8px;
+    vertical-align: middle;
+}
+
 /* Efecto Hover en los padres */
 .horizontalMenu-list > li:hover > a {
     color: #f39c12 !important;
