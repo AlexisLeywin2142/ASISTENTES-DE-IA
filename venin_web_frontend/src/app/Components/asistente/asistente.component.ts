@@ -44,6 +44,7 @@ class MensajeChat {
   mostrarTabla: boolean;
   tablaVisible: boolean;
   mostrar: string;
+  ordenMostrar: string;
   ofrecerReporte: boolean;
   esperandoTipoDiseno: boolean;
   generandoReporte: boolean;
@@ -193,6 +194,7 @@ class MensajeChat {
     this.mostrarTabla = false;
     this.tablaVisible = false;
     this.mostrar = 'texto';
+    this.ordenMostrar = '';
     this.ofrecerReporte = false;
     this.esperandoTipoDiseno = false;
     this.generandoReporte = false;
@@ -1540,6 +1542,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
 
     // Comparación libre de dos períodos arbitrarios
     if (msg.tipoRespuesta === 'comparacion_libre') {
+      msg.ordenMostrar            = (r as any).orden_mostrar || '';
       msg.comparacionLibre        = true;
       msg.comparacionLibreInicio  = r.inicio_a  || null;
       msg.comparacionLibreFin     = r.fin_a     || null;
@@ -1698,6 +1701,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     msg.puedeGenerarReporte = r.puede_generar_reporte === true;
     msg.mostrarTabla        = r.mostrar_tabla === true;
     msg.mostrar             = r.mostrar || 'texto';
+    msg.ordenMostrar        = (r as any).orden_mostrar || '';
     msg.tablaVisible        = r.mostrar === 'tabla';
     msg.esperandoTipoDiseno = false;
     msg.ofrecerReporte      = false;
@@ -1723,7 +1727,13 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       : (r.grafico_tipo === 'barras_h' && _esClienteNuevo)
         ? { etiqueta: 'cliente', valor: 'total_comprado_periodo', horizontal: true }
         : undefined;
-    msg.graficoDatos   = this._buildGraficoDatos(msg.columnas, msg.filas, _optsGrafico);
+    // Cuando el backend envía gráfico + tabla en un mismo mensaje, la tabla usa
+    // `columnas/filas` y la serie del gráfico viene aparte.
+    const _colsGrafico = Array.isArray((r as any).grafico_columnas) && (r as any).grafico_columnas.length
+      ? (r as any).grafico_columnas : msg.columnas;
+    const _filasGrafico = Array.isArray((r as any).grafico_filas) && (r as any).grafico_filas.length
+      ? (r as any).grafico_filas : msg.filas;
+    msg.graficoDatos   = this._buildGraficoDatos(_colsGrafico, _filasGrafico, _optsGrafico);
     if (msg.graficoDatos && r.grafico_tipo) {
       const _gmap: {[k: string]: string} = {
         barras: 'bar', barras_h: 'horizontalBar', apiladas: 'bar',
@@ -2524,9 +2534,10 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
     const labelsDisplay: string[]   = [];
     const fechasActual: string[]    = [];
-    const valoresActual: number[]   = [];
+    const valoresActual: any[]      = [];
     const fechasAnterior: string[]  = [];
-    const valoresAnterior: number[] = [];
+    const valoresAnterior: any[]    = [];
+    let maxDays = 0;
     // Build current-period lookup map (dd/mm/yyyy → value)
     const actMap = new Map<string, number>();
     grafAct.labels.forEach((l, i) => actMap.set(l, grafAct.valores[i]));
@@ -2547,40 +2558,65 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
         valoresAnterior.push(prevMap.get(prevFecha) || 0);
       }
     } else {
-      // Full calendar month: iterate days 1..maxDays so all backend rows are included
+      // Misma ventana de días en ambos meses: hasta hoy, no hasta el final del
+      // mes. La serie se corta en ese día (no hay puntos de días futuros).
       const piStr = msg.periodoInicio!;  // 'yyyy-mm-dd'
       const [py, pm] = piStr.split('-').map(Number);
-      const curLastDay  = new Date(py, pm, 0).getDate();
-      const prevYear    = pm === 1 ? py - 1 : py;
-      const prevMonth   = pm === 1 ? 12 : pm - 1;
-      const prevLastDay = new Date(prevYear, prevMonth, 0).getDate();
-      const maxDays     = Math.max(curLastDay, prevLastDay);
-      for (let day = 1; day <= maxDays; day++) {
-        labelsDisplay.push(String(day));
-        if (day <= curLastDay) {
-          const curFecha = this._fmtDD_MM_YYYY(new Date(py, pm - 1, day));
-          fechasActual.push(curFecha);
-          valoresActual.push(actMap.get(curFecha) || 0);
-        } else {
-          fechasActual.push('');
-          valoresActual.push(0);
-        }
-        if (day <= prevLastDay) {
-          const prevFecha = this._fmtDD_MM_YYYY(new Date(prevYear, prevMonth - 1, day));
-          fechasAnterior.push(prevFecha);
-          valoresAnterior.push(prevMap.get(prevFecha) || 0);
-        } else {
-          fechasAnterior.push('');
-          valoresAnterior.push(0);
+      const prevYear  = pm === 1 ? py - 1 : py;
+      const prevMonth = pm === 1 ? 12 : pm - 1;
+      maxDays = new Date(py, pm, 0).getDate();
+      const mFin = /^(\d{4})-(\d{2})-(\d{2})$/.exec(msg.periodoFin || '');
+      if (mFin) {
+        const finDt = new Date(Number(mFin[1]), Number(mFin[2]) - 1, Number(mFin[3]));
+        if (finDt.getFullYear() === py && finDt.getMonth() + 1 === pm) {
+          maxDays = finDt.getDate();
         }
       }
+      for (let day = 1; day <= maxDays; day++) {
+        labelsDisplay.push(String(day));
+        const curFecha = this._fmtDD_MM_YYYY(new Date(py, pm - 1, day));
+        const prevFecha = this._fmtDD_MM_YYYY(new Date(prevYear, prevMonth - 1, day));
+        fechasActual.push(curFecha);
+        valoresActual.push(actMap.has(curFecha) ? (actMap.get(curFecha) || 0) : 0);
+        fechasAnterior.push(prevFecha);
+        valoresAnterior.push(prevMap.has(prevFecha) ? (prevMap.get(prevFecha) || 0) : 0);
+      }
     }
-    const totalActual   = valoresActual.reduce((a, b) => a + b, 0);
-    const totalAnterior = valoresAnterior.reduce((a, b) => a + b, 0);
+    const validosActual = valoresActual.map(v => v !== null && v !== undefined);
+    const validosAnterior = valoresAnterior.map(v => v !== null && v !== undefined);
+    const totalActual   = valoresActual.reduce((a: number, b: any) => a + (Number(b) || 0), 0);
+    const totalAnterior = valoresAnterior.reduce((a: number, b: any) => a + (Number(b) || 0), 0);
+    const fmtS = (n: number) => 'S/ ' + n.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const vars = (a: number, b: number): [string, string] => {
+      if (!a && !b) { return ['—', '—']; }
+      const d = a - b;
+      const s = d >= 0 ? '▲ ' : '▼ ';
+      if (!b) { return [s + fmtS(Math.abs(d)), 'nuevo']; }
+      return [s + fmtS(Math.abs(d)), s + (Math.abs(d) / b * 100).toFixed(1) + ' %'];
+    };
+    const filasVar: any[][] = labelsDisplay.map((lbl, i) => {
+      const a = Number(valoresActual[i]) || 0;
+      const b = Number(valoresAnterior[i]) || 0;
+      const [ds, ps] = vars(a, b);
+      return [lbl, validosActual[i] ? fmtS(a) : '—', validosAnterior[i] ? fmtS(b) : '—', ds, ps];
+    });
+    const [dTot, pTot] = vars(totalActual, totalAnterior);
+    filasVar.push(['TOTAL', fmtS(totalActual), fmtS(totalAnterior), dTot, pTot]);
+    const labelA = tipo === 'semana' ? 'Esta semana' : 'Este mes';
+    const labelB = tipo === 'semana' ? 'Semana anterior' : 'Mes anterior';
+    msg.texto = (msg.texto || '').trim()
+      ? msg.texto
+      : (tipo === 'mes'
+          ? `Comparando del 1 al ${maxDays} de cada mes. ¿Quieres la tabla de variación?`
+          : 'Comparando la misma ventana de días. ¿Quieres la tabla de variación?');
     msg.comparacionDatos = {
-      labelsDisplay, fechasActual, valoresActual, fechasAnterior, valoresAnterior, totalActual, totalAnterior,
-      labelA: tipo === 'semana' ? 'Esta semana' : 'Este mes',
-      labelB: tipo === 'semana' ? 'Semana anterior' : 'Mes anterior',
+      labelsDisplay, fechasActual, valoresActual, validosActual,
+      fechasAnterior, valoresAnterior, validosAnterior, totalActual, totalAnterior,
+      labelA, labelB,
+      tablaVariacion: {
+        columnas: [tipo === 'semana' ? 'Día' : 'Día', labelA, labelB, 'Variación S/', 'Variación %'],
+        filas: filasVar,
+      },
     };
   }
 
@@ -2959,7 +2995,11 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     const diff  = totalActual - totalAnterior;
     const pct   = Math.abs(Math.round((diff / totalAnterior) * 1000) / 10);
     const arrow = diff >= 0 ? '▲' : '▼';
-    return `${lA}: ${fmt(totalActual)} vs ${lB}: ${fmt(totalAnterior)} (${arrow} ${pct} %)`;
+    const labelsComp = msg.comparacionDatos.labelsDisplay || [];
+    const ultimoDia = labelsComp.length ? String(labelsComp[labelsComp.length - 1]) : '';
+    const nota = msg.periodoTipo === 'mes' && ultimoDia
+      ? ` (comparando del 1 al ${ultimoDia} de cada mes)` : '';
+    return `${lA}: ${fmt(totalActual)} vs ${lB}: ${fmt(totalAnterior)} (${arrow} ${pct} %)${nota}`;
   }
 
   _comparacionClase(msg: MensajeChat): string {

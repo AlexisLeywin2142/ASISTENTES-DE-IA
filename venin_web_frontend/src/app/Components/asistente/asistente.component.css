@@ -283,6 +283,19 @@ hr.line {
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
 }
 
+/* Orden pedido por el usuario al mostrar gráfico y tabla juntos. */
+.msg-bubble.orden-tabla-primero,
+.msg-bubble.orden-grafico-primero {
+    display: flex;
+    flex-direction: column;
+}
+.orden-tabla-primero .table-wrap,
+.orden-tabla-primero .tabla-libre-mini { order: 1; }
+.orden-tabla-primero .chart-wrap      { order: 2; }
+.orden-grafico-primero .chart-wrap    { order: 1; }
+.orden-grafico-primero .table-wrap,
+.orden-grafico-primero .tabla-libre-mini { order: 2; }
+
 /* Burbujas del asistente/error pueden contener tablas y gráficos: usan el ancho completo */
 .bubble-assistant,
 .bubble-error {

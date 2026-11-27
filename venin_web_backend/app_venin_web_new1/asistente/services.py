@@ -400,8 +400,13 @@ def _tabla_desde_opciones(items, pregunta_final=None, intro=_INTRO_OPCIONES):
 
 
 def _numero_opcion(texto, total):
-    """Devuelve el índice (1-based) si el usuario escribió solo un número válido."""
+    """Devuelve el índice (1-based) si el usuario escribió solo un número válido.
+
+    Acepta las formas que la gente escribe al elegir del menú: ``3``, ``d3``,
+    ``3)`` y ``#3``.
+    """
     t = _qt(texto or "").lower().strip().rstrip(".!?¡¿ ")
+    t = _re.sub(r"^(?:d|#)\s*", "", t).rstrip(")")
     if not t.isdigit():
         return None
     n = int(t)
@@ -415,6 +420,9 @@ def _periodo_desde_opcion(texto):
         "1": "hoy", "2": "esta semana", "3": "este mes",
         "4": "mes_especifico", "5": "todo el año", "6": "rango",
     }
+    _n_op = _numero_opcion(texto, len(mapa))
+    if _n_op is not None:
+        return mapa[str(_n_op)]
     if t in mapa:
         return mapa[t]
     for etiqueta, valor in _PERIODO_OPCIONES:
@@ -1024,7 +1032,16 @@ def _detectar_comparacion_libre(pregunta: str, today=None) -> "dict | None":
     if today is None:
         today = _d.today()
     t = _qt(pregunta.strip().lower())
+    # «… en caso de las ventas» es solo contexto, no un periodo.
+    t = _re.sub(r"\s+en\s+caso\s+de\s+las?\s+\w+\s*$", "", t)
     partes = None
+
+    # «quiero que compares con el mes de setiembre y octubre…»: el verbo lleva
+    # «con el mes de», así que el genérico «compara X con Y» no encontraría A.
+    _m_meses = _re.search(
+        r"compar\w*\s+con\s+(?:el\s+)?mes\s+de\s+(.+?)\s+y\s+(.+)$", t)
+    if _m_meses:
+        partes = (_m_meses.group(1).strip(), _m_meses.group(2).strip())
 
     # PRIMERO patrones específicos de varios palabras (evitan que "comparativ\w*" sea capturado por el patrón genérico)
     # "cuadro comparativo entre X y Y" / "comparativo de X y Y" / "diferencia entre X y Y"
@@ -2431,12 +2448,16 @@ def _texto_comparando_cronologico(comp: dict) -> str:
             return str(iso or "")[:10]
 
     inicio_a, inicio_b = comp.get("inicio_a", ""), comp.get("inicio_b", "")
+    # Los labels largos ya incluyen las fechas («Septiembre 2026 (01/09–30/09)»):
+    # usarlos aquí duplicaba el periodo en el texto.
+    lbl_a = comp.get("label_corto_a") or comp["label_a"]
+    lbl_b = comp.get("label_corto_b") or comp["label_b"]
     if str(inicio_a) <= str(inicio_b):
-        antes, despues = comp["label_a"], comp["label_b"]
+        antes, despues = lbl_a, lbl_b
         ia, fa = inicio_a, comp.get("fin_a", "")
         ib, fb = inicio_b, comp.get("fin_b", "")
     else:
-        antes, despues = comp["label_b"], comp["label_a"]
+        antes, despues = lbl_b, lbl_a
         ia, fa = inicio_b, comp.get("fin_b", "")
         ib, fb = inicio_a, comp.get("fin_a", "")
     return (f"Comparando {antes} ({_fmt_fc(ia)}–{_fmt_fc(fa)}) con "
@@ -2771,6 +2792,8 @@ def _tema_activo_clientes_nuevos(tema_actual: dict | None,
         "columnas": respuesta.get("columnas") or [],
         "filas_devueltas": int(respuesta.get("total_filas") or 0),
         "idclientes": respuesta.get("idclientes") or [],
+        "grafico_tipo": respuesta.get("grafico_tipo") or "ninguno",
+        "grafico_activo": bool(respuesta.get("tiene_grafico")),
     })
     return _ta
 
@@ -3363,6 +3386,53 @@ _VER_RESULTADO_COMP_RE = _re.compile(
     r"^\s*(?:en\s+)?(?:comparad[oa]|comparar|compara|comparaci[oó]n|comparacion)\b.*$",
     _re.IGNORECASE,
 )
+# "el gráfico y la tabla", "gráfico con tabla", "las dos cosas",
+# "primero el gráfico y luego la tabla"… Se resuelve sobre el resultado que ya
+# está en pantalla; nunca abre un reporte ni una plantilla.
+_MOSTRAR_AMBOS_RE = _re.compile(
+    r"\b(?:las\s+dos\s+cosas|los\s+dos|todo\s+junto)\b", _re.IGNORECASE)
+_GRAFICO_PALABRA_RE = _re.compile(r"\bgrafic[oa]s?\b|\bgr[aá]fic[oa]s?\b", _re.IGNORECASE)
+_TABLA_PALABRA_RE = _re.compile(r"\btabla(?:s)?\b|\btabal\b", _re.IGNORECASE)
+_ORDEN_AMBOS_RE = _re.compile(
+    r"\b(?:primero|primeor|primer|antes|luego|despues|despu[eé]s)\b", _re.IGNORECASE)
+
+
+def _detectar_mostrar_ambos(texto: str, tema_activo: dict | None = None) -> "dict | None":
+    """Devuelve {'orden': 'grafico_tabla'|'tabla_grafico'} si pide gráfico + tabla.
+
+    Solo se aplica a un resultado ya mostrado. Si pide «la tabla» cuando hay un
+    gráfico en pantalla, también devuelve ambos (el gráfico se conserva).
+    """
+    t = _qt(texto or "").lower().strip().rstrip(".!?¡¿ ")
+    if not t:
+        return None
+    t = _re.sub(r"\b(?:primeor|primeroo|primerito)\b", "primero", t)
+    t = _re.sub(r"\b(?:tabal|tabl|tablaa)\b", "tabla", t)
+    t = _re.sub(r"\b(?:lel|veo|vel)\b", "ver", t)
+    tiene_grafico = bool(_GRAFICO_PALABRA_RE.search(t))
+    tiene_tabla = bool(_TABLA_PALABRA_RE.search(t))
+    if "grafico" in t and "barras" in t and not tiene_tabla:
+        tiene_grafico = True
+
+    if (_MOSTRAR_AMBOS_RE.search(t)
+            or (tiene_grafico and tiene_tabla and (
+                " y " in t or " con " in t or " mas " in t or "ambos" in t))):
+        orden = "grafico_tabla"
+        if _ORDEN_AMBOS_RE.search(t):
+            _pg = _GRAFICO_PALABRA_RE.search(t)
+            _pt = _TABLA_PALABRA_RE.search(t)
+            if _pg and _pt:
+                orden = ("grafico_tabla" if _pg.start() < _pt.start()
+                         else "tabla_grafico")
+        return {"orden": orden}
+
+    # «muéstrame la tabla» sobre un gráfico ya visible → gráfico + tabla.
+    if tiene_tabla and not tiene_grafico and (tema_activo or {}).get("grafico_activo"):
+        if (_VER_RESULTADO_TABLA_RE.match(texto or "")
+                or _SEGUIMIENTO_TABLA_RE.match(t)
+                or t.startswith(("muestrame", "ver ", "quiero ver", "dame", "pon"))):
+            return {"orden": "grafico_tabla"}
+    return None
 # Seguimientos sobre el último resultado: «me puedes mostrar en tabla»,
 # «esos/eso/esos 5», «los nuevos», «sus datos», etc. Nunca cambian el periodo.
 _SEGUIMIENTO_TABLA_RE = _re.compile(
@@ -3634,6 +3704,12 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
     if not t:
         return None
 
+    # Gráfico + tabla sobre el resultado que ya está en pantalla. No ejecuta
+    # SQL nueva y, sobre todo, no abre la tarjeta de reporte.
+    _ambos = _detectar_mostrar_ambos(pregunta, tema_activo)
+    if _ambos and any(k in t for k in ("cuanto", "compraron", "monto", "gastaron")):
+        _ambos = None  # «esos cuánto compraron…» pide datos nuevos, no solo ver
+
     # "esos cuánto compraron en octubre" SÍ cambia el periodo, pero conserva
     # a los clientes del último resultado.
     _pide_cuanto = any(k in t for k in (
@@ -3761,7 +3837,12 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
     _g_etiqueta = None
     _g_valor = None
     _grafico_listo = False
-    if t in _AFIRMATIVAS_RESULTADO:
+    _orden_ambos = (_ambos or {}).get("orden") or "grafico_tabla"
+    _cols_serie = None
+    _filas_serie = None
+    if _ambos:
+        objetivo = "ambos"
+    elif t in _AFIRMATIVAS_RESULTADO:
         ofrecido = pendiente.get("ofrecido") or ["tabla"]
         objetivo = str(ofrecido[0]) if ofrecido else "tabla"
     elif es_datos and str(pendiente.get("categoria") or "") == "clientes_nuevos":
@@ -3811,6 +3892,24 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
             "¿Los quieres también en gráfico o comparados con el periodo anterior?"
         )
         mostrar = "tabla"
+    elif objetivo == "ambos":
+        _tipo_ambos = ("lineas" if _detectar_tipo_grafico(pregunta) == "lineas"
+                       else "barras_h" if _detectar_tipo_grafico(pregunta) == "barras"
+                       else "")
+        _serie = _preparar_serie_grafico(
+            columnas_vis, filas_vis, _tipo_ambos, pendiente.get("categoria"))
+        if _serie is None:
+            texto = ("Puedo mostrarte la tabla, pero estas filas no tienen "
+                     "una serie numérica para dibujar el gráfico. "
+                     "¿Quieres la tabla sola?")
+            objetivo = "tabla"
+            mostrar = "tabla"
+        else:
+            _cols_serie, _filas_serie, grafico_tipo, _g_etiqueta, _g_valor, _aviso = _serie
+            _grafico_listo = True
+            mostrar = "tabla_grafico"
+            texto = (f"Aquí tienes el gráfico y la tabla de {sujeto}. {_aviso}"
+                     "¿Los quieres comparados con el mes anterior?")
     elif objetivo == "grafico":
         _serie = _preparar_serie_grafico(
             columnas_vis, filas_vis, grafico_tipo, pendiente.get("categoria"))
@@ -3841,7 +3940,10 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
         "tipo_respuesta": "consulta",
         "respuesta": texto,
         "mostrar": mostrar,
-        "mostrar_tabla": objetivo in ("tabla", "datos"),
+        "mostrar_tabla": objetivo in ("tabla", "datos", "ambos", "comparacion"),
+        "orden_mostrar": _orden_ambos if objetivo == "ambos" else None,
+        "grafico_columnas": _cols_serie or [],
+        "grafico_filas": _filas_serie or [],
         "ofrecer_reporte": False,
         "sugerencia": None,
         "puede_generar_reporte": False,
@@ -3854,7 +3956,7 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
         "grafico_tipo": grafico_tipo,
         "grafico_etiqueta": _g_etiqueta,
         "grafico_valor": _g_valor,
-        "grafico_solicitado": objetivo in ("grafico", "comparacion"),
+        "grafico_solicitado": objetivo in ("grafico", "comparacion", "ambos"),
         "opciones": None,
         "log_id": pendiente.get("log_id"),
         "tiempo_ms": round((time.time() - start_time) * 1000, 2),
@@ -3876,10 +3978,27 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
     _pend_para_guardar["fecha_fin"] = pendiente.get("fecha_fin") or ""
     _pend_para_guardar["filtros"] = pendiente.get("filtros") or {}
     _pend_para_guardar["idclientes"] = pendiente.get("idclientes") or []
-    _armar_pendiente_resultado(
+    _pend_actualizado = _armar_pendiente_resultado(
         _pend_para_guardar, pendiente.get("ofrecido") or ["tabla"],
         sujeto=sujeto, categoria=pendiente.get("categoria") or "",
     )
+    if _grafico_listo:
+        _ta_mostrar = {k: v for k, v in (tema_activo or {}).items()
+                       if k != "reporte_conv"}
+        _ta_mostrar.update({
+            "grafico_activo": True,
+            "grafico_tipo": grafico_tipo,
+            "orden_mostrar": _orden_ambos if mostrar == "tabla_grafico" else None,
+        })
+        upsert_contexto(
+            context["user_id"],
+            nuevo_turno={"pregunta": pregunta[:300],
+                         "resumen": texto[:300],
+                         "ts": datetime.now().isoformat()},
+            tema_activo=_ta_mostrar,
+            pregunta_pendiente=(_json_global.dumps(_pend_actualizado, ensure_ascii=False)
+                                if _pend_actualizado else None),
+        )
     return respuesta
 
 
@@ -4244,10 +4363,9 @@ def _armar_comparacion_reporte(tema: dict, context: dict) -> dict:
               f"{meses_a} (al {corte_a}) – {sucursal}")
     diff = round(total_a - total_b, 2)
     pct = round(abs(diff) / total_b * 100, 1) if total_b > 0 else 0.0
-    flecha = "▲" if diff >= 0 else "▼"
-    resumen = (f"{nombre_b} (al {corte_b}): S/ {total_b:,.2f} vs "
-               f"{meses_a} (al {corte_a}): S/ {total_a:,.2f} "
-               f"({flecha} {pct:.1f} %)")
+    resumen = (f"Comparando del 1 al {dia_tope} de cada mes: "
+               f"{meses_b} S/ {total_b:,.2f} y {meses_a} S/ {total_a:,.2f}; "
+               f"diferencia de S/ {abs(diff):,.2f} ({pct:.1f} %).")
     _fmt = lambda n: f"S/ {n:,.2f}"
 
     def _variacion(va, vb):
@@ -5024,7 +5142,10 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             _anio_ant   = _fi.year if _fi.month > 1 else _fi.year - 1
             _ultimo_dia = _cal_cmp.monthrange(_anio_ant, _mes_ant)[1]
             _fi_ant = _fi.replace(year=_anio_ant, month=_mes_ant, day=1)
-            _ff_ant = _fi.replace(year=_anio_ant, month=_mes_ant, day=_ultimo_dia)  # full prev month
+            # Misma ventana de días que el mes consultado (hasta hoy), no el mes
+            # anterior completo: el gráfico se corta en el mismo día (p. ej. 1–27).
+            _ff_ant = _fi.replace(year=_anio_ant, month=_mes_ant,
+                                  day=min(_ff.day, _ultimo_dia))
         _sql_parts = [
             "SELECT DATE_FORMAT(f.fecha, '%%d/%%m/%%Y') AS dia,",
             "       SUM(f.total) AS total_vendido",
@@ -5191,6 +5312,18 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
     if _comp_libre:
         _lca = _comp_libre.get("label_corto_a") or _comp_libre["label_a"]
         _lcb = _comp_libre.get("label_corto_b") or _comp_libre["label_b"]
+        # Si el período A es el mes en curso, la comparación usa solo los mismos
+        # días del mes anterior (el resto queda como fechas futuras / null).
+        try:
+            from datetime import date as _d_fc2
+            _hoy_cmp = _d_fc2.today()
+            _ia_cmp = _d_fc2.fromisoformat(_comp_libre["inicio_a"][:10])
+            _fin_b_cmp = None
+            if (_ia_cmp.year, _ia_cmp.month) == (_hoy_cmp.year, _hoy_cmp.month):
+                _fin_b_cmp = min(
+                    _d_fc2.fromisoformat(_comp_libre["fin_a"][:10]), _hoy_cmp).isoformat()
+        except (TypeError, ValueError):
+            _fin_b_cmp = None
         log_query(
             user_id=context["user_id"],
             username=context["username"],
@@ -5217,8 +5350,10 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 "inicio_b": _comp_libre["inicio_b"],
                 "fin_b": _comp_libre["fin_b"],
                 "label_a": _lca, "label_b": _lcb,
+                "fin_b_comparado": _fin_b_cmp,
                 "granularidad": _comp_libre.get("granularidad") or "mes",
                 "categoria": _ta_cl.get("categoria") or "ventas",
+                "grafico_activo": True,
             },
             pregunta_pendiente=None,
         )
@@ -5234,6 +5369,8 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             "fin_b":       _comp_libre["fin_b"],
             "label_b":     _lcb,
             "label_largo_b": _comp_libre["label_b"],
+            "fin_b_comparado": _fin_b_cmp,
+            "respuesta_texto": _texto_comparando_cronologico(_comp_libre),
             "granularidad": _comp_libre["granularidad"],
             "puede_generar_reporte": False,
             "sugerencia": None,
@@ -5492,6 +5629,38 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             tema_activo=_ta_int)
         if _resp_pend_resultado is not None:
             return _resp_pend_resultado
+
+    # «el gráfico y la tabla» después de una comparación por chat: se vuelve a
+    # dibujar esa comparación con su tabla de variación, sin abrir reportes.
+    _ambos_cmp = _detectar_mostrar_ambos(pregunta, _ta_int)
+    if _ambos_cmp and _ta_int.get("es_comparacion"):
+        _lbl_cmp_a = _ta_int.get("label_a") or "Período A"
+        _lbl_cmp_b = _ta_int.get("label_b") or "Período B"
+        return {
+            "success": True,
+            "tipo_respuesta": "comparacion_libre",
+            "respuesta": (f"Aquí tienes el gráfico y la tabla de la comparación "
+                          f"entre {_lbl_cmp_a} y {_lbl_cmp_b}. "
+                          "¿Quieres comparar con otro periodo?"),
+            "orden_mostrar": _ambos_cmp["orden"],
+            "mostrar": "tabla_grafico",
+            "mostrar_tabla": True,
+            "tabla_libre": True,
+            "inicio_a": _ta_int.get("fecha_inicio") or "",
+            "fin_a": _ta_int.get("fecha_fin") or "",
+            "inicio_b": _ta_int.get("inicio_b") or "",
+            "fin_b": _ta_int.get("fin_b") or "",
+            "fin_b_comparado": _ta_int.get("fin_b_comparado"),
+            "label_a": _lbl_cmp_a,
+            "label_b": _lbl_cmp_b,
+            "granularidad": _ta_int.get("granularidad") or "mes",
+            "puede_generar_reporte": False,
+            "sugerencia": None,
+            "plantilla_disponible": None,
+            "columnas": [], "filas": [], "total_filas": 0,
+            "totales": {}, "tiene_grafico": True,
+            "log_id": None,
+        }
 
     # ── Clientes nuevos: el usuario todavía no eligió el periodo ──────────────
     _pend_clientes_nuevos = None
@@ -5891,7 +6060,10 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
     # Reporte/acción, pregunta completa o cambio de tema: el pendiente se descarta.
     # Si el pendiente ya trae un gráfico pedido, una frase como "dame los mejores
     # clientes" no debe descartarlo: solo añade el tema.
-    _tema_nuevo_vago = _detectar_tema_vago(pregunta)
+    # Un número suelto elige una opción del menú, NO cambia de tema: «ventas»
+    # → «3» es «resumen de ventas de este mes», no «clientes».
+    _tema_nuevo_vago = (None if _numero_opcion(pregunta, 7) is not None
+                        else _detectar_tema_vago(pregunta))
     if _pend_vago and (
             _es_reporte_vago or accion
             or (_es_pregunta_completa_vaga(pregunta) and not _pend_vago.get("grafico"))
@@ -5913,9 +6085,11 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             _n_opcion = _numero_opcion(
                 pregunta, len(_VAGO_OPCIONES.get(_grupo_pend, ())))
             _opcion_num = None
-            if _n_opcion is not None:
+            # Un número del menú de periodo («3» = este mes) NO es la opción
+            # temática con el mismo número («comparación»).
+            if _n_opcion is not None and not _periodo_desde_opcion(pregunta):
                 _opcion_num = _VAGO_OPCIONES[_grupo_pend][_n_opcion - 1][0]
-            _opcion_vago = (_pend_vago.get("opcion") or _opcion_num
+            _opcion_vago = (_opcion_num or _pend_vago.get("opcion")
                             or _detectar_opcion_vago(pregunta, _grupo_pend))
             _periodo_vago = _periodo_en_respuesta_vago(pregunta)
             if _periodo_vago in ("mes_especifico", "rango"):
@@ -6175,6 +6349,14 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 pregunta, _ps_cols, _ps_rows, _ps_tot, _ps_cat, "", context=context
             )
             _ps_resp = _limpiar_texto_respuesta(_ps_resp, pregunta, len(_ps_rows))
+            _ps_grafico = bool(
+                _grafico_vago_resuelto
+                or any(k in _qt(pregunta_original).lower() for k in (
+                    "grafic", "barras", "linea", "lineas", "lineal", "diagrama"))
+            )
+            _ps_tipo_grafico = (_grafico_vago_resuelto
+                                or ("lineas" if "linea" in _qt(pregunta_original).lower()
+                                    else "barras"))
             _ps_elapsed = round((time.time() - start_time) * 1000, 2)
             _ps_log = log_query(
                 user_id=context["user_id"], username=context["username"],
@@ -6200,18 +6382,12 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 tema_activo={**_ta_ps, "categoria": _ps_cat, "sql": _ps_sql,
                              "fecha_inicio": str(_ps_ini), "fecha_fin": str(_ps_fin),
                              "periodo_etiqueta": _ps_etq, "granularidad": _ps_gran,
-                             "columnas": _ps_cols, "filas_devueltas": len(_ps_rows)},
+                             "columnas": _ps_cols, "filas_devueltas": len(_ps_rows),
+                             "grafico_tipo": _ps_tipo_grafico if _ps_grafico else "ninguno",
+                             "grafico_activo": bool(_ps_grafico and _ps_rows)},
                 pregunta_pendiente=(_json_global.dumps(_pend_ps, ensure_ascii=False)
                                     if _pend_ps else None),
             )
-            _ps_grafico = bool(
-                _grafico_vago_resuelto
-                or any(k in _qt(pregunta_original).lower() for k in (
-                    "grafic", "barras", "linea", "lineas", "lineal", "diagrama"))
-            )
-            _ps_tipo_grafico = (_grafico_vago_resuelto
-                                or ("lineas" if "linea" in _qt(pregunta_original).lower()
-                                    else "barras"))
             return {
                 "success": True, "tipo_respuesta": "consulta", "pregunta": pregunta,
                 "pendiente_resultado": _pend_ps,
@@ -7208,7 +7384,17 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             "total_filas": 0, "totales": {}, "tiene_grafico": False, "log_id": None,
         }
 
-    if (_pide_reporte and conv
+    # «hazme un reporte con eso / con lo anterior»: prepara la vista previa del
+    # resultado que ya está en pantalla, sin volver a preguntar el tipo.
+    _pide_reporte_con_eso = bool(_pide_reporte and conv
+        and conv.get("estado") in ("respondido", "vista_previa", "generado")
+        and _re.search(r"\b(?:con eso|con esto|con lo anterior|con el resultado|del resultado)\b",
+                       _norm_reporte))
+
+    if _pide_reporte_con_eso:
+        # (a) Hay conv activa y categoría explícita: reutilizar conv
+        _pide_reporte_con_conv = True
+    elif (_pide_reporte and conv
             and conv.get("estado") in ("respondido", "vista_previa", "generado")
             and _m_cat_reporte_check):
         # (a) Hay conv activa y categoría explícita: reutilizar conv
@@ -7399,20 +7585,10 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 cols_vp_enr, rows_vp_enr, _opcionales_vp = _enriquecer_filas(
                     conv.get("categoria") or "", cols_vp, rows_vp,
                     sucursal_id=context.get("sucursal_id"), is_admin=context.get("is_admin", False))
+            # Las plantillas solo se aplican cuando el usuario las pide
+            # explícitamente; un reporte «con eso» usa siempre el diseño estándar.
             _plantilla_ec = None
-            if conv.get("plantilla_id"):
-                try:
-                    _plantilla_ec = get_plantilla_by_id(context["user_id"], conv["plantilla_id"])
-                except Exception:
-                    pass
             _diseno_vp = diseno_por_defecto(conv.get("categoria") or "", cols_vp_enr, conv.get("explicacion") or "")
-            if _plantilla_ec:
-                try:
-                    _d_pl = (_plantilla_ec.get("diseno") or {})
-                    if isinstance(_d_pl, dict):
-                        _diseno_vp.update(_d_pl)
-                except Exception:
-                    pass
             actualizar_conversacion(conv["id"], estado="vista_previa", diseno=_diseno_vp)
             _totales_vp = calcular_totales_y_kpis(cols_vp_enr, rows_vp_enr)
             _cls_vp = _TIPOS_REPORTE.get(conv.get("categoria") or "", ReporteFinanciero)
@@ -8739,20 +8915,9 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 cols_vp_enr, rows_vp_enr, _opcionales_vp = _enriquecer_filas(
                     conv.get("categoria") or "", cols_vp, rows_vp,
                     sucursal_id=context.get("sucursal_id"), is_admin=context.get("is_admin", False))
+            # Las plantillas nunca se aplican solas: hace falta pedirlas.
             _plantilla_ec = None
-            if conv.get("plantilla_id"):
-                try:
-                    _plantilla_ec = get_plantilla_by_id(context["user_id"], conv["plantilla_id"])
-                except Exception:
-                    pass
             _diseno_vp2 = diseno_por_defecto(conv.get("categoria") or "", cols_vp_enr, conv.get("explicacion") or "")
-            if _plantilla_ec:
-                try:
-                    _d_pl2 = (_plantilla_ec.get("diseno") or {})
-                    if isinstance(_d_pl2, dict):
-                        _diseno_vp2.update(_d_pl2)
-                except Exception:
-                    pass
             actualizar_conversacion(conv["id"], estado="vista_previa", diseno=_diseno_vp2)
             _totales_vp2 = calcular_totales_y_kpis(cols_vp_enr, rows_vp_enr)
             _cls_vp2 = _TIPOS_REPORTE.get(conv.get("categoria") or "", ReporteFinanciero)
@@ -9580,15 +9745,10 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         explicacion=explicacion,
         resumen=resumen_ejecutivo,
     )
-    # Etapa 2/4: crear conversación activa y buscar plantilla previa
-    _plantilla_encontrada = None
+    # Etapa 2: crear conversación activa. Las plantillas solo se usan si el
+    # usuario pide «usa mi plantilla X», nunca de forma automática.
     if row_count > 0 and log_id and log_id > 0:
-        _firma_q = "|".join(sorted(columns))
-        _plantilla_encontrada = buscar_plantilla(context["user_id"], categoria, _firma_q)
-        crear_conversacion(
-            context["user_id"], log_id,
-            plantilla_id=_plantilla_encontrada["id"] if _plantilla_encontrada else None,
-        )
+        crear_conversacion(context["user_id"], log_id)
 
     # 6a. Enriquecer filas con columnas opcionales (BD + derivadas); ocultas por defecto
     _opcionales_keys = []
@@ -9605,31 +9765,9 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
     # 6. Calcular totales de importe/cantidad (para fila de resumen en frontend)
     totales = calcular_totales_y_kpis(columns, rows)
 
-    # Etapa 4: sugerencia con plantilla disponible
-    if _plantilla_encontrada and row_count > 0:
-        _fecha_pl = _plantilla_encontrada["ultima_vez"][:10]
-        try:
-            _fecha_pl = datetime.fromisoformat(_fecha_pl).strftime("%d/%m/%Y")
-        except Exception:
-            pass
-        _cols_pl = _plantilla_encontrada["firma_columnas"].split("|")
-        _resumen_pl = resumen_diseno(_plantilla_encontrada["diseno"], _cols_pl)
-        _sugerencia = (
-            f"El {_fecha_pl} generaste «{_plantilla_encontrada['nombre']}» "
-            f"({_resumen_pl}). ¿Quieres usar el mismo diseño o crear uno nuevo?"
-        )
-        _plantilla_disponible = {
-            "id": _plantilla_encontrada["id"],
-            "nombre": _plantilla_encontrada["nombre"],
-            "fecha": _fecha_pl,
-            "resumen": _resumen_pl,
-        }
-    elif row_count > 0:
-        _sugerencia = "¿Te gustaría que genere un reporte con esta información?"
-        _plantilla_disponible = None
-    else:
-        _sugerencia = None
-        _plantilla_disponible = None
+    # Sin sugerencias automáticas de reporte ni de plantillas: el usuario decide.
+    _sugerencia = None
+    _plantilla_disponible = None
 
     logger.info(
         "[ASISTENTE] tiempos: entender=%.1fs sql=%.1fs responder=%.1fs reintentos=%d modelo=%s",
@@ -9653,6 +9791,10 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             "fecha_fin": entender_resp.get("fecha_fin", ""),
             "filtros_activos": entender_resp.get("filtros_activos", {}),
             "grafico_tipo": grafico_tipo or "ninguno",
+            # El gráfico queda en pantalla hasta que el usuario pida otra cosa:
+            # «muéstrame la tabla» debe conservarlo y devolver ambos.
+            "grafico_activo": bool(row_count > 0
+                                   and grafico_tipo not in ("", "ninguno")),
         }
         _sujeto_final = str(explicacion or "").strip()
         if (not _sujeto_final

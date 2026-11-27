@@ -53,35 +53,14 @@ class ReporteFinanciero(ReporteBase):
             v = f[idx]
             return float(v) if isinstance(v, (int, float)) else 0.0
 
-        ultimo      = filas[0]
-        ult_total   = _num(ultimo, idx_total)
-        ult_periodo = (ultimo[idx_periodo] if idx_periodo is not None else "")
+        ult_periodo = (filas[0][idx_periodo] if idx_periodo is not None else "")
+        total_periodo = sum(_num(f, idx_total) for f in filas)
 
-        partes = []
-        if ult_periodo:
-            partes.append(f"{ult_periodo} vendió S/ {ult_total:,.2f}")
-
-        # Nunca comparar filas consecutivas de una serie diaria: eso producía
-        # resúmenes tipo "03/11/2026 vendió S/ 1,162.30, ▲357.1 % vs 04/11/2026".
-        _es_serie_diaria = bool(_re.search(r"\d{1,2}/\d{1,2}", str(ult_periodo)))
-        if len(filas) >= 2 and not _es_serie_diaria:
-            prev_total = _num(filas[1], idx_total)
-            if prev_total > 0:
-                var      = round(100 * (ult_total - prev_total) / prev_total, 1)
-                sig      = "▲" if var >= 0 else "▼"
-                prev_per = filas[1][idx_periodo] if idx_periodo is not None else ""
-                suffix   = f", {sig}{abs(var)} % vs {prev_per}." if prev_per else f", {sig}{abs(var)} %."
-                if partes:
-                    partes[-1] += suffix
-                else:
-                    partes.append(f"S/ {ult_total:,.2f}{suffix}")
-            elif partes:
-                partes[-1] += "."
-        elif partes:
-            partes[-1] += "."
-
-        if idx_bol is not None and ult_total > 0:
-            pct_bol = round(100 * _num(ultimo, idx_bol) / ult_total)
-            partes.append(f"{pct_bol} % en boletas.")
-
-        return " ".join(partes)
+        # El hallazgo del reporte es el total del periodo, nunca una comparación
+        # entre filas consecutivas ni un porcentaje de boletas inventado.
+        if _re.search(r"\d{1,2}/\d{1,2}", str(ult_periodo)):
+            return f"Total del periodo: S/ {total_periodo:,.2f}."
+        etiqueta = str(ult_periodo or "").strip()
+        if etiqueta:
+            return f"Total de {etiqueta}: S/ {total_periodo:,.2f}."
+        return f"Total del periodo: S/ {total_periodo:,.2f}."

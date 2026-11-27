@@ -284,7 +284,9 @@
                         <div *ngIf="msg.tipo !== 'separator'" class="msg-bubble"
                             [class.bubble-user]="msg.tipo === 'user'"
                             [class.bubble-assistant]="msg.tipo === 'assistant'"
-                            [class.bubble-error]="msg.tipo === 'error'">
+                            [class.bubble-error]="msg.tipo === 'error'"
+                            [ngClass]="{'orden-tabla-primero': msg.ordenMostrar === 'tabla_grafico',
+                                        'orden-grafico-primero': msg.ordenMostrar === 'grafico_tabla'}">
 
                             <div *ngIf="!msg.wizardOculto && !(msg.modoEleccionTipo || (msg.wizardPaso >= 10 && (msg.wizardGrupoActivo || (msg.wizardPaso === 25 && msg.wizardGraficoActivo) || (msg.wizardPaso === 27 && msg.wizardDudaActiva) || msg.wizardPaso === 28 || msg.wizardPaso === 30)))" class="msg-texto">
                                 {{ msg.texto }}
@@ -413,13 +415,13 @@
                                 <span>{{ _comparacionTexto(msg) }}</span>
                                 <button *ngIf="!msg.comparacionDatos.esLibre && msg.tipoRespuesta !== 'vista_previa'"
                                         type="button" class="btn-quitar-comparacion" (click)="quitarComparacion(msg)">Quitar comparación</button>
-                                <button *ngIf="msg.comparacionDatos.esLibre"
+                                <button *ngIf="msg.comparacionDatos.tablaVariacion"
                                         type="button" class="btn-ver-tabla-libre"
                                         (click)="msg.tablaLibreVisible = !msg.tablaLibreVisible">
                                     {{ msg.tablaLibreVisible ? 'Ocultar tabla' : 'Mostrar tabla' }}
                                 </button>
                             </div>
-                            <table *ngIf="msg.comparacionDatos?.esLibre && msg.tablaLibreVisible && msg.comparacionDatos?.tablaVariacion" class="tabla-libre-mini">
+                            <table *ngIf="msg.tablaLibreVisible && msg.comparacionDatos?.tablaVariacion" class="tabla-libre-mini">
                                 <thead>
                                     <tr>
                                         <th *ngFor="let c of msg.comparacionDatos.tablaVariacion.columnas">{{ c }}</th>
