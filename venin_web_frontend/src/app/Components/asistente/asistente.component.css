@@ -2196,7 +2196,8 @@ hr.line {
 /* ── Lista numerada de opciones (estilo ChatGPT) ───────────────────────── */
 .lista-opciones-conv {
     margin-top: 10px;
-    max-width: 480px;
+    width: 100%;
+    max-width: none;
 }
 .lista-opciones-intro {
     font-size: 0.86rem;
@@ -2206,11 +2207,13 @@ hr.line {
 .lista-opciones-ol {
     margin: 0;
     padding-left: 24px;
+    width: 100%;
 }
 .lista-opciones-ol > li {
     font-size: 0.88rem;
     line-height: 1.55;
     margin-bottom: 3px;
+    white-space: nowrap;
     color: #243746;
 }
 .lista-opciones-ol > li::marker {
@@ -2218,9 +2221,14 @@ hr.line {
     color: #1f3b57;
 }
 .opcion-principal {
-    font-weight: 600;
+    font-weight: 700;
 }
 .opcion-detalle {
     color: #5c6b78;
     font-weight: 400;
+}
+
+/* En pantallas angostas (móvil/tablet) las opciones sí pueden partirse. */
+@media (max-width: 768px) {
+    .lista-opciones-ol > li { white-space: normal; }
 }
