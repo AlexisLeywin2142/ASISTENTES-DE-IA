@@ -248,7 +248,7 @@ for clave in ("d", "6"):
     if r.get("total_filas") != 1:
         falla(f"{clave}: el conteo no devolvió una sola fila")
 
-# 7. Clientes nuevos: periodo + base explicada, sin botón de tabla.
+# 7. Clientes nuevos: pide periodo, explica la base y devuelve la LISTA.
 for clave in ("e", "e2", "e3", "7"):
     pasos = RESULTADOS[clave]
     primero, final = pasos[0], pasos[-1]
@@ -260,10 +260,16 @@ for clave in ("e", "e2", "e3", "7"):
     if "clientes" not in (primero.get("respuesta") or "").lower():
         falla(f"{clave}: el periodo no nombra los clientes")
     txt = final.get("respuesta") or ""
-    if "primera compra" not in txt or "01/11" not in txt:
+    if "Ganaste" not in txt or "primera compra" not in txt or "01/11" not in txt:
         falla(f"{clave}: texto sin periodo/base: {txt}")
-    if "Mostrar tabla" in botones(final):
-        falla(f"{clave}: botón de tabla para una sola fila")
+    esperadas = ["ruc_dni", "cliente", "fecha_primera_compra",
+                 "comprobante", "monto_primera_compra", "total_comprado_periodo"]
+    if final.get("columnas") != esperadas:
+        falla(f"{clave}: columnas de clientes nuevos incorrectas: {final.get('columnas')}")
+    if int(final.get("total_filas") or 0) < 1:
+        falla(f"{clave}: la lista de clientes nuevos está vacía")
+    if not any("tabla" in b.lower() for b in botones(final)):
+        falla(f"{clave}: la lista de clientes nuevos debe ofrecer tabla")
 
 print("\n" + "=" * 78)
 print("✅ TODAS LAS SECUENCIAS Y ASSERTIONS PASARON")

@@ -2588,49 +2588,142 @@ def _respuesta_clientes_tengo(context: dict, pregunta: str,
 
 
 def _respuesta_clientes_nuevos(context: dict, pregunta: str, inicio, fin,
-                               etiqueta: str, start_time: float) -> dict:
-    """Clientes ganados: primera compra en la sucursal dentro del periodo."""
+                               etiqueta: str, start_time: float,
+                               max_rows: int = 500,
+                               con_grafico: bool = False) -> dict:
+    """Lista de clientes cuya primera compra en la sucursal cae en el periodo.
+
+    La respuesta trae la lista (no solo el conteo). Las columnas visibles son
+    RUC/DNI, cliente, fecha de primera compra, comprobante, monto de esa
+    primera compra y total comprado en el periodo. También se guardan columnas
+    ocultas (dirección, teléfono e idcliente) para los seguimientos «sus datos».
+    """
     _elapsed = round((time.time() - start_time) * 1000, 2)
-    _suc = ""
+    _limite = max(1, min(int(max_rows or 500), 500))
+    _suc_f = ""
+    _suc_sub = ""
     if not context.get("is_admin") and context.get("sucursal_id"):
-        _suc = f"\n    AND f.idsucursal = {int(context['sucursal_id'])}"
+        _sid = int(context["sucursal_id"])
+        _suc_f = (f"\n  AND fp.idsucursal = {_sid}"
+                  f"\n  AND f.idsucursal = {_sid}")
+        _suc_sub = f"\n      AND f2.idsucursal = {_sid}"
     sql = "\n".join([
-        "SELECT COUNT(*) AS clientes_nuevos FROM (",
-        "  SELECT f.idcliente, MIN(f.fecha) AS primera_compra",
-        "  FROM factura f",
-        "  WHERE f.estado != 'ANU' AND f.documen IN ('FAC', 'BOL')" + _suc,
-        "  GROUP BY f.idcliente",
-        ") x",
-        f"WHERE x.primera_compra BETWEEN '{inicio.isoformat()}' AND '{fin.isoformat()}'",
+        "SELECT",
+        "  COALESCE(NULLIF(c.ruc,''), NULLIF(c.documento,''), '') AS ruc_dni,",
+        "  TRIM(CONCAT_WS(' ', NULLIF(c.nombre,''), NULLIF(c.apellidos,''))) AS cliente,",
+        "  fp.fecha AS fecha_primera_compra,",
+        "  CONCAT(fp.documen, ' ', fp.serie, '-', fp.numero) AS comprobante,",
+        "  ROUND(fp.total,2) AS monto_primera_compra,",
+        "  ROUND(SUM(f.total),2) AS total_comprado_periodo,",
+        "  COALESCE(c.direccion,'') AS direccion,",
+        "  COALESCE(c.telefono,'') AS telefono,",
+        "  c.idcliente AS idcliente",
+        "FROM factura fp",
+        "JOIN clientes c ON c.idcliente = fp.idcliente",
+        "JOIN factura f ON f.idcliente = c.idcliente",
+        "WHERE fp.estado != 'ANU' AND fp.documen IN ('FAC','BOL')" + _suc_f,
+        f"  AND fp.fecha BETWEEN '{inicio.isoformat()}' AND '{fin.isoformat()}'",
+        "  AND f.estado != 'ANU' AND f.documen IN ('FAC','BOL')" + _suc_f,
+        f"  AND f.fecha BETWEEN '{inicio.isoformat()}' AND '{fin.isoformat()}'",
+        "  AND fp.idfactura = (",
+        "    SELECT f2.idfactura FROM factura f2",
+        "    WHERE f2.idcliente = c.idcliente",
+        "      AND f2.estado != 'ANU' AND f2.documen IN ('FAC','BOL')" + _suc_sub,
+        "    ORDER BY f2.fecha ASC, f2.idfactura ASC",
+        "    LIMIT 1",
+        "  )",
+        "GROUP BY c.idcliente, c.nombre, c.apellidos, c.ruc, c.documento,",
+        "         c.direccion, c.telefono, fp.fecha, fp.documen, fp.serie,",
+        "         fp.numero, fp.total",
+        "ORDER BY fp.fecha, c.idcliente",
+        f"LIMIT {_limite}",
     ])
-    _cols, _filas = _revalidar_y_ejecutar(sql, context, 1, pregunta)
-    n = int(_filas[0][0]) if _filas else 0
-    texto = (
-        f"Ganaste {n} clientes nuevos del {inicio.day:02d}/{inicio.month:02d} "
-        f"al {fin.day:02d}/{fin.month:02d} ({etiqueta}). "
-        "El directorio no asocia clientes a sucursales, así que cuento como "
-        "ganados los que hicieron su primera compra en tu sucursal en ese periodo. "
-        "¿Quieres ver el listado o compararlo con el periodo anterior?"
+    try:
+        _cols_full, _filas_full = _revalidar_y_ejecutar(sql, context, _limite, pregunta)
+    except Exception as _e_cn:
+        logger.error("clientes nuevos: falló la consulta: %s", _e_cn)
+        return _resp_vaga(
+            "No pude obtener los clientes nuevos en este momento. "
+            "¿Lo intentamos de nuevo?"
+        )
+    _cols = _cols_full[:6]
+    _filas = [list(fila[:6]) for fila in _filas_full]
+    n = len(_filas)
+    _base = (
+        f"El directorio no asocia clientes a sucursales, así que cuento como "
+        "ganados los que hicieron su primera compra en tu sucursal en ese periodo."
     )
+    if n:
+        _pag = ("¿Lo quieres en tabla o comparado con el periodo anterior?"
+                if con_grafico else
+                "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?")
+        texto = (
+            f"Ganaste {n} cliente{'s' if n != 1 else ''} nuevo"
+            f"{'s' if n != 1 else ''} del {inicio.day:02d}/{inicio.month:02d} "
+            f"al {fin.day:02d}/{fin.month:02d} ({etiqueta}). {_base} {_pag}"
+        )
+    else:
+        texto = (
+            f"No hay clientes nuevos del {inicio.day:02d}/{inicio.month:02d} "
+            f"al {fin.day:02d}/{fin.month:02d} ({etiqueta}). {_base} "
+            "¿Quieres probar con otro periodo?"
+        )
     _log = log_query(
         user_id=context["user_id"], username=context["username"],
         sucursal_id=context["sucursal_id"], pregunta=pregunta,
-        sql_generado=sql, estado="OK", filas_devueltas=1,
-        tiempo_ejecucion_ms=_elapsed, categoria="clientes", resumen=texto,
+        sql_generado=sql, estado="OK", filas_devueltas=n,
+        tiempo_ejecucion_ms=_elapsed, categoria="clientes_nuevos", resumen=texto,
     )
+    _filtros = {
+        "tipo": "primera_compra_en_periodo",
+        "estado": "distinto de ANU",
+        "documen": ["FAC", "BOL"],
+        "sucursal_id": context.get("sucursal_id"),
+        "sucursal_nombre": context.get("sucursal_nombre") or "",
+    }
+    if context.get("is_admin"):
+        _filtros["sucursal_id"] = None
     return {
         "success": True, "tipo_respuesta": "consulta", "pregunta": pregunta,
         "respuesta": texto, "explicacion": "Clientes nuevos en el periodo",
-        "mostrar": "texto", "mostrar_tabla": False, "ofrecer_reporte": False,
+        "mostrar": ("tabla" if n else "texto"), "mostrar_tabla": bool(n),
+        "ofrecer_reporte": False,
         "sugerencia": None, "puede_generar_reporte": False,
         "plantilla_disponible": None,
-        "columnas": ["Clientes nuevos"], "filas": [[n]], "total_filas": 1,
+        "columnas": _cols, "filas": _filas, "total_filas": n,
+        "columnas_completas": _cols_full, "filas_completas": _filas_full,
+        "idclientes": [fila[-1] for fila in _filas_full],
+        "sql": sql, "categoria": "clientes_nuevos",
+        "periodo": etiqueta, "periodo_etiqueta": etiqueta,
+        "fecha_inicio": inicio.isoformat(), "fecha_fin": fin.isoformat(),
+        "filtros": _filtros,
         "totales": {}, "tiene_grafico": False, "grafico_tipo": "ninguno",
         "grafico_solicitado": False, "log_id": _log, "tiempo_ms": _elapsed,
         "sucursal": context.get("sucursal_nombre") or "",
-        "max_rows_alcanzado": False, "columnas_opcionales": [],
+        "max_rows_alcanzado": n >= _limite, "columnas_opcionales": [],
         "preguntas_relacionadas": [], "opciones": None,
     }
+
+
+def _tema_activo_clientes_nuevos(tema_actual: dict | None,
+                                 respuesta: dict | None) -> dict:
+    """Deja en tema_activo la consulta exacta de la lista de clientes nuevos."""
+    _ta = {k: v for k, v in (tema_actual or {}).items() if k != "reporte_conv"}
+    if not isinstance(respuesta, dict) or not respuesta.get("sql"):
+        return _ta
+    _ta.update({
+        "categoria": "clientes_nuevos",
+        "sql": respuesta.get("sql"),
+        "periodo": respuesta.get("periodo") or "",
+        "periodo_etiqueta": respuesta.get("periodo_etiqueta") or "",
+        "fecha_inicio": respuesta.get("fecha_inicio") or "",
+        "fecha_fin": respuesta.get("fecha_fin") or "",
+        "filtros": respuesta.get("filtros") or {},
+        "columnas": respuesta.get("columnas") or [],
+        "filas_devueltas": int(respuesta.get("total_filas") or 0),
+        "idclientes": respuesta.get("idclientes") or [],
+    })
+    return _ta
 
 
 # ── Python-first: mensajes vagos ("ventas", "clientes", ...) ──────────────────
@@ -2853,14 +2946,16 @@ def _es_mejores_clientes(texto: str) -> bool:
     t = _qt(texto or "").lower().strip()
     t = _re.sub(r"^[¿?¡!\s]+|[¿?¡!.\s]+$", "", t)
     t = _re.sub(r"^(el|la|los|las|un|una|unos|unas)\s+", "", t)
-    if not any(k in t for k in ("mejor", "top")):
+    if not any(k in t for k in ("mejor", "top", "más compran", "mas compran",
+                                "mas compra", "más compra")):
         return False
     tokens = _re.findall(r"[a-zñ]+", t)
     for tok in tokens:
         if tok.startswith("client") or difflib.get_close_matches(
                 tok, ("clientes", "cliente"), n=1, cutoff=0.72):
             return True
-    return False
+    # «clientes que más compran» no contiene «client» tras quitar el artículo.
+    return bool(_re.search(r"\bclient\w*\s+que\s+(?:m[aá]s|mas)\s+comp", t))
 
 
 def _periodo_en_respuesta_vago(texto: str):
@@ -3220,6 +3315,24 @@ _VER_RESULTADO_COMP_RE = _re.compile(
     r"^\s*(?:en\s+)?(?:comparad[oa]|comparar|compara|comparaci[oó]n|comparacion)\b.*$",
     _re.IGNORECASE,
 )
+# Seguimientos sobre el último resultado: «me puedes mostrar en tabla»,
+# «esos/eso/esos 5», «los nuevos», «sus datos», etc. Nunca cambian el periodo.
+_SEGUIMIENTO_TABLA_RE = _re.compile(
+    r"^\s*(?:me\s+)?(?:puedes?\s+)?(?:"
+    r"(?:mu[eé]strame|muestrame)(?:lo|la|los|las)?"
+    r"|mostrar|pasar|p[áa]same|pasame|dame|dar|pon|ver|quiero\s+ver)"
+    r"\b.*\b(?:tabla|listado|detalle|registro|filas?|datos?)\b.*$",
+    _re.IGNORECASE,
+)
+_SEGUIMIENTO_ESOS_RE = _re.compile(
+    r"^\s*(?:esos?|eso|estos?|esta|los\s+nuevos?|las\s+nuevas?|"
+    r"los\s+de\s+esos?|las\s+de\s+esas?)\b.*$",
+    _re.IGNORECASE,
+)
+_SEGUIMIENTO_DATOS_RE = _re.compile(
+    r"\b(?:datos?|informaci[oó]n|ficha|contacto|direcci[oó]n|tel[eé]fono)\b",
+    _re.IGNORECASE,
+)
 
 
 def _armar_pendiente_resultado(respuesta: dict, ofrecido, sujeto: str = "",
@@ -3227,12 +3340,19 @@ def _armar_pendiente_resultado(respuesta: dict, ofrecido, sujeto: str = "",
     """Construye el pendiente con los datos ya calculados (nunca re-ejecuta SQL)."""
     if not isinstance(respuesta, dict):
         return None
-    columnas = [str(c) for c in (respuesta.get("columnas") or [])]
-    filas_crudas = respuesta.get("filas") or []
+    columnas_vis = [str(c) for c in (respuesta.get("columnas") or [])]
+    filas_crudas_vis = respuesta.get("filas") or []
+    columnas = [str(c) for c in (respuesta.get("columnas_completas")
+                                 or columnas_vis)]
+    filas_crudas = respuesta.get("filas_completas") or filas_crudas_vis
     filas = []
     for fila in filas_crudas:
         if isinstance(fila, (list, tuple)):
             filas.append([serialize_cell_value(v) for v in fila])
+    filas_vis = []
+    for fila in filas_crudas_vis:
+        if isinstance(fila, (list, tuple)):
+            filas_vis.append([serialize_cell_value(v) for v in fila])
     if not columnas or not filas:
         return None
     ofrecido_lista = [str(x) for x in (ofrecido or ["tabla"])]
@@ -3242,6 +3362,8 @@ def _armar_pendiente_resultado(respuesta: dict, ofrecido, sujeto: str = "",
         "sujeto": str(sujeto or "los datos"),
         "columnas": columnas,
         "filas": filas,
+        "columnas_visibles": columnas_vis or columnas,
+        "filas_visibles": filas_vis or filas,
         "total_filas": int(respuesta.get("total_filas") or len(filas)),
         "totales": {str(k): serialize_cell_value(v)
                     for k, v in (respuesta.get("totales") or {}).items()},
@@ -3249,6 +3371,14 @@ def _armar_pendiente_resultado(respuesta: dict, ofrecido, sujeto: str = "",
         "categoria": str(categoria or respuesta.get("categoria") or ""),
         "log_id": respuesta.get("log_id") or None,
         "mostrar": respuesta.get("mostrar") or "texto",
+        "sql": respuesta.get("sql") or "",
+        "periodo": respuesta.get("periodo") or "",
+        "periodo_etiqueta": respuesta.get("periodo_etiqueta") or "",
+        "fecha_inicio": respuesta.get("fecha_inicio") or "",
+        "fecha_fin": respuesta.get("fecha_fin") or "",
+        "filtros": respuesta.get("filtros") or {},
+        "idclientes": [serialize_cell_value(v)
+                       for v in (respuesta.get("idclientes") or [])],
     }
     respuesta["pendiente_resultado"] = pendiente
     return pendiente
@@ -3273,45 +3403,195 @@ def _guardar_pendiente_resultado(context: dict, respuesta: dict, ofrecido,
 
 
 def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
-                                   context: dict, start_time: float) -> dict | None:
-    """Atiende afirmativas y comandos de vista sobre el ÚLTIMO resultado.
+                                   context: dict, start_time: float,
+                                   tema_activo: dict | None = None) -> dict | None:
+    """Atiende afirmativas y seguimientos sobre el ÚLTIMO resultado.
 
-    Devuelve None si el texto es una pregunta nueva: en ese caso el flujo normal
-    debe ejecutarse y sobrescribir el pendiente con los datos nuevos.
+    «en tabla», «esos», «sus datos» y similares reutilizan las mismas filas sin
+    volver a preguntar el periodo. Solo un periodo explícito («en octubre»)
+    ejecuta una consulta nueva sobre los mismos clientes.
     """
     if (not isinstance(pendiente, dict)
             or pendiente.get("handler") != _PENDIENTE_RESULTADO_HANDLER):
         return None
-    columnas = pendiente.get("columnas") or []
-    filas = pendiente.get("filas") or []
-    if not columnas or not filas:
+    columnas_full = pendiente.get("columnas") or []
+    filas_full = pendiente.get("filas") or []
+    if not columnas_full or not filas_full:
         return None
+    columnas_vis = pendiente.get("columnas_visibles") or columnas_full
+    filas_vis = pendiente.get("filas_visibles") or filas_full
     t = _qt(pregunta or "").lower().strip().rstrip(".!?")
     if not t:
         return None
 
+    # "esos cuánto compraron en octubre" SÍ cambia el periodo, pero conserva
+    # a los clientes del último resultado.
+    _pide_cuanto = any(k in t for k in (
+        "cuanto", "compraron", "compro", "monto", "total", "gastaron",
+    ))
+    _per_nuevo = _periodo_en_respuesta_vago(pregunta) if _pide_cuanto else None
+    if _per_nuevo:
+        _rango_per = _rango_desde_etiqueta(_per_nuevo)
+        _ids = []
+        for _v in (pendiente.get("idclientes") or []):
+            try:
+                _ids.append(int(_v))
+            except (TypeError, ValueError):
+                continue
+        if not _ids:
+            _idx_id = [str(c).lower() for c in columnas_full].index("idcliente") \
+                if "idcliente" in [str(c).lower() for c in columnas_full] else -1
+            if _idx_id >= 0:
+                for _f in filas_full:
+                    try:
+                        _ids.append(int(_f[_idx_id]))
+                    except (TypeError, ValueError, IndexError):
+                        continue
+        if _rango_per and _ids:
+            _ini_per, _fin_per, _etq_per = _rango_per
+            _ids_csv = ",".join(str(int(v)) for v in dict.fromkeys(_ids))
+            _join_suc = (
+                " AND f.idsucursal = " + str(int(context["sucursal_id"]))
+                if not context.get("is_admin") and context.get("sucursal_id") else ""
+            )
+            # LEFT JOIN para incluir a los clientes del resultado anterior que
+            # no compraron en el nuevo periodo (total 0, sin inventar datos).
+            _sql_per = "\n".join([
+                "SELECT COALESCE(c.nombre,'') AS nombre,",
+                "  COALESCE(c.apellidos,'') AS apellidos,",
+                "  COUNT(f.idfactura) AS comprobantes,",
+                "  ROUND(COALESCE(SUM(f.total),0),2) AS total_comprado,",
+                "  c.idcliente AS idcliente",
+                "FROM clientes c",
+                "LEFT JOIN factura f ON f.idcliente = c.idcliente",
+                "  AND f.estado != 'ANU' AND f.documen IN ('FAC','BOL')",
+                f"  AND f.fecha BETWEEN '{_ini_per.isoformat()}' "
+                f"AND '{_fin_per.isoformat()}'" + _join_suc,
+                f"WHERE c.idcliente IN ({_ids_csv})",
+                ("  AND (f.idsucursal = " + str(int(context["sucursal_id"]))
+                 + " OR f.idfactura IS NULL)"
+                 if not context.get("is_admin") and context.get("sucursal_id") else ""),
+                "GROUP BY c.idcliente, c.nombre, c.apellidos",
+                "ORDER BY total_comprado DESC, c.idcliente LIMIT 500",
+            ])
+            try:
+                _cols_per, _filas_per = _revalidar_y_ejecutar(
+                    _sql_per, context, 500, pregunta)
+            except Exception as _e_per:
+                logger.warning("seguimiento con otro periodo falló: %s", _e_per)
+                return None
+            _total_per = sum(float(f[3] or 0) for f in _filas_per)
+            _compr_per = sum(int(f[2] or 0) for f in _filas_per)
+            _rango_txt = (f"del {_ini_per.day:02d}/{_ini_per.month:02d} "
+                          f"al {_fin_per.day:02d}/{_fin_per.month:02d} ({_etq_per})")
+            if _filas_per:
+                _txt_per = (
+                    f"De esos {len(_ids)} clientes, {_rango_txt} compraron "
+                    f"S/ {_total_per:,.2f} en {_compr_per} comprobantes. "
+                    "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior?"
+                )
+            else:
+                _txt_per = (
+                    f"En {_rango_txt} esos clientes no tienen compras registradas "
+                    "en tu sucursal. ¿Quieres probar con otro periodo?"
+                )
+            _resp_per = {
+                "success": True, "tipo_respuesta": "consulta",
+                "respuesta": _txt_per, "mostrar": "texto",
+                "mostrar_tabla": False, "ofrecer_reporte": False,
+                "sugerencia": None, "puede_generar_reporte": False,
+                "plantilla_disponible": None,
+                "columnas": _cols_per[:4],
+                "filas": [list(f[:4]) for f in _filas_per],
+                "columnas_completas": _cols_per,
+                "filas_completas": [list(f) for f in _filas_per],
+                "total_filas": len(_filas_per), "totales": {},
+                "tiene_grafico": False, "grafico_tipo": "ninguno",
+                "grafico_solicitado": False, "opciones": None,
+                "log_id": None,
+                "tiempo_ms": round((time.time() - start_time) * 1000, 2),
+                "sucursal": context.get("sucursal_nombre") or "",
+                "max_rows_alcanzado": False, "columnas_opcionales": [],
+                "preguntas_relacionadas": [],
+                "sql": _sql_per, "categoria": "clientes",
+                "periodo": _etq_per, "periodo_etiqueta": _etq_per,
+                "fecha_inicio": _ini_per.isoformat(),
+                "fecha_fin": _fin_per.isoformat(),
+                "filtros": pendiente.get("filtros") or {},
+                "idclientes": _ids,
+            }
+            _pend_per = _armar_pendiente_resultado(
+                _resp_per, ["tabla", "grafico", "comparacion"],
+                sujeto="los clientes seleccionados", categoria="clientes")
+            _ta_per = {k: v for k, v in (tema_activo or {}).items()
+                       if k != "reporte_conv"}
+            _ta_per.update({
+                "categoria": "clientes", "sql": _sql_per,
+                "periodo": _etq_per, "periodo_etiqueta": _etq_per,
+                "fecha_inicio": _ini_per.isoformat(),
+                "fecha_fin": _fin_per.isoformat(),
+            })
+            upsert_contexto(
+                context["user_id"],
+                nuevo_turno={"pregunta": pregunta[:300],
+                             "resumen": _txt_per[:300],
+                             "ts": datetime.now().isoformat()},
+                tema_activo=_ta_per,
+                pregunta_pendiente=(_json_global.dumps(_pend_per, ensure_ascii=False)
+                                    if _pend_per else None),
+            )
+            return _resp_per
+
+    es_datos = bool(
+        _SEGUIMIENTO_DATOS_RE.search(t)
+        and any(k in t for k in ("esos", "eso", "sus", "nuevos", "clientes", "datos"))
+    )
     objetivo = None
     grafico_tipo = "ninguno"
     if t in _AFIRMATIVAS_RESULTADO:
         ofrecido = pendiente.get("ofrecido") or ["tabla"]
         objetivo = str(ofrecido[0]) if ofrecido else "tabla"
+    elif es_datos and str(pendiente.get("categoria") or "") == "clientes_nuevos":
+        objetivo = "datos"
     elif (_VER_RESULTADO_TABLA_RE.match(t)
-          or _MOSTRAR_ESOS_RE.match(pregunta or "")):
+          or _MOSTRAR_ESOS_RE.match(pregunta or "")
+          or _SEGUIMIENTO_TABLA_RE.match(t)
+          or _SEGUIMIENTO_ESOS_RE.match(t)):
         objetivo = "tabla"
     elif _VER_RESULTADO_GRAFICO_RE.match(t):
         objetivo = "grafico"
-        grafico_tipo = ("lineas" if any(k in t for k in ("linea", "lineas", "lineal"))
-                        else "barras")
+        if any(k in t for k in ("linea", "lineas", "lineal")):
+            grafico_tipo = "lineas"
+        elif any(k in str(c).lower() for c in columnas_vis
+                 for k in ("cliente", "proveedor", "producto", "articulo")):
+            grafico_tipo = "barras_h"
+        else:
+            grafico_tipo = "barras"
     elif _VER_RESULTADO_COMP_RE.match(t):
-        # La comparación recursiva usa el mismo SQL que el resultado guardado.
         objetivo = "comparacion"
 
     if objetivo is None:
         return None
 
     sujeto = pendiente.get("sujeto") or "los datos"
-    n = int(pendiente.get("total_filas") or len(filas))
-    if objetivo == "grafico":
+    n = int(pendiente.get("total_filas") or len(filas_full))
+    cols_out = list(columnas_vis)
+    filas_out = [list(f) for f in filas_vis]
+    if objetivo == "datos":
+        _full_low = [str(c).lower() for c in columnas_full]
+        _buscadas = ("ruc_dni", "cliente", "direccion", "telefono",
+                     "fecha_primera_compra", "monto_primera_compra")
+        _idxs = [_full_low.index(c) if c in _full_low else -1 for c in _buscadas]
+        cols_out = list(_buscadas)
+        filas_out = [[fila[i] if 0 <= i < len(fila) else ""
+                      for i in _idxs] for fila in filas_full]
+        texto = (
+            f"Estos son los datos de los {n} cliente"
+            f"{'s' if n != 1 else ''} nuevos. "
+            "¿Los quieres también en gráfico o comparados con el periodo anterior?"
+        )
+        mostrar = "tabla"
+    elif objetivo == "grafico":
         texto = (f"Aquí tienes el gráfico de {sujeto}. "
                  "¿Lo quieres en tabla o comparado con el mes anterior?")
         mostrar = "grafico"
@@ -3330,13 +3610,13 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
         "tipo_respuesta": "consulta",
         "respuesta": texto,
         "mostrar": mostrar,
-        "mostrar_tabla": objetivo == "tabla",
+        "mostrar_tabla": objetivo in ("tabla", "datos"),
         "ofrecer_reporte": False,
         "sugerencia": None,
         "puede_generar_reporte": False,
         "plantilla_disponible": None,
-        "columnas": list(columnas),
-        "filas": [list(f) for f in filas],
+        "columnas": cols_out,
+        "filas": filas_out,
         "total_filas": n,
         "totales": pendiente.get("totales") or {},
         "tiene_grafico": objetivo == "grafico",
@@ -3350,9 +3630,21 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
         "columnas_opcionales": [],
         "preguntas_relacionadas": [],
     }
-    # Conserva el pendiente: el usuario puede pedir otro formato sobre lo mismo.
+    # Conserva el pendiente original (con las columnas ocultas y el periodo).
+    _pend_para_guardar = dict(respuesta)
+    _pend_para_guardar["columnas"] = columnas_full
+    _pend_para_guardar["filas"] = filas_full
+    _pend_para_guardar["columnas_completas"] = columnas_full
+    _pend_para_guardar["filas_completas"] = filas_full
+    _pend_para_guardar["sql"] = pendiente.get("sql") or ""
+    _pend_para_guardar["periodo"] = pendiente.get("periodo") or ""
+    _pend_para_guardar["periodo_etiqueta"] = pendiente.get("periodo_etiqueta") or ""
+    _pend_para_guardar["fecha_inicio"] = pendiente.get("fecha_inicio") or ""
+    _pend_para_guardar["fecha_fin"] = pendiente.get("fecha_fin") or ""
+    _pend_para_guardar["filtros"] = pendiente.get("filtros") or {}
+    _pend_para_guardar["idclientes"] = pendiente.get("idclientes") or []
     _armar_pendiente_resultado(
-        respuesta, pendiente.get("ofrecido") or ["tabla"],
+        _pend_para_guardar, pendiente.get("ofrecido") or ["tabla"],
         sujeto=sujeto, categoria=pendiente.get("categoria") or "",
     )
     return respuesta
@@ -3873,7 +4165,7 @@ def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float
     _hoy = date.today()
     # La etiqueta del pendiente puede ser "Desde el 01/07/2026 hasta hoy";
     # no debe reinterpretarse como "hoy".
-    _per = _detectar_periodo_simple(periodo) if periodo else None
+    _per = _detectar_periodo_simple(_qt(periodo or "").lower()) if periodo else None
     if periodo and ("01/07/2026" in periodo or "historial" in periodo.lower()):
         _per = (_HISTORIAL_DESDE, _hoy, "Desde el 01/07/2026 hasta hoy", "historial")
     _es_historial = bool(_per and _per[3] == "historial")
@@ -3891,7 +4183,8 @@ def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float
         _hasta = f" (hasta {_hoy.day:02d}/{_hoy.month:02d})"
     _sql = (
         "SELECT COALESCE(c.nombre,'') AS nombre, COALESCE(c.apellidos,'') AS apellidos, "
-        "COUNT(*) AS comprobantes, ROUND(SUM(f.total),2) AS total_comprado "
+        "COUNT(*) AS comprobantes, ROUND(SUM(f.total),2) AS total_comprado, "
+        "c.idcliente AS idcliente "
         "FROM factura f JOIN clientes c ON c.idcliente = f.idcliente "
         "WHERE f.estado != 'ANU' AND f.documen IN ('FAC','BOL') "
         "AND f.fecha BETWEEN %s AND %s AND DATE(f.fecha) <= CURDATE()"
@@ -3939,9 +4232,22 @@ def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float
         "sugerencia": None, "puede_generar_reporte": False,
         "plantilla_disponible": None,
         "columnas": ["Cliente", "Apellidos", "comprobantes", "total_comprado"],
-        "filas": [list(r) for r in _filas[:max_rows]],
+        "columnas_completas": ["Cliente", "Apellidos", "comprobantes",
+                               "total_comprado", "idcliente"],
+        "filas": [list(r[:4]) for r in _filas[:max_rows]],
+        "filas_completas": [list(r) for r in _filas],
+        "idclientes": [r[4] for r in _filas],
         "total_filas": len(_filas), "totales": {}, "tiene_grafico": con_grafico,
         "grafico_solicitado": con_grafico, "log_id": _log_tc,
+        "sql": _sql, "categoria": "clientes", "periodo": _etq,
+        "periodo_etiqueta": _etq, "fecha_inicio": _ini.isoformat(),
+        "fecha_fin": _fin.isoformat(),
+        "filtros": {
+            "tipo": "top_clientes", "estado": "distinto de ANU",
+            "documen": ["FAC", "BOL"],
+            "sucursal_id": (None if context.get("is_admin")
+                            else context.get("sucursal_id")),
+        },
     }
     if con_grafico:
         # Los nombres de cliente van en barras horizontales (ver _prepararSerieBarra).
@@ -3969,6 +4275,10 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
     start_time = time.time()
     context = get_user_context(user)
     pregunta_original = pregunta
+    # Se usa más abajo para decidir si los clientes nuevos se entregan ya con
+    # gráfico; se inicializa aquí porque algunas ramas no pasan por el menú
+    # de gráficos.
+    _grafico_vago_resuelto = ""
 
     if not context["is_authorized"]:
         log_query(
@@ -4839,7 +5149,8 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             pass
     if _pend_resultado:
         _resp_pend_resultado = _responder_pendiente_resultado(
-            _pend_resultado, pregunta, context, start_time)
+            _pend_resultado, pregunta, context, start_time,
+            tema_activo=_ta_int)
         if _resp_pend_resultado is not None:
             return _resp_pend_resultado
 
@@ -4858,13 +5169,33 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         _rango_cn = _rango_desde_etiqueta(_per_cn)
         if _rango_cn:
             _ini_cn, _fin_cn, _etq_cn = _rango_cn
+            _con_grafico_cn = bool(
+                _grafico_vago_resuelto
+                or any(k in _qt(pregunta).lower() for k in (
+                    "grafic", "barras", "linea", "lineas", "lineal", "diagrama"))
+            )
             _resp_cn = _respuesta_clientes_nuevos(
-                context, pregunta, _ini_cn, _fin_cn, _etq_cn, start_time)
+                context, pregunta, _ini_cn, _fin_cn, _etq_cn, start_time,
+                max_rows, _con_grafico_cn)
+            if _con_grafico_cn and _resp_cn.get("columnas") and _resp_cn.get("filas"):
+                _resp_cn["mostrar"] = "grafico"
+                _resp_cn["tiene_grafico"] = True
+                _resp_cn["grafico_tipo"] = (
+                    "lineas" if str(_grafico_vago_resuelto).lower() in ("lineas", "lineal")
+                    else "barras_h")
+                _resp_cn["grafico_solicitado"] = True
+            _ta_cn = _tema_activo_clientes_nuevos(_ta_int, _resp_cn)
+            _pend_cn = _resp_cn.get("pendiente_resultado") or _armar_pendiente_resultado(
+                _resp_cn, ["tabla", "comparacion"] if _con_grafico_cn
+                else ["tabla", "grafico", "comparacion"],
+                sujeto="los clientes nuevos", categoria="clientes_nuevos")
             upsert_contexto(context["user_id"], nuevo_turno={
                 "pregunta": pregunta[:300],
                 "resumen": _resp_cn.get("respuesta", "")[:300],
                 "ts": datetime.now().isoformat(),
-            }, tema_activo=_ta_int, pregunta_pendiente=None)
+            }, tema_activo=_ta_cn,
+                pregunta_pendiente=(_json_global.dumps(_pend_cn, ensure_ascii=False)
+                                    if _pend_cn else None))
             return _resp_cn
         _txt_cn, _tbl_cn, _ops_cn = _pregunta_periodo_vago("clientes", "nuevos")
         return _resp_vaga(_txt_cn, _tbl_cn, _ops_cn)
@@ -4879,13 +5210,33 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         _rango_cn2 = _rango_desde_etiqueta(_per_cn2)
         if _rango_cn2:
             _ini_cn2, _fin_cn2, _etq_cn2 = _rango_cn2
+            _con_grafico_cn2 = bool(
+                _grafico_vago_resuelto
+                or any(k in _qt(pregunta).lower() for k in (
+                    "grafic", "barras", "linea", "lineas", "lineal", "diagrama"))
+            )
             _resp_cn2 = _respuesta_clientes_nuevos(
-                context, pregunta, _ini_cn2, _fin_cn2, _etq_cn2, start_time)
+                context, pregunta, _ini_cn2, _fin_cn2, _etq_cn2, start_time,
+                max_rows, _con_grafico_cn2)
+            if _con_grafico_cn2 and _resp_cn2.get("columnas") and _resp_cn2.get("filas"):
+                _resp_cn2["mostrar"] = "grafico"
+                _resp_cn2["tiene_grafico"] = True
+                _resp_cn2["grafico_tipo"] = (
+                    "lineas" if str(_grafico_vago_resuelto).lower() in ("lineas", "lineal")
+                    else "barras_h")
+                _resp_cn2["grafico_solicitado"] = True
+            _ta_cn2 = _tema_activo_clientes_nuevos(_ta_int, _resp_cn2)
+            _pend_cn2 = _resp_cn2.get("pendiente_resultado") or _armar_pendiente_resultado(
+                _resp_cn2, ["tabla", "comparacion"] if _con_grafico_cn2
+                else ["tabla", "grafico", "comparacion"],
+                sujeto="los clientes nuevos", categoria="clientes_nuevos")
             upsert_contexto(context["user_id"], nuevo_turno={
                 "pregunta": pregunta[:300],
                 "resumen": _resp_cn2.get("respuesta", "")[:300],
                 "ts": datetime.now().isoformat(),
-            }, tema_activo=_ta_int, pregunta_pendiente=None)
+            }, tema_activo=_ta_cn2,
+                pregunta_pendiente=(_json_global.dumps(_pend_cn2, ensure_ascii=False)
+                                    if _pend_cn2 else None))
             return _resp_cn2
         _txt_cn2, _tbl_cn2, _ops_cn2 = _pregunta_periodo_vago("clientes", "nuevos")
         upsert_contexto(context["user_id"], nuevo_turno={
@@ -5152,12 +5503,13 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
     _ta_vago = {k: v for k, v in ((contexto_activo or {}).get("tema_activo") or {}).items()
                 if k != "reporte_conv"}
 
-    def _guardar_turno_vago(texto_resp: str, pendiente: dict | None) -> None:
+    def _guardar_turno_vago(texto_resp: str, pendiente: dict | None,
+                            tema_resp: dict | None = None) -> None:
         upsert_contexto(
             context["user_id"],
             nuevo_turno={"pregunta": pregunta[:300], "respuesta": (texto_resp or "")[:300],
                          "ts": datetime.now().isoformat()},
-            tema_activo=_ta_vago,
+            tema_activo=tema_resp if tema_resp is not None else _ta_vago,
             pregunta_pendiente=(_json_vago.dumps(pendiente, ensure_ascii=False)
                                 if pendiente else None),
         )
@@ -5267,7 +5619,17 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                     _resp_top_vago, ["tabla", "comparacion"] if _con_grafico_vago
                     else ["tabla", "grafico", "comparacion"],
                     sujeto="los clientes que más compraron", categoria="clientes")
-                _guardar_turno_vago(_resp_top_vago.get("respuesta", ""), _pend_top_vago)
+                _ta_top = {k: v for k, v in _ta_vago.items() if k != "reporte_conv"}
+                _ta_top.update({
+                    "categoria": "clientes", "sql": _resp_top_vago.get("sql") or "",
+                    "periodo": _resp_top_vago.get("periodo") or "",
+                    "periodo_etiqueta": _resp_top_vago.get("periodo_etiqueta") or "",
+                    "fecha_inicio": _resp_top_vago.get("fecha_inicio") or "",
+                    "fecha_fin": _resp_top_vago.get("fecha_fin") or "",
+                    "idclientes": _resp_top_vago.get("idclientes") or [],
+                })
+                _guardar_turno_vago(_resp_top_vago.get("respuesta", ""),
+                                    _pend_top_vago, tema_resp=_ta_top)
                 return _resp_top_vago
 
             if _grupo_pend == "clientes" and _opcion_vago in ("nuevos", "total"):
@@ -5279,7 +5641,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                         return _resp_vaga(_txt_cn4, _tbl_cn4, _ops_cn4)
                     _resp_cn4 = _respuesta_clientes_nuevos(
                         context, pregunta, _rango_cn4[0], _rango_cn4[1],
-                        _rango_cn4[2], start_time)
+                        _rango_cn4[2], start_time, max_rows, _con_grafico_vago)
                 else:
                     _resp_cn4 = _respuesta_clientes_tengo(
                         context, "cuantos clientes tengo", start_time)
@@ -5291,12 +5653,14 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                         "lineas" if str(_tipo_grafico_vago).lower() in ("lineas", "lineal")
                         else "barras_h")
                     _resp_cn4["grafico_solicitado"] = True
+                _ta_cn4 = _tema_activo_clientes_nuevos(_ta_vago, _resp_cn4)
                 _pend_cn4 = _resp_cn4.get("pendiente_resultado") or _armar_pendiente_resultado(
                     _resp_cn4, ["tabla", "comparacion"] if _con_grafico_vago
                     else ["tabla", "grafico", "comparacion"],
-                    sujeto="los clientes", categoria="clientes")
+                    sujeto="los clientes nuevos", categoria="clientes_nuevos")
                 if _pend_cn4:
-                    _guardar_turno_vago(_resp_cn4.get("respuesta", ""), _pend_cn4)
+                    _guardar_turno_vago(_resp_cn4.get("respuesta", ""), _pend_cn4,
+                                        tema_resp=_ta_cn4)
                 return _resp_cn4
 
             if _grupo_pend == "ventas" and _opcion_vago == "productos":
@@ -5346,7 +5710,17 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         _pend_mc = _resp_mc.get("pendiente_resultado") or _armar_pendiente_resultado(
             _resp_mc, ["tabla", "grafico", "comparacion"],
             sujeto="los clientes que más compraron", categoria="clientes")
-        _guardar_turno_vago(_resp_mc.get("respuesta", ""), _pend_mc)
+        _ta_mc = {k: v for k, v in _ta_vago.items() if k != "reporte_conv"}
+        _ta_mc.update({
+            "categoria": "clientes", "sql": _resp_mc.get("sql") or "",
+            "periodo": _resp_mc.get("periodo") or "",
+            "periodo_etiqueta": _resp_mc.get("periodo_etiqueta") or "",
+            "fecha_inicio": _resp_mc.get("fecha_inicio") or "",
+            "fecha_fin": _resp_mc.get("fecha_fin") or "",
+            "idclientes": _resp_mc.get("idclientes") or [],
+        })
+        _guardar_turno_vago(_resp_mc.get("respuesta", ""), _pend_mc,
+                            tema_resp=_ta_mc)
         return _resp_mc
 
     if (not _pend_vago and not _vago_resuelto and not accion

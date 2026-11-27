@@ -113,7 +113,7 @@
                                 </span>
                                 <span class="reporte-hora">{{ r.hora }}</span>
                                 <span *ngIf="r.filas_devueltas > 0" class="reporte-filas">
-                                    {{ r.filas_devueltas }} filas
+                                    {{ r.filas_devueltas }} fila{{ r.filas_devueltas === 1 ? '' : 's' }}
                                 </span>
                             </div>
                         </div>
@@ -322,7 +322,7 @@
                             </div>
 
                             <div *ngIf="msg.tipo === 'assistant' && msg.totalFilas > 0" class="msg-meta">
-                                {{ msg.totalFilas }} filas
+                                {{ msg.totalFilas }} fila{{ msg.totalFilas === 1 ? '' : 's' }}
                                 <span *ngIf="msg.tiempoMs"> · {{ msg.tiempoMs | number:'1.0-0' }} ms</span>
                                 <span *ngIf="msg.sucursal"> · {{ msg.sucursal }}</span>
                             </div>

@@ -1705,7 +1705,15 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     msg.totales = (r.totales && typeof r.totales === 'object') ? r.totales : {};
     this._initColInfos(msg, Array.isArray(r.columnas_opcionales) ? r.columnas_opcionales : []);
     msg.preguntasRelacionadas = Array.isArray(r.preguntas_relacionadas) ? r.preguntas_relacionadas : [];
-    msg.graficoDatos   = this._buildGraficoDatos(msg.columnas, msg.filas);
+    // Los clientes nuevos piden barras horizontales del total comprado en el
+    // periodo, con el nombre del cliente como etiqueta (no la fecha de la
+    // primera compra, que es otra columna de la tabla).
+    const _esClienteNuevo = r.categoria === 'clientes_nuevos'
+      || msg.columnas.indexOf('total_comprado_periodo') !== -1;
+    const _optsGrafico = (r.grafico_tipo === 'barras_h' && _esClienteNuevo)
+      ? { etiqueta: 'cliente', valor: 'total_comprado_periodo', horizontal: true }
+      : undefined;
+    msg.graficoDatos   = this._buildGraficoDatos(msg.columnas, msg.filas, _optsGrafico);
     if (msg.graficoDatos && r.grafico_tipo) {
       const _gmap: {[k: string]: string} = {
         barras: 'bar', barras_h: 'horizontalBar', apiladas: 'bar',
@@ -2156,14 +2164,19 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     return preparado;
   }
 
-  private _buildGraficoDatos(columnas: string[], filas: any[][]): GraficoDatos | null {
+  private _buildGraficoDatos(columnas: string[], filas: any[][],
+                            opts?: { etiqueta?: string; valor?: string; horizontal?: boolean }): GraficoDatos | null {
     if (!columnas || !filas || filas.length < 1 || filas.length > 31) { return null; }
     const cl = columnas.map(c => c.toLowerCase());
-    // Buscar columna etiqueta: primero fecha/día, luego categoría
-    let labelIdx = cl.findIndex(c =>
-      c.includes('fecha') || c.includes('dia') || c.includes('semana') || c.includes('periodo') || c.includes('mes')
-    );
-    let tipo = 'line';
+    // El back-end puede fijar etiqueta/valor cuando pidió barras horizontales.
+    let labelIdx = opts && opts.etiqueta ? cl.indexOf(opts.etiqueta.toLowerCase()) : -1;
+    let tipo = opts && opts.horizontal ? 'bar' : 'line';
+    if (labelIdx === -1) {
+      // Buscar columna etiqueta: primero fecha/día, luego categoría
+      labelIdx = cl.findIndex(c =>
+        c.includes('fecha') || c.includes('dia') || c.includes('semana') || c.includes('periodo') || c.includes('mes')
+      );
+    }
     if (labelIdx === -1) {
       labelIdx = cl.findIndex(c =>
         c.includes('linea') || c.includes('cliente') || c.includes('producto') ||
@@ -2180,8 +2193,10 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     const isStock  = (c: string) => c.includes('stock') || c.includes('saldo') || c.includes('cantidad');
     // Tier 1: orden de prioridad explícito para columnas de monto
     const MONEY_PRIORITY = ['total_vendido', 'total', 'monto_total', 'venta_neta'];
-    let valorIdx = -1;
+    let valorIdx = opts && opts.valor ? cl.indexOf(opts.valor.toLowerCase()) : -1;
+    if (valorIdx === labelIdx) { valorIdx = -1; }
     for (const key of MONEY_PRIORITY) {
+      if (valorIdx !== -1) { break; }
       const idx = cl.findIndex((c, i) => i !== labelIdx && c === key);
       if (idx !== -1) { valorIdx = idx; break; }
     }
