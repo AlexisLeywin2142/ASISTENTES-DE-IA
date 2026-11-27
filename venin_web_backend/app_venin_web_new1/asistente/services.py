@@ -2700,6 +2700,10 @@ _VAGO_OPCIONES = {
          "Clientes con mayor total comprado en el periodo."),
         ("con_deuda", "Clientes con deuda (crédito)",
          "Clientes con saldo pendiente de cobro."),
+        ("nuevos", "Clientes nuevos",
+         "Clientes con su primera compra en la sucursal en el periodo."),
+        ("total", "Total de clientes",
+         "Clientes registrados o con compras en tu sucursal."),
         ("buscar", "Buscar un cliente por nombre o RUC",
          "Datos del cliente que me indiques."),
     ],
@@ -2736,29 +2740,32 @@ _VAGO_SIN_PERIODO = {
     "ventas": ("ultimas", "credito"),
     "compras": ("ultimas",),
     "productos": ("stock_actual", "stock_bajo", "por_vencer", "precio"),
-    "clientes": ("directorio", "buscar", "con_deuda"),
+    "clientes": ("directorio", "buscar", "con_deuda", "total"),
     "proveedores": ("directorio",),
 }
 
 def _detectar_tema_vago(pregunta: str):
-    """Devuelve el grupo de tema si el mensaje es solo un tema vago."""
-    import difflib
-    t = _qt(pregunta or "").strip()
-    t = _re.sub(r"^[¿?¡!\s]+|[¿?¡!.\s]+$", "", t)
-    t = _re.sub(r"^(el|la|los|las|un|una|unos|unas)\s+", "", t)
-    if not t or " " in t:
+    """Devuelve el tema solo si el mensaje es corto y casi solo nombra un tema.
+
+    Acepta 'el clientes', 'mejor compras' o 'no, de productos'; rechaza frases
+    completas como 'compáralo con el mes anterior' o 'cuantos clientes tengo'.
+    """
+    t = _qt(pregunta or "").lower().strip()
+    t = _re.sub(r"^[¿?¡!\s,]+|[¿?¡!.\s,]+$", "", t)
+    if not t or len(t.split()) > 5:
         return None
-    canon = t if t in _TEMAS_VAGOS else None
-    if canon is None:
-        _match = difflib.get_close_matches(t, _TEMAS_VAGOS, n=1, cutoff=0.8)
-        canon = _match[0] if _match else None
-    if canon is None:
-        return None
-    if canon == "stok":
-        canon = "stock"
-    if canon.endswith("s") and canon not in ("stock", "inventario"):
-        canon = canon[:-1]
-    return _GRUPO_VAGO.get(canon)
+    permitidas = set(_GRAFICO_ORDINALES)
+    permitidas.update((
+        "el", "la", "los", "las", "un", "una", "unos", "unas", "de", "del",
+        "me", "que", "con", "e", "y", "por", "favor", "no", "ese", "esa",
+        "quiero", "dame", "mejor", "mejores", "top", "opcion", "numero", "tema",
+    ))
+    for palabras in _GRAFICO_PALABRAS.values():
+        permitidas.update(palabras)
+    for tok in _re.findall(r"[a-z0-9ñ]+", t):
+        if tok not in permitidas and not tok.isdigit():
+            return None
+    return _tema_grafico_desde_texto(t)
 
 
 def _detectar_opcion_vago(texto: str, grupo: str):
@@ -2863,7 +2870,7 @@ def _periodo_en_respuesta_vago(texto: str):
         return _desde_opcion
     if _es_anio(texto):
         return "todo el año"
-    _per = _detectar_periodo_simple(texto)
+    _per = _detectar_periodo_simple(_qt(texto or "").lower())
     if _per:
         return _per[2]
     t = _qt(texto or "").lower()
@@ -2938,14 +2945,121 @@ _GRAFICO_PALABRAS = {
     "proveedores": ("proveedor", "proveedores"),
 }
 
+# Segunda pregunta del flujo de gráfico. Los temas sin entrada aquí pasan
+# directamente a preguntar el periodo; los demás tienen su propio submenú.
+_GRAFICO_SUBOPCIONES = {
+    "ventas": (),
+    "compras": (),
+    "clientes": (
+        ("mas_compran", "Clientes que más compran"),
+        ("nuevos", "Clientes nuevos"),
+        ("con_deuda", "Clientes con deuda"),
+        ("total", "Total de clientes"),
+    ),
+    "productos": (
+        ("mas_vendidos", "Productos más vendidos"),
+        ("stock_bajo", "Productos con stock bajo"),
+        ("stock_actual", "Stock por producto"),
+    ),
+    "cobranzas": (),
+    "notas_credito": (),
+    "proveedores": (
+        ("por_proveedor", "Compras por proveedor"),
+        ("mas_compran", "Proveedores principales"),
+    ),
+}
+_GRAFICO_NOMBRES = frozenset(("clientes", "productos", "proveedores"))
+_GRAFICO_SIN_PERIODO = frozenset((
+    "ultimas", "credito", "directorio", "buscar", "con_deuda", "total",
+    "stock_actual", "stock_bajo", "por_vencer", "precio",
+))
+_GRAFICO_ORDINALES = {
+    "primero": "1", "primera": "1", "primer": "1",
+    "segundo": "2", "segunda": "2",
+    "tercero": "3", "tercera": "3", "tercer": "3",
+    "cuarto": "4", "cuarta": "4",
+    "quinto": "5", "quinta": "5",
+    "sexto": "6", "sexta": "6",
+    "septimo": "7", "septima": "7",
+}
+_GRAFICO_SUB_TITULOS = {
+    "clientes": "¿Qué quieres ver de los clientes?",
+    "productos": "¿Qué quieres ver de los productos e inventario?",
+    "proveedores": "¿Qué quieres ver de los proveedores?",
+}
+_GRAFICO_PERIODO_TITULOS = {
+    "ventas": "¿De qué periodo quieres consultar las ventas?",
+    "compras": "¿De qué periodo quieres consultar las compras?",
+    "clientes": "¿De qué periodo quieres consultar los clientes?",
+    "productos": "¿De qué periodo quieres consultar los productos?",
+    "cobranzas": "¿De qué periodo quieres consultar las cobranzas?",
+    "notas_credito": "¿De qué periodo quieres consultar las notas de crédito?",
+    "proveedores": "¿De qué periodo quieres consultar los proveedores?",
+}
 
-def _respuesta_opciones_grafico():
-    """Pregunta + estructura `opciones` con los temas del gráfico."""
-    texto = "¿De qué tema quieres el gráfico?"
+
+def _respuesta_opciones_grafico(mensaje: str | None = None):
+    """Pregunta + estructura `opciones` con los temas del gráfico.
+
+    Una sola instrucción: va en `intro` y no se repite en `pregunta_final`.
+    """
+    texto = mensaje or "¿De qué tema quieres el gráfico?"
     items = [label for _, label in _GRAFICO_TEMAS]
-    tabla = _tabla_desde_opciones(items, "¿Cuál eliges?")
-    opciones = _opciones_struct(items, pregunta_final="¿Cuál eliges?")
+    tabla = _tabla_desde_opciones(items)
+    opciones = _opciones_struct(items)
     return texto, tabla, opciones
+
+
+def _respuesta_subopciones_grafico(tema: str):
+    """Lista numerada de qué quiere ver del tema elegido."""
+    items = [label for _, label in _GRAFICO_SUBOPCIONES.get(tema, ())]
+    tabla = _tabla_desde_opciones(items)
+    opciones = _opciones_struct(items)
+    titulo = _GRAFICO_SUB_TITULOS.get(tema, f"¿Qué quieres ver de {tema}?")
+    return titulo, tabla, opciones
+
+
+def _respuesta_periodo_grafico(tema: str):
+    """Lista numerada de periodo, con el texto del tema elegido."""
+    items = [etiqueta for etiqueta, _ in _PERIODO_OPCIONES]
+    tabla = _tabla_desde_opciones(items)
+    opciones = _opciones_struct(items)
+    titulo = _GRAFICO_PERIODO_TITULOS.get(tema, _PREGUNTA_PERIODO)
+    return titulo, tabla, opciones
+
+
+def _opcion_submenu_grafico(tema: str, texto: str):
+    """Resuelve la subopción elegida por número, ordinal, texto o falta."""
+    sub = _GRAFICO_SUBOPCIONES.get(tema) or ()
+    if not sub:
+        return None
+    t = _qt(texto or "").lower().strip()
+    t = _re.sub(r"^[¿?¡!\s,]+|[¿?¡!.\s,]+$", "", t)
+    t = _re.sub(r"\b(?:el|la|los|las|un|una|opcion|numero|quiero|de|del|me)\b", " ", t)
+    t = _re.sub(r"\s+", " ", t).strip()
+    if t.isdigit() and 1 <= int(t) <= len(sub):
+        return sub[int(t) - 1][0]
+    for tok in _re.findall(r"[a-zñ]+", t):
+        _n = _GRAFICO_ORDINALES.get(tok)
+        if _n and 1 <= int(_n) <= len(sub):
+            return sub[int(_n) - 1][0]
+    _kws = {
+        "mas_compran": ("mas compran", "más compran", "mejores clientes",
+                        "clientes que mas compran", "principales", "top clientes"),
+        "nuevos": ("nuevos", "ganados", "gane", "fgane", "adquiridos"),
+        "con_deuda": ("deuda", "deben", "por cobrar", "credito pendiente"),
+        "total": ("total de clientes", "cuantos clientes", "todos los clientes", "total"),
+        "mas_vendidos": ("mas vendidos", "top productos", "productos mas vendidos"),
+        "stock_bajo": ("stock bajo", "bajo stock", "que falten", "stock critico"),
+        "stock_actual": ("stock por producto", "stock actual", "disponible",
+                         "de mi sucursal"),
+        "por_proveedor": ("compras por proveedor", "por proveedor"),
+    }
+    for _op, _ in sub:
+        for _kw in _kws.get(_op, ()):
+            if _kw in t:
+                return _op
+    return None
 
 
 def _es_pedir_opciones(texto: str) -> bool:
@@ -2959,38 +3073,45 @@ def _es_pedir_opciones(texto: str) -> bool:
 
 
 def _tema_grafico_desde_texto(texto: str):
-    """Resuelve el tema del gráfico desde número, nombre o falta de ortografía."""
+    """Resuelve el tema del gráfico desde número, texto o falta de ortografía.
+
+    Acepta '3', 'el 3', 'la 3', 'opción 3', 'la número 3', 'el tercero',
+    'clientes', 'el clientes', 'de clientes', 'quiero clientes', 'clintes',
+    'mejor compras' o 'no, de productos'. Nunca devuelve un tema por defecto.
+    """
     import difflib
-    t = _qt(texto or "").lower().strip().rstrip(".!?¡¿ ")
-    t = _re.sub(r"^[¿?¡!\s]+", "", t)
+    t = _qt(texto or "").lower().strip()
+    t = _re.sub(r"^[¿?¡!\s,]+|[¿?¡!.\s,]+$", "", t)
     if not t:
         return None
-    if t in _GRAFICO_TEMA_POR_NUM:
-        return _GRAFICO_TEMA_POR_NUM[t]
-    # Quitar artículos y palabras de relleno para frases como "el tema 2".
-    t2 = _re.sub(r"^(?:el|la|los|las|tema|opcion|opción)\s+", "", t)
+    for tok in _re.findall(r"[a-zñ]+", t):
+        _n = _GRAFICO_ORDINALES.get(tok)
+        if _n and _n in _GRAFICO_TEMA_POR_NUM:
+            return _GRAFICO_TEMA_POR_NUM[_n]
+    # Normaliza artículos y relleno antes de buscar: "la número 3" -> "3".
+    t2 = _re.sub(
+        r"\b(?:el|la|los|las|un|una|unos|unas|opcion|numero|tema|quiero|"
+        r"dame|gustaria|de|del|me|por|favor|mejor|no|ese|esa)\b",
+        " ", t,
+    )
+    t2 = _re.sub(r"\s+", " ", t2).strip()
     if t2 in _GRAFICO_TEMA_POR_NUM:
         return _GRAFICO_TEMA_POR_NUM[t2]
     for key, palabras in _GRAFICO_PALABRAS.items():
         for palabra in palabras:
-            if _re.search(rf"\b{_re.escape(palabra)}\b", t):
+            if _re.search(rf"\b{_re.escape(palabra)}\b", t2):
                 return key
-    tokens = _re.findall(r"[a-zñ]+", t)
-    candidatos = []
-    for key, palabras in _GRAFICO_PALABRAS.items():
-        for palabra in palabras:
-            for tok in tokens:
-                if difflib.SequenceMatcher(None, tok, palabra).ratio() >= 0.82:
-                    candidatos.append(key)
-    return candidatos[0] if candidatos else None
+    for tok in _re.findall(r"[a-zñ]+", t2):
+        for key, palabras in _GRAFICO_PALABRAS.items():
+            for palabra in palabras:
+                if difflib.SequenceMatcher(None, tok, palabra).ratio() >= 0.78:
+                    return key
+    return None
 
 
 def _pregunta_periodo_vago(grupo: str, opcion: str):
-    """Siempre el mismo menú de periodo, con opciones numeradas."""
-    items = [etiqueta for etiqueta, _ in _PERIODO_OPCIONES]
-    tabla = _tabla_desde_opciones(items, "Escribe el número o el texto.")
-    opciones = _opciones_struct(items, pregunta_final="Escribe el número o el texto.")
-    return _PREGUNTA_PERIODO, tabla, opciones
+    """Menú de periodo que siempre nombra el tema elegido."""
+    return _respuesta_periodo_grafico(grupo)
 
 
 def _pregunta_concreta_vaga(grupo: str, opcion: str, periodo: str) -> str:
@@ -3026,7 +3147,9 @@ def _pregunta_concreta_vaga(grupo: str, opcion: str, periodo: str) -> str:
         return {
             "directorio": "directorio de clientes",
             "mas_compran": f"clientes que mas compran {p}",
+            "nuevos": f"clientes nuevos {p}",
             "con_deuda": "clientes con deuda",
+            "total": "cuantos clientes tengo",
             "buscar": "buscar cliente",
         }.get(opcion, f"clientes {p}")
     if grupo == "proveedores":
@@ -3818,7 +3941,7 @@ def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float
         "columnas": ["Cliente", "Apellidos", "comprobantes", "total_comprado"],
         "filas": [list(r) for r in _filas[:max_rows]],
         "total_filas": len(_filas), "totales": {}, "tiene_grafico": con_grafico,
-        "log_id": _log_tc,
+        "grafico_solicitado": con_grafico, "log_id": _log_tc,
     }
     if con_grafico:
         # Los nombres de cliente van en barras horizontales (ver _prepararSerieBarra).
@@ -4703,6 +4826,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
     _pend_raw_pend = (contexto_activo or {}).get("pregunta_pendiente")
     _pend_resultado = None
     _pend_intencion = None
+    _pend_vago = None
     if _pend_raw_pend:
         try:
             _cand_pend = _json_global.loads(_pend_raw_pend)
@@ -4729,7 +4853,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 _pend_clientes_nuevos = _cand_cn
         except (TypeError, ValueError):
             pass
-    if _pend_clientes_nuevos and not accion:
+    if _pend_clientes_nuevos and not accion and not _pend_intencion:
         _per_cn = _periodo_en_respuesta_vago(pregunta)
         _rango_cn = _rango_desde_etiqueta(_per_cn)
         if _rango_cn:
@@ -4746,11 +4870,11 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         return _resp_vaga(_txt_cn, _tbl_cn, _ops_cn)
 
     # ── Conteo directo de clientes (sin periodo, sin tabla de una fila) ───────
-    if _es_clientes_tengo(pregunta) and not accion:
+    if _es_clientes_tengo(pregunta) and not accion and not _pend_intencion:
         return _respuesta_clientes_tengo(context, pregunta, start_time)
 
     # ── Clientes ganados/nuevos: siempre con periodo y base explicada ─────────
-    if _es_clientes_nuevos(pregunta) and not accion:
+    if _es_clientes_nuevos(pregunta) and not accion and not _pend_intencion:
         _per_cn2 = _periodo_en_respuesta_vago(pregunta)
         _rango_cn2 = _rango_desde_etiqueta(_per_cn2)
         if _rango_cn2:
@@ -4779,8 +4903,8 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         not _tipo_cambio and _pide_agregar_grafico(pregunta))
     if _agregar_grafico_sin_tipo:
         _tipo_cambio = "lineas"
-    if (_tipo_cambio and not accion and not _es_anio(pregunta)
-            and not _es_clientes_nuevos(pregunta)):
+    if (_tipo_cambio and not accion and not _pend_intencion
+            and not _es_anio(pregunta) and not _es_clientes_nuevos(pregunta)):
         _conv_cg = get_conversacion_activa(context["user_id"])
         if _conv_cg and _conv_cg.get("sql_generado"):
             try:
@@ -4844,6 +4968,144 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             except Exception as _e_cg:
                 logger.warning("Cambio de gráfico early falló: %s", _e_cg)
 
+    # ── Flujo completo de la intención de gráfico ──────────────────────────────
+    # Va antes de las ramas de clientes/periodo sueltos: mientras el menú del
+    # gráfico está abierto, cualquier respuesta pertenece a ese menú.
+    if _pend_intencion:
+        _fi = _pend_intencion.get("fase") or "tema"
+        _tema_i = _pend_intencion.get("tema")
+        _opcion_i = _pend_intencion.get("opcion")
+        _tipo_i = str(_pend_intencion.get("tipo_grafico") or "").strip()
+
+        def _grabar_i(fase, texto_resp, tema=None, opcion=None, tipo=None):
+            _pend_i = {
+                "handler": _PENDIENTE_INTENCION_GRAFICO_HANDLER,
+                "fase": fase, "tema": tema, "opcion": opcion,
+                "tipo_grafico": tipo or _tipo_i or "",
+            }
+            upsert_contexto(
+                context["user_id"],
+                nuevo_turno={"pregunta": pregunta[:300],
+                             "respuesta": (texto_resp or "")[:300],
+                             "ts": datetime.now().isoformat()},
+                tema_activo=_ta_int,
+                pregunta_pendiente=_json_global.dumps(_pend_i, ensure_ascii=False),
+            )
+            log_query(
+                user_id=context["user_id"], username=context["username"],
+                sucursal_id=context["sucursal_id"], pregunta=pregunta,
+                sql_generado="", estado="OK", categoria="conversacion",
+                tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+            )
+            return _pend_i
+
+        def _tipo_default_i(tema):
+            return "barras_h" if tema in _GRAFICO_NOMBRES else "lineas"
+
+        def _iniciar_tema_i(tema, tipo, aviso=None):
+            _tipo_final = tipo or _tipo_default_i(tema)
+            _sub = _GRAFICO_SUBOPCIONES.get(tema) or ()
+            if _sub:
+                _txt, _tbl, _ops = _respuesta_subopciones_grafico(tema)
+                if aviso:
+                    _txt = f"{aviso} {_txt}"
+                _grabar_i("subopcion", _txt, tema=tema, tipo=_tipo_final)
+                return _resp_vaga(_txt, _tbl, _ops)
+            _opcion = _GRAFICO_OPCION_DEFAULT.get(tema) or "resumen"
+            _txt, _tbl, _ops = _respuesta_periodo_grafico(tema)
+            if aviso:
+                _txt = f"{aviso} {_txt}"
+            _grabar_i("periodo", _txt, tema=tema, opcion=_opcion, tipo=_tipo_final)
+            return _resp_vaga(_txt, _tbl, _ops)
+
+        def _resolver_i(tema, opcion, periodo, tipo):
+            _tipo_final = tipo or _tipo_default_i(tema)
+            _pregunta_concreta = _pregunta_concreta_vaga(tema, opcion, periodo or "")
+            _pend_resolver = {
+                "handler": "tema_vago", "tema": tema, "opcion": opcion,
+                "grafico": True, "tipo_grafico": _tipo_final,
+            }
+            upsert_contexto(
+                context["user_id"],
+                nuevo_turno={"pregunta": pregunta[:300], "respuesta": "",
+                             "ts": datetime.now().isoformat()},
+                tema_activo=_ta_int,
+                pregunta_pendiente=_json_global.dumps(_pend_resolver, ensure_ascii=False),
+            )
+            return _pregunta_concreta, _pend_resolver
+
+        # El usuario pidió ver el menú otra vez.
+        if _es_pedir_opciones(pregunta):
+            _txt, _tbl, _ops = _respuesta_opciones_grafico()
+            _grabar_i("tema", _txt)
+            return _resp_vaga(_txt, _tbl, _ops)
+
+        # Todavía espera elegir el tema (1..7).
+        if _fi == "tema":
+            _tema_elegido = (_tema_grafico_desde_texto(pregunta)
+                             or _detectar_tema_vago(pregunta))
+            if not _tema_elegido:
+                _txt, _tbl, _ops = _respuesta_opciones_grafico(
+                    "No entendí, elige un número del 1 al 7")
+                _grabar_i("tema", _txt)
+                return _resp_vaga(_txt, _tbl, _ops)
+            _tipo_elegido = (_detectar_tipo_grafico(pregunta) or _tipo_i
+                             or _tipo_default_i(_tema_elegido))
+            return _iniciar_tema_i(_tema_elegido, _tipo_elegido)
+
+        # Ya hay tema: puede elegir subopción, dar el periodo o cambiar de tema.
+        _tipo_actual = (_detectar_tipo_grafico(pregunta) or _tipo_i
+                        or _tipo_default_i(_tema_i))
+        _periodo_i = _periodo_en_respuesta_vago(pregunta)
+        _opcion_sub = _opcion_submenu_grafico(_tema_i, pregunta)
+        _tema_nombrado = (_tema_grafico_desde_texto(pregunta)
+                          or _detectar_tema_vago(pregunta))
+        _num_periodo = _periodo_desde_opcion(pregunta)
+        if (_tema_nombrado and _tema_nombrado != _tema_i
+                and not _opcion_sub and not _num_periodo):
+            _nombre = _tema_nombrado.replace("_", " ")
+            return _iniciar_tema_i(
+                _tema_nombrado, _tipo_actual,
+                aviso=f"Listo, cambiamos a {_nombre}.")
+
+        if _fi == "subopcion":
+            if not _opcion_sub:
+                # Nombrar el mismo tema toma su opción principal; no se repite
+                # la pregunta anterior ni se vuelve a ventas.
+                if _tema_nombrado == _tema_i:
+                    _opcion_sub = _GRAFICO_OPCION_DEFAULT.get(_tema_i)
+                else:
+                    _txt, _tbl, _ops = _respuesta_subopciones_grafico(_tema_i)
+                    _aviso = ("No entendí, elige un número del 1 al "
+                              + str(len(_GRAFICO_SUBOPCIONES[_tema_i])) + ".")
+                    _grabar_i("subopcion", _aviso, tema=_tema_i, tipo=_tipo_actual)
+                    return _resp_vaga(_aviso + " " + _txt, _tbl, _ops)
+            if _opcion_sub in _GRAFICO_SIN_PERIODO:
+                pregunta, _pend_vago = _resolver_i(
+                    _tema_i, _opcion_sub, "", _tipo_actual)
+            else:
+                _txt, _tbl, _ops = _respuesta_periodo_grafico(_tema_i)
+                _grabar_i("periodo", _txt, tema=_tema_i,
+                          opcion=_opcion_sub, tipo=_tipo_actual)
+                return _resp_vaga(_txt, _tbl, _ops)
+        else:
+            if not _periodo_i and not _num_periodo:
+                _txt, _tbl, _ops = _respuesta_periodo_grafico(_tema_i)
+                if _detectar_tipo_grafico(pregunta):
+                    _aviso = ("Listo, el gráfico será en "
+                              + ("barras horizontales" if _tipo_actual == "barras_h"
+                                 else "líneas") + ".")
+                else:
+                    _aviso = "No entendí, elige una opción."
+                _grabar_i("periodo", _aviso, tema=_tema_i,
+                          opcion=_opcion_i, tipo=_tipo_actual)
+                return _resp_vaga(_aviso + " " + _txt, _tbl, _ops)
+            pregunta, _pend_vago = _resolver_i(
+                _tema_i, _opcion_i or _GRAFICO_OPCION_DEFAULT.get(_tema_i),
+                _periodo_i, _tipo_actual)
+
+        _pend_intencion = None
+
     # ── Intención suelta de gráfico: se memoriza antes de preguntar el tema ────
     _conv_activa_ig = get_conversacion_activa(context["user_id"])
     if (not _pend_intencion and _es_solo_intencion_grafico(pregunta)
@@ -4872,15 +5134,18 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
     # datos. La elección se guarda en pregunta_pendiente para el siguiente turno.
     import json as _json_vago
     _pend_raw_vago = (contexto_activo or {}).get("pregunta_pendiente")
-    _pend_vago = None
+    _pend_vago_leido = None
     if _pend_raw_vago:
         try:
             _cand_vago = _json_vago.loads(_pend_raw_vago)
             if (isinstance(_cand_vago, dict)
                     and _cand_vago.get("handler") == "tema_vago"):
-                _pend_vago = _cand_vago
+                _pend_vago_leido = _cand_vago
         except (TypeError, ValueError):
-            _pend_vago = None
+            _pend_vago_leido = None
+    # El flujo del gráfico ya puede haber dejado un pendiente resuelto arriba.
+    if _pend_vago is None:
+        _pend_vago = _pend_vago_leido
 
     _norm_vago = _re.sub(r"\s+", " ", _qt(pregunta).strip().lower())
     _es_reporte_vago = any(kw in _norm_vago for kw in _REPORTE_KEYWORDS)
@@ -4903,63 +5168,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
         )
 
-    # Convertir la intención de gráfico en tema+opción cuando llega el tema.
-    # "los mejores clientes" se entiende como clientes + mas_compran.
-    if _pend_intencion:
-        _tema_int = None
-        _opcion_int = None
-        if _es_pedir_opciones(pregunta):
-            _txt_int, _tbl_int, _ops_int = _respuesta_opciones_grafico()
-            _guardar_turno_vago(_txt_int, _pend_intencion)
-            return _resp_vaga(_txt_int, _tbl_int, _ops_int)
-        if _es_mejores_clientes(pregunta):
-            _tema_int, _opcion_int = "clientes", "mas_compran"
-        else:
-            _tema_int = _tema_grafico_desde_texto(pregunta)
-            if not _tema_int:
-                _tema_int = _detectar_tema_vago(pregunta)
-                if _tema_int:
-                    _opcion_int = _detectar_opcion_vago(pregunta, _tema_int)
-        if _tema_int and not _opcion_int:
-            _opcion_int = _GRAFICO_OPCION_DEFAULT.get(_tema_int)
-        if _tema_int:
-            _pend_vago = {
-                "handler": "tema_vago",
-                "tema": _tema_int,
-                "opcion": _opcion_int,
-                "grafico": True,
-                "tipo_grafico": (_detectar_tipo_grafico(pregunta)
-                                 or _pend_intencion.get("tipo_grafico") or "lineas"),
-            }
-            # El número escrito aquí era del menú de temas, no del menú de
-            # periodo: pedir el periodo en este mismo turno evita que "1" se
-            # interprete como "hoy".
-            if (str(pregunta or "").strip().isdigit()
-                    or not _periodo_en_respuesta_vago(pregunta)):
-                _txt_per, _tbl_per, _ops_per = _pregunta_periodo_vago(
-                    _tema_int, _opcion_int)
-                upsert_contexto(
-                    context["user_id"],
-                    nuevo_turno={"pregunta": pregunta[:300],
-                                 "respuesta": _txt_per[:300],
-                                 "ts": datetime.now().isoformat()},
-                    tema_activo=_ta_vago,
-                    pregunta_pendiente=_json_vago.dumps(_pend_vago, ensure_ascii=False),
-                )
-                return _resp_vaga(_txt_per, _tbl_per, _ops_per)
-            upsert_contexto(
-                context["user_id"], nuevo_turno=None, tema_activo=_ta_vago,
-                pregunta_pendiente=_json_vago.dumps(_pend_vago, ensure_ascii=False),
-            )
-            _pend_intencion = None
-        else:
-            _txt_int, _tbl_int, _ops_int = _respuesta_opciones_grafico()
-            _guardar_turno_vago(_txt_int, {
-                "handler": _PENDIENTE_INTENCION_GRAFICO_HANDLER,
-                "tipo_grafico": (_detectar_tipo_grafico(pregunta)
-                                 or _pend_intencion.get("tipo_grafico") or ""),
-            })
-            return _resp_vaga(_txt_int, _tbl_int, _ops_int)
+    # La intención de gráfico ya se resolvió arriba, en su propio flujo.
 
     _vago_resuelto = False
     _grafico_vago_resuelto = ""
@@ -5060,6 +5269,35 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                     sujeto="los clientes que más compraron", categoria="clientes")
                 _guardar_turno_vago(_resp_top_vago.get("respuesta", ""), _pend_top_vago)
                 return _resp_top_vago
+
+            if _grupo_pend == "clientes" and _opcion_vago in ("nuevos", "total"):
+                if _opcion_vago == "nuevos":
+                    _rango_cn4 = _rango_desde_etiqueta(_periodo_vago)
+                    if not _rango_cn4:
+                        _txt_cn4, _tbl_cn4, _ops_cn4 = _respuesta_periodo_grafico("clientes")
+                        _guardar_turno_vago(_txt_cn4, _pend_vago)
+                        return _resp_vaga(_txt_cn4, _tbl_cn4, _ops_cn4)
+                    _resp_cn4 = _respuesta_clientes_nuevos(
+                        context, pregunta, _rango_cn4[0], _rango_cn4[1],
+                        _rango_cn4[2], start_time)
+                else:
+                    _resp_cn4 = _respuesta_clientes_tengo(
+                        context, "cuantos clientes tengo", start_time)
+                if (_con_grafico_vago and _resp_cn4.get("columnas")
+                        and _resp_cn4.get("filas")):
+                    _resp_cn4["mostrar"] = "grafico"
+                    _resp_cn4["tiene_grafico"] = True
+                    _resp_cn4["grafico_tipo"] = (
+                        "lineas" if str(_tipo_grafico_vago).lower() in ("lineas", "lineal")
+                        else "barras_h")
+                    _resp_cn4["grafico_solicitado"] = True
+                _pend_cn4 = _resp_cn4.get("pendiente_resultado") or _armar_pendiente_resultado(
+                    _resp_cn4, ["tabla", "comparacion"] if _con_grafico_vago
+                    else ["tabla", "grafico", "comparacion"],
+                    sujeto="los clientes", categoria="clientes")
+                if _pend_cn4:
+                    _guardar_turno_vago(_resp_cn4.get("respuesta", ""), _pend_cn4)
+                return _resp_cn4
 
             if _grupo_pend == "ventas" and _opcion_vago == "productos":
                 _resp_tp_vago = _respuesta_top_productos_vago(

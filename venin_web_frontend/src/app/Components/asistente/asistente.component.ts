@@ -2157,7 +2157,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private _buildGraficoDatos(columnas: string[], filas: any[][]): GraficoDatos | null {
-    if (!columnas || !filas || filas.length < 2 || filas.length > 31) { return null; }
+    if (!columnas || !filas || filas.length < 1 || filas.length > 31) { return null; }
     const cl = columnas.map(c => c.toLowerCase());
     // Buscar columna etiqueta: primero fecha/día, luego categoría
     let labelIdx = cl.findIndex(c =>

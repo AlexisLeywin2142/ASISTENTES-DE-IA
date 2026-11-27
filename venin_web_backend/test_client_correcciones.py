@@ -106,7 +106,7 @@ SECUENCIAS = [
     ("b", "b) gráfico → este mes → barras → comparación", [
         "Quiero hacer un gráfico.",
         "1",
-        "3",
+        "este mes",
         "lo puede hacer en barras",
         "compáralo con el mes anterior",
     ]),
@@ -188,10 +188,10 @@ for clave in ("a", "4"):
                 "Un rango de fechas (ej.: del 1 al 15 de noviembre)"]):
         falla(f"{clave}: menú de periodo incorrecto")
 r = RESULTADOS["1"][1]
-if not str(r.get("respuesta", "")).startswith("No entendí esa opción"):
-    falla("1: falta el mensaje 'No entendí esa opción'")
+if not str(r.get("respuesta", "")).startswith("No entendí"):
+    falla("1: falta el mensaje 'No entendí'")
 if not (r.get("opciones") or {}).get("items"):
-    falla("1: 'No entendí esa opción' sin opciones estructuradas")
+    falla("1: 'No entendí' sin opciones estructuradas")
 
 # 2. Año completo hasta hoy, tabla mensual cronológica y TOTAL GENERAL.
 COL_ANUAL = ["Mes", "Comprobantes", "Facturas", "Boletas",
@@ -257,6 +257,8 @@ for clave in ("e", "e2", "e3", "7"):
             "Un mes específico (ej.: octubre)", "Todo el año",
             "Un rango de fechas (ej.: del 1 al 15 de noviembre)"]:
         falla(f"{clave}: no pidió el periodo con el menú correcto")
+    if "clientes" not in (primero.get("respuesta") or "").lower():
+        falla(f"{clave}: el periodo no nombra los clientes")
     txt = final.get("respuesta") or ""
     if "primera compra" not in txt or "01/11" not in txt:
         falla(f"{clave}: texto sin periodo/base: {txt}")
