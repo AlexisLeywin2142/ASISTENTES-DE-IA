@@ -1,4 +1,7 @@
-"""Verificación con test client de las dos secuencias exactas del usuario."""
+"""Verificación con test client de las secuencias exactas del usuario.
+
+Incluye el reinicio: un pedido nuevo cancela la pregunta pendiente.
+"""
 import os
 import sys
 import django
@@ -16,6 +19,7 @@ from django.test.utils import setup_test_environment
 from app_venin_web_new1.asistente.audit_logger import (
     get_connection, get_contexto_activo, vaciar_contexto,
 )
+from app_venin_web_new1.asistente.services import _es_pedido_nuevo_para_pendiente
 
 setup_test_environment()
 
@@ -140,7 +144,53 @@ def main():
     assert "octubre" in r2[3].get("periodo", "").lower(), r2[3].get("periodo")
     assert r2[3].get("fecha_inicio", "").startswith("2026-10"), r2[3].get("fecha_inicio")
 
-    print("\n✅ AMBAS SECUENCIAS PASARON")
+    # Clasificación de frases: pedido nuevo vs. respuesta al menú.
+    for frase in (
+        "quiero hacer un gráfico", "hazme un gráfico", "quiero un reporte",
+        "hazme un informe", "nueva consulta", "empecemos de nuevo", "otra cosa",
+        "ventas de octubre", "cuántos clientes tengo",
+    ):
+        assert _es_pedido_nuevo_para_pendiente(frase), f"Debe reiniciar: {frase}"
+    for frase in (
+        "3", "este mes", "con los nuevos", "sí", "no", "en tabla",
+        "los nuevos", "esos 5", "de este mes", "en barras", "sus datos",
+        "me pasas los datos nuevos de eso 5 cliente nuevos",
+        "y esos cuánto compraron en octubre",
+    ):
+        assert not _es_pedido_nuevo_para_pendiente(frase), f"No debe reiniciar: {frase}"
+
+    print("\n" + "=" * 78)
+    print("SECUENCIA 3: pedido nuevo cancela el periodo pendiente de clientes")
+    print("=" * 78)
+    limpiar(usuario)
+    r3 = []
+    for i, texto in enumerate((
+        "Quiero hacer un gráfico",
+        "3",
+        "con los nuevos",
+        "Quiero hacer un gráfico",
+    ), 1):
+        resp = cliente.post(URL, {"pregunta": texto}, content_type="application/json")
+        data = resp.json()
+        if resp.status_code != 200 or not data.get("success"):
+            raise SystemExit(f"Paso {i}: HTTP {resp.status_code}: {data}")
+        r3.append(mostrar(i, texto, data))
+
+    _pend_antes = (get_contexto_activo(usuario.id) or {}).get("pregunta_pendiente") or ""
+    assert _pend_antes, "El paso 3 debía dejar una pregunta pendiente"
+    assert "periodo" in (r3[2].get("respuesta") or "").lower(), r3[2].get("respuesta")
+    _txt_final = r3[-1].get("respuesta") or ""
+    assert "¿De qué tema quieres el gráfico?" in _txt_final, _txt_final
+    assert "¿De qué periodo quieres consultar los clientes?" not in _txt_final, _txt_final
+    _items = (r3[-1].get("opciones") or {}).get("items") or []
+    assert _items == [
+        "Ventas", "Compras", "Clientes", "Productos e inventario",
+        "Cobranzas (caja)", "Notas de crédito", "Proveedores",
+    ], _items
+    _pend_despues = (get_contexto_activo(usuario.id) or {}).get("pregunta_pendiente") or ""
+    assert "intencion_grafico" in _pend_despues, _pend_despues
+
+    print("\n✅ TODAS LAS SECUENCIAS PASARON")
 
 
 if __name__ == "__main__":

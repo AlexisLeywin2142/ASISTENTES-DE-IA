@@ -189,8 +189,10 @@ _TIPO_GRAFICO_MAP = {
     'lineal': 'lineas', 'linear': 'lineas',
     'apilada': 'apiladas', 'apiladas': 'apiladas', 'apilado': 'apiladas',
 }
+# "hazme un gráfico" INICIA un tema nuevo; "hazme el gráfico" actúa sobre el
+# resultado ya mostrado. Por eso la forma con «un» NO entra en esta expresión.
 _PIDE_GRAFICO_RE = _re.compile(
-    r'^\s*(?:hazme?\s+(?:el\s+|un\s+)?gr[áa]fico|mu[eé]strame?\s+(?:el\s+)?gr[áa]fico'
+    r'^\s*(?:hazme?\s+el\s+gr[áa]fico|mu[eé]strame?\s+(?:el\s+)?gr[áa]fico'
     r'|grafic[aá](?:lo|me)|en\s+gr[áa]fico|con\s+(?:el\s+)?gr[áa]fico'
     r'|lo\s+quiero\s+(?:con|en)\s+gr[áa]fico'
     r'|quiero\s+(?:ver(?:lo)?\s+)?(?:con|en)\s+gr[áa]fico'
@@ -198,6 +200,35 @@ _PIDE_GRAFICO_RE = _re.compile(
     r'|(?:puedes?|podr[ií]as?)\s+(?:poner(?:le)?|agregar(?:le)?|a[ñn]adir(?:le)?)\s+(?:el\s+)?gr[áa]fico)\s*$',
     _re.IGNORECASE,
 )
+# Un pedido nuevo de gráfico lleva «un/otro gráfico» y NO lleva pronombre
+# (lo/la/los/le/eso). Con pronombre o «agrégale/ponle» es una acción sobre lo
+# que ya está en pantalla.
+_PRONOMBRE_RESULTADO_RE = _re.compile(
+    r'\b(?:lo|la|los|las|le|eso|este|esta|estos|estas|ese|esa|su|sus)\b',
+    _re.IGNORECASE,
+)
+_VERBO_CREAR_GRAFICO_RE = _re.compile(
+    r'\b(?:hazme|haz|hacer|crea|crear|genera|generar|arma|armar|quiero|necesito|dame)\b',
+    _re.IGNORECASE,
+)
+
+
+def _es_pedido_nuevo_grafico(texto: str) -> bool:
+    """Detecta «quiero hacer un gráfico» / «otro gráfico», sin pronombre."""
+    t = _qt(texto or "").lower().strip()
+    t = _re.sub(r"^[¿?¡!\s]+|[¿?¡!.\s]+$", "", t)
+    if not t or not _re.search(r"\bgrafic\w*\b", t):
+        return False
+    if _PRONOMBRE_RESULTADO_RE.search(t):
+        return False
+    if _re.search(r"\b(?:agrega(?:le|me)?|agregarle|ponle|ponerle|a[ñn]adele)\b", t):
+        return False
+    if _re.match(r"^(?:un|otro)\s+gr[áa]fic\w*\b", t):
+        return True
+    return bool(
+        _VERBO_CREAR_GRAFICO_RE.search(t)
+        and _re.search(r"\b(?:un|otro)\s+gr[áa]fic\w*\b", t)
+    )
 # Cambios de gráfico que no llevan tipo explícito, sobre un reporte activo.
 _SIN_GRAFICO_RE = _re.compile(
     r'^\s*(?:sin|quita|quitar|elimina|saca|sin\s+el|quita\s+el)\s+(?:el\s+)?gr[áa]fico(?:s)?\s*$',
@@ -456,7 +487,9 @@ def _tipo_cambio_grafico(texto):
     if "compar" in t or "anterior" in t or "pasado" in t:
         return None
     tipo = "lineas" if any(k in t for k in ("linea", "lineas", "lineal")) else "barras"
-    if _re.match(r"^(?:en|con|sen)\s+(?:barras?|lineas?|lineal)\b", t):
+    # «y en barras», «ahora en línea» también cambian el gráfico actual.
+    if _re.match(r"^(?:(?:y|ahora)\s+)?(?:en|con|sen)\s+"
+                 r"(?:barras?|lineas?|lineal)\b", t):
         return tipo
     if _re.search(
             r"\b(?:cambia|cambialo|cambiar|hacer|hacelo|hazlo|pon|ponlo"
@@ -468,15 +501,31 @@ def _tipo_cambio_grafico(texto):
 
 
 def _pide_agregar_grafico(texto):
-    """'agrégale un gráfico' sobre el último resultado, sin tipo explícito."""
+    """«agrégale un gráfico», «lo quiero en gráfico», sobre el resultado actual.
+
+    Nunca confunde un pedido nuevo («hacer un gráfico») con esta acción.
+    """
     t = _qt(texto or "").lower().strip().rstrip(".!?¡¿ ")
-    if not _re.search(r"\bgrafic\w*\b", t):
+    if not t or not _re.search(r"\bgrafic\w*\b", t):
         return False
     if any(k in t for k in ("compar", "anterior", "pasado")):
         return False
-    return bool(_re.search(
-        r"\b(?:agrega|agregale|agregar|anade|anadal|pon|ponle|muestra"
-        r"|muestreme|dame|ver|quiero|haz|hacer|genera|generame)\b", t))
+    if _es_pedido_nuevo_grafico(texto):
+        return False
+    if _re.match(r"^(?:en|con)\s+(?:el\s+)?gr[áa]fic\w*\b", t):
+        return True
+    _agregar = _re.search(
+        r"\b(?:agrega|agregale|agregar|agregarle|anade|anadele|pon|ponle"
+        r"|ponerle|muestra|muestreme|muestralo|verlo|dame|ver)\b", t)
+    _pronombre = (_PRONOMBRE_RESULTADO_RE.search(t)
+                  or _re.search(r"\b(?:agregale|agregarle|ponle|ponerle|anadele|muestralo|verlo)\b", t))
+    if _agregar and _pronombre:
+        return True
+    return bool(
+        _pronombre
+        and _re.search(r"\b(?:quiero|haz|hacer|genera|generar|necesito)\b", t)
+        and _re.search(r"\b(?:en|con)\s+gr[áa]fic\w*\b", t)
+    )
 
 
 def _parsear_periodo_libre(texto: str, today=None) -> "dict | None":
@@ -2923,11 +2972,10 @@ def _es_solo_intencion_grafico(texto: str) -> bool:
         return False
     if any(k in t for k in ("tabla", "listado", "detalle", "registro")):
         return False
-    # "un gráfico", "hazme un gráfico", "generame un gráfico", "quiero un gripho".
-    return any(k in t for k in (
-        "gener", "haz", "hacer", "crea", "muest", "dame", "pon", "quier",
-        "necesit", "sac", "un grafic", "el grafic", "del grafic",
-    ))
+    # Solo abre el menú un pedido NUEVO: «hazme un gráfico», «otro gráfico».
+    # «agrégale un gráfico» / «lo quiero en gráfico» actúan sobre el resultado
+    # actual y se resuelven antes, en _responder_pendiente_resultado().
+    return _es_pedido_nuevo_grafico(texto) or t in ("grafic", "graficos", "grafico")
 
 
 def _detectar_tipo_grafico(texto: str) -> str:
@@ -3402,6 +3450,168 @@ def _guardar_pendiente_resultado(context: dict, respuesta: dict, ofrecido,
     return pendiente
 
 
+_GRAFICO_FECHA_RE = _re.compile(
+    r"^\s*(?:\d{1,2}/\d{1,2}/\d{2,4}|\d{4}-\d{2}-\d{2})\s*$")
+_GRAFICO_ETIQUETA_CLAVES = (
+    "fecha", "dia", "semana", "mes", "periodo", "cliente", "apellidos",
+    "razon", "nombre", "producto", "articulo", "proveedor", "vendedor",
+    "descripcion", "linea", "sucursal", "categoria",
+)
+_GRAFICO_MONEY_CLAVES = (
+    "total_vendido", "total_comprado", "total_cobrado", "monto_total",
+    "total", "monto", "importe", "venta", "compra", "saldo",
+)
+_GRAFICO_CANT_CLAVES = (
+    "stock", "cantidad", "unidades", "facturas", "boletas",
+    "comprobantes", "pedidos", "ordenes",
+)
+
+
+def _numero_para_grafico(valor) -> float | None:
+    """Convierte un valor a número; None si no es numérico."""
+    if valor is None or isinstance(valor, bool):
+        return None
+    if isinstance(valor, (int, float)):
+        return round(float(valor), 2)
+    s = str(valor).strip()
+    if not s:
+        return None
+    s = s.replace("S/", "").replace("s/", "").replace(" ", "")
+    if s.count(",") and s.count("."):
+        s = s.replace(",", "") if s.rfind(".") > s.rfind(",") else s.replace(".", "").replace(",", ".")
+    elif s.count(","):
+        s = s.replace(",", ".")
+    try:
+        return round(float(s), 2)
+    except (TypeError, ValueError):
+        return None
+
+
+def _preparar_serie_grafico(columnas, filas, tipo_pedido="", categoria=""):
+    """Devuelve (columnas, filas, tipo, etiqueta, valor, aviso) dibujables.
+
+    Las listas de nombres van en barras horizontales; las series de fechas, en
+    línea. Si no hay etiqueta o valor numérico devuelve None: el asistente no
+    debe afirmar que agregó un gráfico que el frontend no puede dibujar.
+    """
+    cols = [str(c) for c in (columnas or [])]
+    rows = [list(f) for f in (filas or [])
+            if isinstance(f, (list, tuple)) and len(f) == len(cols)]
+    if not cols or len(rows) < 2:
+        return None
+    low = [_qt(c).lower() for c in cols]
+
+    def _indice(claves):
+        for key in claves:
+            for i, c in enumerate(low):
+                if key in c:
+                    return i
+        return -1
+
+    fecha_idx = _indice(("fecha", "dia", "semana", "mes", "periodo"))
+    if fecha_idx >= 0 and not any(_GRAFICO_FECHA_RE.match(str(f[fecha_idx]))
+                                  for f in rows):
+        fecha_idx = -1
+    if fecha_idx < 0:
+        for i, c in enumerate(cols):
+            if any(_GRAFICO_FECHA_RE.match(str(f[i])) for f in rows[:5]):
+                fecha_idx = i
+                break
+
+    if fecha_idx >= 0:
+        etiqueta_idx = fecha_idx
+        es_tiempo = True
+    else:
+        etiqueta_idx = -1
+        # Preferir la columna de nombre con valores no vacíos (Cliente suele
+        # estar vacío y el nombre está en Apellidos).
+        for key in _GRAFICO_ETIQUETA_CLAVES:
+            for i, c in enumerate(low):
+                if key in c and any(str(f[i]).strip() for f in rows):
+                    etiqueta_idx = i
+                    break
+            if etiqueta_idx >= 0:
+                break
+        if etiqueta_idx < 0:
+            for i in range(len(cols)):
+                if any(str(f[i]).strip() for f in rows):
+                    etiqueta_idx = i
+                    break
+        if etiqueta_idx < 0:
+            return None
+        es_tiempo = False
+
+    valor_idx = -1
+    for claves in (_GRAFICO_MONEY_CLAVES, _GRAFICO_CANT_CLAVES):
+        for key in claves:
+            for i, c in enumerate(low):
+                if i == etiqueta_idx:
+                    continue
+                if key in c and any(_numero_para_grafico(f[i]) is not None
+                                    for f in rows):
+                    valor_idx = i
+                    break
+            if valor_idx >= 0:
+                break
+        if valor_idx >= 0:
+            break
+    if valor_idx < 0:
+        return None
+
+    apell_idx = next((i for i, c in enumerate(low)
+                      if "apellido" in c and i != etiqueta_idx), -1)
+    agrupado = {}
+    for f in rows:
+        etiqueta = str(f[etiqueta_idx]).strip()
+        if apell_idx >= 0 and not es_tiempo:
+            _ape = str(f[apell_idx]).strip()
+            if _ape:
+                etiqueta = f"{etiqueta} {_ape}".strip() if etiqueta else _ape
+        if not etiqueta or etiqueta.lower().startswith("total"):
+            continue
+        numero = _numero_para_grafico(f[valor_idx])
+        if numero is None:
+            continue
+        agrupado[etiqueta] = agrupado.get(etiqueta, 0.0) + numero
+
+    if len(agrupado) < 2:
+        return None
+    items = list(agrupado.items())
+    if es_tiempo:
+        def _clave(item):
+            s = item[0]
+            m = _re.match(r"^(\d{1,2})/(\d{1,2})/(\d{2,4})$", s)
+            if m:
+                return (int(m.group(3)), int(m.group(2)), int(m.group(1)))
+            m = _re.match(r"^(\d{4})-(\d{2})-(\d{2})$", s)
+            if m:
+                return (int(m.group(1)), int(m.group(2)), int(m.group(3)))
+            return (9999, 99, 99)
+        items.sort(key=_clave)
+        # En series de tiempo la línea es el default, pero el usuario puede
+        # pedir barras explícitamente («lo puede hacer en barras»).
+        tipo = ("barras" if str(tipo_pedido).lower().startswith("bar")
+                else "lineas")
+        aviso = ""
+    else:
+        items.sort(key=lambda it: it[1], reverse=True)
+        items = items[:10]
+        tipo = "barras_h"
+        aviso = ("Como son nombres, lo muestro en barras horizontales "
+                 "para compararlos mejor. ")
+
+    if es_tiempo:
+        etiqueta = next((k for k in ("dia", "semana", "mes", "periodo")
+                         if k in low[etiqueta_idx]), "fecha")
+    else:
+        etiqueta = ("cliente" if "cliente" in str(categoria).lower()
+                    or "cliente" in low[etiqueta_idx]
+                    else low[etiqueta_idx].replace(" ", "_"))
+    valor = "total" if "total" in low[valor_idx] else low[valor_idx].replace(" ", "_")
+    return ([etiqueta, valor],
+            [[k, v] for k, v in items], tipo, etiqueta, valor, aviso)
+
+
 def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
                                    context: dict, start_time: float,
                                    tema_activo: dict | None = None) -> dict | None:
@@ -3548,6 +3758,9 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
     )
     objetivo = None
     grafico_tipo = "ninguno"
+    _g_etiqueta = None
+    _g_valor = None
+    _grafico_listo = False
     if t in _AFIRMATIVAS_RESULTADO:
         ofrecido = pendiente.get("ofrecido") or ["tabla"]
         objetivo = str(ofrecido[0]) if ofrecido else "tabla"
@@ -3558,12 +3771,19 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
           or _SEGUIMIENTO_TABLA_RE.match(t)
           or _SEGUIMIENTO_ESOS_RE.match(t)):
         objetivo = "tabla"
-    elif _VER_RESULTADO_GRAFICO_RE.match(t):
+    elif _tipo_cambio_grafico(pregunta):
         objetivo = "grafico"
-        if any(k in t for k in ("linea", "lineas", "lineal")):
+        # Si son nombres, _preparar_serie_grafico lo convierte en barras_h.
+        grafico_tipo = ("lineas" if _tipo_cambio_grafico(pregunta) == "lineas"
+                        else "barras_h")
+    elif _VER_RESULTADO_GRAFICO_RE.match(t) or _pide_agregar_grafico(pregunta):
+        objetivo = "grafico"
+        _tipo_texto = _detectar_tipo_grafico(pregunta)
+        if _tipo_texto == "lineas":
             grafico_tipo = "lineas"
-        elif any(k in str(c).lower() for c in columnas_vis
-                 for k in ("cliente", "proveedor", "producto", "articulo")):
+        elif _tipo_texto == "barras" or any(
+                k in str(c).lower() for c in columnas_vis
+                for k in ("cliente", "proveedor", "producto", "articulo")):
             grafico_tipo = "barras_h"
         else:
             grafico_tipo = "barras"
@@ -3592,9 +3812,20 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
         )
         mostrar = "tabla"
     elif objetivo == "grafico":
-        texto = (f"Aquí tienes el gráfico de {sujeto}. "
-                 "¿Lo quieres en tabla o comparado con el mes anterior?")
-        mostrar = "grafico"
+        _serie = _preparar_serie_grafico(
+            columnas_vis, filas_vis, grafico_tipo, pendiente.get("categoria"))
+        if _serie is None:
+            texto = ("Esta lista no tiene montos ni cantidades para graficar. "
+                     "Dime qué columna quieres comparar o pide el total por "
+                     "cliente. ¿Lo dejamos en tabla?")
+            mostrar = "texto"
+            grafico_tipo = "ninguno"
+        else:
+            cols_out, filas_out, grafico_tipo, _g_etiqueta, _g_valor, _aviso = _serie
+            _grafico_listo = True
+            texto = (f"Aquí tienes el gráfico de {sujeto}. {_aviso}"
+                     "¿Lo quieres en tabla o comparado con el mes anterior?")
+            mostrar = "grafico"
     elif objetivo == "comparacion":
         texto = (f"Aquí tienes la comparación de {sujeto}. "
                  "¿Lo quieres en tabla o en gráfico?")
@@ -3619,8 +3850,10 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
         "filas": filas_out,
         "total_filas": n,
         "totales": pendiente.get("totales") or {},
-        "tiene_grafico": objetivo == "grafico",
+        "tiene_grafico": _grafico_listo,
         "grafico_tipo": grafico_tipo,
+        "grafico_etiqueta": _g_etiqueta,
+        "grafico_valor": _g_valor,
         "grafico_solicitado": objetivo in ("grafico", "comparacion"),
         "opciones": None,
         "log_id": pendiente.get("log_id"),
@@ -3666,6 +3899,94 @@ def _es_pregunta_completa_vaga(texto: str, grupo: str = "") -> bool:
             "pendiente", "por cobrar", "deuda", "deudas")):
         return True
     return False
+
+
+# Un mensaje que empieza una tarea nueva debe descartar la pregunta pendiente.
+# Las respuestas cortas (número, periodo, opción del menú, sí/no, «en tabla»)
+# pertenecen a lo que el asistente acaba de preguntar y NO reinician nada.
+_REINICIO_CONVERSACION_RE = _re.compile(
+    r"\b(?:nueva|nuevo)\s+(?:consulta|pregunta|tarea)\b"
+    r"|\b(?:empecemos|empezamos|comencemos)\s+(?:de\s+nuevo|otra\s+vez)\b"
+    r"|\botra\s+cosa\b"
+    r"|\b(?:olvida|ignora)\s+(?:eso|lo\s+anterior|lo\s+que\s+dije)\b",
+    _re.IGNORECASE,
+)
+_ACCION_PEDIDO_NUEVO = (
+    "quiero", "hazme", "hacer", "genera", "generar", "crea", "crear",
+    "necesito", "dame", "muestrame", "muestra", "ver", "cuanto", "cual",
+    "cuales", "quien", "quienes", "listado", "lista", "detalle", "compara",
+    "comparar", "resumen", "total",
+)
+# «y esos cuánto compraron en octubre» sigue siendo un seguimiento, aunque
+# traiga un periodo nuevo: conserva a los clientes del último resultado.
+_SEGUIMIENTO_ESOS_CON_Y_RE = _re.compile(
+    r"^\s*(?:y\s+|ahora\s+)?(?:esos?|estos?|los\s+nuevos?|las\s+nuevas?)\b.*$",
+    _re.IGNORECASE,
+)
+
+
+def _es_respuesta_corta_pendiente(texto: str) -> bool:
+    """Reconoce respuestas que encajan con una pregunta del asistente."""
+    t = _qt(texto or "").lower().strip().rstrip(".!?¡¿ ").lstrip("¿¡ ")
+    if not t:
+        return True
+    if t in _AFIRMATIVAS_RESULTADO or t in _AFIRMATIVAS_VISTAPREVIA:
+        return True
+    if t in ("no", "nop", "nope", "no gracias"):
+        return True
+    if _numero_opcion(texto, 7) is not None or _periodo_desde_opcion(texto):
+        return True
+    if any(p.match(texto) for p in (
+            _VER_RESULTADO_TABLA_RE, _VER_RESULTADO_GRAFICO_RE,
+            _VER_RESULTADO_COMP_RE, _SEGUIMIENTO_TABLA_RE,
+            _SEGUIMIENTO_ESOS_RE, _SEGUIMIENTO_ESOS_CON_Y_RE,
+            _SEGUIMIENTO_DATOS_RE)):
+        return True
+    if _pide_agregar_grafico(texto):
+        return True
+    if _detectar_tipo_grafico(texto):
+        return True
+    # «3», «de clientes», «los nuevos», «en barras», etc.
+    if len(t.split()) <= 5 and _detectar_tema_vago(texto):
+        return True
+    _tema = any(p in t for palabras in _GRAFICO_PALABRAS.values()
+                for p in palabras)
+    # Un periodo suelto («este mes», «octubre») responde al menú; un periodo
+    # acompañado de un tema («ventas de octubre») es una pregunta nueva.
+    if _periodo_en_respuesta_vago(texto) and not _tema:
+        return True
+    return False
+
+
+def _es_pedido_nuevo_para_pendiente(texto: str) -> bool:
+    """True si el mensaje inicia una tarea nueva y debe limpiar lo pendiente.
+
+    No confundir con una respuesta al menú: solo se cuenta como pedido nuevo
+    una frase de inicio explícita, un pedido de gráfico/reporte sin tema previo
+    o una pregunta completa con tema y acción («ventas de octubre»,
+    «cuántos clientes tengo»).
+    """
+    t = _qt(texto or "").lower().strip()
+    t = _re.sub(r"^[¿?¡!\s]+|[¿?¡!.\s]+$", "", t)
+    if not t:
+        return False
+    if _REINICIO_CONVERSACION_RE.search(t):
+        return True
+    if _es_solo_intencion_grafico(texto):
+        return True
+    if any(k in t for k in ("gener", "haz", "hacer", "crea", "quiero",
+                            "necesit", "dame")) and any(
+            k in t for k in _REPORTE_KEYWORDS):
+        return True
+    if _es_respuesta_corta_pendiente(texto):
+        return False
+    if len(t.split()) < 3:
+        return False
+    if not any(p in t for palabras in _GRAFICO_PALABRAS.values()
+               for p in palabras):
+        return False
+    return bool(_detectar_periodo_simple(texto)
+                or any(k in t for k in _ACCION_PEDIDO_NUEVO))
 
 
 def _es_credito_pendente(texto: str) -> bool:
@@ -4943,6 +5264,24 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
     conv = get_conversacion_activa(context["user_id"])
     contexto_activo = get_contexto_activo(context["user_id"])
 
+    # ── Un pedido nuevo cancela lo pendiente y empieza de cero ────────────────
+    # Solo una respuesta corta acorde con lo preguntado (número, periodo,
+    # opción del menú, sí/no) conserva el pendiente. «Quiero hacer un gráfico»
+    # o «ventas de octubre» son tareas nuevas: deben limpiar el flujo anterior.
+    _pedido_nuevo_detectado = _es_pedido_nuevo_para_pendiente(pregunta)
+    if ((contexto_activo or {}).get("pregunta_pendiente")
+            and _pedido_nuevo_detectado):
+        _ta_reinicio = {
+            k: v for k, v in ((contexto_activo or {}).get("tema_activo") or {}).items()
+            if k not in ("reporte_conv", "es_comparacion",
+                         "guardar_plantilla_pendiente")
+        }
+        upsert_contexto(context["user_id"], nuevo_turno=None,
+                        tema_activo=_ta_reinicio, pregunta_pendiente=None)
+        contexto_activo = dict(contexto_activo or {})
+        contexto_activo["pregunta_pendiente"] = None
+        contexto_activo["tema_activo"] = _ta_reinicio
+
     # ── "sí" tras una comparación → vista previa SOLO de la comparación ───────
     _ta_cmp_early = (contexto_activo or {}).get("tema_activo") or {}
     if (_ta_cmp_early.get("es_comparacion")
@@ -5276,17 +5615,40 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                     )
                     if _cg_log and _cg_log > 0:
                         crear_conversacion(context["user_id"], _cg_log)
-                    _cg_txt_tipo = ("barras" if _tipo_cambio == "barras" else "líneas")
-                    if _agregar_grafico_sin_tipo:
+                    _serie_cg = _preparar_serie_grafico(
+                        _cg_cols, _cg_rows, _tipo_cambio,
+                        _conv_cg.get("categoria") or "")
+                    if _serie_cg is None:
+                        # Sin serie dibujable no se dice «agregué el gráfico».
+                        _cg_cols_out, _cg_rows_out = _cg_cols, _cg_rows
+                        _cg_tipo_out, _cg_etq, _cg_val = "ninguno", None, None
+                        _cg_aviso = ""
+                        _cg_tiene = False
+                        _cg_mostrar = "texto"
                         _cg_resp = (
-                            f"Listo, agregué el gráfico de {_cg_txt_tipo}. "
-                            "¿Lo comparo con el periodo anterior o lo dejo en tabla?"
+                            "Esta lista no tiene montos ni cantidades para "
+                            "graficar. Dime qué columna quieres comparar o "
+                            "pide el total por cliente. ¿Lo dejamos en tabla?"
                         )
                     else:
-                        _cg_resp = (
-                            f"Listo, el gráfico ahora está en {_cg_txt_tipo}. "
-                            "¿Lo comparo con el periodo anterior o lo dejo en tabla?"
-                        )
+                        (_cg_cols_out, _cg_rows_out, _cg_tipo_out,
+                         _cg_etq, _cg_val, _cg_aviso) = _serie_cg
+                        _cg_tiene = True
+                        _cg_mostrar = "grafico"
+                        _cg_txt_tipo = ("barras horizontales"
+                                        if _cg_tipo_out == "barras_h" else "líneas")
+                        if _agregar_grafico_sin_tipo:
+                            _cg_resp = (
+                                f"Listo, agregué el gráfico de {_cg_txt_tipo}. "
+                                f"{_cg_aviso}¿Lo comparo con el periodo anterior "
+                                "o lo dejo en tabla?"
+                            )
+                        else:
+                            _cg_resp = (
+                                f"Listo, el gráfico ahora está en {_cg_txt_tipo}. "
+                                f"{_cg_aviso}¿Lo comparo con el periodo anterior "
+                                "o lo dejo en tabla?"
+                            )
                     _ta_cg = {k: v for k, v in (
                         (contexto_activo or {}).get("tema_activo") or {}).items()
                         if k != "reporte_conv"}
@@ -5302,14 +5664,15 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                         "pregunta": pregunta,
                         "respuesta": _cg_resp,
                         "explicacion": _conv_cg.get("explicacion") or "",
-                        "mostrar": "grafico", "mostrar_tabla": True,
+                        "mostrar": _cg_mostrar, "mostrar_tabla": not _cg_tiene,
                         "ofrecer_reporte": False, "sugerencia": None,
                         "puede_generar_reporte": False,
                         "plantilla_disponible": None,
-                        "columnas": _cg_cols, "filas": _cg_rows,
-                        "total_filas": len(_cg_rows), "totales": _cg_tot,
-                        "tiene_grafico": True, "grafico_tipo": _tipo_cambio,
-                        "grafico_solicitado": True, "log_id": _cg_log,
+                        "columnas": _cg_cols_out, "filas": _cg_rows_out,
+                        "total_filas": len(_cg_rows_out), "totales": _cg_tot,
+                        "tiene_grafico": _cg_tiene, "grafico_tipo": _cg_tipo_out,
+                        "grafico_etiqueta": _cg_etq, "grafico_valor": _cg_val,
+                        "grafico_solicitado": _cg_tiene, "log_id": _cg_log,
                         "tiempo_ms": _cg_elapsed,
                         "sucursal": context.get("sucursal_nombre") or "",
                         "max_rows_alcanzado": len(_cg_rows) >= max_rows,
@@ -5460,7 +5823,8 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
     # ── Intención suelta de gráfico: se memoriza antes de preguntar el tema ────
     _conv_activa_ig = get_conversacion_activa(context["user_id"])
     if (not _pend_intencion and _es_solo_intencion_grafico(pregunta)
-            and not (_conv_activa_ig and _conv_activa_ig.get("sql_generado"))):
+            and (_pedido_nuevo_detectado
+                 or not (_conv_activa_ig and _conv_activa_ig.get("sql_generado")))):
         _txt_int, _tbl_int, _ops_int = _respuesta_opciones_grafico()
         upsert_contexto(
             context["user_id"],
@@ -7184,7 +7548,8 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
     _tiene_temporal = any(k in _pregunta_norm_pf for k in _TEMPORAL_KEYS)
 
     _m_grafico_a = _CAMBIO_GRAFICO_RE.search(pregunta)
-    _m_grafico_b = _PIDE_GRAFICO_RE.match(pregunta)
+    _m_grafico_b = (None if _pedido_nuevo_detectado
+                    else _PIDE_GRAFICO_RE.match(pregunta))
 
     # ── Reporte activo: cambiar el gráfico en la MISMA tarjeta ───────────────
     # "ahora en barras", "en línea", "sin gráfico", "con comparación"...

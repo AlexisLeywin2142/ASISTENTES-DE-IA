@@ -1710,9 +1710,19 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     // primera compra, que es otra columna de la tabla).
     const _esClienteNuevo = r.categoria === 'clientes_nuevos'
       || msg.columnas.indexOf('total_comprado_periodo') !== -1;
-    const _optsGrafico = (r.grafico_tipo === 'barras_h' && _esClienteNuevo)
-      ? { etiqueta: 'cliente', valor: 'total_comprado_periodo', horizontal: true }
-      : undefined;
+    // El backend fija etiqueta/valor cuando prepara la serie (nombres o fechas).
+    // Si no los envía, se mantiene el caso histórico de clientes nuevos.
+    const _etiqGrafico = (r as any).grafico_etiqueta || '';
+    const _valorGrafico = (r as any).grafico_valor || '';
+    const _optsGrafico = _etiqGrafico && _valorGrafico
+      ? {
+          etiqueta: _etiqGrafico,
+          valor: _valorGrafico,
+          horizontal: r.grafico_tipo === 'barras_h'
+        }
+      : (r.grafico_tipo === 'barras_h' && _esClienteNuevo)
+        ? { etiqueta: 'cliente', valor: 'total_comprado_periodo', horizontal: true }
+        : undefined;
     msg.graficoDatos   = this._buildGraficoDatos(msg.columnas, msg.filas, _optsGrafico);
     if (msg.graficoDatos && r.grafico_tipo) {
       const _gmap: {[k: string]: string} = {
