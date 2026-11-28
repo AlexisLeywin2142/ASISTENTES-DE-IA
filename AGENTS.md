@@ -28,3 +28,29 @@ Carpeta de trabajo: D:\duplicado\serpico\serpico
 - Reporte/registro/listado/informe/documento/cuadro/reseña/resumen son sinónimos.
 - Crear un reporte es conversado: el asistente pregunta en texto (tipo, columnas principales y opcionales existentes, periodo, "¿agrego gráfico de barras, línea o comparación?") y el usuario responde escribiendo.
 - Tolerar faltas de ortografía.
+
+## Dónde está cada tema (asistente/temas/)
+
+| Archivo | Contenido |
+|---|---|
+| `periodos.py` | Detección y resolución de periodos, fechas, trimestres y comparación libre |
+| `grafico.py` | Constantes de cambio de gráfico, tipos, detección de pedido y preparación de series |
+| `intent.py` | Constantes de intención (`_GRAFICO_PALABRAS`, `_REPORTE_KEYWORDS`, etc.) y detección de tipo |
+| `formato.py` | Formateo de texto de respuesta, limpieza, resúmenes y desglose por tipo de doc |
+| `clientes.py` | Detección de consultas de clientes (tengo/nuevos) y resumen detallado |
+| `productos.py` | SQL de stock bajo, top productos, texto natural de stock |
+| `notas_credito.py` | Detección y respuesta de créditos pendientes |
+| `cobranzas.py` | Detección y respuesta de cobranzas |
+| `ventas.py` | Texto natural para ventas agrupadas por vendedor |
+| `comparaciones.py` | Comparación de periodos, series de gráfico de comparación, `_armar_comparacion_reporte` |
+| `reportes.py` | Diseño, modelos (listado/registro/reporte) y generación de archivos PDF/Excel descargables |
+| `helpers.py` | `serialize_cell_value`, extracción de IDs/RUCs y periodo desde estado pendiente |
+
+**Nota:** Las consultas SQL de compras y proveedores están en `asistente/tipos/compras.py`.
+
+### Qué sigue en services.py (no movible)
+- Orquestador principal: `procesar_consulta_asistente`, `_revalidar_y_ejecutar`, `upsert_contexto`
+- Respuestas directas con DB: `_respuesta_capacidades`, `_respuesta_lista_nombres`, `_respuesta_top_clientes_vago`, `_respuesta_resumen_anual`
+- Lógica de pendiente: `_es_respuesta_corta_pendiente`, `_es_pedido_nuevo_para_pendiente`, `_armar_pendiente_resultado`, `_guardar_pendiente_resultado`, `_responder_pendiente_resultado`
+- Auxiliares del orquestador: `_enriquecer_filas`, `_llamar_responder`, `_fallback_tipo`, `_sanitizar_sql_stock`
+- Constantes globales del orquestador (`_AFIRMATIVAS_RESULTADO`, `_VER_RESULTADO_*`, `_REINICIO_CONVERSACION_RE`, etc.)
