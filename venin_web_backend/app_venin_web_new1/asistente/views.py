@@ -103,6 +103,12 @@ class ConsultarAsistenteView(APIView):
             )
             resultado["respuesta"] = _txt
 
+        # La vista previa llega siempre en solo lectura; los controles aparecen
+        # solo cuando el usuario escribe «editar» (el frontend usa modoEditor).
+        if resultado.get("tipo_respuesta") == "vista_previa":
+            resultado.setdefault("modo_editor", False)
+            resultado.setdefault("solo_lectura", True)
+
         return Response(resultado, status=status.HTTP_200_OK)
 
 

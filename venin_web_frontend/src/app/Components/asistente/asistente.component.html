@@ -289,7 +289,7 @@
                                         'orden-grafico-primero': msg.ordenMostrar === 'grafico_tabla'}">
 
                             <div *ngIf="!msg.wizardOculto && !(msg.modoEleccionTipo || (msg.wizardPaso >= 10 && (msg.wizardGrupoActivo || (msg.wizardPaso === 25 && msg.wizardGraficoActivo) || (msg.wizardPaso === 27 && msg.wizardDudaActiva) || msg.wizardPaso === 28 || msg.wizardPaso === 30)))" class="msg-texto">
-                                {{ msg.texto }}
+                                <ng-container *ngFor="let seg of textoSegmentos(msg.texto)"><strong *ngIf="seg.negrita">{{ seg.texto }}</strong><ng-container *ngIf="!seg.negrita">{{ seg.texto }}</ng-container></ng-container>
                                 <div *ngIf="msg.tablaOpciones" class="lista-opciones-conv">
                                     <div *ngIf="msg.tablaOpciones.intro" class="lista-opciones-intro">
                                         {{ msg.tablaOpciones.intro }}
@@ -824,7 +824,7 @@
                                  class="vista-previa-card">
                                 <div class="vista-previa-titulo">{{ msg.vistaPreviaDatos.titulo }}</div>
                                 <!-- Contenido Ocultar/Mostrar: permanece aunque se oculte tabla o gráfico. -->
-                                <div class="vista-previa-toggle-row">
+                                <div class="vista-previa-toggle-row" *ngIf="controlesVPVisibles(msg)">
                                     <button *ngIf="msg.vistaPreviaDatos.columnas_visibles?.length > 0"
                                             type="button"
                                             [ngClass]="msg.tablaVisible ? 'btn btn-sm btn-ocultar-tabla' : 'btn btn-sm btn-ver-tabla'"
@@ -841,12 +841,12 @@
                                 <div class="vista-previa-resumen-wrap">
                                     <div *ngIf="msg.vistaPreviaDatos.secciones?.resumen !== false && msg.vistaPreviaDatos.resumen"
                                          class="vista-previa-resumen">
-                                        {{ msg.vistaPreviaDatos.resumen }}
+                                        <ng-container *ngFor="let seg of textoSegmentos(msg.vistaPreviaDatos.resumen)"><strong *ngIf="seg.negrita">{{ seg.texto }}</strong><ng-container *ngIf="!seg.negrita">{{ seg.texto }}</ng-container></ng-container>
                                     </div>
                                     <div *ngIf="msg.comparacionDatos" class="comparacion-resumen" [ngClass]="_comparacionClase(msg)">
                                         <span>{{ _comparacionTexto(msg) }}</span>
                                     </div>
-                                    <div *ngIf="(!msg.esComparacionVP || msg.wizardPaso === 30) && msg.colInfos && msg.colInfos.length > 0" class="columnas-picker">
+                                    <div *ngIf="controlesVPVisibles(msg) && (!msg.esComparacionVP || msg.wizardPaso === 30) && msg.colInfos && msg.colInfos.length > 0" class="columnas-picker">
                                         <button type="button" class="btn btn-columnas-pill"
                                                 (click)="toggleMenuColumnas(msg, $event)">
                                             <span class="col-pill-label">Columnas</span>
@@ -936,7 +936,7 @@
                                     </div>
                                 </div>
                                 <!-- Punto 6: selector de gráfico VP -->
-                                <div *ngIf="(!msg.esComparacionVP || msg.wizardPaso === 30) && msg.vistaPreviaGraficoOpciones && msg.vistaPreviaGraficoOpciones.length > 0"
+                                <div *ngIf="controlesVPVisibles(msg) && (!msg.esComparacionVP || msg.wizardPaso === 30) && msg.vistaPreviaGraficoOpciones && msg.vistaPreviaGraficoOpciones.length > 0"
                                      class="vp-grafico-toolbar">
                                     <div class="grafico-vp-picker">
                                         <button type="button" class="btn btn-columnas-pill"
@@ -1003,10 +1003,13 @@
                                 <div *ngIf="msg.vistaPreviaAnterior" class="vista-previa-anterior-badge">
                                     Versión anterior
                                 </div>
-                                <div *ngIf="!msg.vistaPreviaAnterior && (!msg.esComparacionVP || msg.wizardPaso === 30)" class="vista-previa-ayuda">
+                                <div *ngIf="!msg.vistaPreviaAnterior && (!msg.esComparacionVP || msg.wizardPaso === 30) && !controlesVPVisibles(msg)" class="vista-previa-ayuda">
+                                    ¿Lo descargo en PDF o Excel? Si quieres cambiar algo, dime «editar»
+                                </div>
+                                <div *ngIf="!msg.vistaPreviaAnterior && (!msg.esComparacionVP || msg.wizardPaso === 30) && controlesVPVisibles(msg)" class="vista-previa-ayuda">
                                     Puedes pedir cambios: cambia el título, quita la columna X, ordena por Y descendente, quita la tabla, limita a 10 filas.
                                 </div>
-                                <div *ngIf="!msg.vistaPreviaAnterior && (!msg.esComparacionVP || msg.wizardPaso === 30)" class="vista-previa-acciones">
+                                <div *ngIf="!msg.vistaPreviaAnterior && (!msg.esComparacionVP || msg.wizardPaso === 30) && controlesVPVisibles(msg)" class="vista-previa-acciones">
                                     <button type="button" class="btn btn-sm btn-si-reporte"
                                             (click)="enviarRespuesta('genéralo', buildColumnaConfig(msg), null, !msg.desdeWizard)" [disabled]="consultando">
                                         Generar reporte

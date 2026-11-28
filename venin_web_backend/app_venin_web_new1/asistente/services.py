@@ -475,9 +475,14 @@ def _rango_desde_etiqueta(etiqueta):
 
 def _es_clientes_tengo(texto):
     t = _qt(texto or "").lower().strip().rstrip(".!?¡¿ ")
+    if _re.match(
+            r"^(?:cuantos?\s+clientes?\s+(?:tengo|hay|tenemos|registrados?)"
+            r"|total\s+de\s+clientes?|clientes?\s+registrados?)\b.*$", t):
+        return True
+    # «cuántas empresas trabajan con nosotros» es el mismo conteo directo.
     return bool(_re.match(
-        r"^(?:cuantos?\s+clientes?\s+(?:tengo|hay|tenemos|registrados?)"
-        r"|total\s+de\s+clientes?|clientes?\s+registrados?)\b.*$", t))
+        r"^(?:cuantas?\s+empresas?\s+(?:tengo|hay|tenemos|trabajan|registradas)"
+        r"|total\s+de\s+empresas?|empresas?\s+registradas)\b.*$", t))
 
 
 def _es_clientes_nuevos(texto):
@@ -838,8 +843,24 @@ def _limitar_sql_a_hoy(sql: str, pregunta: str = "") -> str:
     """
     if not sql:
         return sql
-    _es_actual = bool(_detectar_periodo_en_curso(pregunta)) or _sql_toca_periodo_actual(sql)
+    _t_lim = _qt(pregunta or "").lower()
+    # Toda consulta sobre clientes/compras (incluida la que genera Gemini) lleva
+    # un tope a hoy: hay facturas cargadas con fechas futuras en la base.
+    _es_clientes_o_compras = any(k in _t_lim for k in (
+        "cliente", "empresa", "compra", "factura", "ultima compra", "deuda",
+    ))
+    _es_factura = bool(_re.search(
+        r"\b(?:from|join)\s+factura\b", sql, _re.IGNORECASE))
+    _es_actual = (bool(_detectar_periodo_en_curso(pregunta))
+                  or _sql_toca_periodo_actual(sql)
+                  or _es_clientes_o_compras or _es_factura)
     if not _es_actual:
+        return sql
+    # Un LEFT JOIN con un rango literal ya acota las fechas del JOIN. Añadir
+    # el guard en WHERE convertiría el LEFT JOIN en INNER (NULL <= CURDATE()
+    # es falso) y perdería los clientes del resultado anterior.
+    if (_re.search(r"\bLEFT\s+JOIN\s+factura\b", sql, _re.IGNORECASE)
+            and _re.search(r"\bBETWEEN\s+'", sql, _re.IGNORECASE)):
         return sql
     _col_m = _re.search(
         r"\b([a-zA-Z][a-zA-Z0-9_]*)\.(fecha|fecemi|feccrea|fecha_crea|fecven|fecha_vencimiento)\b",
@@ -2616,26 +2637,38 @@ def _respuesta_resumen_anual(context: dict, pregunta: str, max_rows: int,
 
 def _respuesta_clientes_tengo(context: dict, pregunta: str,
                               start_time: float) -> dict:
-    """Conteo directo de clientes, sin pedir periodo ni ofrecer tabla."""
+    """Conteo directo de clientes/empresas, sin pedir periodo ni ofrecer tabla."""
     _elapsed = round((time.time() - start_time) * 1000, 2)
+    _es_empresa = "empresa" in _qt(pregunta or "").lower()
+    _solo_empresa = " AND CHAR_LENGTH(COALESCE(c.ruc,'')) = 11" if _es_empresa else ""
     if context.get("is_admin"):
-        sql = "SELECT COUNT(*) AS total_clientes FROM clientes"
+        sql = ("SELECT COUNT(*) AS total_clientes FROM clientes c WHERE 1=1"
+               + _solo_empresa)
         base = "registrados en el directorio"
     else:
         _sid = int(context["sucursal_id"])
         sql = "\n".join([
-            "SELECT COUNT(DISTINCT f.idcliente) AS total_clientes",
-            "FROM factura f",
-            "WHERE f.estado != 'ANU' AND f.documen IN ('FAC', 'BOL')",
-            f"  AND f.idsucursal = {_sid}",
+            "SELECT COUNT(DISTINCT c.idcliente) AS total_clientes",
+            "FROM clientes c",
+            "WHERE EXISTS (",
+            "  SELECT 1 FROM factura f WHERE f.idcliente = c.idcliente",
+            "  AND f.estado != 'ANU' AND f.documen IN ('FAC', 'BOL')",
+            f"  AND f.idsucursal = {_sid} AND DATE(f.fecha) <= CURDATE()",
+            ")" + _solo_empresa,
         ])
         base = f"con compras en tu sucursal ({context.get('sucursal_nombre') or ''})"
     _cols, _filas = _revalidar_y_ejecutar(sql, context, 1, pregunta)
     n = int(_filas[0][0]) if _filas else 0
-    texto = (
-        f"Tienes {n} clientes {base}. "
-        "¿Quieres ver el listado o los que más compraron?"
-    )
+    if _es_empresa:
+        texto = (
+            f"Tienes **{n} empresas** {base}. "
+            "¿Quieres ver sus nombres o las que más compraron?"
+        )
+    else:
+        texto = (
+            f"Tienes **{n} clientes** {base}. "
+            "¿Quieres ver el listado o los que más compraron?"
+        )
     _log = log_query(
         user_id=context["user_id"], username=context["username"],
         sucursal_id=context["sucursal_id"], pregunta=pregunta,
@@ -3704,6 +3737,14 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
     if not t:
         return None
 
+    # «muéstrame en reporte sus datos» sobre clientes: vista previa SOLO lectura
+    # de LOS MISMOS clientes y periodo, sin volver a preguntar nada.
+    if (str(pendiente.get("categoria") or "") in ("clientes", "clientes_nuevos")
+            and _SEGUIMIENTO_DATOS_RE.search(t)
+            and any(k in t for k in ("reporte", "report", "informe", "documento"))):
+        return _reporte_desde_pendiente_clientes(
+            pendiente, pregunta, context, start_time, tema_activo)
+
     # Gráfico + tabla sobre el resultado que ya está en pantalla. No ejecuta
     # SQL nueva y, sobre todo, no abre la tarjeta de reporte.
     _ambos = _detectar_mostrar_ambos(pregunta, tema_activo)
@@ -3830,7 +3871,14 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
 
     es_datos = bool(
         _SEGUIMIENTO_DATOS_RE.search(t)
-        and any(k in t for k in ("esos", "eso", "sus", "nuevos", "clientes", "datos"))
+        and (
+            any(k in t for k in (
+                "esos", "eso", "sus", "su ", "nuevos", "clientes", "datos",
+                "informacion", "empresa", "detallada", "completos",
+            ))
+            or t.startswith(("me pasas", "me puede pasar", "puedes pasar",
+                             "pasame", "pasa ", "dame", "muestrame", "muéstrame"))
+        )
     )
     objetivo = None
     grafico_tipo = "ninguno"
@@ -3845,7 +3893,8 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
     elif t in _AFIRMATIVAS_RESULTADO:
         ofrecido = pendiente.get("ofrecido") or ["tabla"]
         objetivo = str(ofrecido[0]) if ofrecido else "tabla"
-    elif es_datos and str(pendiente.get("categoria") or "") == "clientes_nuevos":
+    elif es_datos and str(pendiente.get("categoria") or "") in (
+            "clientes", "clientes_nuevos"):
         objetivo = "datos"
     elif (_VER_RESULTADO_TABLA_RE.match(t)
           or _MOSTRAR_ESOS_RE.match(pregunta or "")
@@ -3879,18 +3928,34 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
     cols_out = list(columnas_vis)
     filas_out = [list(f) for f in filas_vis]
     if objetivo == "datos":
-        _full_low = [str(c).lower() for c in columnas_full]
-        _buscadas = ("ruc_dni", "cliente", "direccion", "telefono",
-                     "fecha_primera_compra", "monto_primera_compra")
-        _idxs = [_full_low.index(c) if c in _full_low else -1 for c in _buscadas]
-        cols_out = list(_buscadas)
-        filas_out = [[fila[i] if 0 <= i < len(fila) else ""
-                      for i in _idxs] for fila in filas_full]
-        texto = (
-            f"Estos son los datos de los {n} cliente"
-            f"{'s' if n != 1 else ''} nuevos. "
-            "¿Los quieres también en gráfico o comparados con el periodo anterior?"
-        )
+        if str(pendiente.get("categoria") or "") == "clientes":
+            # Mismos clientes y mismo periodo, con la tabla detallada completa.
+            _ids_det, _rucs_det = _ids_y_rucs_desde_pendiente(pendiente)
+            if _re.search(r"\b(?:dos|2)\s+(?:empresas?|clientes?)\b", t):
+                # «los datos de las dos empresas»: los dos primeros del ranking
+                # que ya estaba en pantalla, no una consulta nueva.
+                _ids_det, _rucs_det = _ids_det[:2], _rucs_det[:2]
+            _ini_det, _fin_det, _etq_det = _periodo_del_pendiente(
+                pendiente, tema_activo, pregunta)
+            cols_out, filas_out, _sql_det = _tabla_detallada_clientes(
+                context, _ids_det, _rucs_det, _ini_det, _fin_det)
+            if not filas_out:
+                return None
+            texto = (_resumen_detallado_clientes(filas_out, _etq_det)
+                     + "\n¿Los quieres en gráfico o comparados con el periodo anterior?")
+        else:
+            _full_low = [str(c).lower() for c in columnas_full]
+            _buscadas = ("ruc_dni", "cliente", "direccion", "telefono",
+                         "fecha_primera_compra", "monto_primera_compra")
+            _idxs = [_full_low.index(c) if c in _full_low else -1 for c in _buscadas]
+            cols_out = list(_buscadas)
+            filas_out = [[fila[i] if 0 <= i < len(fila) else ""
+                          for i in _idxs] for fila in filas_full]
+            texto = (
+                f"Estos son los datos de los {n} cliente"
+                f"{'s' if n != 1 else ''} nuevos. "
+                "¿Los quieres también en gráfico o comparados con el periodo anterior?"
+            )
         mostrar = "tabla"
     elif objetivo == "ambos":
         _tipo_ambos = ("lineas" if _detectar_tipo_grafico(pregunta) == "lineas"
@@ -3978,11 +4043,21 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
     _pend_para_guardar["fecha_fin"] = pendiente.get("fecha_fin") or ""
     _pend_para_guardar["filtros"] = pendiente.get("filtros") or {}
     _pend_para_guardar["idclientes"] = pendiente.get("idclientes") or []
+    if (objetivo == "datos"
+            and str(pendiente.get("categoria") or "") == "clientes"):
+        # Tras «los datos de las dos empresas», el siguiente seguimiento debe
+        # seguir sobre esas dos filas, no volver al ranking completo.
+        _pend_para_guardar["columnas"] = cols_out
+        _pend_para_guardar["filas"] = filas_out
+        _pend_para_guardar["columnas_completas"] = cols_out
+        _pend_para_guardar["filas_completas"] = filas_out
+        _pend_para_guardar["idclientes"] = []
     _pend_actualizado = _armar_pendiente_resultado(
         _pend_para_guardar, pendiente.get("ofrecido") or ["tabla"],
         sujeto=sujeto, categoria=pendiente.get("categoria") or "",
     )
-    if _grafico_listo:
+    if _grafico_listo or (objetivo == "datos"
+                          and str(pendiente.get("categoria") or "") == "clientes"):
         _ta_mostrar = {k: v for k, v in (tema_activo or {}).items()
                        if k != "reporte_conv"}
         _ta_mostrar.update({
@@ -4594,8 +4669,9 @@ def _texto_ventas_por_vendedor(pregunta: str, columns: list, rows: list) -> str:
 
 def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float,
                                  periodo: str = "", con_grafico: bool = False,
-                                 tipo_grafico: str = "barras") -> dict:
-    """Top de clientes por total comprado, SQL fijo y filtro de sucursal.
+                                 tipo_grafico: str = "barras",
+                                 por_cantidad: bool = False) -> dict:
+    """Top de clientes por MONTO o por NÚMERO de compras.
 
     con_grafico=True entrega YA el gráfico (el usuario lo pidió en un turno
     anterior). Sin periodo, nunca se suma todo el historial en silencio: se
@@ -4632,7 +4708,10 @@ def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float
     if not context.get("is_admin") and context.get("sucursal_id"):
         _sql += " AND f.idsucursal = %s"
         _params.append(context["sucursal_id"])
-    _sql += " GROUP BY c.idcliente, c.nombre, c.apellidos ORDER BY total_comprado DESC LIMIT 10"
+    _orden = ("ORDER BY comprobantes DESC, total_comprado DESC, c.idcliente"
+              if por_cantidad else
+              "ORDER BY total_comprado DESC, comprobantes DESC, c.idcliente")
+    _sql += f" GROUP BY c.idcliente, c.nombre, c.apellidos {_orden} LIMIT 10"
     try:
         with connection.cursor() as _cur:
             _cur.execute(_sql, _params)
@@ -4646,17 +4725,35 @@ def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float
             "¿Quieres probar con otro periodo?"
         )
     _partes = []
-    for _f in _filas[:3]:
+    for _i, _f in enumerate(_filas[:10], 1):
         _nom = " ".join(str(x or "").strip() for x in (_f[0], _f[1])).strip() or "Cliente"
-        _partes.append(f"{_nom} con S/ {float(_f[3] or 0):,.2f}")
+        _n_com = int(_f[2] or 0)
+        _com_txt = "compra" if _n_com == 1 else "compras"
+        if por_cantidad:
+            _partes.append(
+                f"{_i}. {_nom} — **{_n_com} {_com_txt}** "
+                f"(S/ {float(_f[3] or 0):,.2f})")
+        else:
+            _partes.append(
+                f"{_i}. {_nom} — **S/ {float(_f[3] or 0):,.2f}** "
+                f"({_n_com} {_com_txt})")
+    _encabezado = ("clientes que hicieron más compras" if por_cantidad
+                   else "clientes que más compraron")
     _prefijo = (
-        "Desde el 01/07/2026 hasta hoy, los clientes que más compraron son: "
-        if _es_historial else f"Los clientes que más compraron en {_etq}{_hasta} son: "
+        f"Desde el 01/07/2026 hasta hoy, los {_encabezado} son:"
+        if _es_historial else f"Los {_encabezado} en {_etq}{_hasta} son:"
     )
     _pag = ("¿Lo quieres en tabla o comparado con el mes anterior?" if con_grafico
             else "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior?")
-    _txt = (_prefijo + ", ".join(_partes)
-            + f". Hay {len(_filas)} cliente{'s' if len(_filas) != 1 else ''} con compras. " + _pag)
+    _total_monto = sum(float(f[3] or 0) for f in _filas)
+    _total_compras = sum(int(f[2] or 0) for f in _filas)
+    _txt = (
+        _prefijo + "\n" + "\n".join(_partes)
+        + "\nResumen general:"
+        + f"\n• **{len(_filas)} cliente{'s' if len(_filas) != 1 else ''}** con compras"
+        + f"\n• **S/ {_total_monto:,.2f}** en total"
+        + f"\n• **{_total_compras} compras** realizadas\n" + _pag
+    )
     _log_tc = log_query(
         user_id=context["user_id"], username=context["username"],
         sucursal_id=context["sucursal_id"], pregunta=f"clientes que mas compran {periodo}",
@@ -4684,6 +4781,7 @@ def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float
         "filtros": {
             "tipo": "top_clientes", "estado": "distinto de ANU",
             "documen": ["FAC", "BOL"],
+            "orden": "comprobantes" if por_cantidad else "total_comprado",
             "sucursal_id": (None if context.get("is_admin")
                             else context.get("sucursal_id")),
         },
@@ -4698,6 +4796,341 @@ def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float
         sujeto="los clientes que más compraron", categoria="clientes",
     )
     return _resp
+
+
+# ── Respuestas locales deterministas ──────────────────────────────────────────
+# Se resuelven antes de llamar a Gemini: capacidades, listas de nombres y
+# seguimientos sobre el mismo resultado. Así el formato no depende del modelo.
+_CAPACIDADES_ITEMS = (
+    ("Ventas", '"¿cómo nos fue este mes?"'),
+    ("Compras", '"compras de octubre por proveedor"'),
+    ("Clientes", '"clientes que más compran"'),
+    ("Productos e inventario", '"productos con stock bajo"'),
+    ("Cobranzas y deudas", '"¿quién nos debe?"'),
+    ("Notas de crédito", '"notas de crédito de este mes"'),
+    ("Proveedores", '"proveedores con más compras"'),
+    ("Reportes en PDF/Excel y comparaciones", '"reporte de ventas de octubre en PDF"'),
+)
+_RE_SALUDO_INICIAL = _re.compile(
+    r"^\s*(?:hola|buenas(?:\s+(?:tardes|noches|dias))?|buenos\s+dias|hey|holis)"
+    r"(?:\s*,?\s*[\wÁÉÍÓÚÑáéíóúñ]+(?:\s+[\wÁÉÍÓÚÑáéíóúñ]+){0,2})?\s*[.!]?\s*",
+    _re.IGNORECASE,
+)
+
+
+def _quitar_saludo(texto: str) -> str:
+    """Evita repetir el saludo en turnos que no son el primero."""
+    _limpio = _RE_SALUDO_INICIAL.sub("", (texto or "").strip(), count=1).strip()
+    return _limpio if len(_limpio) >= 12 else (texto or "").strip()
+
+
+def _es_capacidades(texto: str) -> bool:
+    t = _re.sub(r"\s+", " ", _qt(texto or "").lower()).strip(" .!?¿¡")
+    if not t:
+        return False
+    return any(k in t for k in (
+        "que puedes hacer", "que puede hacer", "que consultar puedes hacer",
+        "que puedes consultar", "que consultas puedes hacer", "que informacion tienes",
+        "que informacion puedes", "en que areas", "en que area", "areas tienes",
+        "areas de informacion", "que areas manejas", "que areas tienes informacion",
+    ))
+
+
+def _respuesta_capacidades(nombre: str = "") -> dict:
+    _items = [[a, b] for a, b in _CAPACIDADES_ITEMS]
+    _tabla = _tabla_desde_opciones(_items, pregunta_final="¿Por cuál empezamos?", intro="")
+    _ops = _opciones_struct(_items, intro="", pregunta_final="¿Por cuál empezamos?")
+    _saludo = f"Hola, {nombre}. " if nombre else ""
+    return _resp_vaga(
+        _saludo + "Puedo ayudarte con estas áreas:", _tabla, _ops)
+
+
+def _es_pedido_nombres(texto: str) -> "str | None":
+    """Devuelve la categoría cuando se piden NOMBRES (no un ranking)."""
+    t = _re.sub(r"\s+", " ", _qt(texto or "").lower())
+    _pide = any(k in t for k in (
+        "nombres", "nombre de", "su nombre", "sus nombres", "como se llaman",
+        "cuales son", "lista de nombres", "dime cuales", "pasas sus nombres",
+        "pasame los nombres", "pasa los nombres",
+    ))
+    if not _pide:
+        return None
+    # «los clientes que más compraron» se resuelve con el top, no con la lista.
+    if any(k in t for k in (
+        "mas compran", "mas compra", "mejores clientes", "top ",
+        "hicieron mas compras", "hizo mas compras", "mas veces",
+        "que mas compraron", "mayor monto",
+    )):
+        return None
+    if any(k in t for k in ("empresa", "compania")):
+        return "empresas"
+    if "cliente" in t:
+        return "clientes"
+    if "proveedor" in t:
+        return "proveedores"
+    if any(k in t for k in ("producto", "articulo")):
+        return "productos"
+    return None
+
+
+def _respuesta_lista_nombres(context: dict, categoria: str, pregunta: str,
+                             start_time: float) -> dict:
+    """Lista numerada de TODOS los nombres (máx. 50), sin tabla de datos."""
+    _params = []
+    if categoria in ("empresas", "clientes"):
+        _where = "WHERE 1=1"
+        if categoria == "empresas":
+            _where += " AND CHAR_LENGTH(COALESCE(c.ruc,'')) = 11"
+        if not context.get("is_admin") and context.get("sucursal_id"):
+            _where += (
+                " AND EXISTS (SELECT 1 FROM factura f WHERE f.idcliente = c.idcliente"
+                " AND f.estado != 'ANU' AND f.documen IN ('FAC','BOL')"
+                " AND f.idsucursal = %s AND DATE(f.fecha) <= CURDATE())"
+            )
+            _params.append(context["sucursal_id"])
+        _base = ("FROM clientes c " + _where)
+        _sql = (
+            "SELECT TRIM(CONCAT_WS(' ', NULLIF(c.nombre,''), NULLIF(c.apellidos,''))) "
+            "AS nombre " + _base + " ORDER BY nombre LIMIT 51"
+        )
+        _sql_count = "SELECT COUNT(*) " + _base
+        _etiqueta = "empresas" if categoria == "empresas" else "clientes"
+    elif categoria == "proveedores":
+        _sql = "SELECT razonsocial AS nombre FROM proveedor ORDER BY razonsocial LIMIT 51"
+        _sql_count = "SELECT COUNT(*) FROM proveedor"
+        _etiqueta = "proveedores"
+    else:
+        _sql = "SELECT nombre FROM articulos ORDER BY nombre LIMIT 51"
+        _sql_count = "SELECT COUNT(*) FROM articulos"
+        _etiqueta = "productos"
+    try:
+        with connection.cursor() as _cur:
+            _cur.execute(_sql, _params)
+            _filas = _cur.fetchall()
+            _cur.execute(_sql_count, _params)
+            _total = int((_cur.fetchone() or [0])[0])
+    except Exception as _e_ln:
+        logger.error("lista de nombres: falló la consulta: %s", _e_ln)
+        return _resp_vaga("No pude obtener los nombres en este momento. ¿Lo intentamos de nuevo?")
+    _items = [[str(f[0] or "")] for f in _filas[:50]]
+    _resto = _total > 50
+    _articulo = "las" if _etiqueta == "empresas" else "los"
+    _txt = f"Estos son los nombres de {_articulo} {_etiqueta}:"
+    if _resto:
+        _txt += (f"\nMostrando los primeros 50 de **{_total} {_etiqueta}**. "
+                 "¿Quieres el resto o filtrar?")
+    else:
+        _txt += f"\nTotal: **{_total} {_etiqueta}**."
+    _resp = _resp_vaga(_txt, _tabla_desde_opciones(_items, intro=""),
+                       _opciones_struct(_items, intro=""))
+    log_query(
+        user_id=context["user_id"], username=context["username"],
+        sucursal_id=context["sucursal_id"], pregunta=pregunta,
+        sql_generado=_sql, estado="OK", categoria="conversacion",
+        filas_devueltas=len(_filas),
+        tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+    )
+    return _resp
+
+
+def _es_ranking_clientes(texto: str) -> "str | None":
+    """'monto' para «compró más»; 'cantidad' para «hizo más compras»."""
+    t = _qt(texto or "").lower()
+    if any(k in t for k in (
+        "hizo mas compras", "hicieron mas compras", "hizo mas compra",
+        "hicieron mas compra", "hizo la mayor cantidad de compras",
+        "veces compraron", "mas veces", "numero de compras", "número de compras",
+        "mayor cantidad de compras", "mas compras realizaron",
+    )):
+        return "cantidad"
+    if any(k in t for k in (
+        "mas ha comprado", "mas compraron", "mas compran", "mas compra",
+        "compro mas", "mejores clientes", "cliente con mayor monto",
+        "mayor monto", "top clientes",
+    )):
+        return "monto"
+    return None
+
+
+def _es_seguimiento_reporte_datos(texto: str) -> bool:
+    t = _qt(texto or "").lower()
+    if not any(k in t for k in ("reporte", "report", "informe", "documento")):
+        return False
+    return any(k in t for k in ("sus", "su ", "datos", "informacion", "esos", "ello"))
+
+
+def _ids_y_rucs_desde_pendiente(pendiente: dict):
+    ids, rucs = [], []
+    for _v in (pendiente.get("idclientes") or []):
+        try:
+            ids.append(int(_v))
+        except (TypeError, ValueError):
+            continue
+    _cols = [str(c).lower() for c in (
+        pendiente.get("columnas") or pendiente.get("columnas_completas") or [])]
+    _filas = pendiente.get("filas_completas") or pendiente.get("filas") or []
+    _idx_id = next((i for i, c in enumerate(_cols) if "idcliente" in c), -1)
+    _idx_ruc = next((i for i, c in enumerate(_cols)
+                     if any(k in c for k in ("ruc", "dni", "documento", "identidad"))), -1)
+    for _f in _filas:
+        if _idx_id >= 0 and _idx_id < len(_f):
+            try:
+                ids.append(int(_f[_idx_id]))
+            except (TypeError, ValueError):
+                pass
+        if _idx_ruc >= 0 and _idx_ruc < len(_f):
+            _r = str(_f[_idx_ruc] or "").strip()
+            if _r and _r.lower() not in ("none", "null"):
+                rucs.append(_r)
+    return list(dict.fromkeys(ids)), list(dict.fromkeys(rucs))
+
+
+def _periodo_del_pendiente(pendiente: dict, tema_activo: dict | None = None,
+                           pregunta: str = ""):
+    _ta = tema_activo or {}
+    _ini = str(pendiente.get("fecha_inicio") or _ta.get("fecha_inicio") or "")[:10]
+    _fin = str(pendiente.get("fecha_fin") or _ta.get("fecha_fin") or "")[:10]
+    _etq = (pendiente.get("periodo_etiqueta") or pendiente.get("periodo")
+            or _ta.get("periodo_etiqueta") or _ta.get("periodo") or "")
+    if not _ini or not _fin:
+        _per = _detectar_periodo_simple(_qt(str(_etq or pregunta or "")).lower())
+        if _per:
+            _ini, _fin = _per[0].isoformat(), _per[1].isoformat()
+            _etq = _etq or _per[2]
+    _hoy = date.today().isoformat()
+    if not _ini or not _fin:
+        _hoy_date = date.today()
+        _ini = date(_hoy_date.year, _hoy_date.month, 1).isoformat()
+        _fin = _hoy
+        _etq = _etq or "este mes"
+    if _fin > _hoy:
+        _fin = _hoy
+    return _ini, _fin, str(_etq)
+
+
+def _tabla_detallada_clientes(context: dict, ids, rucs, ini=None, fin=None):
+    """Tabla detallada de LOS MISMOS clientes, sin fechas futuras."""
+    ids = list(dict.fromkeys(int(v) for v in ids if str(v).isdigit()))[:100]
+    rucs = list(dict.fromkeys(str(v).strip() for v in rucs if str(v).strip()))[:100]
+    if not ids and not rucs:
+        return [], [], ""
+    _cond, _cond_params = [], []
+    if ids:
+        _cond.append("c.idcliente IN (" + ",".join(["%s"] * len(ids)) + ")")
+        _cond_params.extend(ids)
+    if rucs:
+        _cond.append("(c.ruc IN (" + ",".join(["%s"] * len(rucs)) + ")"
+                     " OR c.documento IN (" + ",".join(["%s"] * len(rucs)) + "))")
+        _cond_params.extend(rucs)
+        _cond_params.extend(rucs)
+    # Los parámetros del JOIN van antes en el SQL (sucursal/fecha) que los del
+    # WHERE (ids/rucs): respetar ese orden evita filtrar por valores cruzados.
+    _join, _join_params = "", []
+    if not context.get("is_admin") and context.get("sucursal_id"):
+        _join += " AND f.idsucursal = %s"
+        _join_params.append(int(context["sucursal_id"]))
+    if ini and fin:
+        _join += " AND DATE(f.fecha) BETWEEN %s AND %s"
+        _join_params.extend([str(ini)[:10], str(fin)[:10]])
+    _params = _join_params + _cond_params
+    _sql = "\n".join([
+        "SELECT COALESCE(c.ruc,'') AS ruc_dni,",
+        "  CASE WHEN c.tip_iden = '6' OR CHAR_LENGTH(COALESCE(c.ruc,'')) = 11",
+        "       THEN 'Empresa'",
+        "       WHEN c.tip_iden = '1' OR CHAR_LENGTH(COALESCE(c.ruc,'')) = 8",
+        "       THEN 'Persona' ELSE COALESCE(c.tip_iden,'') END AS tipo,",
+        "  TRIM(CONCAT_WS(' ',NULLIF(c.nombre,''),NULLIF(c.apellidos,''))) AS cliente,",
+        "  COALESCE(c.direccion,'') AS direccion,",
+        "  COALESCE(c.telefono,'') AS telefono,",
+        "  COUNT(f.idfactura) AS num_compras,",
+        "  ROUND(COALESCE(SUM(f.total),0),2) AS monto,",
+        # %% para que cursor.execute no interprete %d/%m como parámetros.
+        "  DATE_FORMAT(MAX(f.fecha),'%%d/%%m/%%Y') AS ultima_compra",
+        "FROM clientes c",
+        "LEFT JOIN factura f ON f.idcliente = c.idcliente",
+        "  AND f.estado != 'ANU' AND f.documen IN ('FAC','BOL')",
+        "  AND DATE(f.fecha) <= CURDATE()" + _join,
+        "WHERE (" + " OR ".join(_cond) + ")",
+        "GROUP BY c.idcliente, c.ruc, c.tip_iden, c.nombre, c.apellidos,",
+        "  c.direccion, c.telefono",
+        "ORDER BY monto DESC, num_compras DESC LIMIT 100",
+    ])
+    try:
+        with connection.cursor() as _cur:
+            _cur.execute(_sql, _params)
+            _filas = [[serialize_cell_value(v) for v in r]
+                      for r in _cur.fetchall()]
+    except Exception as _e_td:
+        logger.error("tabla detallada de clientes: %s", _e_td)
+        return [], [], _sql
+    return ["RUC/DNI", "tipo", "cliente", "dirección", "teléfono",
+            "N° compras", "monto", "última compra"], _filas, _sql
+
+
+def _resumen_detallado_clientes(filas: list, etiqueta: str) -> str:
+    _n = len(filas)
+    _compras = sum(int(f[5] or 0) for f in filas)
+    _monto = sum(float(f[6] or 0) for f in filas)
+    return (
+        f"Estos son los datos de los **{_n} cliente{'s' if _n != 1 else ''}** "
+        f"del mismo periodo ({etiqueta}).\n"
+        "Resumen general:"
+        + f"\n• **{_n} cliente{'s' if _n != 1 else ''}** con compras"
+        + f"\n• **{_compras} compras** realizadas"
+        + f"\n• **S/ {_monto:,.2f}** en total"
+    )
+
+
+def _reporte_desde_pendiente_clientes(pendiente: dict, pregunta: str,
+                                      context: dict, start_time: float,
+                                      tema_activo: dict | None = None) -> dict | None:
+    """Vista previa de solo lectura a partir del último resultado de clientes."""
+    _ids, _rucs = _ids_y_rucs_desde_pendiente(pendiente)
+    _ini, _fin, _etq = _periodo_del_pendiente(pendiente, tema_activo, pregunta)
+    _cols, _filas, _sql = _tabla_detallada_clientes(context, _ids, _rucs, _ini, _fin)
+    if not _filas:
+        return None
+    _resumen = _resumen_detallado_clientes(_filas, _etq)
+    _titulo = f"Datos de clientes ({_etq})"
+    _log = log_query(
+        user_id=context["user_id"], username=context["username"],
+        sucursal_id=context["sucursal_id"], pregunta=pregunta,
+        sql_generado=_sql, estado="OK", categoria="clientes",
+        filas_devueltas=len(_filas),
+        tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+        explicacion=_titulo, resumen=_resumen,
+    )
+    _conv_id = crear_conversacion(context["user_id"], _log) if _log else None
+    _diseno = {
+        "titulo": _titulo, "columnas": list(_cols),
+        "secciones": {"tabla": True, "resumen": True, "kpis": False,
+                      "totales": False, "grafico": False},
+        "tipo_grafico": "ninguno",
+    }
+    if _conv_id:
+        actualizar_conversacion(_conv_id, estado="vista_previa", diseno=_diseno)
+    _vista = construir_vista_previa(
+        _diseno, _cols, _filas, calcular_totales_y_kpis(_cols, _filas), _resumen)
+    _ta = {k: v for k, v in (tema_activo or {}).items() if k != "reporte_conv"}
+    upsert_contexto(
+        context["user_id"],
+        nuevo_turno={"pregunta": pregunta[:300], "resumen": _resumen[:300],
+                     "ts": datetime.now().isoformat()},
+        tema_activo=_ta, pregunta_pendiente=None,
+    )
+    return {
+        "success": True, "tipo_respuesta": "vista_previa",
+        "reporte_conv_vp": True,
+        "respuesta": ("¿Lo descargo en PDF o Excel? "
+                      "Si quieres cambiar algo, dime «editar»"),
+        "vista_previa": _vista,
+        "modo_editor": False, "solo_lectura": True,
+        "puede_generar_reporte": False, "sugerencia": None,
+        "plantilla_disponible": None,
+        "columnas": [], "filas": [], "total_filas": len(_filas),
+        "totales": {}, "tiene_grafico": False,
+        "log_id": _log,
+    }
 
 
 def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None, diseno_config=None, guardar_plantilla=True, accion=None) -> dict:
@@ -5400,12 +5833,16 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
 
     conv = get_conversacion_activa(context["user_id"])
     contexto_activo = get_contexto_activo(context["user_id"])
+    # El saludo solo corresponde al primer turno (o a un saludo explícito).
+    _turnos_previos = len((contexto_activo or {}).get("turnos") or [])
 
     # ── Un pedido nuevo cancela lo pendiente y empieza de cero ────────────────
     # Solo una respuesta corta acorde con lo preguntado (número, periodo,
     # opción del menú, sí/no) conserva el pendiente. «Quiero hacer un gráfico»
     # o «ventas de octubre» son tareas nuevas: deben limpiar el flujo anterior.
-    _pedido_nuevo_detectado = _es_pedido_nuevo_para_pendiente(pregunta)
+    _pedido_nuevo_detectado = (
+        _es_pedido_nuevo_para_pendiente(pregunta)
+        and not _es_seguimiento_reporte_datos(pregunta))
     if ((contexto_activo or {}).get("pregunta_pendiente")
             and _pedido_nuevo_detectado):
         _ta_reinicio = {
@@ -5418,6 +5855,41 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         contexto_activo = dict(contexto_activo or {})
         contexto_activo["pregunta_pendiente"] = None
         contexto_activo["tema_activo"] = _ta_reinicio
+
+    # ── Capacidades / áreas: menú numerado, con saludo solo en el primer turno ─
+    if _es_capacidades(pregunta) and not accion:
+        _saluda_cap = _turnos_previos == 0 or any(
+            k in _qt(pregunta).lower() for k in ("hola", "buenas", "buenos dias"))
+        _resp_cap = _respuesta_capacidades(
+            _nombre_usuario_display if _saluda_cap else "")
+        log_query(
+            user_id=context["user_id"], username=context["username"],
+            sucursal_id=context["sucursal_id"], pregunta=pregunta,
+            sql_generado="", estado="OK", categoria="conversacion",
+            tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+        )
+        upsert_contexto(
+            context["user_id"],
+            nuevo_turno={"pregunta": pregunta[:300],
+                         "resumen": _resp_cap["respuesta"][:300],
+                         "ts": datetime.now().isoformat()},
+            tema_activo={}, pregunta_pendiente=None,
+        )
+        return _resp_cap
+
+    # ── Nombres de empresas/clientes/productos/proveedores: lista numerada ───
+    _cat_nombres = _es_pedido_nombres(pregunta)
+    if _cat_nombres and not accion:
+        _resp_nom = _respuesta_lista_nombres(
+            context, _cat_nombres, pregunta, start_time)
+        upsert_contexto(
+            context["user_id"],
+            nuevo_turno={"pregunta": pregunta[:300],
+                         "resumen": _resp_nom["respuesta"][:300],
+                         "ts": datetime.now().isoformat()},
+            tema_activo={}, pregunta_pendiente=None,
+        )
+        return _resp_nom
 
     # ── "sí" tras una comparación → vista previa SOLO de la comparación ───────
     _ta_cmp_early = (contexto_activo or {}).get("tema_activo") or {}
@@ -6232,10 +6704,18 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         return _respuesta_resumen_anual(
             context, pregunta, max_rows, start_time, _con_grafico_anual)
 
-    # "los mejores clientes" sin pendiente previo: tema + opción mas_compran.
+    # Ranking de clientes: «compró más» va por MONTO; «hizo más compras»
+    # va por NÚMERO de compras. Sin periodo en la frase se reutiliza el
+    # periodo activo (el usuario sigue hablando de los mismos datos).
+    _rank_mc = (_es_ranking_clientes(pregunta_original)
+                or ("monto" if _es_mejores_clientes(pregunta_original) else None))
     if (not _pend_vago and not _vago_resuelto and not accion
-            and not _es_reporte_vago and _es_mejores_clientes(pregunta)):
+            and not _es_reporte_vago and _rank_mc):
         _per_mc = _periodo_en_respuesta_vago(pregunta)
+        if not _per_mc:
+            _ta_rank = ((contexto_activo or {}).get("tema_activo") or {})
+            _per_mc = (_ta_rank.get("periodo_etiqueta")
+                       or _ta_rank.get("periodo") or None)
         if not _per_mc:
             _txt_mc, _tbl_mc, _ops_mc = _pregunta_periodo_vago(
                 "clientes", "mas_compran")
@@ -6243,11 +6723,14 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 "handler": "tema_vago", "tema": "clientes", "opcion": "mas_compran",
             })
             return _resp_vaga(_txt_mc, _tbl_mc, _ops_mc)
+        _por_cantidad_mc = _rank_mc == "cantidad"
         _resp_mc = _respuesta_top_clientes_vago(
-            context, max_rows, start_time, _per_mc)
+            context, max_rows, start_time, _per_mc,
+            por_cantidad=_por_cantidad_mc)
         _pend_mc = _resp_mc.get("pendiente_resultado") or _armar_pendiente_resultado(
             _resp_mc, ["tabla", "grafico", "comparacion"],
-            sujeto="los clientes que más compraron", categoria="clientes")
+            sujeto=("los clientes que hicieron más compras" if _por_cantidad_mc
+                    else "los clientes que más compraron"), categoria="clientes")
         _ta_mc = {k: v for k, v in _ta_vago.items() if k != "reporte_conv"}
         _ta_mc.update({
             "categoria": "clientes", "sql": _resp_mc.get("sql") or "",
@@ -8800,6 +9283,11 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         _resp_conv = (entender_resp.get("respuesta") or "").strip()
         if not _resp_conv:
             _resp_conv = "¿En qué puedo ayudarte con ventas, inventario, compras o clientes?"
+        # El saludo aparece solo en el primer turno o si el usuario saluda.
+        if _turnos_previos > 0 and not any(
+                k in _qt(pregunta or "").lower()
+                for k in ("hola", "buenas", "buenos dias", "hey", "holis")):
+            _resp_conv = _quitar_saludo(_resp_conv)
         log_query(
             user_id=context["user_id"],
             username=context["username"],

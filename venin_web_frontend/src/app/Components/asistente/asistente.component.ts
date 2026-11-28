@@ -721,6 +721,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
         const _mu = new MensajeChat(); _mu.tipo = 'user'; _mu.texto = texto;
         this.mensajes.push(_mu);
         if (_esEditar) {
+          _vpMsg.modoEditor             = true;
           _vpMsg.wizardTituloSugerido   = (_vpMsg.vistaPreviaDatos && _vpMsg.vistaPreviaDatos.titulo) || '';
           _vpMsg.wizardTituloCustom     = _vpMsg.wizardTituloSugerido;
           _vpMsg.wizardTipoGrafico      = _vpMsg.vistaPreviaTipoGrafico || 'ninguno';
@@ -750,6 +751,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
           _ma.texto = 'Listo, aquí puedes editar tu reporte. Cuando termines escribe «listo».';
           this.mensajes.push(_ma);
         } else {
+          _vpMsg.modoEditor = false;
           _vpMsg.wizardPaso = 0;
           const _tipoGraf = _vpMsg.vistaPreviaTipoGrafico || _vpMsg.wizardTipoGrafico || 'ninguno';
           this._sincronizarGraficoDesdeVistaPrevia(_vpMsg, _tipoGraf);
@@ -2291,6 +2293,22 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     return this._prepararGrafico({ labels, valores, tipo, titulo });
   }
 
+  /** La VP conversacional es solo lectura hasta que el usuario diga «editar». */
+  controlesVPVisibles(msg: MensajeChat): boolean {
+    return !!msg && (msg.modoEditor || !msg.desdeReporteConv || msg.wizardPaso === 30);
+  }
+
+  /** Divide el texto en segmentos para pintar **cifras** sininnerHTML. */
+  textoSegmentos(texto: string | null | undefined): Array<{ texto: string; negrita: boolean }> {
+    const valor = String(texto || '');
+    const partes = valor.split(/(\*\*[^*]+\*\*)/g);
+    return partes
+      .filter(p => p.length > 0)
+      .map(p => p.startsWith('**') && p.endsWith('**')
+        ? { texto: p.slice(2, -2), negrita: true }
+        : { texto: p, negrita: false });
+  }
+
   private _opcionesGrafico(tieneComparacion: boolean): Array<{ key: string; label: string }> {
     const ops: any[] = [
       { key: 'barras', label: 'Barras' },
@@ -3023,6 +3041,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     clone.plantillaDisponible = vpMsg.plantillaDisponible;
     clone.puedeGenerarReporte = vpMsg.puedeGenerarReporte;
     clone.vistaPreviaAnterior = false;
+    clone.modoEditor = vpMsg.modoEditor;
     // Push at end so it appears after the confirmation message
     this.mensajes.push(clone);
   }
