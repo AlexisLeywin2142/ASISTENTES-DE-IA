@@ -80,7 +80,12 @@ _QUITAR_COMPARACION_RE = _re.compile(
 # Python-first: "muéstrame esos" / "en tabla" / "el listado" → re-ejecutar última consulta
 _MOSTRAR_ESOS_RE = _re.compile(
     r'^\s*(?:'
-    r'mu[eé]strame?\s+(?:esos?|eso|la\s+tabla|los\s+datos?|las?\s+facturas?|las?\s+boletas?|los?\s+comprobantes?)'
+    # "me muestras", "muéstramelo", "muéstrame" sueltos sobre el resultado activo
+    # => tabla en el chat. No acepta "reporte/informe/descargar" porque la
+    # expresión está anclada al final de la frase.
+    r'me\s+muestras?(?:\s+(?:lo|la|los|las|eso|esos|esas|el\s+listado|la\s+tabla|los\s+datos?))?'
+    r'|mu[eé]strame(?:lo|la|los|las)?'
+    r'|mu[eé]strame?\s+(?:esos?|eso|la\s+tabla|los\s+datos?|las?\s+facturas?|las?\s+boletas?|los?\s+comprobantes?)'
     r'|esos?\s*'
     r'|en\s+tabla|la\s+tabla|el\s+listado|el\s+detalle'
     r'|dame\s+la\s+lista|p[áa]samelo?\s+en\s+(?:un\s+)?registro'

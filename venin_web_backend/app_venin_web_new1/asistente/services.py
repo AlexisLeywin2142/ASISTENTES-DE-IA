@@ -7048,11 +7048,19 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
     _TABLA_KEYS_M = (
         "tabla", "en tabla", "listado", "lista", "detalle", "detallado",
         "a detalle", "registro", "registros", "muestrame", "muéstrame",
+        "me muestras", "muestramelo", "muéstramelo", "me muestra",
         "informacion completa", "información completa", "datos completos",
         "sus datos", "muestrame todo", "muéstrame todo", "lista completa",
         "ver todos", "todos los datos", "el listado",
     )
-    _pide_tabla_m = any(k in _preg_norm_m for k in _TABLA_KEYS_M)
+    # Si pidió reporte/informe/descarga, esta frase no debe forzar tabla: el
+    # flujo de reporte conversacional es el que decide (vista previa o archivo).
+    _pide_reporte_txt_m = any(k in _preg_norm_m for k in (
+        "reporte", "informe", "descargar", "descarga", "pdf", "excel", "documento",
+    ))
+    _pide_tabla_m = (not _pide_reporte_txt_m) and any(
+        k in _preg_norm_m for k in _TABLA_KEYS_M
+    )
     _pide_grafico_m = any(k in _preg_norm_m for k in (
         "grafico", "gráfico", "barras", "barra", "linea", "línea", "graficalo", "grafícalo"
     ))
