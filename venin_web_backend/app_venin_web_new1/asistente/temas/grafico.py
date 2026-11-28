@@ -134,3 +134,52 @@ _RE_COMPARAR_CON = _re.compile(
     r'(?:el\s+|la\s+|los\s+|las\s+|la\s+el\s+|el\s+la\s+)?(.+)$',
     _re.IGNORECASE,
 )
+
+
+def _tipo_cambio_grafico(texto):
+    """Detecta 'en barras', 'lo puede hacer en barras', 'cámbialo a línea'."""
+    t = _qt(texto or "").lower().strip().rstrip(".!?¡¿ ")
+    if not _re.search(r"\b(?:barras?|lineas?|lineal)\b", t):
+        return None
+    if "compar" in t or "anterior" in t or "pasado" in t:
+        return None
+    tipo = "lineas" if any(k in t for k in ("linea", "lineas", "lineal")) else "barras"
+    # «y en barras», «ahora en línea» también cambian el gráfico actual.
+    if _re.match(r"^(?:(?:y|ahora)\s+)?(?:en|con|sen)\s+"
+                 r"(?:barras?|lineas?|lineal)\b", t):
+        return tipo
+    if _re.search(
+            r"\b(?:cambia|cambialo|cambiar|hacer|hacelo|hazlo|pon|ponlo"
+            r"|puede|puedes|quiero|ver|deja|dejalo|convertir"
+            r"|agrega|agregale|agregar|agrégale)\b"
+            r".{0,35}?\b(?:en|a|de)\s+(?:barras?|lineas?|lineal)\b", t):
+        return tipo
+    return None
+
+
+def _pide_agregar_grafico(texto):
+    """«agrégale un gráfico», «lo quiero en gráfico», sobre el resultado actual.
+
+    Nunca confunde un pedido nuevo («hacer un gráfico») con esta acción.
+    """
+    t = _qt(texto or "").lower().strip().rstrip(".!?¡¿ ")
+    if not t or not _re.search(r"\bgrafic\w*\b", t):
+        return False
+    if any(k in t for k in ("compar", "anterior", "pasado")):
+        return False
+    if _es_pedido_nuevo_grafico(texto):
+        return False
+    if _re.match(r"^(?:en|con)\s+(?:el\s+)?gr[áa]fic\w*\b", t):
+        return True
+    _agregar = _re.search(
+        r"\b(?:agrega|agregale|agregar|agregarle|anade|anadele|pon|ponle"
+        r"|ponerle|muestra|muestreme|muestralo|verlo|dame|ver)\b", t)
+    _pronombre = (_PRONOMBRE_RESULTADO_RE.search(t)
+                  or _re.search(r"\b(?:agregale|agregarle|ponle|ponerle|anadele|muestralo|verlo)\b", t))
+    if _agregar and _pronombre:
+        return True
+    return bool(
+        _pronombre
+        and _re.search(r"\b(?:quiero|haz|hacer|genera|generar|necesito)\b", t)
+        and _re.search(r"\b(?:en|con)\s+gr[áa]fic\w*\b", t)
+    )
