@@ -164,6 +164,9 @@ class MensajeChat {
   desdeReporteConv: boolean;
   esComparacionVP: boolean;
   modoEditor: boolean;
+  // ── Puntos UX 3 y 5 ──────────────────────────────────────────────────────
+  listaRanking: { titulo: string; cabecera: string[]; filas: string[][]; nota: string } | null;
+  tarjetas: { etiqueta: string; valor: string; tono: string }[];
 
   constructor() {
     this.tipo = 'assistant';
@@ -292,6 +295,8 @@ class MensajeChat {
     this.desdeReporteConv = false;
     this.esComparacionVP = false;
     this.modoEditor = false;
+    this.listaRanking = null;
+    this.tarjetas = [];
   }
 }
 
@@ -1711,6 +1716,9 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     msg.totales = (r.totales && typeof r.totales === 'object') ? r.totales : {};
     this._initColInfos(msg, Array.isArray(r.columnas_opcionales) ? r.columnas_opcionales : []);
     msg.preguntasRelacionadas = Array.isArray(r.preguntas_relacionadas) ? r.preguntas_relacionadas : [];
+    msg.listaRanking = (r.lista_ranking && r.lista_ranking.filas && r.lista_ranking.filas.length)
+      ? r.lista_ranking : null;
+    msg.tarjetas = Array.isArray(r.tarjetas) ? r.tarjetas : [];
     // Los clientes nuevos piden barras horizontales del total comprado en el
     // periodo, con el nombre del cliente como etiqueta (no la fecha de la
     // primera compra, que es otra columna de la tabla).
