@@ -1,8 +1,133 @@
-"""Funciones auxiliares puras: serialización, extracción de pendiente."""
+"""Funciones auxiliares puras: serialización, extracción de pendiente, ranking y tarjetas."""
+import re as _re_h
 from datetime import datetime, date
 from decimal import Decimal
 
 from .periodos import _qt, _detectar_periodo_simple
+
+# ── Detección de límite pedido por el usuario ─────────────────────────────────
+_RE_LIMITE_PEDIDO = _re_h.compile(
+    r"\b(?:los?|top|primeros?|dame|mu[eé]strame)\s+(\d{1,2})\b"
+    r"|\b(\d{1,2})\s+(?:productos?|clientes?|proveedores?|vendedores?|primeros?)\b",
+    _re_h.IGNORECASE,
+)
+
+
+def _detectar_limite_pedido(texto: str) -> int | None:
+    """Detecta 'los 20', 'top 15', '20 productos' → retorna int (máx 50) o None."""
+    m = _RE_LIMITE_PEDIDO.search(_qt(texto or ""))
+    if m:
+        n = int(m.group(1) or m.group(2))
+        return min(n, 50)
+    return None
+
+
+# ── Lista de ranking compacta ─────────────────────────────────────────────────
+
+def _construir_lista_ranking(titulo: str, cabecera: list,
+                              filas_data: list, total_real: int = 0) -> dict | None:
+    """Construye el payload lista_ranking para el frontend.
+
+    filas_data: lista de listas [nombre, val1, val2…] (sin número de orden).
+    Retorna {titulo, cabecera (con N.º prepended), filas, nota}.
+    """
+    if not filas_data:
+        return None
+    filas = [[str(i + 1)] + [str(v) for v in row] for i, row in enumerate(filas_data)]
+    nota = (f"Solo {total_real} disponibles" if total_real and total_real < len(filas_data)
+            else "")
+    return {
+        "titulo": titulo,
+        "cabecera": ["N.º"] + list(cabecera),
+        "filas": filas,
+        "nota": nota,
+    }
+
+
+# ── Tarjetas de resumen ───────────────────────────────────────────────────────
+
+def _construir_tarjetas(categoria: str, columnas: list,
+                         filas: list, totales: dict) -> list:
+    """
+    Construye tarjetas de resumen para inventario, ventas, clientes, cobranzas.
+    Retorna lista de {etiqueta, valor, tono} o [] si no aplica.
+    """
+    if not filas and not totales:
+        return []
+    _cl = [str(c).lower() for c in (columnas or [])]
+
+    def _fs(v):
+        try:
+            return f"S/ {float(v):,.2f}"
+        except (TypeError, ValueError):
+            return str(v or "—")
+
+    def _fn(v):
+        try:
+            return f"{int(float(v)):,}"
+        except (TypeError, ValueError):
+            return str(v or "—")
+
+    tarjetas: list = []
+
+    if categoria == "inventario":
+        _idx_stock = next((i for i, c in enumerate(_cl)
+                           if "stock" in c or "saldo" in c), -1)
+        _idx_precio = next((i for i, c in enumerate(_cl)
+                            if "precio" in c or "valvta" in c), -1)
+        _idx_valor = next((i for i, c in enumerate(_cl) if "valor" in c), -1)
+
+        # Valor del inventario
+        if _idx_valor >= 0 and columnas:
+            _v = totales.get(columnas[_idx_valor]) or sum(
+                float(f[_idx_valor] or 0) for f in filas if len(f) > _idx_valor)
+            tarjetas.append({"etiqueta": "Valor del inventario", "valor": _fs(_v), "tono": "azul"})
+        elif _idx_stock >= 0 and _idx_precio >= 0:
+            _v = sum(float(f[_idx_stock] or 0) * float(f[_idx_precio] or 0)
+                     for f in filas if len(f) > max(_idx_stock, _idx_precio))
+            tarjetas.append({"etiqueta": "Valor del inventario", "valor": _fs(_v), "tono": "azul"})
+
+        if _idx_stock >= 0:
+            _u = sum(float(f[_idx_stock] or 0) for f in filas if len(f) > _idx_stock)
+            tarjetas.append({"etiqueta": "Unidades en stock", "valor": _fn(_u), "tono": "verde"})
+
+        tarjetas.append({"etiqueta": "Productos registrados", "valor": _fn(len(filas)), "tono": "naranja"})
+
+    elif categoria in ("financiero", "ventas"):
+        _idx_total = next((i for i, c in enumerate(_cl)
+                           if "total" in c and "vendido" in c), -1)
+        if _idx_total < 0:
+            _idx_total = next((i for i, c in enumerate(_cl) if "total" in c), -1)
+        _idx_comp = next((i for i, c in enumerate(_cl)
+                          if "comprobante" in c or "cantidad_comp" in c), -1)
+
+        if _idx_total >= 0 and columnas:
+            _tv = totales.get(columnas[_idx_total]) or sum(
+                float(f[_idx_total] or 0) for f in filas if len(f) > _idx_total)
+            tarjetas.append({"etiqueta": "Total vendido", "valor": _fs(_tv), "tono": "azul"})
+        if _idx_comp >= 0:
+            _nc = sum(int(float(f[_idx_comp] or 0)) for f in filas if len(f) > _idx_comp)
+            tarjetas.append({"etiqueta": "Comprobantes", "valor": _fn(_nc), "tono": "verde"})
+        if filas:
+            tarjetas.append({"etiqueta": "Días con ventas", "valor": _fn(len(filas)), "tono": "naranja"})
+
+    elif categoria == "clientes_nuevos":
+        _idx_monto = next((i for i, c in enumerate(_cl)
+                           if "total" in c or "monto" in c or "compra" in c), -1)
+        tarjetas.append({"etiqueta": "Nuevos clientes", "valor": _fn(len(filas)), "tono": "azul"})
+        if _idx_monto >= 0:
+            _m = sum(float(f[_idx_monto] or 0) for f in filas if len(f) > _idx_monto)
+            tarjetas.append({"etiqueta": "Monto primera compra", "valor": _fs(_m), "tono": "verde"})
+
+    elif categoria in ("cobranzas", "creditos"):
+        _idx_saldo = next((i for i, c in enumerate(_cl)
+                           if "saldo" in c or "deuda" in c or "monto" in c), -1)
+        tarjetas.append({"etiqueta": "Clientes con deuda", "valor": _fn(len(filas)), "tono": "rojo"})
+        if _idx_saldo >= 0:
+            _d = sum(float(f[_idx_saldo] or 0) for f in filas if len(f) > _idx_saldo)
+            tarjetas.append({"etiqueta": "Total por cobrar", "valor": _fs(_d), "tono": "naranja"})
+
+    return tarjetas
 
 
 def serialize_cell_value(val):

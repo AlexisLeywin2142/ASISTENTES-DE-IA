@@ -101,6 +101,7 @@ from .temas.cobranzas import (
 from .temas.ventas import (_texto_ventas_por_vendedor,)
 from .temas.helpers import (
     serialize_cell_value, _ids_y_rucs_desde_pendiente, _periodo_del_pendiente,
+    _detectar_limite_pedido, _construir_lista_ranking, _construir_tarjetas,
 )
 from .temas.formato import (
     _resumen_claro_o_total, _limpiar_texto_respuesta,
@@ -934,10 +935,17 @@ def _respuesta_clientes_nuevos(context: dict, pregunta: str, inicio, fin,
     }
     if context.get("is_admin"):
         _filtros["sucursal_id"] = None
+    _lista_ranking_cn = _construir_lista_ranking(
+        f"Clientes nuevos — {etiqueta}",
+        ["Cliente", "Primera compra"],
+        [[str(_f[1] or "").strip() or "Cliente", str(_f[2] or "")[:10]]
+         for _f in _filas[:20]],
+    ) if n else None
+    _tarjetas_cn = _construir_tarjetas("clientes_nuevos", _cols, _filas, {})
     return {
         "success": True, "tipo_respuesta": "consulta", "pregunta": pregunta,
         "respuesta": texto, "explicacion": "Clientes nuevos en el periodo",
-        "mostrar": ("tabla" if n else "texto"), "mostrar_tabla": bool(n),
+        "mostrar": "texto", "mostrar_tabla": False,
         "ofrecer_reporte": False,
         "sugerencia": None, "puede_generar_reporte": False,
         "plantilla_disponible": None,
@@ -953,6 +961,8 @@ def _respuesta_clientes_nuevos(context: dict, pregunta: str, inicio, fin,
         "sucursal": context.get("sucursal_nombre") or "",
         "max_rows_alcanzado": n >= _limite, "columnas_opcionales": [],
         "preguntas_relacionadas": [], "opciones": None,
+        "lista_ranking": _lista_ranking_cn,
+        "tarjetas": _tarjetas_cn,
     }
 
 
@@ -1685,7 +1695,8 @@ def _es_pedido_nuevo_para_pendiente(texto: str) -> bool:
 def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float,
                                  periodo: str = "", con_grafico: bool = False,
                                  tipo_grafico: str = "barras",
-                                 por_cantidad: bool = False) -> dict:
+                                 por_cantidad: bool = False,
+                                 limite: int = 10) -> dict:
     """Top de clientes por MONTO o por NÚMERO de compras.
 
     con_grafico=True entrega YA el gráfico (el usuario lo pidió en un turno
@@ -1726,7 +1737,8 @@ def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float
     _orden = ("ORDER BY comprobantes DESC, total_comprado DESC, c.idcliente"
               if por_cantidad else
               "ORDER BY total_comprado DESC, comprobantes DESC, c.idcliente")
-    _sql += f" GROUP BY c.idcliente, c.nombre, c.apellidos {_orden} LIMIT 10"
+    _lim_tc = max(1, min(int(limite or 10), 50))
+    _sql += f" GROUP BY c.idcliente, c.nombre, c.apellidos {_orden} LIMIT {_lim_tc}"
     try:
         with connection.cursor() as _cur:
             _cur.execute(_sql, _params)
@@ -1739,19 +1751,6 @@ def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float
             f"No hay clientes con compras en {_etq}{_hasta} en tu sucursal. "
             "¿Quieres probar con otro periodo?"
         )
-    _partes = []
-    for _i, _f in enumerate(_filas[:10], 1):
-        _nom = " ".join(str(x or "").strip() for x in (_f[0], _f[1])).strip() or "Cliente"
-        _n_com = int(_f[2] or 0)
-        _com_txt = "compra" if _n_com == 1 else "compras"
-        if por_cantidad:
-            _partes.append(
-                f"{_i}. {_nom} — **{_n_com} {_com_txt}** "
-                f"(S/ {float(_f[3] or 0):,.2f})")
-        else:
-            _partes.append(
-                f"{_i}. {_nom} — **S/ {float(_f[3] or 0):,.2f}** "
-                f"({_n_com} {_com_txt})")
     _encabezado = ("clientes que hicieron más compras" if por_cantidad
                    else "clientes que más compraron")
     _prefijo = (
@@ -1763,12 +1762,18 @@ def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float
     _total_monto = sum(float(f[3] or 0) for f in _filas)
     _total_compras = sum(int(f[2] or 0) for f in _filas)
     _txt = (
-        _prefijo + "\n" + "\n".join(_partes)
-        + "\nResumen general:"
+        _prefijo
         + f"\n• **{len(_filas)} cliente{'s' if len(_filas) != 1 else ''}** con compras"
         + f"\n• **S/ {_total_monto:,.2f}** en total"
         + f"\n• **{_total_compras} compras** realizadas\n" + _pag
     )
+    _lista_ranking_tc = _construir_lista_ranking(
+        _encabezado.capitalize(),
+        ["Cliente", "Compras", "Total"] if por_cantidad else ["Cliente", "Total", "Compras"],
+        [[(" ".join(str(x or "").strip() for x in (f[0], f[1])).strip() or "Cliente"),
+          str(int(f[2] or 0)),
+          f"S/ {float(f[3] or 0):,.2f}"] for f in _filas],
+    ) if _filas else None
     _log_tc = log_query(
         user_id=context["user_id"], username=context["username"],
         sucursal_id=context["sucursal_id"], pregunta=f"clientes que mas compran {periodo}",
@@ -1800,6 +1805,8 @@ def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float
             "sucursal_id": (None if context.get("is_admin")
                             else context.get("sucursal_id")),
         },
+        "lista_ranking": _lista_ranking_tc,
+        "tarjetas": [],
     }
     if con_grafico:
         # Los nombres de cliente van en barras horizontales (ver _prepararSerieBarra).
@@ -3489,7 +3496,8 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 _resp_top_vago = _respuesta_top_clientes_vago(
                     context, max_rows, start_time, _periodo_vago or "",
                     con_grafico=_con_grafico_vago,
-                    tipo_grafico=_tipo_grafico_vago or "lineas")
+                    tipo_grafico=_tipo_grafico_vago or "lineas",
+                    limite=_detectar_limite_pedido(pregunta) or 10)
                 _pend_top_vago = _resp_top_vago.get("pendiente_resultado") or _armar_pendiente_resultado(
                     _resp_top_vago, ["tabla", "comparacion"] if _con_grafico_vago
                     else ["tabla", "grafico", "comparacion"],
@@ -3540,7 +3548,8 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
 
             if _grupo_pend == "ventas" and _opcion_vago == "productos":
                 _resp_tp_vago = _respuesta_top_productos_vago(
-                    context, max_rows, start_time, _periodo_vago or "")
+                    context, max_rows, start_time, _periodo_vago or "",
+                    limite=_detectar_limite_pedido(pregunta) or 10)
                 _pend_tp_vago = _armar_pendiente_resultado(
                     _resp_tp_vago, ["tabla", "grafico", "comparacion"],
                     sujeto="los productos más vendidos", categoria="productos")
@@ -3591,7 +3600,8 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         _por_cantidad_mc = _rank_mc == "cantidad"
         _resp_mc = _respuesta_top_clientes_vago(
             context, max_rows, start_time, _per_mc,
-            por_cantidad=_por_cantidad_mc)
+            por_cantidad=_por_cantidad_mc,
+            limite=_detectar_limite_pedido(pregunta_original) or 10)
         _pend_mc = _resp_mc.get("pendiente_resultado") or _armar_pendiente_resultado(
             _resp_mc, ["tabla", "grafico", "comparacion"],
             sujeto=("los clientes que hicieron más compras" if _por_cantidad_mc
@@ -3661,7 +3671,8 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
     if (not accion and not _es_reporte_vago and not _pend_vago
             and any(k in _norm_vago for k in ("mas vendidos", "productos top", "top productos"))):
         _resp_tp_directa = _respuesta_top_productos_vago(
-            context, max_rows, start_time, _periodo_en_respuesta_vago(pregunta) or "")
+            context, max_rows, start_time, _periodo_en_respuesta_vago(pregunta) or "",
+            limite=_detectar_limite_pedido(pregunta_original) or 10)
         _pend_tp_directa = _armar_pendiente_resultado(
             _resp_tp_directa, ["tabla", "grafico", "comparacion"],
             sujeto="los productos más vendidos", categoria="productos")
@@ -7029,14 +7040,19 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                 pregunta, columns, rows, _totales_resp, categoria, resumen_ejecutivo,
                 context=context,
             )
-            mostrar_tabla = row_count <= 20
+            mostrar_tabla = False
             ofrecer_reporte = row_count > 0
 
     # PASO 3: determinar campo mostrar y forzar ofrecer_reporte=False
-    _preg_norm_m = (pregunta or "").strip().lower()
-    _pide_tabla_m = any(k in _preg_norm_m for k in (
-        "tabla", "listado", "lista", "detalle", "registro", "registros", "muestrame", "muéstrame"
-    ))
+    _preg_norm_m = _qt((pregunta or "").strip()).lower()
+    _TABLA_KEYS_M = (
+        "tabla", "en tabla", "listado", "lista", "detalle", "detallado",
+        "a detalle", "registro", "registros", "muestrame", "muéstrame",
+        "informacion completa", "información completa", "datos completos",
+        "sus datos", "muestrame todo", "muéstrame todo", "lista completa",
+        "ver todos", "todos los datos", "el listado",
+    )
+    _pide_tabla_m = any(k in _preg_norm_m for k in _TABLA_KEYS_M)
     _pide_grafico_m = any(k in _preg_norm_m for k in (
         "grafico", "gráfico", "barras", "barra", "linea", "línea", "graficalo", "grafícalo"
     ))
@@ -7045,6 +7061,8 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
     _grafico_solicitado_m = bool(_pide_grafico_m or _grafico_vago_resuelto)
     if not _grafico_solicitado_m:
         grafico_tipo = "ninguno"
+    # Tabla y gráfico: solo cuando el usuario los pidió explícitamente.
+    mostrar_tabla = _pide_tabla_m and row_count > 0
     _mostrar_campo = "tabla" if _pide_tabla_m else ("grafico" if _grafico_solicitado_m else "texto")
     if _grafico_vago_resuelto and row_count > 0:
         _mostrar_campo = "grafico"
@@ -7167,6 +7185,13 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         logger.warning("upsert_contexto final falló (no crítico): %s", _e_ctx)
         _pend_final = None
 
+    # Lista ranking: para respuestas de texto con top-N (productos, clientes, vendedores).
+    # Se construye solo cuando el orquestador responde en modo texto (no tabla).
+    _lista_ranking = None
+    _tarjetas = []
+    if row_count > 0 and _mostrar_campo not in ("tabla",):
+        _tarjetas = _construir_tarjetas(categoria, columns, rows, totales)
+
     return {
         "success": True,
         "tipo_respuesta": "consulta",
@@ -7195,6 +7220,8 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         "totales": totales,
         "columnas_opcionales": _opcionales_keys,
         "preguntas_relacionadas": _generar_preguntas_relacionadas(pregunta, columns, categoria, context) if row_count > 0 else [],
+        "lista_ranking": _lista_ranking,
+        "tarjetas": _tarjetas,
     }
 
 

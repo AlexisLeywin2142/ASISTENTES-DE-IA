@@ -7,6 +7,7 @@ from django.db import connection
 from ..audit_logger import log_query, crear_conversacion
 from .periodos import _detectar_periodo_simple, _MESES_NOMBRE
 from .vagos import _resp_vaga
+from .helpers import _construir_lista_ranking
 
 logger = logging.getLogger(__name__)
 
@@ -81,7 +82,8 @@ def _texto_stock_bajo_natural(columns: list, rows: list) -> str:
 
 
 def _respuesta_top_productos_vago(context: dict, max_rows: int,
-                                  start_time: float, periodo: str = "") -> dict:
+                                  start_time: float, periodo: str = "",
+                                  limite: int = 10) -> dict:
     """Top de productos vendidos con SQL fijo y filtro de sucursal."""
     _hoy = date.today()
     _per = _detectar_periodo_simple(
@@ -109,7 +111,7 @@ def _respuesta_top_productos_vago(context: dict, max_rows: int,
          if not context.get("is_admin") and context.get("sucursal_id") else ""),
         "GROUP BY a.idproduct, a.nombre",
         "ORDER BY cantidad_vendida DESC, monto_total DESC",
-        f"LIMIT {min(int(max_rows), 10)}",
+        f"LIMIT {max(1, min(int(limite or 10), 50))}",
     ])
     try:
         with connection.cursor() as _cur_tp:
@@ -123,19 +125,22 @@ def _respuesta_top_productos_vago(context: dict, max_rows: int,
             f"No hay productos vendidos en {_etq}{_hasta} en tu sucursal. "
             "¿Quieres probar con otro periodo?"
         )
-    _nombres = []
-    for _f in _filas_tp[:3]:
-        try:
-            _cant = int(round(float(_f[1] or 0)))
-        except (TypeError, ValueError):
-            _cant = 0
-        _nombres.append(f"{_f[0]} ({_cant})")
+    _nota_tp = (f"Solo {len(_filas_tp)} disponibles" if len(_filas_tp) < (limite or 10)
+                else "")
     _txt_tp = (
-        f"Los productos más vendidos en {_etq.lower()}{_hasta} son: "
-        + ", ".join(_nombres)
-        + f". Hay {len(_filas_tp)} productos con ventas. "
-        "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior?"
+        f"Los productos más vendidos en {_etq.lower()}{_hasta}: "
+        + f"**{len(_filas_tp)} producto{'s' if len(_filas_tp) != 1 else ''}** con ventas. "
+        + (_nota_tp + " " if _nota_tp else "")
+        + "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior?"
     )
+    _lista_ranking_tp = _construir_lista_ranking(
+        f"Productos más vendidos — {_etq}",
+        ["Producto", "Unidades", "Total"],
+        [[str(_f[0] or ""),
+          str(int(round(float(_f[1] or 0)))),
+          f"S/ {float(_f[2] or 0):,.2f}"]
+         for _f in _filas_tp],
+    ) if _filas_tp else None
     _log_tp = log_query(
         user_id=context["user_id"], username=context["username"],
         sucursal_id=context["sucursal_id"],
@@ -154,4 +159,6 @@ def _respuesta_top_productos_vago(context: dict, max_rows: int,
         "columnas": ["producto", "cantidad_vendida", "monto_total"],
         "filas": _filas_tp[:max_rows], "total_filas": len(_filas_tp),
         "totales": {}, "tiene_grafico": False, "log_id": _log_tp,
+        "lista_ranking": _lista_ranking_tp,
+        "tarjetas": [],
     }
