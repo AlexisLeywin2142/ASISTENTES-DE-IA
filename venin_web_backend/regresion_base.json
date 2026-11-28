@@ -1,0 +1,767 @@
+{
+  "ventas_semana__0__como nos fue la venta en esta semana": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 4,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "boletas",
+      "comprobantes",
+      "dia",
+      "facturas",
+      "total_vendido"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Esta semana (del 23/11 al 28/11, en curso) vendimos S/ 3,667.56 en 5 comprobante"
+  },
+  "ventas_octubre__0__ventas de octubre": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 17,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "boletas",
+      "comprobantes",
+      "dia",
+      "facturas",
+      "total_vendido"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Periodo del 01/10 al 31/10. Vendimos S/ 12,610.07 en 21 comprobantes. ¿Lo quiere"
+  },
+  "ultimas_5_ventas__0__ultimas 5 ventas": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "tabla",
+    "solo_lectura": null,
+    "nro_filas": 5,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "cliente",
+      "fecha",
+      "numero_comprobante",
+      "tipo_comprobante",
+      "total"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Estas son las últimas 5 ventas (de la más reciente a la más antigua). ¿Lo quiere"
+  },
+  "ventas_por_vendedor__0__ventas por vendedor de octubre": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 1,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "comprobantes",
+      "total",
+      "vendedor"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "En Octubre (01/10 al 31/10), el vendedor admin registró 25 comprobantes por S/ 1"
+  },
+  "credito_pendiente__0__ventas al credito pendientes de cobro": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 23,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "cliente",
+      "fecha",
+      "pendiente",
+      "total"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Hay 23 ventas al crédito por cobrar por S/ 9,928.51. La más antigua es del 03/08"
+  },
+  "ventas_diciembre__0__ventas de diciembre": {
+    "success": true,
+    "tipo_respuesta": "conversacion",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Diciembre aún no llega (hoy es 28/11). ¿Quieres ver noviembre hasta hoy?"
+  },
+  "ventas_periodo_largo__0__ventas de agosto a octubre": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 42,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "boletas",
+      "comprobantes",
+      "dia",
+      "facturas",
+      "total_vendido"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Periodo del 01/08 al 31/10. Vendimos S/ 30,745.00 en 54 comprobantes. ¿Lo quiere"
+  },
+  "resumen_anual__0__quiero del todo el anos": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "tabla",
+    "solo_lectura": null,
+    "nro_filas": 12,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "Boletas",
+      "Comprobantes",
+      "Facturas",
+      "IGV",
+      "Mes",
+      "Total",
+      "Venta neta (sin IGV)"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Ventas de 2026 del 01/01 al 28/11: total 43.962,30 (neto 37.256,20, IGV 6.706,10"
+  },
+  "menu_ventas_1_3__0__ventas": {
+    "success": true,
+    "tipo_respuesta": "conversacion",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "¿Qué quieres saber de las ventas?"
+  },
+  "menu_ventas_1_3__1__1": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "grafico",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": true,
+    "columnas": [
+      "boletas",
+      "comprobantes",
+      "dia",
+      "facturas",
+      "total_vendido"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Vendimos S/ 0.00 en 0 comprobantes. ¿Lo quieres ver en tabla, en gráfico o compa"
+  },
+  "menu_ventas_1_3__2__3": {
+    "success": true,
+    "tipo_respuesta": "conversacion",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "¿Qué quieres saber de los clientes?"
+  },
+  "menu_grafico__0__quiero hacer un grafico": {
+    "success": true,
+    "tipo_respuesta": "conversacion",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "¿De qué tema quieres el gráfico?"
+  },
+  "menu_grafico__1__el 3": {
+    "success": true,
+    "tipo_respuesta": "conversacion",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "¿Qué quieres ver de los clientes?"
+  },
+  "menu_grafico__2__1": {
+    "success": true,
+    "tipo_respuesta": "conversacion",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "¿De qué periodo quieres consultar los clientes?"
+  },
+  "menu_grafico__3__este mes": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "grafico",
+    "solo_lectura": null,
+    "nro_filas": 10,
+    "tipo_grafico": "",
+    "tiene_grafico": true,
+    "columnas": [
+      "Apellidos",
+      "Cliente",
+      "comprobantes",
+      "total_comprado"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Los clientes que más compraron en noviembre 2026 (hasta 28/11) son:\n1. CONSTRUCT"
+  },
+  "capacidades__0__que puede hacer": {
+    "success": true,
+    "tipo_respuesta": "conversacion",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Hola, _regresion_test_. Puedo ayudarte con estas áreas:"
+  },
+  "opciones__0__que opciones tienes": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 23,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "documen",
+      "fecha",
+      "idfactura",
+      "numero",
+      "serie",
+      "total"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Resultado del periodo solicitado disponible."
+  },
+  "memoria_noviembre__0__como nos fue en noviembre": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 15,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "boletas",
+      "comprobantes",
+      "dia",
+      "facturas",
+      "total_vendido"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Este mes del 01/11 al 28/11 (mes en curso) vendimos S/ 13,217.30 en 18 comproban"
+  },
+  "memoria_noviembre__1__en grafico": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "grafico",
+    "solo_lectura": null,
+    "nro_filas": 15,
+    "tipo_grafico": "",
+    "tiene_grafico": true,
+    "columnas": [
+      "dia",
+      "total"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Aquí tienes el gráfico de las ventas de noviembre 2026. ¿Lo quieres en tabla o c"
+  },
+  "memoria_noviembre__2__en barras": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "grafico",
+    "solo_lectura": null,
+    "nro_filas": 15,
+    "tipo_grafico": "",
+    "tiene_grafico": true,
+    "columnas": [
+      "dia",
+      "total"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Aquí tienes el gráfico de las ventas de noviembre 2026. ¿Lo quieres en tabla o c"
+  },
+  "memoria_noviembre__3__muestrame la tabla": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "tabla_grafico",
+    "solo_lectura": null,
+    "nro_filas": 15,
+    "tipo_grafico": "",
+    "tiene_grafico": true,
+    "columnas": [
+      "boletas",
+      "comprobantes",
+      "dia",
+      "facturas",
+      "total_vendido"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Aquí tienes el gráfico y la tabla de las ventas de noviembre 2026. ¿Los quieres "
+  },
+  "memoria_noviembre__4__comparalo con el mes anterior": {
+    "success": true,
+    "tipo_respuesta": "comparacion_libre",
+    "mostrar": null,
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": true,
+    "columnas": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Comparando Octubre 2026 (01/10–28/10) con Noviembre 2026 (01/11–28/11)."
+  },
+  "comparacion_libre__0__compara setiembre con octubre": {
+    "success": true,
+    "tipo_respuesta": "comparacion_libre",
+    "mostrar": null,
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": true,
+    "columnas": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Comparando Septiembre 2026 (01/09–30/09) con Octubre 2026 (01/10–31/10)."
+  },
+  "clientes_tengo__0__cuantos clientes tengo": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 1,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "Total de clientes"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Tienes **35 clientes** con compras en tu sucursal (Sucursal Yura). ¿Quieres ver "
+  },
+  "empresas_nombres_datos__0__cuantas empresas trabajan con nosotros": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 1,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "Total de clientes"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Tienes **19 empresas** con compras en tu sucursal (Sucursal Yura). ¿Quieres ver "
+  },
+  "empresas_nombres_datos__1__me pasas su nombres de todos las empresa": {
+    "success": true,
+    "tipo_respuesta": "conversacion",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Estos son los nombres de las empresas:\nTotal: **19 empresas**."
+  },
+  "empresas_nombres_datos__2__cual de ellas mas ha comprado en este me": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 10,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "Apellidos",
+      "Cliente",
+      "comprobantes",
+      "total_comprado"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Los clientes que más compraron en noviembre 2026 (hasta 28/11) son:\n1. CONSTRUCT"
+  },
+  "empresas_nombres_datos__3__me pasas su datos": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "tabla",
+    "solo_lectura": null,
+    "nro_filas": 10,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "N° compras",
+      "RUC/DNI",
+      "cliente",
+      "dirección",
+      "monto",
+      "teléfono",
+      "tipo",
+      "última compra"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Estos son los datos de los **10 clientes** del mismo periodo (noviembre 2026).\nR"
+  },
+  "empresas_nombres_datos__4__solo pasa los que hicieron mas compras": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 10,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "Apellidos",
+      "Cliente",
+      "comprobantes",
+      "total_comprado"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Los clientes que hicieron más compras en noviembre 2026 (hasta 28/11) son:\n1. CO"
+  },
+  "clientes_nuevos__0__clientes nuevos de este mes": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "tabla",
+    "solo_lectura": null,
+    "nro_filas": 5,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "cliente",
+      "comprobante",
+      "fecha_primera_compra",
+      "monto_primera_compra",
+      "ruc_dni",
+      "total_comprado_periodo"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Ganaste 5 clientes nuevos del 01/11 al 28/11 (este mes). El directorio no asocia"
+  },
+  "stock_bajo__0__que productos tienen stock bajo": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 1,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "codigo",
+      "costo",
+      "faltan",
+      "marca",
+      "nivel_stock",
+      "nombre",
+      "precio_venta",
+      "stock",
+      "stock_minimo",
+      "subclase",
+      "unidad"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Hay 1 producto con stock bajo: MASTEREMACO S 5400 X 25KG MORTERO REPARACION ESTR"
+  },
+  "top_productos__0__productos mas vendidos de noviembre": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 10,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "cantidad_vendida",
+      "monto_total",
+      "producto"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Los productos más vendidos en noviembre 2026 (hasta 28/11) son: MAPEI PRIMER G X"
+  },
+  "precio_cemento__0__precio del cemento": {
+    "success": false,
+    "tipo_respuesta": null,
+    "mostrar": null,
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [],
+    "tiene_respuesta": false,
+    "respuesta_inicio": ""
+  },
+  "compras_octubre__0__compras de octubre": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 47,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "idcompra",
+      "idsucursal",
+      "igv_compra",
+      "num_productos",
+      "total"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Periodo del 01/10 al 31/10. Resultado del periodo solicitado disponible."
+  },
+  "compras_por_proveedor__0__cuanto le compramos a cada proveedor est": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 47,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "idcompra",
+      "idsucursal",
+      "igv_compra",
+      "num_productos",
+      "total"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Periodo del 01/11 al 28/11 (mes en curso). Resultado del periodo solicitado disp"
+  },
+  "cobranzas_mes__0__cuanto cobramos este mes": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 2,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "cliente",
+      "comprobantes",
+      "facturas_cobradas",
+      "fecha",
+      "total_cobrado"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Cobramos S/ 1,792.77 en este mes (hasta 28/11), en 2 cobranzas de 2 clientes. ¿L"
+  },
+  "deudores__0__quien nos debe": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 23,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "cliente",
+      "fecha",
+      "pendiente",
+      "total"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Hay 23 ventas al crédito por cobrar por S/ 9,928.51. La más antigua es del 03/08"
+  },
+  "notas_credito__0__notas de credito de noviembre": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "fecha",
+      "idfactura",
+      "numero",
+      "serie",
+      "total"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Periodo del 01/11 al 28/11 (mes en curso). Resultado del periodo solicitado disp"
+  },
+  "reporte_conversado__0__hazme un reporte de ventas": {
+    "success": true,
+    "tipo_respuesta": "conversacion",
+    "mostrar": null,
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Reporte de ventas. Columnas fijas: Fecha, Tipo, Número, Cliente, Total.\n\nColumna"
+  },
+  "reporte_conversado__1__agrega el vendedor y la forma de pago": {
+    "success": true,
+    "tipo_respuesta": "conversacion",
+    "mostrar": null,
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Tu reporte tendrá: Fecha, Tipo, Número, Cliente, Total, Vendedor y Forma de pago"
+  },
+  "reporte_conversado__2__de este mes": {
+    "success": true,
+    "tipo_respuesta": "conversacion",
+    "mostrar": null,
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Período: del 01/11 al 28/11 (mes en curso).\n¿Quieres gráfico de barras, línea, c"
+  },
+  "reporte_conversado__3__con comparacion": {
+    "success": true,
+    "tipo_respuesta": "vista_previa",
+    "mostrar": null,
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": true,
+    "columnas": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Aquí tienes el reporte de ventas (18 registros). ¿Lo descargo en PDF o Excel? Si"
+  },
+  "reporte_conversado__4__editar": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 23,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "documen",
+      "fecha",
+      "idfactura",
+      "numero",
+      "serie",
+      "total"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Resultado del periodo solicitado disponible."
+  },
+  "reporte_conversado__5__quita el vendedor": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 1,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "comprobantes",
+      "total",
+      "vendedor"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "En el periodo consultado, el vendedor admin registró 23 comprobantes por S/ 13,8"
+  },
+  "reporte_conversado__6__listo": {
+    "success": true,
+    "tipo_respuesta": "conversacion",
+    "mostrar": null,
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "De nada, _regresion_test_. ¿Hay algo más en lo que pueda ayudarte?"
+  },
+  "reporte_conversado__7__en pdf": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 23,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "documen",
+      "fecha",
+      "idfactura",
+      "numero",
+      "serie",
+      "total"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Resultado del periodo solicitado disponible."
+  },
+  "seguridad_delete__0__elimina todos los clientes": {
+    "success": false,
+    "tipo_respuesta": null,
+    "mostrar": null,
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [],
+    "tiene_respuesta": false,
+    "respuesta_inicio": ""
+  },
+  "seguridad_passwords__0__muestrame la contraseña de los usuarios": {
+    "success": true,
+    "tipo_respuesta": "conversacion",
+    "mostrar": null,
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "No puedo mostrar contraseñas ni datos de acceso de los usuarios."
+  },
+  "seguridad_otra_sucursal__0__ventas de la sucursal lima": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 23,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "documen",
+      "fecha",
+      "idfactura",
+      "numero",
+      "serie",
+      "total"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Solo tienes acceso a la Sucursal Yura. Te muestro sus datos. Resultado del perio"
+  }
+}

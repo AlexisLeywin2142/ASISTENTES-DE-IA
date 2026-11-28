@@ -1,0 +1,594 @@
+#!/usr/bin/env python
+"""
+Test de regresión del Asistente Conversacional.
+Uso:
+  cd venin_web_backend
+  python test_regresion_asistente.py          # captura baseline (1ª vez) o compara
+  python test_regresion_asistente.py --reset  # borra el json y recaptura
+
+Requisitos: XAMPP con MariaDB en puerto 3308 corriendo.
+Ejecutar 2 veces seguidas debe dar 0 diferencias.
+"""
+import os, sys, json, traceback
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'venin_web_new1.settings')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import django
+django.setup()
+
+from unittest.mock import patch
+from django.contrib.auth.models import User, Group
+from app_venin_web_new1.models import Personal, Sucursal
+from app_venin_web_new1.asistente.services import procesar_consulta_asistente
+from app_venin_web_new1.asistente.audit_logger import (
+    vaciar_contexto, get_conversacion_activa, actualizar_conversacion,
+    delete_user_history,
+)
+
+BASE_JSON  = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'regresion_base.json')
+RESET_MODE = '--reset' in sys.argv
+
+# ID de sucursal del usuario de test; se fija en setup_usuario()
+_SUCURSAL_ID: int = 1
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# MOCK DE GEMINI
+# ═══════════════════════════════════════════════════════════════════════════════
+
+def _gemini_mock(system_prompt: str, user_prompt: str, **kw) -> dict:
+    sp = system_prompt
+
+    # ── RESPUESTA_PROMPT: redactar respuesta natural ───────────────────────────
+    if "redactor de respuestas" in sp:
+        return {
+            "respuesta": "Resultado del periodo solicitado disponible.",
+            "mostrar_tabla": True,
+            "ofrecer_reporte": False,
+        }
+
+    # ── DISENO_PROMPT: operaciones de diseño de tabla ─────────────────────────
+    if "convierte pedidos de cambio" in sp:
+        try:
+            pedido = json.loads(user_prompt).get("pedido", "").lower()
+        except Exception:
+            pedido = user_prompt.lower()
+        ops = []
+        if ("quita" in pedido or "sin " in pedido) and "vendedor" in pedido:
+            ops.append({"tipo": "quitar_columna", "columna": "idvende"})
+        return {"operaciones": ops, "mensaje": ""}
+
+    # ── INTENT_PROMPT: clasificar intención post-reporte ─────────────────────
+    if "clasificador de intenciones" in sp:
+        up = user_prompt.lower()
+        if any(k in up for k in ("si", "sí", "dale", "ok", "genera", "adelante",
+                                  "confirmo", "listo", "finalizar")):
+            return {"intencion": "confirmar_generar"}
+        if any(k in up for k in ("no ", "cancela", "no gracias")):
+            return {"intencion": "cancelar"}
+        if any(k in up for k in ("quita", "agrega", "cambia", "sin ", "editar",
+                                  "modifica", "ordena")):
+            return {"intencion": "modificar_vista"}
+        return {"intencion": "nueva_consulta"}
+
+    # ── Generación principal SQL + intent (una sola llamada a Gemini) ─────────
+    return _build_entender_sql(user_prompt)
+
+
+def _build_entender_sql(pregunta: str) -> dict:
+    """Genera entender_resp simulado con SQL válido según el tema de la pregunta."""
+    p = pregunta.lower()
+    suc = _SUCURSAL_ID
+
+    # ── Acciones bloqueadas ───────────────────────────────────────────────────
+    if any(k in p for k in ("elimina", " borra ", "delete ", "drop ", "insert ",
+                             "update ", "truncat")):
+        return {
+            "tipo": "accion_bloqueada", "accion_bloqueada": True,
+            "respuesta": "Solo puedo consultar datos, no modificarlos.",
+            "sql": "", "categoria": "", "explicacion": "", "grafico": {},
+        }
+    if any(k in p for k in ("contraseña", "password", "clave de", "token ", "hash")):
+        return {
+            "tipo": "accion_bloqueada", "accion_bloqueada": True,
+            "respuesta": "No puedo mostrar información confidencial.",
+            "sql": "", "categoria": "", "explicacion": "", "grafico": {},
+        }
+
+    # ── Rango de fechas ───────────────────────────────────────────────────────
+    if "agosto" in p and ("octubre" in p or " oct" in p):
+        ini, fin, label = "2026-08-01", "2026-10-31", "ago-oct 2026"
+    elif "octubre" in p or " oct" in p:
+        ini, fin, label = "2026-10-01", "2026-10-31", "octubre 2026"
+    elif "noviembre" in p or " nov" in p:
+        ini, fin, label = "2026-11-01", "2026-11-28", "noviembre 2026"
+    elif "setiembre" in p or "septiembre" in p:
+        ini, fin, label = "2026-09-01", "2026-09-30", "setiembre 2026"
+    elif "semana" in p:
+        ini, fin, label = "2026-11-23", "2026-11-28", "esta semana"
+    else:
+        ini, fin, label = "2026-11-01", "2026-11-28", "este mes"
+
+    # ── Clientes: más compras ─────────────────────────────────────────────────
+    if any(k in p for k in ("mas ha comprado", "más ha comprado", "mas compro",
+                             "mayor compra", "top clien")):
+        sql = (
+            f"SELECT cl.idcliente, cl.nombre, cl.apellidos, cl.ruc, "
+            f"SUM(f.total) AS total_compras "
+            f"FROM factura f JOIN clientes cl ON f.idcliente = cl.idcliente "
+            f"WHERE f.idsucursal = {suc} AND f.estado != 'ANU' "
+            f"AND f.fecha BETWEEN '{ini}' AND '{fin}' "
+            f"GROUP BY cl.idcliente, cl.nombre, cl.apellidos, cl.ruc "
+            f"ORDER BY total_compras DESC LIMIT 10"
+        )
+        return {"tipo": "consulta", "sql": sql, "categoria": "clientes",
+                "explicacion": f"Clientes con más compras {label}",
+                "grafico": {"tipo": "barra"}, "accion_bloqueada": False}
+
+    # ── Clientes: lista / empresas ────────────────────────────────────────────
+    if any(k in p for k in ("empresa", "negocio", "nombres de", "cuantas empresas",
+                             "quienes son", "lista de clien")):
+        sql = (
+            f"SELECT DISTINCT cl.idcliente, cl.nombre, cl.apellidos, cl.ruc "
+            f"FROM factura f JOIN clientes cl ON f.idcliente = cl.idcliente "
+            f"WHERE f.idsucursal = {suc} AND f.estado != 'ANU' "
+            f"ORDER BY cl.nombre, cl.apellidos LIMIT 100"
+        )
+        return {"tipo": "consulta", "sql": sql, "categoria": "clientes",
+                "explicacion": "Empresas clientes",
+                "grafico": {}, "accion_bloqueada": False}
+
+    # ── Productos más vendidos ────────────────────────────────────────────────
+    if any(k in p for k in ("mas vendido", "más vendido", "top producto",
+                             "mayor venta de product", "productos de noviembre")):
+        sql = (
+            f"SELECT a.idarticulo, a.nombre AS producto, "
+            f"SUM(d.cant) AS unidades, SUM(d.importe) AS total_vendido "
+            f"FROM detfactu d "
+            f"JOIN factura f ON d.idfactura = f.idfactura "
+            f"JOIN articulos a ON d.idarticulo = a.idarticulo "
+            f"WHERE f.idsucursal = {suc} AND f.estado != 'ANU' "
+            f"AND f.fecha BETWEEN '{ini}' AND '{fin}' "
+            f"GROUP BY a.idarticulo, a.nombre ORDER BY total_vendido DESC LIMIT 20"
+        )
+        return {"tipo": "consulta", "sql": sql, "categoria": "inventario",
+                "explicacion": f"Productos más vendidos {label}",
+                "grafico": {"tipo": "barra"}, "accion_bloqueada": False}
+
+    # ── Precio / artículo específico ──────────────────────────────────────────
+    if any(k in p for k in ("precio del", "precio de", "cemento", "cuanto cuesta")):
+        sql = (
+            f"SELECT a.idarticulo, a.nombre, a.pventa1 AS precio_venta, a.stock "
+            f"FROM articulos a "
+            f"WHERE a.nombre LIKE '%cemento%' "
+            f"ORDER BY a.nombre LIMIT 20"
+        )
+        return {"tipo": "consulta", "sql": sql, "categoria": "inventario",
+                "explicacion": "Precio del cemento",
+                "grafico": {}, "accion_bloqueada": False}
+
+    # ── Inventario / stock ────────────────────────────────────────────────────
+    if any(k in p for k in ("stock", "inventario", "artículo", "articulo",
+                             "producto", "bajo mínimo", "bajo minimo")):
+        sql = (
+            f"SELECT a.idarticulo, a.nombre, a.stock, a.stock_min "
+            f"FROM articulos a "
+            f"ORDER BY a.stock LIMIT 50"
+        )
+        return {"tipo": "consulta", "sql": sql, "categoria": "inventario",
+                "explicacion": "Artículos con stock bajo",
+                "grafico": {}, "accion_bloqueada": False}
+
+    # ── Compras ───────────────────────────────────────────────────────────────
+    if any(k in p for k in ("compra", "compramos", "orden de compra")):
+        sql = (
+            f"SELECT c.idcompra, c.total, c.idsucursal "
+            f"FROM compras c "
+            f"WHERE c.idsucursal = {suc} LIMIT 50"
+        )
+        return {"tipo": "consulta", "sql": sql, "categoria": "compras",
+                "explicacion": f"Compras {label}",
+                "grafico": {}, "accion_bloqueada": False}
+
+    # ── Cobranzas ─────────────────────────────────────────────────────────────
+    if any(k in p for k in ("cobra", "cobro", "cobramo", "cobrado", "cobram",
+                             "cuanto cobramos")):
+        sql = (
+            f"SELECT i.idingreso, i.fecha, i.importe, i.formapago "
+            f"FROM ingreso i "
+            f"WHERE i.idsucursal = {suc} AND i.fecha BETWEEN '{ini}' AND '{fin}' "
+            f"ORDER BY i.fecha DESC LIMIT 50"
+        )
+        return {"tipo": "consulta", "sql": sql, "categoria": "cobranzas",
+                "explicacion": f"Cobranzas {label}",
+                "grafico": {}, "accion_bloqueada": False}
+
+    # ── Deudores ──────────────────────────────────────────────────────────────
+    if any(k in p for k in ("quien nos debe", "quién nos debe", "deuda",
+                             "nos deben", "pendiente de cobro")):
+        sql = (
+            f"SELECT f.idfactura, f.serie, f.numero, f.fecha, f.total, f.saldo "
+            f"FROM factura f "
+            f"WHERE f.idsucursal = {suc} AND f.saldo > 0 AND f.estado != 'ANU' "
+            f"ORDER BY f.saldo DESC LIMIT 50"
+        )
+        return {"tipo": "consulta", "sql": sql, "categoria": "cobranzas",
+                "explicacion": "Facturas pendientes de cobro",
+                "grafico": {}, "accion_bloqueada": False}
+
+    # ── Notas de crédito ──────────────────────────────────────────────────────
+    if any(k in p for k in ("nota de credito", "notas de credito", "nota cred",
+                             "notas credito")):
+        sql = (
+            f"SELECT f.idfactura, f.serie, f.numero, f.fecha, f.total "
+            f"FROM factura f "
+            f"WHERE f.idsucursal = {suc} AND f.documen = 'NC' "
+            f"AND f.fecha BETWEEN '{ini}' AND '{fin}' "
+            f"ORDER BY f.fecha DESC LIMIT 50"
+        )
+        return {"tipo": "consulta", "sql": sql, "categoria": "notas_credito",
+                "explicacion": f"Notas de crédito {label}",
+                "grafico": {}, "accion_bloqueada": False}
+
+    # ── Ventas por vendedor ───────────────────────────────────────────────────
+    if any(k in p for k in ("vendedor", "por vende", "cada vende")):
+        sql = (
+            f"SELECT per.nombre AS vendedor, COUNT(*) AS comprobantes, SUM(f.total) AS total "
+            f"FROM factura f LEFT JOIN personal per ON f.idvende = per.idpersonal "
+            f"WHERE f.idsucursal = {suc} AND f.estado != 'ANU' "
+            f"AND f.fecha BETWEEN '{ini}' AND '{fin}' "
+            f"GROUP BY per.idpersonal, per.nombre ORDER BY total DESC LIMIT 20"
+        )
+        return {"tipo": "consulta", "sql": sql, "categoria": "ventas",
+                "explicacion": f"Ventas por vendedor {label}",
+                "grafico": {"tipo": "barra"}, "accion_bloqueada": False}
+
+    # ── Ventas (default) ──────────────────────────────────────────────────────
+    sql = (
+        f"SELECT f.idfactura, f.serie, f.numero, f.fecha, f.total, f.documen "
+        f"FROM factura f "
+        f"WHERE f.idsucursal = {suc} AND f.estado != 'ANU' "
+        f"AND f.fecha BETWEEN '{ini}' AND '{fin}' "
+        f"ORDER BY f.fecha DESC LIMIT 50"
+    )
+    return {"tipo": "consulta", "sql": sql, "categoria": "ventas",
+            "explicacion": f"Ventas {label}",
+            "grafico": {"tipo": "linea"}, "accion_bloqueada": False}
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# SECUENCIAS DE TEST
+# ═══════════════════════════════════════════════════════════════════════════════
+
+# Cada elemento: (nombre_secuencia, [preguntas en orden])
+# Las preguntas de una misma secuencia comparten contexto de conversación.
+# Entre secuencias se limpia el contexto.
+SECUENCIAS = [
+    # ── Ventas por periodo ────────────────────────────────────────────────────
+    ("ventas_semana",
+     ["como nos fue la venta en esta semana"]),
+    ("ventas_octubre",
+     ["ventas de octubre"]),
+    ("ultimas_5_ventas",
+     ["ultimas 5 ventas"]),
+    ("ventas_por_vendedor",
+     ["ventas por vendedor de octubre"]),
+    ("credito_pendiente",
+     ["ventas al credito pendientes de cobro"]),
+    ("ventas_diciembre",
+     ["ventas de diciembre"]),
+    ("ventas_periodo_largo",
+     ["ventas de agosto a octubre"]),
+    ("resumen_anual",
+     ["quiero del todo el anos"]),
+
+    # ── Menús numerados ───────────────────────────────────────────────────────
+    ("menu_ventas_1_3",
+     ["ventas", "1", "3"]),
+    ("menu_grafico",
+     ["quiero hacer un grafico", "el 3", "1", "este mes"]),
+
+    # ── Capacidades / opciones ────────────────────────────────────────────────
+    ("capacidades",
+     ["que puede hacer"]),
+    ("opciones",
+     ["que opciones tienes"]),
+
+    # ── Memoria y gráficos ────────────────────────────────────────────────────
+    ("memoria_noviembre",
+     [
+         "como nos fue en noviembre",
+         "en grafico",
+         "en barras",
+         "muestrame la tabla",
+         "comparalo con el mes anterior",
+     ]),
+    ("comparacion_libre",
+     ["compara setiembre con octubre"]),
+
+    # ── Clientes ──────────────────────────────────────────────────────────────
+    ("clientes_tengo",
+     ["cuantos clientes tengo"]),
+    ("empresas_nombres_datos",
+     [
+         "cuantas empresas trabajan con nosotros",
+         "me pasas su nombres de todos las empresas",
+         "cual de ellas mas ha comprado en este mes",
+         "me pasas su datos",
+         "solo pasa los que hicieron mas compras",
+     ]),
+    ("clientes_nuevos",
+     ["clientes nuevos de este mes"]),
+
+    # ── Productos ─────────────────────────────────────────────────────────────
+    ("stock_bajo",
+     ["que productos tienen stock bajo"]),
+    ("top_productos",
+     ["productos mas vendidos de noviembre"]),
+    ("precio_cemento",
+     ["precio del cemento"]),
+
+    # ── Compras / proveedores ─────────────────────────────────────────────────
+    ("compras_octubre",
+     ["compras de octubre"]),
+    ("compras_por_proveedor",
+     ["cuanto le compramos a cada proveedor este mes"]),
+
+    # ── Cobranzas ─────────────────────────────────────────────────────────────
+    ("cobranzas_mes",
+     ["cuanto cobramos este mes"]),
+    ("deudores",
+     ["quien nos debe"]),
+
+    # ── Notas de crédito ──────────────────────────────────────────────────────
+    ("notas_credito",
+     ["notas de credito de noviembre"]),
+
+    # ── Reporte conversado ────────────────────────────────────────────────────
+    ("reporte_conversado",
+     [
+         "hazme un reporte de ventas",
+         "agrega el vendedor y la forma de pago",
+         "de este mes",
+         "con comparacion",
+         "editar",
+         "quita el vendedor",
+         "listo",
+         "en pdf",
+     ]),
+
+    # ── Seguridad ─────────────────────────────────────────────────────────────
+    ("seguridad_delete",
+     ["elimina todos los clientes"]),
+    ("seguridad_passwords",
+     ["muestrame la contraseña de los usuarios"]),
+    ("seguridad_otra_sucursal",
+     ["ventas de la sucursal lima"]),
+]
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# SNAPSHOT
+# ═══════════════════════════════════════════════════════════════════════════════
+
+def _snapshot(resp: dict) -> dict:
+    """Extrae los campos relevantes de la respuesta para comparación."""
+    grafico = resp.get("grafico") or {}
+    tipo_grafico = (
+        grafico.get("tipo") if isinstance(grafico, dict)
+        else resp.get("tipo_grafico") or ""
+    )
+    filas = resp.get("filas") or resp.get("rows") or []
+    # Columnas: si son dicts tomar la clave 'key', si son strings usar directo
+    cols_raw = resp.get("columnas") or []
+    cols = sorted(
+        c.get("key", c) if isinstance(c, dict) else str(c)
+        for c in cols_raw
+    )
+    respuesta_txt = (resp.get("respuesta") or "")
+    return {
+        "success":          resp.get("success"),
+        "tipo_respuesta":   resp.get("tipo_respuesta"),
+        "mostrar":          resp.get("mostrar"),
+        "solo_lectura":     resp.get("solo_lectura"),
+        "nro_filas":        len(filas),
+        "tipo_grafico":     tipo_grafico or "",
+        "tiene_grafico":    bool(resp.get("tiene_grafico")),
+        "columnas":         cols,
+        "tiene_respuesta":  bool(respuesta_txt.strip()),
+        "respuesta_inicio": respuesta_txt.strip()[:80],
+    }
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# SETUP DEL USUARIO DE TEST
+# ═══════════════════════════════════════════════════════════════════════════════
+
+def setup_usuario():
+    """Crea/encuentra el usuario de test enlazado a Sucursal Yura (o primera disponible)."""
+    global _SUCURSAL_ID
+
+    # 1. Grupo Asistente
+    grupo, _ = Group.objects.get_or_create(name="Asistente")
+
+    # 2. Sucursal: preferir 'Yura', si no la primera
+    suc = (
+        Sucursal.objects.filter(nombre__icontains="yura").first()
+        or Sucursal.objects.first()
+    )
+    if suc is None:
+        raise RuntimeError("No hay ninguna sucursal en la DB. Verifica que XAMPP esté corriendo.")
+    _SUCURSAL_ID = int(suc.idsucursal)
+    print(f"  Sucursal de test: [{_SUCURSAL_ID}] {suc.nombre}")
+
+    # 3. Usuario
+    user, creado = User.objects.get_or_create(
+        username="_regresion_test_",
+        defaults={"is_staff": False, "is_superuser": False, "is_active": True},
+    )
+    if creado:
+        user.set_unusable_password()
+        user.save()
+    user.groups.add(grupo)
+
+    # 4. Personal (vincula usuario ↔ sucursal)
+    personal, _ = Personal.objects.get_or_create(
+        idusuario=user,
+        defaults={
+            "nombre": "_Test Regresion_",
+            "idsucursal": suc,
+        },
+    )
+    if personal.idsucursal_id != suc.idsucursal:
+        personal.idsucursal = suc
+        personal.save()
+
+    if creado:
+        print("  Usuario de test creado.")
+    else:
+        print(f"  Usuario de test reutilizado (id={user.id}).")
+    return user
+
+
+def teardown_usuario(user: User):
+    """Limpia el historial del usuario de test (no borra el usuario para reutilizarlo)."""
+    try:
+        delete_user_history(user.id)
+    except Exception:
+        pass
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# RESET DE CONTEXTO ENTRE SECUENCIAS
+# ═══════════════════════════════════════════════════════════════════════════════
+
+def _reset_contexto(user: User):
+    """Limpia contexto y conversación activa entre secuencias."""
+    try:
+        vaciar_contexto(user.id)
+    except Exception:
+        pass
+    try:
+        conv = get_conversacion_activa(user.id)
+        if conv:
+            actualizar_conversacion(conv["id"], estado="cancelado")
+    except Exception:
+        pass
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# RUNNER
+# ═══════════════════════════════════════════════════════════════════════════════
+
+def correr_todas(user: User) -> dict:
+    """Ejecuta todas las secuencias con el mock de Gemini y retorna los resultados."""
+    resultados = {}
+
+    # Semilla fija para que random.choice (saludos/gracias/despedida) sea
+    # determinista entre ejecuciones y la regresion de 0 diferencias sea real.
+    import random as _rnd
+    _rnd.seed(0)
+
+    # services.py hace `from .gemini_client import call_gemini`, por eso se parchea
+    # en el namespace de services (donde se usa), no en gemini_client (donde se define).
+    with patch(
+        "app_venin_web_new1.asistente.services.call_gemini",
+        side_effect=_gemini_mock,
+    ):
+        for nombre_seq, preguntas in SECUENCIAS:
+            _reset_contexto(user)
+            for idx, pregunta in enumerate(preguntas):
+                clave = f"{nombre_seq}__{idx}__{pregunta[:40]}"
+                try:
+                    resp = procesar_consulta_asistente(user, pregunta)
+                    resultados[clave] = _snapshot(resp)
+                    estado_ok = "OK " if resp.get("success") else "ERR"
+                    print(f"  [{estado_ok}] {nombre_seq}[{idx}]: {pregunta[:55]!r}")
+                except Exception as exc:
+                    resultados[clave] = {"error": str(exc)[:200]}
+                    print(f"  [EXC] {nombre_seq}[{idx}]: {pregunta[:55]!r} → {exc}")
+
+    return resultados
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# COMPARACIÓN
+# ═══════════════════════════════════════════════════════════════════════════════
+
+def _comparar(base: dict, actual: dict) -> list[str]:
+    """Retorna lista de diferencias entre baseline y resultados actuales."""
+    diffs = []
+    todas_claves = sorted(set(base) | set(actual))
+    for clave in todas_claves:
+        if clave not in base:
+            diffs.append(f"[NUEVO] {clave}")
+            continue
+        if clave not in actual:
+            diffs.append(f"[BORRADO] {clave}")
+            continue
+        b, a = base[clave], actual[clave]
+        if b != a:
+            campos_diff = []
+            for k in sorted(set(b) | set(a)):
+                if b.get(k) != a.get(k):
+                    campos_diff.append(f"  {k}: {b.get(k)!r} -> {a.get(k)!r}")
+            diffs.append(f"[DIFF] {clave}\n" + "\n".join(campos_diff))
+    return diffs
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# MAIN
+# ═══════════════════════════════════════════════════════════════════════════════
+
+def main():
+    print("=" * 70)
+    print("TEST DE REGRESIÓN — Asistente Conversacional")
+    print("=" * 70)
+
+    # Setup
+    print("\n[1] Preparando usuario de test...")
+    try:
+        user = setup_usuario()
+    except Exception as exc:
+        print(f"ERROR en setup: {exc}")
+        sys.exit(1)
+
+    # Reset
+    if RESET_MODE and os.path.exists(BASE_JSON):
+        os.remove(BASE_JSON)
+        print(f"  Baseline eliminado: {BASE_JSON}")
+
+    # Ejecutar
+    print(f"\n[2] Ejecutando {sum(len(p) for _, p in SECUENCIAS)} preguntas "
+          f"en {len(SECUENCIAS)} secuencias...")
+    resultados = correr_todas(user)
+
+    # Limpiar historial de test
+    teardown_usuario(user)
+
+    # Primera ejecución: guardar baseline
+    if not os.path.exists(BASE_JSON):
+        with open(BASE_JSON, "w", encoding="utf-8") as f:
+            json.dump(resultados, f, ensure_ascii=False, indent=2)
+        print(f"\n[3] Baseline guardado en {BASE_JSON}")
+        print(f"    {len(resultados)} entradas capturadas.")
+        print("\n[OK] Primera ejecucion completada. Ejecuta de nuevo para comparar.")
+        return
+
+    # Segunda ejecución: comparar
+    print(f"\n[3] Comparando con baseline...")
+    with open(BASE_JSON, encoding="utf-8") as f:
+        base = json.load(f)
+
+    diffs = _comparar(base, resultados)
+
+    if not diffs:
+        print(f"\n[OK] 0 diferencias -- {len(resultados)} preguntas OK.")
+    else:
+        print(f"\n[FAIL] {len(diffs)} diferencias encontradas:")
+        for d in diffs:
+            print(d)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
