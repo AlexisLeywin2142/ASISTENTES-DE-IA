@@ -308,6 +308,34 @@ hr.line {
 .bubble-error     { background: #fff5f5; color: #9b1c1c; border: 1px solid #fecaca; }
 
 .msg-texto { white-space: pre-wrap; word-break: break-word; }
+
+/* Formato estándar de respuesta (punto 5) */
+.respuesta-titulo {
+    font-weight: 700;
+    color: #1f3b57;
+    font-size: 0.95rem;
+    margin-bottom: 4px;
+}
+
+.respuesta-lista {
+    margin: 8px 0 4px;
+    padding-left: 20px;
+}
+
+.respuesta-lista li {
+    margin-bottom: 2px;
+}
+
+.respuesta-conclusion {
+    margin-top: 6px;
+    color: #374151;
+}
+
+.respuesta-pregunta {
+    margin-top: 8px;
+    color: #0b5394;
+    font-weight: 600;
+}
 .msg-meta  { margin-top: 6px; font-size: 0.75rem; color: #6b7280; }
 .msg-aviso { margin-top: 6px; font-size: 0.75rem; color: #92400e; }
 

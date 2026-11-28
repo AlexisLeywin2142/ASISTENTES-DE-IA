@@ -112,11 +112,21 @@ def _construir_tarjetas(categoria: str, columnas: list,
             tarjetas.append({"etiqueta": "Días con ventas", "valor": _fn(len(filas)), "tono": "naranja"})
 
     elif categoria == "clientes_nuevos":
-        _idx_monto = next((i for i, c in enumerate(_cl)
-                           if "total" in c or "monto" in c or "compra" in c), -1)
+        # "fecha_primera_compra" también contiene "compra": buscar primero el
+        # monto explícito para no intentar sumar fechas como si fueran números.
+        _idx_monto = next((i for i, c in enumerate(_cl) if "monto" in c), -1)
+        if _idx_monto < 0:
+            _idx_monto = next((i for i, c in enumerate(_cl)
+                               if "total" in c and "periodo" not in c), -1)
+        if _idx_monto < 0:
+            _idx_monto = next((i for i, c in enumerate(_cl)
+                               if "compra" in c and "fecha" not in c), -1)
         tarjetas.append({"etiqueta": "Nuevos clientes", "valor": _fn(len(filas)), "tono": "azul"})
         if _idx_monto >= 0:
-            _m = sum(float(f[_idx_monto] or 0) for f in filas if len(f) > _idx_monto)
+            try:
+                _m = sum(float(f[_idx_monto] or 0) for f in filas if len(f) > _idx_monto)
+            except (TypeError, ValueError):
+                _m = 0
             tarjetas.append({"etiqueta": "Monto primera compra", "valor": _fs(_m), "tono": "verde"})
 
     elif categoria in ("cobranzas", "creditos"):

@@ -229,7 +229,7 @@
       "total_comprado"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Los clientes que más compraron en noviembre 2026 (hasta 28/11) son:\n1. CONSTRUCT"
+    "respuesta_inicio": "Los clientes que más compraron en noviembre 2026 (hasta 28/11) son:\n• **10 clien"
   },
   "capacidades__0__que puede hacer": {
     "success": true,
@@ -407,7 +407,7 @@
       "total_comprado"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Los clientes que más compraron en noviembre 2026 (hasta 28/11) son:\n1. CONSTRUCT"
+    "respuesta_inicio": "Los clientes que más compraron en noviembre 2026 (hasta 28/11) son:\n• **10 clien"
   },
   "empresas_nombres_datos__3__me pasas su datos": {
     "success": true,
@@ -445,12 +445,12 @@
       "total_comprado"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Los clientes que hicieron más compras en noviembre 2026 (hasta 28/11) son:\n1. CO"
+    "respuesta_inicio": "Los clientes que hicieron más compras en noviembre 2026 (hasta 28/11) son:\n• **1"
   },
   "clientes_nuevos__0__clientes nuevos de este mes": {
     "success": true,
     "tipo_respuesta": "consulta",
-    "mostrar": "tabla",
+    "mostrar": "texto",
     "solo_lectura": null,
     "nro_filas": 5,
     "tipo_grafico": "",
@@ -504,7 +504,7 @@
       "producto"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Los productos más vendidos en noviembre 2026 (hasta 28/11) son: MAPEI PRIMER G X"
+    "respuesta_inicio": "Los productos más vendidos en noviembre 2026 (hasta 28/11): **10 productos** con"
   },
   "precio_cemento__0__precio del cemento": {
     "success": false,

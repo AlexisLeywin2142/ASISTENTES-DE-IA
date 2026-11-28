@@ -289,7 +289,19 @@
                                         'orden-grafico-primero': msg.ordenMostrar === 'grafico_tabla'}">
 
                             <div *ngIf="!msg.wizardOculto && msg.tipoRespuesta !== 'vista_previa' && !(msg.modoEleccionTipo || (msg.wizardPaso >= 10 && (msg.wizardGrupoActivo || (msg.wizardPaso === 25 && msg.wizardGraficoActivo) || (msg.wizardPaso === 27 && msg.wizardDudaActiva) || msg.wizardPaso === 28 || msg.wizardPaso === 30)))" class="msg-texto">
-                                <ng-container *ngFor="let seg of textoSegmentos(msg.texto)"><strong *ngIf="seg.negrita">{{ seg.texto }}</strong><ng-container *ngIf="!seg.negrita">{{ seg.texto }}</ng-container></ng-container>
+                                <!-- Formato estándar: título + 1-2 frases + tarjetas/lista + conclusión + UNA pregunta. -->
+                                <div *ngIf="msg.titulo" class="respuesta-titulo">{{ msg.titulo }}</div>
+                                <ng-container *ngIf="msg.textoEstructurado; else textoPlanoBubble">
+                                    <ng-container *ngFor="let seg of textoSegmentos(msg.textoEstructurado)"><strong *ngIf="seg.negrita">{{ seg.texto }}</strong><ng-container *ngIf="!seg.negrita">{{ seg.texto }}</ng-container></ng-container>
+                                </ng-container>
+                                <ng-template #textoPlanoBubble>
+                                    <ng-container *ngFor="let seg of textoSegmentos(msg.texto)"><strong *ngIf="seg.negrita">{{ seg.texto }}</strong><ng-container *ngIf="!seg.negrita">{{ seg.texto }}</ng-container></ng-container>
+                                </ng-template>
+                                <ol *ngIf="msg.lista && msg.lista.length > 0 && !msg.listaRanking" class="respuesta-lista">
+                                    <li *ngFor="let item of msg.lista">{{ item }}</li>
+                                </ol>
+                                <div *ngIf="msg.conclusion" class="respuesta-conclusion">{{ msg.conclusion }}</div>
+                                <div *ngIf="msg.preguntaFinal" class="respuesta-pregunta">{{ msg.preguntaFinal }}</div>
                                 <div *ngIf="msg.tablaOpciones" class="lista-opciones-conv">
                                     <div *ngIf="msg.tablaOpciones.intro" class="lista-opciones-intro">
                                         {{ msg.tablaOpciones.intro }}

@@ -167,6 +167,12 @@ class MensajeChat {
   // ── Puntos UX 3 y 5 ──────────────────────────────────────────────────────
   listaRanking: { titulo: string; cabecera: string[]; filas: string[][]; nota: string } | null;
   tarjetas: { etiqueta: string; valor: string; tono: string }[];
+  // ── Formato estándar de respuesta (punto 5) ──────────────────────────────
+  titulo: string;
+  textoEstructurado: string;
+  lista: string[];
+  conclusion: string;
+  preguntaFinal: string;
 
   constructor() {
     this.tipo = 'assistant';
@@ -297,6 +303,11 @@ class MensajeChat {
     this.modoEditor = false;
     this.listaRanking = null;
     this.tarjetas = [];
+    this.titulo = '';
+    this.textoEstructurado = '';
+    this.lista = [];
+    this.conclusion = '';
+    this.preguntaFinal = '';
   }
 }
 
@@ -1504,12 +1515,21 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!r || r.success === false) {
       msg.tipo = 'error';
       msg.texto = (r && r.error) ? r.error : 'No pude completar la consulta.';
+      msg.titulo = (r && r.titulo) || 'No pude completar la consulta';
+      msg.textoEstructurado = (r && r.texto) || msg.texto;
+      msg.preguntaFinal = (r && r.pregunta) || '¿Lo intentamos de nuevo?';
       return msg;
     }
     msg.tipo = 'assistant';
     msg.tipoRespuesta = r.tipo_respuesta || 'consulta';
     msg.logId = r.log_id ? r.log_id : 0;
     msg.texto = r.respuesta || (r.explicacion ? r.explicacion : 'Consulta procesada.');
+    // Formato estándar: la interfaz pinta estos campos con interpolación segura.
+    msg.titulo = r.titulo || '';
+    msg.textoEstructurado = r.texto || '';
+    msg.lista = Array.isArray(r.lista) ? r.lista.map((x: any) => String(x)) : [];
+    msg.conclusion = r.conclusion || '';
+    msg.preguntaFinal = r.pregunta || '';
     // Menús de opciones (tema del gráfico, temas vagos, "no entendí", periodo).
     if (r.tabla_opciones && Array.isArray(r.tabla_opciones.columnas)
         && Array.isArray(r.tabla_opciones.filas)) {

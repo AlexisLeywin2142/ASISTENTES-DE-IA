@@ -295,11 +295,11 @@ def _fallback_tipo(pregunta: str, conv: dict = None) -> str:
 def _llamar_responder(pregunta: str, columns: list, rows: list, totales: dict) -> tuple:
     """
     PASO 3 – RESPONDER: llama a Gemini con RESPUESTA_PROMPT para generar una respuesta
-    natural en 1-3 frases junto con los flags mostrar_tabla y ofrecer_reporte.
+    natural junto con los flags mostrar_tabla y ofrecer_reporte.
     PRIVACIDAD: Se envía a Gemini una muestra de máximo 20 filas para redactar la respuesta.
     Los textos están cortados a 60 caracteres.
-    Retorna (respuesta: str, mostrar_tabla: bool, ofrecer_reporte: bool)
-    o (None, None, None) si Gemini falla (el llamador usa la plantilla Python como respaldo).
+    Retorna (respuesta, mostrar_tabla, ofrecer_reporte, titulo, conclusion, pregunta).
+    Si Gemini falla, retorna None en todos los campos (la plantilla Python es el respaldo).
     """
     from .comun.formatos import formatear_encabezado
     row_count = len(rows)
@@ -351,17 +351,20 @@ def _llamar_responder(pregunta: str, columns: list, rows: list, totales: dict) -
         resp.pop("_modelo_usado", None)
         texto = (resp.get("respuesta") or "").strip()
         if not texto:
-            return None, None, None
+            return None, None, None, None, None, None
         # Issue 8b: clean "55.0 unidades" → "55 unidades" in response text
         texto = _re.sub(r'(\d+)\.0(\s)', r'\1\2', texto)
         return (
             texto,
             bool(resp.get("mostrar_tabla", False)),
             bool(resp.get("ofrecer_reporte", False)),
+            (resp.get("titulo") or "").strip() or None,
+            (resp.get("conclusion") or "").strip() or None,
+            (resp.get("pregunta") or "").strip() or None,
         )
     except Exception as _e:
         logger.warning("RESPONDER: Gemini falló (%s), usando plantilla Python.", _e)
-        return None, None, None
+        return None, None, None, None, None, None
 
 
 
@@ -2005,7 +2008,7 @@ def _reporte_desde_pendiente_clientes(pendiente: dict, pregunta: str,
     }
 
 
-def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None, diseno_config=None, guardar_plantilla=True, accion=None) -> dict:
+def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=None, diseno_config=None, guardar_plantilla=True, accion=None) -> dict:
     """
     Orquesta el flujo completo de consulta del Asistente:
     1. Determina contexto de usuario y seguridad.
@@ -6999,7 +7002,8 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             f" En tu respuesta nombra solo esta sucursal ({_suc_aviso_display}),"
             f" no la que el usuario mencionó."
         )
-    _gem_resp, _mostrar_tabla, _ofrecer_reporte = _llamar_responder(
+    (_gem_resp, _mostrar_tabla, _ofrecer_reporte,
+     _gem_titulo, _gem_conclusion, _gem_pregunta) = _llamar_responder(
         _pregunta_responder, columns, rows, _totales_resp
     )
     _t_responder = time.time() - t0_responder
@@ -7217,6 +7221,9 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         "pendiente_resultado": _pend_final if row_count > 0 else None,
         "explicacion": explicacion,
         "respuesta": respuesta_texto,
+        "titulo": _gem_titulo,
+        "conclusion": _gem_conclusion,
+        "pregunta": _gem_pregunta,
         "mostrar": _mostrar_campo,
         "mostrar_tabla": mostrar_tabla,
         "ofrecer_reporte": False,
@@ -7241,6 +7248,166 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         "lista_ranking": _lista_ranking,
         "tarjetas": _tarjetas,
     }
+
+
+# ── Formato estándar de respuesta (punto 5) ───────────────────────────────────
+# Toda respuesta (incluidos errores) expone: titulo, texto, tarjetas, lista,
+# conclusion y pregunta. "respuesta" se conserva por compatibilidad con la
+# regresión y con los clientes que ya la consumen.
+_FMT_TITULO_CAT = {
+    "ventas": "Ventas",
+    "financiero": "Ventas",
+    "compras": "Compras",
+    "inventario": "Inventario",
+    "clientes": "Clientes",
+    "clientes_nuevos": "Clientes nuevos",
+    "productos": "Productos",
+    "proveedores": "Proveedores",
+    "cobranzas": "Cobranzas",
+    "conteo": "Conteo",
+}
+
+
+def _fmt_titulo_respuesta(r: dict, pregunta: str) -> str:
+    if r.get("titulo"):
+        return str(r["titulo"]).strip()[:70]
+    tr = str(r.get("tipo_respuesta") or "")
+    if tr == "vista_previa":
+        return "Vista previa del reporte"
+    if tr == "eleccion_tipo":
+        return "Tipo de reporte"
+    if tr in ("comparacion", "comparacion_libre"):
+        return "Comparación de periodos"
+    cat = str(r.get("categoria") or "")
+    if cat in _FMT_TITULO_CAT:
+        return _FMT_TITULO_CAT[cat]
+    _np = _qt(pregunta or "").lower()
+    if any(k in _np for k in ("mas vendidos", "top productos", "productos top")):
+        return "Productos más vendidos"
+    if "semana" in _np:
+        return "Ventas de la semana"
+    if "mes" in _np:
+        return "Ventas del mes"
+    if any(k in _np for k in ("debe", "cobranza", "por cobrar")):
+        return "Cobranzas"
+    if "cliente" in _np:
+        return "Clientes"
+    if "reporte" in _np or "informe" in _np or "registro" in _np:
+        _resto = _np.split(" de ", 1)
+        return ("Reporte de " + _resto[1].split()[0]) if len(_resto) > 1 and _resto[1].split() else "Reporte"
+    if any(k in _np for k in ("muestras", "muestrame", "muestreme")):
+        return "Resultado en tabla"
+    base = str(pregunta or "").strip()
+    if base and len(base.split()) <= 6:
+        return base.strip(".,:;!?¿¡ ")[:60] or "Resultado de tu consulta"
+    base = str(r.get("explicacion") or "").strip()
+    if not base:
+        return "Resultado de tu consulta"
+    palabras = base.split()[:5]
+    return (" ".join(palabras).strip(".,:;!?") or "Resultado de tu consulta")[:60]
+
+
+_FMT_PREGUNTA_RE = _re.compile(r"¿[^\n?]*\?|[^\n.?!]*\?(?=\s|$)")
+_FMT_NUM_RE = _re.compile(
+    r"(?<![\w*/])((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?!\d|,\d|\.\d|/)"
+)
+
+
+def _fmt_negritas(texto: str) -> str:
+    if not texto or "**" in texto:
+        return texto or ""
+    return _FMT_NUM_RE.sub(r"**\1**", texto).strip()
+
+
+def _fmt_separar_pregunta(texto: str) -> tuple:
+    """Devuelve (cuerpo, última pregunta) sin alterar el texto original."""
+    valor = str(texto or "").strip()
+    if not valor:
+        return "", ""
+    encontradas = [m.group(0).strip() for m in _FMT_PREGUNTA_RE.finditer(valor)]
+    if not encontradas:
+        return valor, ""
+    cuerpo = valor
+    for p in encontradas:
+        cuerpo = cuerpo.replace(p, " ")
+    cuerpo = _re.sub(r"\s+", " ", cuerpo).strip(" .;:")
+    return cuerpo, encontradas[-1]
+
+
+def _fmt_pregunta_por_tipo(r: dict) -> str:
+    tr = str(r.get("tipo_respuesta") or "")
+    if tr == "vista_previa":
+        return "¿Lo descargo en PDF o Excel? Si quieres cambiar algo, dime «editar»."
+    if tr == "eleccion_tipo":
+        return "¿Qué tipo de reporte quieres?"
+    if tr in ("comparacion", "comparacion_libre"):
+        return "¿Quieres comparar con otro periodo?"
+    return "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?"
+
+
+def _fmt_lista_respuesta(r: dict) -> list:
+    lista = r.get("lista")
+    if isinstance(lista, list) and lista:
+        return [str(x) for x in lista]
+    lr = r.get("lista_ranking")
+    if isinstance(lr, dict):
+        return [
+            " · ".join(str(c) for c in fila)
+            for fila in (lr.get("filas") or [])
+        ]
+    return []
+
+
+def _formatear_respuesta_estandar(r: dict, pregunta: str = "") -> dict:
+    """Añade el formato estándar sin borrar ningún campo existente."""
+    if not isinstance(r, dict):
+        return r
+    if r.get("success") is False:
+        base = str(r.get("error") or "No pude completar la consulta.")
+        cuerpo, preg = _fmt_separar_pregunta(base)
+        r.setdefault("titulo", "No pude completar la consulta")
+        r.setdefault("texto", _fmt_negritas(cuerpo or base))
+        r.setdefault("tarjetas", [])
+        r.setdefault("lista", [])
+        r.setdefault("conclusion", "")
+        _preg_err = str(r.get("pregunta") or "").strip()
+        if "?" not in _preg_err and "¿" not in _preg_err:
+            _preg_err = ""
+        r["pregunta"] = preg or _preg_err or "¿Lo intentamos de nuevo?"
+        return r
+
+    r["titulo"] = str(r.get("titulo") or "").strip()[:70] or _fmt_titulo_respuesta(r, pregunta)
+    r["tarjetas"] = r.get("tarjetas") or []
+    r["lista"] = r.get("lista") or _fmt_lista_respuesta(r)
+
+    crudo = str(r.get("respuesta") or r.get("explicacion") or "").strip()
+    cuerpo, preg = _fmt_separar_pregunta(crudo)
+    if not cuerpo and crudo:
+        cuerpo, preg = crudo, ""
+    frases = [f.strip() for f in _re.split(r"(?<=[.!])\s+", cuerpo) if f.strip()]
+    r["texto"] = _fmt_negritas(" ".join(frases[:2]) or cuerpo)
+    _conclusion_detectada = " ".join(frases[2:])
+    # Las listas con viñetas ya las dibuja la interfaz (tablaOpciones/lista);
+    # no deben aplanarse dentro de la conclusión.
+    if "•" in _conclusion_detectada or "\n" in _conclusion_detectada:
+        _conclusion_detectada = ""
+    r["conclusion"] = _fmt_negritas(_conclusion_detectada) or str(
+        r.get("conclusion") or "").strip()
+    _pregunta_gem = str(r.get("pregunta") or "").strip()
+    if "?" not in _pregunta_gem and "¿" not in _pregunta_gem:
+        _pregunta_gem = ""
+    r["pregunta"] = preg or _pregunta_gem or _fmt_pregunta_por_tipo(r)
+    return r
+
+
+def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None, diseno_config=None, guardar_plantilla=True, accion=None) -> dict:
+    """Entrada pública: ejecuta la consulta y aplica el formato estándar."""
+    return _formatear_respuesta_estandar(
+        _procesar_consulta_asistente_raw(
+            user, pregunta, columnas_config, diseno_config, guardar_plantilla, accion
+        ),
+        pregunta,
+    )
 
 
 def generar_alertas_proactivas(user: User) -> list:

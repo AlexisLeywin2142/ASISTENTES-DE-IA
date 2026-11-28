@@ -884,10 +884,17 @@ redactar una respuesta natural. Se incluyen máximo 20 filas y los textos están
 
 Responde ÚNICAMENTE con un objeto JSON válido, sin texto adicional, sin bloques markdown:
 {
-  "respuesta": "texto en formato chat natural (ver reglas abajo)",
+  "titulo": "título corto en negrita (máximo 6 palabras, sin punto final)",
+  "texto": "1 o 2 frases con los datos clave; las cifras van entre **dobles asteriscos**",
+  "conclusion": "frase opcional de cierre; cadena vacía si no aporta",
+  "pregunta": "UNA pregunta final útil, en texto corrido, sin botones",
+  "respuesta": "copia de texto + (si hay) conclusion + pregunta, separadas por \\n",
   "mostrar_tabla": true/false,
   "ofrecer_reporte": false
 }
+
+FORMATO MARKDOWN PERMITIDO: solo **negrita** para cifras. Nunca tablas markdown,
+ni encabezados '#', ni listas con '-' o '*'. Las listas y tarjetas las dibuja la interfaz.
 
 REGLAS DE REDACCIÓN (formato chat natural):
 
@@ -919,6 +926,9 @@ REGLAS GENERALES:
 - La columna `ganancia_neta` representa la venta neta (sin IGV). NUNCA uses el término
   "ganancia neta"; usa "venta neta (sin IGV)" si necesitas mencionarla.
 - ofrecer_reporte es SIEMPRE false (el usuario pedirá el reporte cuando lo necesite).
+- "titulo" va sin "Resultado:", sin dos puntos y con máximo 6 palabras.
+- "pregunta" contiene exactamente UN signo de interrogación y no se repite en "texto".
+- "texto" tiene máximo 2 frases; si sobra un dato, va en "conclusion" (o se omite).
 
 REGLAS PARA mostrar_tabla:
 
