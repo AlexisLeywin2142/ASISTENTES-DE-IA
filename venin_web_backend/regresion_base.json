@@ -241,26 +241,19 @@
     "tiene_grafico": false,
     "columnas": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hola, _regresion_test_. Puedo ayudarte con estas áreas:"
+    "respuesta_inicio": "Hola, _regresion_test_. Puedo ayudarte con estas áreas. Elige una y te muestro e"
   },
   "opciones__0__que opciones tienes": {
     "success": true,
-    "tipo_respuesta": "consulta",
+    "tipo_respuesta": "conversacion",
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 0,
     "tipo_grafico": "",
     "tiene_grafico": false,
-    "columnas": [
-      "documen",
-      "fecha",
-      "idfactura",
-      "numero",
-      "serie",
-      "total"
-    ],
+    "columnas": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Resultado del periodo solicitado disponible."
+    "respuesta_inicio": "Hola, _regresion_test_. Puedo ayudarte con estas áreas. Elige una y te muestro e"
   },
   "memoria_noviembre__0__como nos fue en noviembre": {
     "success": true,

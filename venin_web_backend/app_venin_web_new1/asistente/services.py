@@ -53,9 +53,10 @@ from .temas.vagos import (
     _pregunta_concreta_vaga, _resp_vaga,
 )
 from .temas.local import (
-    _CAPACIDADES_ITEMS, _RE_SALUDO_INICIAL,
-    _quitar_saludo, _es_capacidades, _es_pedido_nombres,
-    _es_ranking_clientes, _es_seguimiento_reporte_datos,
+    _CAPACIDADES_ITEMS, _AYUDA_AREAS, _AYUDA_PREGUNTAS,
+    _RE_SALUDO_INICIAL,
+    _quitar_saludo, _es_capacidades, _es_ayuda, _area_de_ayuda,
+    _es_pedido_nombres, _es_ranking_clientes, _es_seguimiento_reporte_datos,
 )
 from .temas.intent import (
     _AFIRMATIVAS_RESPONDIDO, _AFIRMATIVAS_VISTAPREVIA, _CANCELAR,
@@ -1824,13 +1825,35 @@ def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float
 
 
 
-def _respuesta_capacidades(nombre: str = "") -> dict:
-    _items = [[a, b] for a, b in _CAPACIDADES_ITEMS]
-    _tabla = _tabla_desde_opciones(_items, pregunta_final="\u00bfPor cu\u00e1l empezamos?", intro="")
-    _ops = _opciones_struct(_items, intro="", pregunta_final="\u00bfPor cu\u00e1l empezamos?")
+def _respuesta_ayuda(area: str | None = None, nombre: str = "") -> dict:
+    """Ayuda general por áreas o ayuda de una sola área (5 preguntas reales)."""
     _saludo = f"Hola, {nombre}. " if nombre else ""
-    return _resp_vaga(
-        _saludo + "Puedo ayudarte con estas \u00e1reas:", _tabla, _ops)
+    if area:
+        _nombres = {clave: etiqueta for clave, etiqueta, _ in _AYUDA_AREAS}
+        _etiqueta = _nombres.get(area) or str(area).replace("_", " ").capitalize()
+        _resp = _resp_vaga(
+            _saludo + f"Estas son las preguntas que puedo responder sobre "
+                      f"{_etiqueta.lower()}. Escríbeme una parecida y la consulto por ti.")
+        _resp["titulo"] = f"Ayuda con {_etiqueta}"
+        _resp["lista"] = list(_AYUDA_PREGUNTAS.get(area, ()))
+        _resp["pregunta"] = "\u00bfPor cu\u00e1l empezamos?"
+        return _resp
+    _items = [
+        f"{etiqueta}: " + ", ".join(f"«{e}»" for e in ejemplos[:-1])
+        + f" y «{ejemplos[-1]}»."
+        for _, etiqueta, ejemplos in _AYUDA_AREAS
+    ]
+    _resp = _resp_vaga(
+        _saludo + "Puedo ayudarte con estas áreas. Elige una y te muestro ejemplos.")
+    _resp["titulo"] = "En qué puedo ayudarte"
+    _resp["lista"] = _items
+    _resp["pregunta"] = "\u00bfPor cu\u00e1l empezamos?"
+    return _resp
+
+
+def _respuesta_capacidades(nombre: str = "") -> dict:
+    """Compatibilidad: la ayuda general usa el mismo formato estándar."""
+    return _respuesta_ayuda(None, nombre)
 
 
 def _respuesta_lista_nombres(context: dict, categoria: str, pregunta: str,
@@ -2751,6 +2774,28 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
             tema_activo={}, pregunta_pendiente=None,
         )
         return _resp_cap
+
+    # ── Ayuda general / por área: ejemplos concretos, sin tabla ni datos ───────
+    if _es_ayuda(pregunta) and not accion:
+        _saluda_ayuda = _turnos_previos == 0 or any(
+            k in _qt(pregunta).lower() for k in ("hola", "buenas", "buenos dias"))
+        _resp_ayu = _respuesta_ayuda(
+            _area_de_ayuda(pregunta),
+            _nombre_usuario_display if _saluda_ayuda else "")
+        log_query(
+            user_id=context["user_id"], username=context["username"],
+            sucursal_id=context["sucursal_id"], pregunta=pregunta,
+            sql_generado="", estado="OK", categoria="conversacion",
+            tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+        )
+        upsert_contexto(
+            context["user_id"],
+            nuevo_turno={"pregunta": pregunta[:300],
+                         "resumen": _resp_ayu["respuesta"][:300],
+                         "ts": datetime.now().isoformat()},
+            tema_activo={}, pregunta_pendiente=None,
+        )
+        return _resp_ayu
 
     # ── Nombres de empresas/clientes/productos/proveedores: lista numerada ───
     _cat_nombres = _es_pedido_nombres(pregunta)
