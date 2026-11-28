@@ -351,34 +351,6 @@
                                 </div>
                             </div>
 
-                            <!-- Punto 3: lista de ranking compacta (top productos/clientes/nuevos) -->
-                            <div *ngIf="msg.listaRanking" class="lista-ranking">
-                                <div *ngIf="msg.listaRanking.titulo" class="lista-ranking-titulo">{{ msg.listaRanking.titulo }}</div>
-                                <table class="lista-ranking-table">
-                                    <thead>
-                                        <tr>
-                                            <th *ngFor="let col of msg.listaRanking.cabecera">{{ col }}</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr *ngFor="let fila of msg.listaRanking.filas">
-                                            <td *ngFor="let cel of fila">{{ cel }}</td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                                <div *ngIf="msg.listaRanking.nota" class="lista-ranking-nota">{{ msg.listaRanking.nota }}</div>
-                            </div>
-
-                            <!-- Punto 5: tarjetas de resumen -->
-                            <div *ngIf="msg.tarjetas && msg.tarjetas.length > 0" class="tarjetas-grid">
-                                <div *ngFor="let t of msg.tarjetas"
-                                     class="tarjeta-item"
-                                     [ngClass]="'tarjeta-' + t.tono">
-                                    <span class="tarjeta-etiqueta">{{ t.etiqueta }}</span>
-                                    <span class="tarjeta-valor">{{ t.valor }}</span>
-                                </div>
-                            </div>
-
                             <div *ngIf="msg.tipo === 'assistant' && msg.totalFilas > 0" class="msg-meta">
                                 {{ msg.totalFilas }} fila{{ msg.totalFilas === 1 ? '' : 's' }}
                                 <span *ngIf="msg.tiempoMs"> · {{ msg.tiempoMs | number:'1.0-0' }} ms</span>
