@@ -1,0 +1,660 @@
+"""Funciones y constantes de deteccion y parseo de periodos de tiempo."""
+import re as _re
+import unicodedata as _unicodedata
+from datetime import date
+
+# ── Meses ─────────────────────────────────────────────────────────────────────
+_MESES_NOMBRE = [
+    "enero", "febrero", "marzo", "abril", "mayo", "junio",
+    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+]
+_MESES_ESP = {
+    "enero": 1, "febrero": 2, "marzo": 3, "abril": 4,
+    "mayo": 5, "junio": 6, "julio": 7, "agosto": 8,
+    "septiembre": 9, "octubre": 10, "noviembre": 11, "diciembre": 12,
+    "ene": 1, "feb": 2, "mar": 3, "abr": 4,
+    "may": 5, "jun": 6, "jul": 7, "ago": 8,
+    "sep": 9, "oct": 10, "nov": 11, "dic": 12,
+    # Typos comunes
+    "nobiembre": 11, "nobmbre": 11, "novembe": 11, "noviembre": 11,
+    "setiembre": 9, "setpiembre": 9,
+    "febreo": 2, "febrrero": 2,
+    "oocubre": 10, "ocutbre": 10, "ocubre": 10,
+}
+_SEMANA_NUM = {
+    "primera": 1, "segunda": 2, "tercera": 3, "cuarta": 4, "quinta": 5,
+    "1era": 1, "1ra": 1, "2da": 2, "3ra": 3, "3era": 3, "4ta": 4, "5ta": 5,
+}
+
+# Primer dia con datos cargados en la base de prueba. Se usa solo cuando el
+# usuario pide explicitamente "todo el historial", para decirlo con honestidad.
+_HISTORIAL_DESDE = date(2026, 7, 1)
+
+# ── Opciones numeradas estilo chat ────────────────────────────────────────────
+# El frontend pinta un <ol> con el numero en negrita; el backend entrega siempre
+# la estructura `opciones` para que la respuesta sea la misma en numero o texto.
+_PERIODO_OPCIONES = (
+    ("Hoy", "Hoy"),
+    ("Esta semana", "Esta semana"),
+    ("Este mes", "Este mes"),
+    ("Un mes espec\u00edfico (ej.: octubre)", "Un mes espec\u00edfico (ej.: octubre)"),
+    ("Todo el a\u00f1o", "Todo el a\u00f1o"),
+    ("Un rango de fechas (ej.: del 1 al 15 de noviembre)",
+     "Un rango de fechas (ej.: del 1 al 15 de noviembre)"),
+)
+
+
+def _qt(s: str) -> str:
+    """Quita tildes y devuelve la cadena normalizada en minusculas."""
+    return "".join(
+        c for c in _unicodedata.normalize("NFD", s)
+        if _unicodedata.category(c) != "Mn"
+    )
+
+
+def _numero_opcion(texto, total):
+    """Devuelve el indice (1-based) si el usuario escribio solo un numero valido.
+
+    Acepta las formas que la gente escribe al elegir del menu: ``3``, ``d3``,
+    ``3)`` y ``#3``.
+    """
+    t = _qt(texto or "").lower().strip().rstrip(".!?\xa1\xbf ")
+    t = _re.sub(r"^(?:d|#)\s*", "", t).rstrip(")")
+    if not t.isdigit():
+        return None
+    n = int(t)
+    return n if 1 <= n <= total else None
+
+
+def _periodo_desde_opcion(texto):
+    """Traduce la respuesta numerada/textual del menu de periodo."""
+    t = _qt(texto or "").lower().strip().rstrip(".!?\xa1\xbf ")
+    mapa = {
+        "1": "hoy", "2": "esta semana", "3": "este mes",
+        "4": "mes_especifico", "5": "todo el a\u00f1o", "6": "rango",
+    }
+    _n_op = _numero_opcion(texto, len(mapa))
+    if _n_op is not None:
+        return mapa[str(_n_op)]
+    if t in mapa:
+        return mapa[t]
+    for etiqueta, valor in _PERIODO_OPCIONES:
+        if t == _qt(etiqueta).lower():
+            return valor
+    return None
+
+
+def _es_anio(texto):
+    """Reconoce 'todo el ano', 'todos los meses', 'este ano', 'ano/anos'.
+
+    Excluye comparaciones ('ano anterior'), para no pisar el flujo de comparar.
+    """
+    t = _qt(texto or "").lower()
+    if any(k in t for k in ("anterior", "pasado", "compar", " versus ", " vs ")):
+        return False
+    return bool(_re.search(
+        r"\b(?:ano|anio|anos|todo\s+el\s+ano|todos?\s+los\s+meses)\b", t))
+
+
+def _anio_solicitado(texto):
+    t = _qt(texto or "")
+    hoy = date.today()
+    m = _re.search(r"\b(20\d{2})\b", t)
+    if m:
+        anio = int(m.group(1))
+        if anio <= hoy.year:
+            return anio
+    return hoy.year
+
+
+def _cap_periodo_fin(periodo: dict, today=None) -> dict:
+    """Corta en hoy los periodos que todavia no han terminado y lo indica en la etiqueta."""
+    from datetime import date as _d
+    if not periodo:
+        return periodo
+    if today is None:
+        today = _d.today()
+    fin = _d.fromisoformat(periodo["fin"])
+    if fin <= today:
+        return periodo
+    periodo = dict(periodo)
+    inicio = _d.fromisoformat(periodo["inicio"])
+    tipo = {"semana": "semana", "mes": "mes", "a\u00f1o": "a\u00f1o"}.get(
+        periodo.get("granularidad"), "periodo"
+    )
+    periodo["fin"] = str(today)
+    periodo["label"] = (
+        f"del {inicio.day:02d}/{inicio.month:02d} al "
+        f"{today.day:02d}/{today.month:02d} ({tipo} en curso)"
+    )
+    return periodo
+
+
+def _d_from_iso(valor: str):
+    from datetime import date as _d
+    return _d.fromisoformat(str(valor))
+
+
+def _detectar_periodo_simple(pregunta: str):
+    """Devuelve (inicio, fin, etiqueta, granularidad) para periodos reconocibles.
+
+    Solo acepta formulaciones fijas: hoy, esta semana, este mes, mes pasado y
+    meses del ano. Todo lo demas se deja para Gemini.
+    """
+    from datetime import date as _d, timedelta as _td
+    import calendar as _cal
+
+    t = _qt(pregunta or "")
+    hoy = _d.today()
+    # Rangos "de enero a marzo" / "de agosto a octubre": todo el rango.
+    _m_rango = _re.search(
+        r"\b(?:de|desde)\s+([a-z]+)\s+(?:a|hasta|al)\s+([a-z]+)\b", t)
+    if _m_rango:
+        _n1 = _MESES_ESP.get(_m_rango.group(1))
+        _n2 = _MESES_ESP.get(_m_rango.group(2))
+        if _n1 and _n2:
+            _anio_r = _re.search(r"\b(20\d{2})\b", t)
+            _y_r = int(_anio_r.group(1)) if _anio_r else hoy.year
+            _ini_r = _d(_y_r, _n1, 1)
+            _fin_r = _d(_y_r, _n2, _cal.monthrange(_y_r, _n2)[1])
+            if _fin_r > hoy:
+                _fin_r = hoy
+            _etq_r = (f"{_MESES_NOMBRE[_n1 - 1]} a {_MESES_NOMBRE[_n2 - 1]} {_y_r}")
+            return _ini_r, _fin_r, _etq_r, "rango"
+    if any(k in t for k in ("todo el historial", "toda la historia", "todo el tiempo",
+                            "desde el inicio", "todos los meses", "historial completo")):
+        return _HISTORIAL_DESDE, hoy, "Desde el 01/07/2026 hasta hoy", "historial"
+    if ("hoy" in t or "hoy mismo" in t) and not any(
+        k in t for k in ("semana", "mes", "ano", "anio")
+    ) and "hasta hoy" not in t and "desde" not in t:
+        return hoy, hoy, "hoy", "dia"
+    if any(k in t for k in ("esta semana", "semana actual", "semana en curso")):
+        _ini = hoy - _td(days=hoy.weekday())
+        return _ini, hoy, "esta semana", "semana"
+    if any(k in t for k in ("este mes", "mes actual", "mes en curso")):
+        return hoy.replace(day=1), hoy, "este mes", "mes"
+    if any(k in t for k in ("mes pasado", "mes anterior", "ultimo mes", "\u00faltimo mes")):
+        _m = hoy.month - 1 or 12
+        _y = hoy.year if hoy.month > 1 else hoy.year - 1
+        return (_d(_y, _m, 1), _d(_y, _m, _cal.monthrange(_y, _m)[1]),
+                "mes pasado", "mes")
+    for _mes_txt, _mes_num in _MESES_ESP.items():
+        if not _re.search(rf"\b{_re.escape(_mes_txt)}\b", t):
+            continue
+        _anio_m = _re.search(r"\b(20\d{2})\b", t)
+        _y = int(_anio_m.group(1)) if _anio_m else hoy.year
+        _fin = _cal.monthrange(_y, _mes_num)[1]
+        if _y == hoy.year and _mes_num == hoy.month:
+            _fin = hoy.day
+        return (_d(_y, _mes_num, 1), _d(_y, _mes_num, _fin),
+                f"{_mes_txt} {_y}", "mes")
+    return None
+
+
+def _rango_desde_etiqueta(etiqueta):
+    """Convierte la etiqueta del menu de periodo a (inicio, fin, etiqueta)."""
+    if not etiqueta:
+        return None
+    # El menu entrega etiquetas con mayuscula ("Este mes"); el detector de
+    # periodos trabaja en minusculas y sin tildes.
+    t = _qt(str(etiqueta)).lower()
+    if t == "todo el ano":
+        hoy = date.today()
+        return date(hoy.year, 1, 1), hoy, f"a\u00f1o {hoy.year}"
+    per = _detectar_periodo_simple(t)
+    if per:
+        return per[0], per[1], per[2]
+    per = _detectar_periodo_simple(f"ventas de {t}")
+    if per:
+        return per[0], per[1], per[2]
+    return None
+
+
+def _parsear_periodo_libre(texto: str, today=None) -> "dict | None":
+    """
+    Parsea referencias de periodo como:
+      "primera semana de octubre"  -> granularidad semana
+      "octubre" / "octubre 2025"   -> granularidad mes
+      "2025" / "ano 2025"          -> granularidad ano
+      "mes pasado" / "semana pasada"
+    Retorna { inicio, fin, label, granularidad } o None.
+    """
+    from datetime import date as _d, timedelta as _td
+    import calendar as _cal
+    if today is None:
+        today = _d.today()
+    t = _qt(texto.strip().lower())
+    # Tolerancia a faltas de ortografia y a preposiciones iniciales ("de octubre").
+    t = _re.sub(r"\bsemn[ao]s?\b|\bsmana\b|\bsemanaa\b", "semana", t)
+    t = _re.sub(r"^(?:(?:de|del|en|para|por|desde)\s+)+", "", t)
+
+    # "semana pasada" / "semana anterior"
+    if "semana pasada" in t or "semana anterior" in t:
+        wd = today.weekday()
+        lunes = today - _td(days=wd + 7)
+        domingo = lunes + _td(days=6)
+        return {
+            "inicio": str(lunes), "fin": str(domingo),
+            "label": f"semana pasada ({lunes.strftime('%d/%m')}\u2013{domingo.strftime('%d/%m')})",
+            "label_corto": "Semana anterior",
+            "granularidad": "semana",
+        }
+
+    # "esta semana"
+    if "esta semana" in t or "semana actual" in t:
+        wd = today.weekday()
+        lunes = today - _td(days=wd)
+        domingo = lunes + _td(days=6)
+        return _cap_periodo_fin({
+            "inicio": str(lunes), "fin": str(domingo),
+            "label": f"esta semana ({lunes.strftime('%d/%m')}\u2013{domingo.strftime('%d/%m')})",
+            "label_corto": "Semana actual",
+            "granularidad": "semana",
+        }, today)
+
+    # "mes pasado" / "mes anterior"
+    if "mes pasado" in t or "mes anterior" in t:
+        m = today.month - 1 or 12
+        y = today.year if today.month > 1 else today.year - 1
+        ultimo = _cal.monthrange(y, m)[1]
+        return {
+            "inicio": str(_d(y, m, 1)), "fin": str(_d(y, m, ultimo)),
+            "label": f"{_MESES_NOMBRE[m - 1].capitalize()} {y}",
+            "granularidad": "mes",
+        }
+
+    # "este mes"
+    if t in ("este mes", "mes actual", "mes de este mes"):
+        m, y = today.month, today.year
+        ultimo = _cal.monthrange(y, m)[1]
+        return _cap_periodo_fin({
+            "inicio": str(_d(y, m, 1)), "fin": str(_d(y, m, ultimo)),
+            "label": f"{_MESES_NOMBRE[m - 1].capitalize()} {y}",
+            "granularidad": "mes",
+        }, today)
+
+    # "primera|segunda|... semana de <mes> [<ano>]"
+    for _sn, _snum in _SEMANA_NUM.items():
+        _pat = _re.search(
+            rf"\b{_re.escape(_sn)}\b\s+semana(?:\s+de)?\s+(\w+)(?:\s+(?:del?\s+)?(\d{{4}}))?",
+            t,
+        )
+        if _pat:
+            mes_txt = _qt(_pat.group(1))
+            anio = int(_pat.group(2)) if _pat.group(2) else today.year
+            mes_num = _MESES_ESP.get(mes_txt)
+            if not mes_num:
+                continue
+            ultimo = _cal.monthrange(anio, mes_num)[1]
+            d_ini = (_snum - 1) * 7 + 1
+            d_fin = min(_snum * 7, ultimo)
+            if d_ini > ultimo:
+                continue
+            mes_nom = _MESES_NOMBRE[mes_num - 1].capitalize()
+            _ORDINAL_LABEL = {1: "Primera", 2: "Segunda", 3: "Tercera", 4: "Cuarta", 5: "Quinta"}
+            orig_sn = _ORDINAL_LABEL.get(_snum, _sn.capitalize())
+            return _cap_periodo_fin({
+                "inicio": str(_d(anio, mes_num, d_ini)),
+                "fin":    str(_d(anio, mes_num, d_fin)),
+                "label":  f"{orig_sn} semana de {mes_nom} {anio} ({d_ini:02d}/{mes_num:02d}\u2013{d_fin:02d}/{mes_num:02d})",
+                "label_corto": f"{orig_sn} semana de {mes_nom} {anio}",
+                "granularidad": "semana",
+            }, today)
+
+    # Ano: "2025" / "2026" / "ano 2025"
+    _pat_anio = _re.match(r"^(?:(?:el\s+)?a[n\u00f1]o\s+)?(\d{4})$", t.strip())
+    if _pat_anio:
+        anio = int(_pat_anio.group(1))
+        if 2000 <= anio <= 2100:
+            from datetime import date as _d2
+            return _cap_periodo_fin({
+                "inicio": str(_d2(anio, 1, 1)), "fin": str(_d2(anio, 12, 31)),
+                "label": str(anio), "granularidad": "a\u00f1o",
+            }, today)
+
+    # Mes: "<mes>" / "<mes> <ano>" / "<mes> de <ano>"
+    _pat_mes = _re.match(r"^(\w+)(?:\s+(?:de(?:l?\s+a[n\u00f1]o)?\s+)?(\d{4}))?$", t.strip())
+    if _pat_mes:
+        mes_txt = _qt(_pat_mes.group(1))
+        anio = int(_pat_mes.group(2)) if _pat_mes.group(2) else today.year
+        mes_num = _MESES_ESP.get(mes_txt)
+        if mes_num:
+            ultimo = _cal.monthrange(anio, mes_num)[1]
+            mes_nom = _MESES_NOMBRE[mes_num - 1].capitalize()
+            return _cap_periodo_fin({
+                "inicio": str(_d(anio, mes_num, 1)),
+                "fin":    str(_d(anio, mes_num, ultimo)),
+                "label":  f"{mes_nom} {anio} (01/{mes_num:02d}\u2013{ultimo:02d}/{mes_num:02d})",
+                "label_corto": f"{mes_nom} {anio}",
+                "granularidad": "mes",
+            }, today)
+
+    # Fallbacks: "semana" generica (actual) y "mes" generico (actual).
+    if _re.search(r"\bsemana\b", t) and not _re.search(r"\b(pasad|anterior|proxim|siguient)\w*\b", t):
+        wd = today.weekday()
+        lunes = today - _td(days=wd)
+        domingo = lunes + _td(days=6)
+        return _cap_periodo_fin({
+            "inicio": str(lunes), "fin": str(domingo),
+            "label": f"esta semana ({lunes.strftime('%d/%m')}\u2013{domingo.strftime('%d/%m')})",
+            "label_corto": "Semana actual",
+            "granularidad": "semana",
+        }, today)
+    if _re.search(r"\bmes\b", t) and not _re.search(r"\b(pasad|anterior|proxim|siguient)\w*\b", t):
+        m, y = today.month, today.year
+        ultimo = _cal.monthrange(y, m)[1]
+        return _cap_periodo_fin({
+            "inicio": str(_d(y, m, 1)), "fin": str(_d(y, m, ultimo)),
+            "label": f"{_MESES_NOMBRE[m - 1].capitalize()} {y}",
+            "label_corto": f"{_MESES_NOMBRE[m - 1].capitalize()} {y}",
+            "granularidad": "mes",
+        }, today)
+
+    return None
+
+
+def _parsear_con_contexto_a(texto: str, per_a: dict, today=None) -> "dict | None":
+    """
+    Intenta parsear 'texto' como periodo incompleto usando el contexto de per_a.
+    Ej: 'la tercera' + per_a semana de octubre -> 3ra semana de octubre.
+    Ej: 'noviembre' + per_a mes de octubre 2026 -> noviembre 2026.
+    """
+    from datetime import date as _d
+    import calendar as _cal
+    if today is None:
+        today = _d.today()
+    t = _qt(texto.strip().lower())
+    gran_a = per_a.get("granularidad")
+
+    if gran_a == "semana":
+        ini_parts = per_a["inicio"].split("-")
+        anio_a, mes_a = int(ini_parts[0]), int(ini_parts[1])
+        mes_nom_a = _MESES_NOMBRE[mes_a - 1]
+        for _sn, _snum in _SEMANA_NUM.items():
+            if _re.search(rf"\b{_re.escape(_sn)}\b", t):
+                return _parsear_periodo_libre(f"{_sn} semana de {mes_nom_a} {anio_a}", today)
+        _m_num = _re.search(r"\b(\d)\b", t)
+        if _m_num:
+            n = int(_m_num.group(1))
+            if 1 <= n <= 5:
+                sn_key = {1: "primera", 2: "segunda", 3: "tercera", 4: "cuarta", 5: "quinta"}[n]
+                return _parsear_periodo_libre(f"{sn_key} semana de {mes_nom_a} {anio_a}", today)
+
+    elif gran_a == "mes":
+        ini_parts = per_a["inicio"].split("-")
+        anio_a = int(ini_parts[0])
+        mes_txt = _qt(t.strip())
+        mes_num = _MESES_ESP.get(mes_txt)
+        if mes_num:
+            ultimo = _cal.monthrange(anio_a, mes_num)[1]
+            mes_nom = _MESES_NOMBRE[mes_num - 1].capitalize()
+            return _cap_periodo_fin({
+                "inicio": str(_d(anio_a, mes_num, 1)),
+                "fin":    str(_d(anio_a, mes_num, ultimo)),
+                "label":  f"{mes_nom} {anio_a} (01/{mes_num:02d}\u2013{ultimo:02d}/{mes_num:02d})",
+                "label_corto": f"{mes_nom} {anio_a}",
+                "granularidad": "mes",
+            }, today)
+
+    elif gran_a == "a\u00f1o":
+        ini_parts = per_a["inicio"].split("-")
+        anio_a = int(ini_parts[0])
+        _m_yr = _re.match(r"^(\d{4})$", t.strip())
+        if _m_yr:
+            anio_b = int(_m_yr.group(1))
+            if 2000 <= anio_b <= 2100:
+                return _cap_periodo_fin({
+                    "inicio": str(_d(anio_b, 1, 1)), "fin": str(_d(anio_b, 12, 31)),
+                    "label": str(anio_b), "label_corto": str(anio_b), "granularidad": "a\u00f1o",
+                }, today)
+
+    return None
+
+
+def _detectar_periodo_en_curso(pregunta: str):
+    """Devuelve el periodo que incluye hoy, si la pregunta lo referencia."""
+    from datetime import date as _d, timedelta as _td
+    import calendar as _cal
+    hoy = _d.today()
+    t = _qt(pregunta or "")
+
+    if any(k in t for k in ("esta semana", "semana actual", "semana en curso")):
+        inicio = hoy - _td(days=hoy.weekday())
+        return _cap_periodo_fin({
+            "inicio": str(inicio), "fin": str(inicio + _td(days=6)),
+            "granularidad": "semana",
+        }, hoy)
+
+    if any(k in t for k in ("este mes", "mes actual", "mes en curso")):
+        inicio = hoy.replace(day=1)
+        return _cap_periodo_fin({
+            "inicio": str(inicio),
+            "fin": str(inicio.replace(day=_cal.monthrange(hoy.year, hoy.month)[1])),
+            "granularidad": "mes",
+        }, hoy)
+
+    for _mes_txt, _mes_num in _MESES_ESP.items():
+        if _mes_num != hoy.month:
+            continue
+        if not _re.search(rf"\b{_re.escape(_mes_txt)}\b", t):
+            continue
+        _anio_m = _re.search(r"\b(20\d{2})\b", t)
+        if _anio_m and int(_anio_m.group(1)) != hoy.year:
+            continue
+        inicio = hoy.replace(day=1)
+        return _cap_periodo_fin({
+            "inicio": str(inicio),
+            "fin": str(inicio.replace(day=_cal.monthrange(hoy.year, hoy.month)[1])),
+            "granularidad": "mes",
+        }, hoy)
+
+    if any(k in t for k in ("este ano", "ano actual", "ano en curso")) or (
+        _re.search(rf"\b{hoy.year}\b", t) and not any(c.isalpha() for c in t)
+    ):
+        return _cap_periodo_fin({
+            "inicio": f"{hoy.year}-01-01", "fin": f"{hoy.year}-12-31",
+            "granularidad": "a\u00f1o",
+        }, hoy)
+
+    return None
+
+
+def _sql_toca_periodo_actual(sql: str) -> bool:
+    """True si el SQL filtra por el periodo actual (semana/mes/ano en curso)."""
+    if not sql:
+        return False
+    _s = sql.upper()
+    return any(k in _s for k in (
+        "YEARWEEK(CURDATE()", "MONTH(CURDATE())", "YEAR(CURDATE())",
+        "= CURDATE()", "<= CURDATE()", ">= CURDATE()",
+    ))
+
+
+def _limitar_sql_a_hoy(sql: str, pregunta: str = "") -> str:
+    """Anade un tope DATE(columna) <= CURDATE() a consultas de periodos en curso."""
+    if not sql:
+        return sql
+    _t_lim = _qt(pregunta or "").lower()
+    _es_clientes_o_compras = any(k in _t_lim for k in (
+        "cliente", "empresa", "compra", "factura", "ultima compra", "deuda",
+    ))
+    _es_factura = bool(_re.search(
+        r"\b(?:from|join)\s+factura\b", sql, _re.IGNORECASE))
+    _es_actual = (bool(_detectar_periodo_en_curso(pregunta))
+                  or _sql_toca_periodo_actual(sql)
+                  or _es_clientes_o_compras or _es_factura)
+    if not _es_actual:
+        return sql
+    if (_re.search(r"\bLEFT\s+JOIN\s+factura\b", sql, _re.IGNORECASE)
+            and _re.search(r"\bBETWEEN\s+'", sql, _re.IGNORECASE)):
+        return sql
+    _col_m = _re.search(
+        r"\b([a-zA-Z][a-zA-Z0-9_]*)\.(fecha|fecemi|feccrea|fecha_crea|fecven|fecha_vencimiento)\b",
+        sql, _re.IGNORECASE,
+    )
+    if not _col_m:
+        return sql
+    _col = f"{_col_m.group(1)}.{_col_m.group(2)}"
+    _guard = f"DATE({_col}) <= CURDATE()"
+    if _re.search(rf"DATE\(\s*{_re.escape(_col)}\s*\)\s*<=\s*CURDATE\(\)", sql, _re.IGNORECASE):
+        return sql
+    _where_m = _re.search(r"\bWHERE\b", sql, _re.IGNORECASE)
+    if _where_m:
+        return sql[:_where_m.end()] + f" {_guard} AND" + sql[_where_m.end():]
+    _fin_m = _re.search(r"\b(GROUP\s+BY|ORDER\s+BY|HAVING|LIMIT)\b", sql, _re.IGNORECASE)
+    if _fin_m:
+        return sql[:_fin_m.start()] + f"WHERE {_guard} " + sql[_fin_m.start():]
+    return f"{sql.rstrip()} WHERE {_guard}"
+
+
+def _anotar_periodo_en_curso(texto: str, pregunta: str) -> str:
+    """Reemplaza el rango de fechas del texto por el periodo real hasta hoy."""
+    if not texto:
+        return texto
+    from datetime import date as _d
+    import calendar as _cal
+
+    _hoy_an = _d.today()
+    _t_an = _qt(pregunta or "")
+    if any(k in _t_an for k in ("todo el historial", "toda la historia",
+                                "todo el tiempo", "desde el inicio",
+                                "todos los meses", "historial completo")):
+        _rango_hist = (
+            r"\(?\s*\d{1,2}/\d{1,2}(?:/\d{2,4})?\s*(?:al|a|-|\u2013|\u2014)\s*"
+            r"\d{1,2}/\d{1,2}(?:/\d{2,4})?\s*\)?"
+        )
+        _frase_hist = (f"del {_HISTORIAL_DESDE.day:02d}/{_HISTORIAL_DESDE.month:02d}/"
+                       f"{_HISTORIAL_DESDE.year} al {_hoy_an.day:02d}/"
+                       f"{_hoy_an.month:02d}/{_hoy_an.year}")
+        _nuevo_hist, _n_hist = _re.subn(_rango_hist, _frase_hist, texto, count=1,
+                                        flags=_re.IGNORECASE)
+        return (_re.sub(r"\s{2,}", " ", _nuevo_hist).strip() if _n_hist
+                else f"Periodo {_frase_hist}. {texto}")
+    _m_rango_an = _re.search(
+        r"\b(?:de|desde)\s+([a-z]+)\s+(?:a|hasta|al)\s+([a-z]+)\b", _t_an)
+    if _m_rango_an:
+        _n1_an = _MESES_ESP.get(_m_rango_an.group(1))
+        _n2_an = _MESES_ESP.get(_m_rango_an.group(2))
+        if _n1_an and _n2_an:
+            _anio_r_an = _re.search(r"\b(20\d{2})\b", _t_an)
+            _y_an = int(_anio_r_an.group(1)) if _anio_r_an else _hoy_an.year
+            _ini_an = _d(_y_an, _n1_an, 1)
+            _fin_an = _d(_y_an, _n2_an, _cal.monthrange(_y_an, _n2_an)[1])
+            _fin_an = min(_fin_an, _hoy_an)
+            _frase_an = (f"del {_ini_an.day:02d}/{_ini_an.month:02d} "
+                         f"al {_fin_an.day:02d}/{_fin_an.month:02d}")
+            _rango_an = (
+                r"\(?\s*\d{1,2}/\d{1,2}(?:/\d{2,4})?\s*(?:al|a|-|\u2013|\u2014)\s*"
+                r"\d{1,2}/\d{1,2}(?:/\d{2,4})?\s*\)?"
+            )
+            _nuevo_an, _n_an = _re.subn(
+                _rango_an, _frase_an, texto, count=1, flags=_re.IGNORECASE)
+            return (_re.sub(r"\s{2,}", " ", _nuevo_an).strip() if _n_an
+                    else f"Periodo {_frase_an}. {texto}")
+    _per = _detectar_periodo_en_curso(pregunta)
+    _es_actual = bool(_per)
+    if not _per:
+        for _mes_txt_an, _mes_num_an in _MESES_ESP.items():
+            if _mes_num_an == _hoy_an.month:
+                continue
+            if not _re.search(rf"\b{_re.escape(_mes_txt_an)}\b", _t_an):
+                continue
+            _anio_m_an = _re.search(r"\b(20\d{2})\b", _t_an)
+            _anio_an = int(_anio_m_an.group(1)) if _anio_m_an else _hoy_an.year
+            _ult_an = _cal.monthrange(_anio_an, _mes_num_an)[1]
+            _per = {
+                "inicio": str(_d(_anio_an, _mes_num_an, 1)),
+                "fin": str(_d(_anio_an, _mes_num_an, _ult_an)),
+                "granularidad": "mes",
+            }
+            break
+        if not _per:
+            return texto
+    _cap = _cap_periodo_fin(_per)
+    _ini = _d_from_iso(_cap["inicio"])
+    _fin = _d_from_iso(_cap["fin"])
+    _frase = f"del {_ini.day:02d}/{_ini.month:02d} al {_fin.day:02d}/{_fin.month:02d}"
+    if _es_actual:
+        _frase += (
+            " (semana en curso)" if _per["granularidad"] == "semana"
+            else " (a\u00f1o en curso)" if _per["granularidad"] == "a\u00f1o"
+            else " (mes en curso)"
+        )
+    _rango = (
+        r"\(?\s*\d{1,2}/\d{1,2}(?:/\d{2,4})?\s*(?:al|a|-|\u2013|\u2014)\s*"
+        r"\d{1,2}/\d{1,2}(?:/\d{2,4})?\s*\)?"
+    )
+    _nuevo, _n = _re.subn(_rango, _frase, texto, count=1, flags=_re.IGNORECASE)
+    if _n:
+        return _re.sub(r"\s{2,}", " ", _nuevo).strip()
+    return f"Periodo {_frase}. {texto}"
+
+
+def _texto_comparando_cronologico(comp: dict) -> str:
+    """Presenta los dos periodos en orden cronologico y con fechas exactas."""
+    from datetime import date as _d_fc
+
+    def _fmt_fc(iso: str) -> str:
+        try:
+            f = _d_fc.fromisoformat(str(iso)[:10])
+            return f"{f.day:02d}/{f.month:02d}"
+        except (TypeError, ValueError):
+            return str(iso or "")[:10]
+
+    inicio_a, inicio_b = comp.get("inicio_a", ""), comp.get("inicio_b", "")
+    # Los labels largos ya incluyen las fechas; usarlos aqui duplicaba el periodo.
+    lbl_a = comp.get("label_corto_a") or comp["label_a"]
+    lbl_b = comp.get("label_corto_b") or comp["label_b"]
+    if str(inicio_a) <= str(inicio_b):
+        antes, despues = lbl_a, lbl_b
+        ia, fa = inicio_a, comp.get("fin_a", "")
+        ib, fb = inicio_b, comp.get("fin_b", "")
+    else:
+        antes, despues = lbl_b, lbl_a
+        ia, fa = inicio_b, comp.get("fin_b", "")
+        ib, fb = inicio_a, comp.get("fin_a", "")
+    return (f"Comparando {antes} ({_fmt_fc(ia)}\u2013{_fmt_fc(fa)}) con "
+            f"{despues} ({_fmt_fc(ib)}\u2013{_fmt_fc(fb)}).")
+
+
+def _respuesta_mes_futuro(pregunta: str) -> str:
+    """Mes que aun no llega: respuesta honesta, sin inventar datos."""
+    from datetime import date as _d
+    hoy = _d.today()
+    t = _qt(pregunta or "")
+    if any(k in t for k in ("compar", "vs", "versus", "anterior", "pasado")):
+        return ""
+    if _re.search(r"\b(?:de|desde)\s+[a-z]+\s+(?:a|hasta|al)\s+[a-z]+\b", t):
+        return ""
+    for _mes_txt, _mes_num in _MESES_ESP.items():
+        if not _re.search(rf"\b{_re.escape(_mes_txt)}\b", t):
+            continue
+        _anio_m = _re.search(r"\b(20\d{2})\b", t)
+        _y = int(_anio_m.group(1)) if _anio_m else hoy.year
+        if _y > hoy.year or (_y == hoy.year and _mes_num > hoy.month):
+            _mes_nombre = _MESES_NOMBRE[_mes_num - 1].capitalize()
+            _actual = _MESES_NOMBRE[hoy.month - 1].lower()
+            return (f"{_mes_nombre} a\u00fan no llega (hoy es {hoy.day:02d}/{hoy.month:02d}). "
+                    f"\u00bfQuieres ver {_actual} hasta hoy?")
+    return ""
+
+
+def _sql_periodo_simple(inicio, fin, context, max_rows):
+    """SQL fijo de ventas por dia para un periodo, con filtro de sucursal."""
+    _suc = ""
+    if not context.get("is_admin") and context.get("sucursal_id"):
+        _suc = f" AND f.idsucursal = {int(context['sucursal_id'])}"
+    return "\n".join([
+        "SELECT DATE_FORMAT(f.fecha, '%d/%m/%Y') AS dia,",
+        "       SUM(f.documen='FAC') AS facturas,",
+        "       SUM(f.documen='BOL') AS boletas,",
+        "       COUNT(*) AS comprobantes,",
+        "       ROUND(SUM(f.total),2) AS total_vendido",
+        "FROM factura f",
+        "WHERE f.estado != 'ANU'",
+        "  AND f.documen IN ('FAC', 'BOL')",
+        f"  AND f.fecha BETWEEN '{inicio.isoformat()}' AND '{fin.isoformat()}'",
+        "  AND DATE(f.fecha) <= CURDATE()" + _suc,
+        "GROUP BY f.fecha ORDER BY f.fecha ASC",
+        f"LIMIT {int(max_rows)}",
+    ])
