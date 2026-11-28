@@ -74,6 +74,9 @@ from .temas.grafico import (
     _MOSTRAR_ESOS_RE, _RE_SOLO_TIPO_DOC, _TEMPORAL_KEYS, _RE_COMPARAR_CON,
 )
 from .temas.clientes import (_es_clientes_tengo, _es_clientes_nuevos,)
+from .temas.productos import (
+    _build_stock_bajo_sql, _texto_stock_bajo_natural, _respuesta_top_productos_vago,
+)
 from .temas.formato import (
     _resumen_claro_o_total, _limpiar_texto_respuesta,
     _limpiar_titulo_plantilla, _fallback_texto_natural, _desglose_tipo_doc_semana,
@@ -168,51 +171,6 @@ def _tabla_desde_opciones(items, pregunta_final=None, intro=_INTRO_OPCIONES):
         tabla["intro"] = intro
     return tabla
 
-
-def _build_stock_bajo_sql(sucursal_id, is_admin, sucursales=None):
-    """
-    Construye el SQL para artículos con stock bajo, usando la columna saldoNNNNN
-    correcta según la sucursal del usuario. Admin suma todas las sucursales dinámicamente.
-    """
-    if is_admin:
-        if sucursales:
-            suc_ids = [int(s["id"]) for s in sucursales if s.get("id")]
-        else:
-            try:
-                with connection.cursor() as _cur:
-                    _cur.execute("SELECT idsucursal FROM sucursal ORDER BY idsucursal")
-                    suc_ids = [row[0] for row in _cur.fetchall()]
-            except Exception:
-                suc_ids = [1]
-        if not suc_ids:
-            suc_ids = [1]
-        saldo_expr = "(" + " + ".join(f"a.saldo{sid:05d}" for sid in suc_ids) + ")"
-    else:
-        suc_int = int(sucursal_id) if sucursal_id else 1
-        saldo_expr = f"a.saldo{suc_int:05d}"
-
-    return (
-        "SELECT a.codigo, a.nombre,"
-        " CASE CAST(a.unidad AS UNSIGNED)"
-        "  WHEN 1 THEN 'UND' WHEN 2 THEN 'BOLSA' WHEN 3 THEN 'KG'"
-        "  WHEN 4 THEN 'GLN' WHEN 5 THEN 'LIT' ELSE a.unidad END AS unidad,"
-        f" {saldo_expr} AS stock,"
-        " COALESCE(NULLIF(a.stockmin,0), 11) AS stock_minimo,"
-        f" GREATEST(COALESCE(NULLIF(a.stockmin,0), 11) - {saldo_expr}, 0) AS faltan,"
-        " CASE"
-        f"  WHEN {saldo_expr} <= COALESCE(NULLIF(a.stockmin,0), 11) THEN 'CRITICO'"
-        "  ELSE 'ALERTA'"
-        " END AS nivel_stock,"
-        " COALESCE(a.ultcosto, a.valvta, 0) AS costo,"
-        " a.valvta AS precio_venta"
-        " FROM articulos a"
-        f" WHERE {saldo_expr} > 0"
-        f"  AND {saldo_expr} <= COALESCE(NULLIF(a.stockmin,0), 11) * 1.5"
-        " ORDER BY"
-        f"  CASE WHEN {saldo_expr} <= COALESCE(NULLIF(a.stockmin,0), 11) THEN 0 ELSE 1 END,"
-        "  faltan DESC, a.codigo"
-        " LIMIT 500"
-    )
 
 
 def _sanitizar_sql_stock(sql, sucursal_id, is_admin, context, pregunta, system_prompt, modelo_usado):
@@ -2614,105 +2572,6 @@ def _armar_comparacion_reporte(tema: dict, context: dict) -> dict:
         "fin": str(ff_a),
     }
 
-
-def _respuesta_top_productos_vago(context: dict, max_rows: int,
-                                  start_time: float, periodo: str = "") -> dict:
-    """Top de productos vendidos con SQL fijo y filtro de sucursal."""
-    _hoy = date.today()
-    _per = _detectar_periodo_simple(
-        f"productos mas vendidos {periodo or 'este mes'}")
-    if _per:
-        _ini, _fin, _etq = _per[0], _per[1], _per[2]
-    else:
-        _ini, _fin = _hoy.replace(day=1), _hoy
-        _etq = f"{_MESES_NOMBRE[_ini.month - 1].lower()} {_ini.year}"
-    if _fin >= _hoy:
-        _fin = _hoy
-        _hasta = f" (hasta {_hoy.day:02d}/{_hoy.month:02d})"
-    else:
-        _hasta = ""
-    _sql = "\n".join([
-        "SELECT a.nombre AS producto,",
-        "       SUM(df.cantidad) AS cantidad_vendida,",
-        "       ROUND(SUM(df.cantidad * df.preuni), 2) AS monto_total",
-        "FROM detfactu df",
-        "JOIN factura f ON f.idfactura = df.idfactura",
-        "JOIN articulos a ON a.idproduct = df.idproduct",
-        "WHERE f.estado != 'ANU' AND f.documen IN ('FAC', 'BOL')",
-        "  AND f.fecha BETWEEN %s AND %s AND DATE(f.fecha) <= CURDATE()",
-        (f"  AND f.idsucursal = {int(context['sucursal_id'])}"
-         if not context.get("is_admin") and context.get("sucursal_id") else ""),
-        "GROUP BY a.idproduct, a.nombre",
-        "ORDER BY cantidad_vendida DESC, monto_total DESC",
-        f"LIMIT {min(int(max_rows), 10)}",
-    ])
-    try:
-        with connection.cursor() as _cur_tp:
-            _cur_tp.execute(_sql, [_ini.isoformat(), _fin.isoformat()])
-            _filas_tp = [list(r) for r in _cur_tp.fetchall()]
-    except Exception as _e_tp:
-        logger.error("top productos vago: falló la consulta: %s", _e_tp)
-        return _resp_vaga("No pude obtener los productos en este momento. ¿Lo intentamos de nuevo?")
-    if not _filas_tp:
-        return _resp_vaga(
-            f"No hay productos vendidos en {_etq}{_hasta} en tu sucursal. "
-            "¿Quieres probar con otro periodo?"
-        )
-    _nombres = []
-    for _f in _filas_tp[:3]:
-        try:
-            _cant = int(round(float(_f[1] or 0)))
-        except (TypeError, ValueError):
-            _cant = 0
-        _nombres.append(f"{_f[0]} ({_cant})")
-    _txt_tp = (
-        f"Los productos más vendidos en {_etq.lower()}{_hasta} son: "
-        + ", ".join(_nombres)
-        + f". Hay {len(_filas_tp)} productos con ventas. "
-        "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior?"
-    )
-    _log_tp = log_query(
-        user_id=context["user_id"], username=context["username"],
-        sucursal_id=context["sucursal_id"],
-        pregunta=f"productos mas vendidos {periodo}",
-        sql_generado=_sql, estado="OK", categoria="productos",
-        filas_devueltas=len(_filas_tp),
-        tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
-    )
-    if _log_tp and _log_tp > 0:
-        crear_conversacion(context["user_id"], _log_tp)
-    return {
-        "success": True, "tipo_respuesta": "consulta", "respuesta": _txt_tp,
-        "mostrar": "texto", "mostrar_tabla": False, "ofrecer_reporte": False,
-        "sugerencia": None, "puede_generar_reporte": False,
-        "plantilla_disponible": None,
-        "columnas": ["producto", "cantidad_vendida", "monto_total"],
-        "filas": _filas_tp[:max_rows], "total_filas": len(_filas_tp),
-        "totales": {}, "tiene_grafico": False, "log_id": _log_tp,
-    }
-
-
-def _texto_stock_bajo_natural(columns: list, rows: list) -> str:
-    """Texto fijo para stock bajo: 'Hay N productos con stock bajo: …'."""
-    if not rows:
-        return ""
-    _cl = [str(c).lower() for c in columns]
-    _idx = next((i for i, c in enumerate(_cl) if "nombre" in c or "producto" in c), 1)
-    _nombres = []
-    for _f in rows:
-        try:
-            _nom = str(_f[_idx] or "").strip()
-        except (TypeError, ValueError, IndexError):
-            _nom = ""
-        if _nom and _nom not in _nombres:
-            _nombres.append(_nom)
-    _n = len(rows)
-    _txt = f"Hay {_n} producto{'s' if _n != 1 else ''} con stock bajo"
-    if _nombres:
-        _txt += ": " + ", ".join(_nombres[:4])
-        if len(_nombres) > 4:
-            _txt += f" y {len(_nombres) - 4} más"
-    return _txt + ". ¿Lo quieres en tabla, en gráfico o comparado con el mes anterior?"
 
 
 def _texto_ventas_por_vendedor(pregunta: str, columns: list, rows: list) -> str:
