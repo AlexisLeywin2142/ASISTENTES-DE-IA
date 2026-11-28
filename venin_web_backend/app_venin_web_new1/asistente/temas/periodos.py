@@ -658,3 +658,75 @@ def _sql_periodo_simple(inicio, fin, context, max_rows):
         "GROUP BY f.fecha ORDER BY f.fecha ASC",
         f"LIMIT {int(max_rows)}",
     ])
+
+
+def _detectar_comparacion_libre(pregunta: str, today=None) -> "dict | None":
+    """
+    Detecta "compara X con Y" / "X vs Y" / "cuadro comparativo entre X e Y".
+    Soporta elipsis: si el per\u00edodo B est\u00e1 incompleto, hereda contexto de A.
+    Retorna { inicio_a, fin_a, label_a, inicio_b, fin_b, label_b, granularidad } o None.
+    """
+    import re as _re2
+    from datetime import date as _d
+    if today is None:
+        today = _d.today()
+    t = _qt(pregunta.strip().lower())
+    # \u00ab\u2026 en caso de las ventas\u00bb es solo contexto, no un periodo.
+    t = _re2.sub(r"\s+en\s+caso\s+de\s+las?\s+\w+\s*$", "", t)
+    partes = None
+
+    # \u00abquiero que compares con el mes de setiembre y octubre\u2026\u00bb: el verbo lleva
+    # \u00abcon el mes de\u00bb, as\u00ed que el gen\u00e9rico \u00abcompara X con Y\u00bb no encontrar\u00eda A.
+    _m_meses = _re2.search(
+        r"compar\w*\s+con\s+(?:el\s+)?mes\s+de\s+(.+?)\s+y\s+(.+)$", t)
+    if _m_meses:
+        partes = (_m_meses.group(1).strip(), _m_meses.group(2).strip())
+
+    if not partes:
+        _m = _re2.search(
+            r"(?:cuadro\s+comparativ\w+|comparativ\w+|diferencia)\s+(?:entre|de)\s+(.+?)\s+(?:y|e|con|vs\.?)\s+(.+)",
+            t,
+        )
+        if _m:
+            partes = (_m.group(1).strip(), _m.group(2).strip())
+
+    if not partes:
+        _m = _re2.search(
+            r"comparacion\s+(?:entre|de)\s+(.+?)\s+(?:y|e|con|vs\.?)\s+(.+)",
+            t,
+        )
+        if _m:
+            partes = (_m.group(1).strip(), _m.group(2).strip())
+
+    if not partes:
+        _m = _re2.search(r"(?:compar[ae]\w*|conpara)\s+(.+?)\s+(?:con|y)\s+(?:la\s+|el\s+|los\s+)?(.+)", t)
+        if _m:
+            partes = (_m.group(1).strip(), _m.group(2).strip())
+
+    if not partes:
+        _m = _re2.search(r"(.+?)\s+(?:vs\.?|versus)\s+(.+)", t)
+        if _m:
+            partes = (_m.group(1).strip(), _m.group(2).strip())
+
+    if not partes:
+        return None
+
+    _per_a = _parsear_periodo_libre(partes[0], today)
+    if not _per_a:
+        return None
+
+    _per_b = _parsear_periodo_libre(partes[1], today)
+    if not _per_b:
+        _per_b = _parsear_con_contexto_a(partes[1], _per_a, today)
+    if not _per_b:
+        return None
+
+    _lbl_a = _per_a.get("label_corto") or _per_a["label"]
+    _lbl_b = _per_b.get("label_corto") or _per_b["label"]
+    return {
+        "inicio_a": _per_a["inicio"], "fin_a": _per_a["fin"],
+        "label_a": _per_a["label"], "label_corto_a": _lbl_a,
+        "inicio_b": _per_b["inicio"], "fin_b": _per_b["fin"],
+        "label_b": _per_b["label"], "label_corto_b": _lbl_b,
+        "granularidad": _per_a["granularidad"],
+    }

@@ -39,6 +39,7 @@ from .temas.periodos import (
     _limitar_sql_a_hoy, _anotar_periodo_en_curso, _d_from_iso,
     _detectar_periodo_simple, _texto_comparando_cronologico,
     _respuesta_mes_futuro, _sql_periodo_simple,
+    _detectar_comparacion_libre,
 )
 from .temas.vagos import (
     _TEMAS_VAGOS, _GRUPO_VAGO, _VAGO_OPCIONES, _VAGO_SIN_PERIODO,
@@ -161,83 +162,6 @@ def _tabla_desde_opciones(items, pregunta_final=None, intro=_INTRO_OPCIONES):
     if intro:
         tabla["intro"] = intro
     return tabla
-
-
-def _detectar_comparacion_libre(pregunta: str, today=None) -> "dict | None":
-    """
-    Detecta "compara X con Y" / "X vs Y" / "cuadro comparativo entre X e Y".
-    Soporta elipsis: si el período B está incompleto, hereda contexto de A.
-    Retorna { inicio_a, fin_a, label_a, inicio_b, fin_b, label_b, granularidad } o None.
-    """
-    from datetime import date as _d
-    if today is None:
-        today = _d.today()
-    t = _qt(pregunta.strip().lower())
-    # «… en caso de las ventas» es solo contexto, no un periodo.
-    t = _re.sub(r"\s+en\s+caso\s+de\s+las?\s+\w+\s*$", "", t)
-    partes = None
-
-    # «quiero que compares con el mes de setiembre y octubre…»: el verbo lleva
-    # «con el mes de», así que el genérico «compara X con Y» no encontraría A.
-    _m_meses = _re.search(
-        r"compar\w*\s+con\s+(?:el\s+)?mes\s+de\s+(.+?)\s+y\s+(.+)$", t)
-    if _m_meses:
-        partes = (_m_meses.group(1).strip(), _m_meses.group(2).strip())
-
-    # PRIMERO patrones específicos de varios palabras (evitan que "comparativ\w*" sea capturado por el patrón genérico)
-    # "cuadro comparativo entre X y Y" / "comparativo de X y Y" / "diferencia entre X y Y"
-    if not partes:
-        _m = _re.search(
-            r"(?:cuadro\s+comparativ\w+|comparativ\w+|diferencia)\s+(?:entre|de)\s+(.+?)\s+(?:y|e|con|vs\.?)\s+(.+)",
-            t,
-        )
-        if _m:
-            partes = (_m.group(1).strip(), _m.group(2).strip())
-
-    # "comparacion entre X y Y" / "comparacion de X y Y"
-    if not partes:
-        _m = _re.search(
-            r"comparacion\s+(?:entre|de)\s+(.+?)\s+(?:y|e|con|vs\.?)\s+(.+)",
-            t,
-        )
-        if _m:
-            partes = (_m.group(1).strip(), _m.group(2).strip())
-
-    # "compara[r]/conpara X con Y" / "compara X y Y"
-    if not partes:
-        _m = _re.search(r"(?:compar[ae]\w*|conpara)\s+(.+?)\s+(?:con|y)\s+(?:la\s+|el\s+|los\s+)?(.+)", t)
-        if _m:
-            partes = (_m.group(1).strip(), _m.group(2).strip())
-
-    # "X vs Y" / "X versus Y"
-    if not partes:
-        _m = _re.search(r"(.+?)\s+(?:vs\.?|versus)\s+(.+)", t)
-        if _m:
-            partes = (_m.group(1).strip(), _m.group(2).strip())
-
-    if not partes:
-        return None
-
-    _per_a = _parsear_periodo_libre(partes[0], today)
-    if not _per_a:
-        return None
-
-    _per_b = _parsear_periodo_libre(partes[1], today)
-    # Ellipsis: B incompleto — heredar contexto de A
-    if not _per_b:
-        _per_b = _parsear_con_contexto_a(partes[1], _per_a, today)
-    if not _per_b:
-        return None
-
-    _lbl_a = _per_a.get("label_corto") or _per_a["label"]
-    _lbl_b = _per_b.get("label_corto") or _per_b["label"]
-    return {
-        "inicio_a": _per_a["inicio"], "fin_a": _per_a["fin"],
-        "label_a": _per_a["label"], "label_corto_a": _lbl_a,
-        "inicio_b": _per_b["inicio"], "fin_b": _per_b["fin"],
-        "label_b": _per_b["label"], "label_corto_b": _lbl_b,
-        "granularidad": _per_a["granularidad"],
-    }
 
 
 def _build_stock_bajo_sql(sucursal_id, is_admin, sucursales=None):
