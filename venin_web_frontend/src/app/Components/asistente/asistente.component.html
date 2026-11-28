@@ -288,7 +288,7 @@
                             [ngClass]="{'orden-tabla-primero': msg.ordenMostrar === 'tabla_grafico',
                                         'orden-grafico-primero': msg.ordenMostrar === 'grafico_tabla'}">
 
-                            <div *ngIf="!msg.wizardOculto && !(msg.modoEleccionTipo || (msg.wizardPaso >= 10 && (msg.wizardGrupoActivo || (msg.wizardPaso === 25 && msg.wizardGraficoActivo) || (msg.wizardPaso === 27 && msg.wizardDudaActiva) || msg.wizardPaso === 28 || msg.wizardPaso === 30)))" class="msg-texto">
+                            <div *ngIf="!msg.wizardOculto && msg.tipoRespuesta !== 'vista_previa' && !(msg.modoEleccionTipo || (msg.wizardPaso >= 10 && (msg.wizardGrupoActivo || (msg.wizardPaso === 25 && msg.wizardGraficoActivo) || (msg.wizardPaso === 27 && msg.wizardDudaActiva) || msg.wizardPaso === 28 || msg.wizardPaso === 30)))" class="msg-texto">
                                 <ng-container *ngFor="let seg of textoSegmentos(msg.texto)"><strong *ngIf="seg.negrita">{{ seg.texto }}</strong><ng-container *ngIf="!seg.negrita">{{ seg.texto }}</ng-container></ng-container>
                                 <div *ngIf="msg.tablaOpciones" class="lista-opciones-conv">
                                     <div *ngIf="msg.tablaOpciones.intro" class="lista-opciones-intro">
@@ -875,11 +875,12 @@
                                 <span class="spinner-css"></span> Generando...
                             </div>
 
-                            <!-- Tarjeta de vista previa -->
+                            <!-- ===== INICIO OCULTO: tarjeta antigua de vista previa editable | reemplazada por el editor wizard-conf | 28/11/2026 ===== -->
+                            [Nota original: Tarjeta de vista previa]
                             <div *ngIf="msg.tipo === 'assistant' && msg.tipoRespuesta === 'vista_previa' && msg.vistaPreviaDatos && msg.wizardPaso !== 30"
                                  class="vista-previa-card">
                                 <div class="vista-previa-titulo">{{ msg.vistaPreviaDatos.titulo }}</div>
-                                <!-- Contenido Ocultar/Mostrar: permanece aunque se oculte tabla o gráfico. -->
+                                [Nota original: Contenido Ocultar/Mostrar: permanece aunque se oculte tabla o gráfico.]
                                 <div class="vista-previa-toggle-row" *ngIf="controlesVPVisibles(msg)">
                                     <button *ngIf="msg.vistaPreviaDatos.columnas_visibles?.length > 0"
                                             type="button"
@@ -910,14 +911,14 @@
                                             <span class="col-arrow">&#9660;</span>
                                         </button>
                                         <div *ngIf="msg.mostrarMenuColumnas" class="col-menu" (click)="$event.stopPropagation()">
-                                            <!-- Buscar -->
+                                            [Nota original: Buscar]
                                             <div class="col-menu-search">
                                                 <input type="text" class="col-menu-search-input" placeholder="Buscar columna"
                                                        [value]="msg.colFiltro || ''"
                                                        (input)="msg.colFiltro = $any($event.target).value"
                                                        (click)="$event.stopPropagation()">
                                             </div>
-                                            <!-- Seleccionar todo -->
+                                            [Nota original: Seleccionar todo]
                                             <div class="col-menu-selectall-row">
                                                 <label class="col-menu-label">
                                                     <input type="checkbox" class="col-checkbox"
@@ -928,7 +929,7 @@
                                                 </label>
                                             </div>
                                             <div class="col-menu-divider"></div>
-                                            <!-- Columnas del reporte -->
+                                            [Nota original: Columnas del reporte]
                                             <ng-container *ngIf="colsFiltradas(msg, false).length > 0">
                                                 <div class="col-menu-section-header">Columnas del reporte</div>
                                                 <div *ngFor="let col of colsFiltradas(msg, false)" class="col-menu-row">
@@ -955,7 +956,7 @@
                                                     </ng-container>
                                                 </div>
                                             </ng-container>
-                                            <!-- Más columnas (opcionales) -->
+                                            [Nota original: Más columnas (opcionales)]
                                             <ng-container *ngIf="colsFiltradas(msg, true).length > 0">
                                                 <div class="col-menu-divider"></div>
                                                 <div class="col-menu-section-header">Más columnas</div>
@@ -983,7 +984,7 @@
                                                     </ng-container>
                                                 </div>
                                             </ng-container>
-                                            <!-- Sin resultados -->
+                                            [Nota original: Sin resultados]
                                             <div *ngIf="msg.colFiltro && colsFiltradas(msg, false).length === 0 && colsFiltradas(msg, true).length === 0"
                                                  class="col-menu-empty">
                                                 Sin resultados
@@ -991,7 +992,7 @@
                                         </div>
                                     </div>
                                 </div>
-                                <!-- Punto 6: selector de gráfico VP -->
+                                [Nota original: Punto 6: selector de gráfico VP]
                                 <div *ngIf="controlesVPVisibles(msg) && (!msg.esComparacionVP || msg.wizardPaso === 30) && msg.vistaPreviaGraficoOpciones && msg.vistaPreviaGraficoOpciones.length > 0"
                                      class="vp-grafico-toolbar">
                                     <div class="grafico-vp-picker">
@@ -1014,7 +1015,7 @@
                                         </div>
                                     </div>
                                 </div>
-                                <!-- Canvas del gráfico dentro de la vista previa (solo lectura) -->
+                                [Nota original: Canvas del gráfico dentro de la vista previa (solo lectura)]
                                 <div *ngIf="msg.tipoRespuesta === 'vista_previa' && msg.wizardPaso !== 30 && msg.graficVisible && msg.graficoDatos" class="chart-wrap chart-wrap-vp"
                                      [style.height.px]="_chartWrapHeightPx(msg)">
                                     <canvas #chartCanvas [id]="'chart-' + msg.chartId"
@@ -1075,6 +1076,48 @@
                                         Cancelar
                                     </button>
                                 </div>
+                            </div>
+
+                            ===== FIN OCULTO: tarjeta antigua de vista previa editable ===== -->
+                            <!-- Vista previa de solo lectura: sin botones ni controles de edición. -->
+                            <div *ngIf="msg.tipo === 'assistant' && msg.tipoRespuesta === 'vista_previa' && msg.vistaPreviaDatos && msg.wizardPaso !== 30"
+                                 class="vista-previa-card vista-previa-solo-lectura">
+                                <div class="vista-previa-titulo">{{ msg.vistaPreviaDatos.titulo }}</div>
+                                <div *ngIf="msg.vistaPreviaDatos.secciones?.resumen !== false && msg.vistaPreviaDatos.resumen"
+                                     class="vista-previa-resumen">
+                                    <ng-container *ngFor="let seg of textoSegmentos(msg.vistaPreviaDatos.resumen)"><strong *ngIf="seg.negrita">{{ seg.texto }}</strong><ng-container *ngIf="!seg.negrita">{{ seg.texto }}</ng-container></ng-container>
+                                </div>
+                                <div *ngIf="msg.comparacionDatos" class="comparacion-resumen" [ngClass]="_comparacionClase(msg)">
+                                    <span>{{ _comparacionTexto(msg) }}</span>
+                                </div>
+                                <div *ngIf="msg.graficVisible && msg.graficoDatos" class="chart-wrap chart-wrap-vp"
+                                     [style.height.px]="_chartWrapHeightPx(msg)">
+                                    <canvas #chartCanvas [id]="'chart-' + msg.chartId"
+                                            [attr.data-chart-id]="msg.chartId"
+                                            style="width:100%; height:100%"></canvas>
+                                </div>
+                                <div *ngIf="msg.tablaVisible && msg.vistaPreviaDatos.secciones?.tabla !== false && msg.vistaPreviaDatos.columnas_visibles?.length > 0 && msg.vistaPreviaDatos.primeras_filas?.length > 0"
+                                     class="table-wrap">
+                                    <table class="table table-sm table-bordered mb-2">
+                                        <thead>
+                                            <tr>
+                                                <th *ngFor="let col of colsVisibles(msg)"
+                                                    class="th-sticky" [ngClass]="colClass(col)">{{ etiquetaCol(msg, col) }}</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr *ngFor="let fila of msg.vistaPreviaDatos.primeras_filas">
+                                                <td *ngFor="let col of colsVisibles(msg)" [ngClass]="colClass(col)">{{ formatCelda(col, fila[msg.vistaPreviaDatos.columnas_visibles.indexOf(col)]) }}</td>
+                                            </tr>
+                                        </tbody>
+                                        <tfoot *ngIf="msg.vistaPreviaDatos.secciones?.totales !== false && hasTotalesVista(msg)">
+                                            <tr class="fila-total">
+                                                <td *ngFor="let col of colsVisibles(msg); let i = index" [ngClass]="colClass(col)">{{ i === 0 ? 'TOTAL' : (msg.vistaPreviaDatos.totales[col] !== undefined ? formatCelda(col, msg.vistaPreviaDatos.totales[col]) : '') }}</td>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
+                                </div>
+                                <div class="vista-previa-ayuda">¿Lo descargo en PDF o Excel? Si quieres cambiar algo, dime «editar».</div>
                             </div>
 
                             <!-- Lista de plantillas guardadas -->

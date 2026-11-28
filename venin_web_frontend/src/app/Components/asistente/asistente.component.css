@@ -541,6 +541,13 @@ hr.line {
     line-height: 1.5;
 }
 
+/* La vista previa de solo lectura nunca debe mostrar controles de edición. */
+.vista-previa-solo-lectura button,
+.vista-previa-solo-lectura .columnas-picker,
+.vista-previa-solo-lectura .vista-previa-acciones {
+    display: none !important;
+}
+
 .vista-previa-acciones {
     margin-top: 12px;
     padding-top: 12px;

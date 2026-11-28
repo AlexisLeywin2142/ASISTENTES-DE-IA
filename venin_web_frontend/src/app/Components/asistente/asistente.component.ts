@@ -713,10 +713,10 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     // ── Interceptar "editar" / "listo" para modo editor de reporte conv ──────
     const _textoNorm = texto.toLowerCase().trim().replace(/[áéíóú]/g, c => ({á:'a',é:'e',í:'i',ó:'o',ú:'u'}[c]));
     const _esEditar = [
-      'editar', 'editar reporte', 'quiero editar', 'deseo editar',
-      'modo editar', 'modo editor', 'editalo',
+      'editar', 'quiero editar', 'modo editar', 'editar de manera manual',
+      'quiero personalizar', 'personalizar manualmente', 'modificar el reporte',
     ].includes(_textoNorm);
-    const _esListo  = ['listo', 'ya', 'listo gracias', 'ya esta', 'terminé', 'termine'].includes(_textoNorm);
+    const _esListo  = _textoNorm === 'listo';
     if (_esEditar || _esListo) {
       const _vpMsg = [...this.mensajes].reverse().find(
         m => m.tipo === 'assistant' && m.desdeReporteConv && m.tipoRespuesta === 'vista_previa'
