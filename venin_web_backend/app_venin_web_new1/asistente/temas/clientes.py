@@ -21,3 +21,41 @@ def _es_clientes_nuevos(texto):
     return bool(_re.search(
         r"\b(?:nuevos?\s+clientes?|clientes?\s+(?:nuevos?|ganados?|fgane|gane"
         r"|adquiridos?|captados?)|fgane)\b", t))
+
+
+def _tema_activo_clientes_nuevos(tema_actual: dict | None,
+                                 respuesta: dict | None) -> dict:
+    """Deja en tema_activo la consulta exacta de la lista de clientes nuevos."""
+    _ta = {k: v for k, v in (tema_actual or {}).items() if k != "reporte_conv"}
+    if not isinstance(respuesta, dict) or not respuesta.get("sql"):
+        return _ta
+    _ta.update({
+        "categoria": "clientes_nuevos",
+        "sql": respuesta.get("sql"),
+        "periodo": respuesta.get("periodo") or "",
+        "periodo_etiqueta": respuesta.get("periodo_etiqueta") or "",
+        "fecha_inicio": respuesta.get("fecha_inicio") or "",
+        "fecha_fin": respuesta.get("fecha_fin") or "",
+        "filtros": respuesta.get("filtros") or {},
+        "columnas": respuesta.get("columnas") or [],
+        "filas_devueltas": int(respuesta.get("total_filas") or 0),
+        "idclientes": respuesta.get("idclientes") or [],
+        "grafico_tipo": respuesta.get("grafico_tipo") or "ninguno",
+        "grafico_activo": bool(respuesta.get("tiene_grafico")),
+    })
+    return _ta
+
+
+def _resumen_detallado_clientes(filas: list, etiqueta: str) -> str:
+    """Texto de resumen general para un listado detallado de clientes."""
+    _n = len(filas)
+    _compras = sum(int(f[5] or 0) for f in filas)
+    _monto = sum(float(f[6] or 0) for f in filas)
+    return (
+        f"Estos son los datos de los **{_n} cliente{'s' if _n != 1 else ''}** "
+        f"del mismo periodo ({etiqueta}).\n"
+        "Resumen general:"
+        + f"\n• **{_n} cliente{'s' if _n != 1 else ''}** con compras"
+        + f"\n• **{_compras} compras** realizadas"
+        + f"\n• **S/ {_monto:,.2f}** en total"
+    )

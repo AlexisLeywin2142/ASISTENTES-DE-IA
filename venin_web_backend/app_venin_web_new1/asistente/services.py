@@ -73,7 +73,10 @@ from .temas.grafico import (
     _SIN_GRAFICO_RE, _CON_COMPARACION_RE, _QUITAR_COMPARACION_RE,
     _MOSTRAR_ESOS_RE, _RE_SOLO_TIPO_DOC, _TEMPORAL_KEYS, _RE_COMPARAR_CON,
 )
-from .temas.clientes import (_es_clientes_tengo, _es_clientes_nuevos,)
+from .temas.clientes import (
+    _es_clientes_tengo, _es_clientes_nuevos,
+    _tema_activo_clientes_nuevos, _resumen_detallado_clientes,
+)
 from .temas.productos import (
     _build_stock_bajo_sql, _texto_stock_bajo_natural, _respuesta_top_productos_vago,
 )
@@ -1365,31 +1368,6 @@ def _respuesta_clientes_nuevos(context: dict, pregunta: str, inicio, fin,
         "max_rows_alcanzado": n >= _limite, "columnas_opcionales": [],
         "preguntas_relacionadas": [], "opciones": None,
     }
-
-
-def _tema_activo_clientes_nuevos(tema_actual: dict | None,
-                                 respuesta: dict | None) -> dict:
-    """Deja en tema_activo la consulta exacta de la lista de clientes nuevos."""
-    _ta = {k: v for k, v in (tema_actual or {}).items() if k != "reporte_conv"}
-    if not isinstance(respuesta, dict) or not respuesta.get("sql"):
-        return _ta
-    _ta.update({
-        "categoria": "clientes_nuevos",
-        "sql": respuesta.get("sql"),
-        "periodo": respuesta.get("periodo") or "",
-        "periodo_etiqueta": respuesta.get("periodo_etiqueta") or "",
-        "fecha_inicio": respuesta.get("fecha_inicio") or "",
-        "fecha_fin": respuesta.get("fecha_fin") or "",
-        "filtros": respuesta.get("filtros") or {},
-        "columnas": respuesta.get("columnas") or [],
-        "filas_devueltas": int(respuesta.get("total_filas") or 0),
-        "idclientes": respuesta.get("idclientes") or [],
-        "grafico_tipo": respuesta.get("grafico_tipo") or "ninguno",
-        "grafico_activo": bool(respuesta.get("tiene_grafico")),
-    })
-    return _ta
-
-
 
 
 def _es_solo_intencion_grafico(texto: str) -> bool:
@@ -2787,20 +2765,6 @@ def _tabla_detallada_clientes(context: dict, ids, rucs, ini=None, fin=None):
         return [], [], _sql
     return ["RUC/DNI", "tipo", "cliente", "dirección", "teléfono",
             "N° compras", "monto", "última compra"], _filas, _sql
-
-
-def _resumen_detallado_clientes(filas: list, etiqueta: str) -> str:
-    _n = len(filas)
-    _compras = sum(int(f[5] or 0) for f in filas)
-    _monto = sum(float(f[6] or 0) for f in filas)
-    return (
-        f"Estos son los datos de los **{_n} cliente{'s' if _n != 1 else ''}** "
-        f"del mismo periodo ({etiqueta}).\n"
-        "Resumen general:"
-        + f"\n• **{_n} cliente{'s' if _n != 1 else ''}** con compras"
-        + f"\n• **{_compras} compras** realizadas"
-        + f"\n• **S/ {_monto:,.2f}** en total"
-    )
 
 
 def _reporte_desde_pendiente_clientes(pendiente: dict, pregunta: str,
