@@ -77,6 +77,9 @@ from .temas.clientes import (_es_clientes_tengo, _es_clientes_nuevos,)
 from .temas.productos import (
     _build_stock_bajo_sql, _texto_stock_bajo_natural, _respuesta_top_productos_vago,
 )
+from .temas.notas_credito import (
+    _es_credito_pendente, _respuesta_credito_pendiente_vago,
+)
 from .temas.formato import (
     _resumen_claro_o_total, _limpiar_texto_respuesta,
     _limpiar_titulo_plantilla, _fallback_texto_natural, _desglose_tipo_doc_semana,
@@ -2268,96 +2271,6 @@ def _es_pedido_nuevo_para_pendiente(texto: str) -> bool:
         return False
     return bool(_detectar_periodo_simple(texto)
                 or any(k in t for k in _ACCION_PEDIDO_NUEVO))
-
-
-def _es_credito_pendente(texto: str) -> bool:
-    """Ventas al crédito con saldo por cobrar (no confundir con clientes)."""
-    t = _qt(texto or "").lower()
-    if "cliente" in t or "proveedor" in t:
-        return False
-    if any(k in t for k in ("ventas al credito", "facturas al credito",
-                            "comprobantes al credito")):
-        return True
-    if any(k in t for k in ("quien nos debe", "quienes nos deben", "nos debe",
-                            "nos deb", "deudas", "deben", "deuda pendiente")):
-        return True
-    return "credito" in t and any(k in t for k in (
-        "pendiente", "por cobrar", "deuda", "deudas"))
-
-
-def _respuesta_credito_pendiente_vago(context: dict, max_rows: int,
-                                      start_time: float) -> dict:
-    """Ventas CRE emitidas y no cobradas, con saldo o total como pendiente."""
-    _filtro_cr = (
-        "WHERE f.clasepago = 'CRE' AND f.estado = 'EMI' "
-        "AND f.documen IN ('FAC', 'BOL') "
-        "AND COALESCE(f.saldo, f.total) > 0 "
-        "AND DATE(f.fecha) <= CURDATE()"
-    )
-    if not context.get("is_admin") and context.get("sucursal_id"):
-        _filtro_cr += f" AND f.idsucursal = {int(context['sucursal_id'])}"
-    _sql_count = (
-        "SELECT COUNT(*), COALESCE(SUM(COALESCE(f.saldo, f.total)), 0) "
-        f"FROM factura f {_filtro_cr}"
-    )
-    _sql = "\n".join([
-        "SELECT TRIM(CONCAT(c.nombre, ' ', COALESCE(c.apellidos, ''))) AS cliente,",
-        "       DATE_FORMAT(f.fecha, '%d/%m/%Y') AS fecha,",
-        "       ROUND(f.total, 2) AS total,",
-        "       ROUND(COALESCE(f.saldo, f.total), 2) AS pendiente",
-        "FROM factura f",
-        "LEFT JOIN clientes c ON c.idcliente = f.idcliente",
-        _filtro_cr,
-        "ORDER BY f.fecha ASC, f.idfactura ASC",
-        f"LIMIT {int(max_rows)}",
-    ])
-    try:
-        with connection.cursor() as _cur_cr:
-            _cur_cr.execute(_sql_count)
-            _agg_cr = _cur_cr.fetchone() or (0, 0)
-            _n_cr = int(_agg_cr[0] or 0)
-            _suma_cr = float(_agg_cr[1] or 0)
-            _cols_cr = []
-            _filas_cr = []
-            if _n_cr:
-                _cur_cr.execute(_sql)
-                _cols_cr = [d[0] for d in _cur_cr.description]
-                _filas_cr = [list(r) for r in _cur_cr.fetchall()]
-    except Exception as _e_cr:
-        logger.error("crédito pendiente vago: falló la consulta: %s", _e_cr)
-        return _resp_vaga("No pude obtener los comprobantes al crédito en este momento. ¿Lo intentamos de nuevo?")
-    if not _n_cr or not _filas_cr:
-        return _resp_vaga(
-            "No hay ventas al crédito por cobrar en tu sucursal. ¿Quieres filtrar por fecha?"
-        )
-    _mas_cr = _filas_cr[0]
-    _cliente_cr = str(_mas_cr[0] or "").strip() or "un cliente sin nombre"
-    _fecha_cr = str(_mas_cr[1] or "")[:5]
-    _venta_cr = "venta" if _n_cr == 1 else "ventas"
-    _txt_cr = (
-        f"Hay {_n_cr} {_venta_cr} al crédito por cobrar por "
-        f"S/ {_suma_cr:,.2f}. La más antigua es del {_fecha_cr} de {_cliente_cr}. "
-        f"¿{'La' if _n_cr == 1 else 'Las'} quieres ver en tabla?"
-    )
-    _log_cr = log_query(
-        user_id=context["user_id"], username=context["username"],
-        sucursal_id=context["sucursal_id"],
-        pregunta="ventas al credito pendientes de cobro",
-        sql_generado=_sql_count + "\n" + _sql, estado="OK", categoria="ventas",
-        filas_devueltas=_n_cr,
-        tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
-    )
-    if _log_cr and _log_cr > 0:
-        crear_conversacion(context["user_id"], _log_cr)
-    return {
-        "success": True, "tipo_respuesta": "consulta", "respuesta": _txt_cr,
-        "mostrar": "texto", "mostrar_tabla": False, "ofrecer_reporte": False,
-        "sugerencia": None, "puede_generar_reporte": False,
-        "plantilla_disponible": None,
-        "columnas": _cols_cr, "filas": _filas_cr[:max_rows],
-        "total_filas": _n_cr, "totales": {}, "tiene_grafico": False,
-        "log_id": _log_cr,
-    }
 
 
 def _es_cobranza(texto: str) -> bool:
