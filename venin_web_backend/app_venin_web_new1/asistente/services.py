@@ -63,7 +63,9 @@ from .temas.intent import (
     _REPORTE_KEYWORDS, _REPORTE_CATEGORIAS_SING, _RE_REPORTE_CATEGORIA,
     _REPORTE_SINONIMOS_SUELTOS, _RE_ULTIMAS_N, _RE_CATEGORIA_SUELTA,
     _STOCK_BAJO_KEYS, _RE_SALDO_COL,
+    _fallback_tipo,
 )
+from .temas.sugerencias import (_generar_preguntas_relacionadas,)
 from .temas.grafico import (
     _CAMBIO_GRAFICO_RE, _TIPO_GRAFICO_MAP, _PIDE_GRAFICO_RE,
     _PRONOMBRE_RESULTADO_RE, _VERBO_CREAR_GRAFICO_RE,
@@ -301,120 +303,6 @@ def _fallback_tipo(pregunta: str, conv: dict = None) -> str:
                 return "generar_reporte"
     return "consulta"
 
-
-def _generar_preguntas_relacionadas(pregunta: str, columnas: list, categoria: str,
-                                    context: dict = None) -> list:
-    """Genera hasta 3 preguntas de seguimiento según categoría.
-    Para no-admin filtra menciones de sucursales ajenas del texto sugerido."""
-    p = pregunta.lower()
-    # Issue 8: "vendidos/más vendidos/ventas de" → financiero regardless of categoria
-    _VENTA_KEYS = ("vendido", "vendidos", "mas vendido", "más vendido", "ventas de", "ventas del")
-    if any(k in p for k in _VENTA_KEYS):
-        categoria = "financiero"
-
-    MES_ANTERIOR = {
-        "enero": "diciembre", "febrero": "enero", "marzo": "febrero",
-        "abril": "marzo", "mayo": "abril", "junio": "mayo",
-        "julio": "junio", "agosto": "julio", "septiembre": "agosto",
-        "octubre": "septiembre", "noviembre": "octubre", "diciembre": "noviembre",
-    }
-    MESES = list(MES_ANTERIOR.keys())
-    mes_actual = next((m for m in MESES if m in p), None)
-    sufijo_mes = f" de {mes_actual}" if mes_actual else ""
-
-    def _base(texto):
-        b = _re.sub(r"\b(por dia|por semana|por mes|diario|semanal|mensual)\b", "", texto).strip()
-        return _re.sub(r"\s{2,}", " ", b)
-
-    sugerencias = []
-
-    if categoria == "inventario":
-        sugerencias = [
-            "Stock bajo",
-            "Stock por marca",
-            f"Top 5 productos con más stock{sufijo_mes}".capitalize(),
-        ]
-    elif categoria == "financiero":
-        es_semana = any(w in p for w in ("semana", " dia", "diario", "semanales", "semanal"))
-        if mes_actual:
-            mes_ant = MES_ANTERIOR[mes_actual]
-            sugerencias = [
-                f"Ventas de {mes_ant}",
-                f"Ventas de {mes_actual} por cliente",
-                f"Top 5 productos de {mes_actual}",
-            ]
-        elif es_semana:
-            sugerencias = [
-                "Ventas de la semana pasada",
-                "Ventas de esta semana por cliente",
-                "Top 5 productos de esta semana",
-            ]
-        else:
-            sugerencias = [
-                "Ventas del mes anterior",
-                "Ventas de este mes por cliente",
-                "Top 5 productos",
-            ]
-    elif categoria == "compras":
-        if mes_actual:
-            mes_ant = MES_ANTERIOR[mes_actual]
-            sugerencias = [
-                f"Compras de {mes_ant}",
-                f"Compras de {mes_actual} por proveedor",
-            ]
-        else:
-            sugerencias = [
-                "Compras del mes anterior",
-                "Compras de este mes por proveedor",
-            ]
-    else:
-        # Fallback genérico para clientes/conteo
-        if mes_actual:
-            mes_ant = MES_ANTERIOR[mes_actual]
-            sugerencias = [
-                f"Ventas de {mes_ant}",
-                f"Ventas de {mes_actual} por cliente",
-                f"Top 5 productos de {mes_actual}",
-            ]
-        else:
-            es_semana = any(w in p for w in ("semana", " dia", "diario", "semanales"))
-            if es_semana:
-                sugerencias = [
-                    "Ventas de la semana pasada",
-                    "Ventas de esta semana por cliente",
-                    "Top 5 productos de esta semana",
-                ]
-            else:
-                sugerencias = [
-                    "Ventas del mes anterior",
-                    "Ventas de este mes por cliente",
-                    "Top 5 productos",
-                ]
-
-    # Para no-admin: eliminar mención de sucursal ajena del texto de cada sugerencia
-    if context and not context.get("is_admin") and context.get("sucursal_nombre"):
-        _mi_suc = context["sucursal_nombre"].lower()
-        limpias = []
-        for s in sugerencias:
-            limpio = _re.sub(
-                r'(?:de|en|para|la)?\s*sucursal\s+\w+(?:\s+\w+)?',
-                lambda m: m.group(0) if _mi_suc in m.group(0).lower() else '',
-                s, flags=_re.IGNORECASE,
-            )
-            limpio = _re.sub(r'\s{2,}', ' ', limpio).strip()
-            limpias.append(limpio or s)
-        sugerencias = limpias
-
-    # Deduplicar y limitar a 3
-    seen, result = set(), []
-    for s in sugerencias:
-        s = s.strip()
-        if s and s.lower() not in seen:
-            seen.add(s.lower())
-            result.append(s)
-        if len(result) >= 3:
-            break
-    return result
 
 
 def _llamar_responder(pregunta: str, columns: list, rows: list, totales: dict) -> tuple:

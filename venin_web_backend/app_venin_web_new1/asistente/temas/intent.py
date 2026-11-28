@@ -3,6 +3,7 @@
 Datos puros: frozensets, tuplas, dicts y regex compilados. Sin logica de ejecucion.
 """
 import re as _re
+import unicodedata as _unicodedata
 
 # ── Intent classification ─────────────────────────────────────────────────────
 _AFIRMATIVAS_RESPONDIDO = frozenset({
@@ -117,3 +118,32 @@ _STOCK_BAJO_KEYS = (
 
 # Patrón para detectar columnas saldo en SQL generado por Gemini.
 _RE_SALDO_COL = _re.compile(r'\bsaldo(\d{5})\b', _re.IGNORECASE)
+
+
+def _fallback_tipo(pregunta: str, conv: dict = None) -> str:
+    """
+    Fallback Python para clasificar intenci\u00f3n cuando Gemini falla en ENTENDER.
+    Usa las reglas fijas originales. Retorna tipo del nuevo esquema:
+    'consulta' | 'generar_reporte' | 'cancelar' | 'usar_plantilla_fallback'
+    """
+    norm = pregunta.strip().lower().rstrip(".")
+    _norm_no_acc = _unicodedata.normalize("NFD", norm)
+    _norm_no_acc = "".join(c for c in _norm_no_acc if _unicodedata.category(c) != "Mn")
+    if "reporte" in _norm_no_acc and any(w in _norm_no_acc for w in ("equivoque", "me confundi", "queria")):
+        return "generar_reporte"
+    if norm in _CANCELAR:
+        return "cancelar"
+    if conv:
+        estado_conv = conv.get("estado", "")
+        plantilla_id = conv.get("plantilla_id")
+        if estado_conv == "respondido":
+            if plantilla_id and norm in _USAR_PLANTILLA:
+                return "usar_plantilla_fallback"
+            if plantilla_id and norm in _NUEVO_DISENO:
+                return "generar_reporte"
+            if norm in _AFIRMATIVAS_RESPONDIDO:
+                return "generar_reporte"
+        if estado_conv == "vista_previa":
+            if norm in _AFIRMATIVAS_VISTAPREVIA:
+                return "generar_reporte"
+    return "consulta"
