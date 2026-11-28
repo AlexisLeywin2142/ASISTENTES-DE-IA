@@ -505,7 +505,7 @@ def correr_todas(user: User) -> dict:
                     print(f"  [{estado_ok}] {nombre_seq}[{idx}]: {pregunta[:55]!r}")
                 except Exception as exc:
                     resultados[clave] = {"error": str(exc)[:200]}
-                    print(f"  [EXC] {nombre_seq}[{idx}]: {pregunta[:55]!r} → {exc}")
+                    print(f"  [EXC] {nombre_seq}[{idx}]: {pregunta[:55]!r} -> {exc}")
 
     return resultados
 
