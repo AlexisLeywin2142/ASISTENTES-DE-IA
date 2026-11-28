@@ -3619,6 +3619,35 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                             tema_resp=_ta_mc)
         return _resp_mc
 
+    # ── Python-first: top de productos (antes del menú de temas vagos) ────────
+    # «dime los productos mas vendidos» sin periodo debe resolverse siempre aquí
+    # con SQL fijo: este mes hasta hoy, top 10 numerado y sin tabla completa.
+    _TOP_PRODUCTOS_RE = _re.compile(
+        r"\b(?:productos?\s+(?:mas|m[aá]s)\s+vendid\w*"
+        r"|(?:mas|m[aá]s)\s+vendid\w*\s+(?:productos?|art[ií]culos?)"
+        r"|top\s+(?:de\s+)?productos?"
+        r"|productos?\s+top)\b",
+        _re.IGNORECASE,
+    )
+    if (not accion and not _es_reporte_vago
+            and _TOP_PRODUCTOS_RE.search(_norm_vago)):
+        _resp_tp_directa = _respuesta_top_productos_vago(
+            context, max_rows, start_time, _periodo_en_respuesta_vago(pregunta) or "",
+            limite=_detectar_limite_pedido(pregunta_original) or 10)
+        _pend_tp_directa = _armar_pendiente_resultado(
+            _resp_tp_directa, ["tabla", "grafico", "comparacion"],
+            sujeto="los productos más vendidos", categoria="productos")
+        upsert_contexto(
+            context["user_id"],
+            nuevo_turno={"pregunta": pregunta[:300],
+                         "resumen": _resp_tp_directa.get("respuesta", "")[:300],
+                         "ts": datetime.now().isoformat()},
+            tema_activo=_ta_vago,
+            pregunta_pendiente=(_json_global.dumps(_pend_tp_directa, ensure_ascii=False)
+                                if _pend_tp_directa else None),
+        )
+        return _resp_tp_directa
+
     if (not _pend_vago and not _vago_resuelto and not accion
             and not _es_reporte_vago):
         _tema_vago = _detectar_tema_vago(pregunta)
@@ -3667,25 +3696,6 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
                                 if _pend_cob else None),
         )
         return _resp_cob
-
-    if (not accion and not _es_reporte_vago and not _pend_vago
-            and any(k in _norm_vago for k in ("mas vendidos", "productos top", "top productos"))):
-        _resp_tp_directa = _respuesta_top_productos_vago(
-            context, max_rows, start_time, _periodo_en_respuesta_vago(pregunta) or "",
-            limite=_detectar_limite_pedido(pregunta_original) or 10)
-        _pend_tp_directa = _armar_pendiente_resultado(
-            _resp_tp_directa, ["tabla", "grafico", "comparacion"],
-            sujeto="los productos más vendidos", categoria="productos")
-        upsert_contexto(
-            context["user_id"],
-            nuevo_turno={"pregunta": pregunta[:300],
-                         "resumen": _resp_tp_directa.get("respuesta", "")[:300],
-                         "ts": datetime.now().isoformat()},
-            tema_activo=_ta_vago,
-            pregunta_pendiente=(_json_global.dumps(_pend_tp_directa, ensure_ascii=False)
-                                if _pend_tp_directa else None),
-        )
-        return _resp_tp_directa
 
     # ── Python-first: periodos simples (sin llamar a Gemini) ────────────────
     # Preguntas fijas reconocidas: hoy, esta semana, este mes, mes pasado y
