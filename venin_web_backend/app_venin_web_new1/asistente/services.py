@@ -53,9 +53,10 @@ from .temas.vagos import (
     _pregunta_concreta_vaga, _resp_vaga,
 )
 from .temas.local import (
-    _CAPACIDADES_ITEMS, _AYUDA_AREAS, _AYUDA_PREGUNTAS,
+    _CAPACIDADES_ITEMS, _AYUDA_AREAS, _AYUDA_DETALLE, _AYUDA_PREGUNTAS,
     _RE_SALUDO_INICIAL,
     _quitar_saludo, _es_capacidades, _es_ayuda, _area_de_ayuda,
+    _area_solo_ayuda,
     _es_pedido_nombres, _es_ranking_clientes, _es_seguimiento_reporte_datos,
 )
 from .temas.intent import (
@@ -1826,28 +1827,38 @@ def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float
 
 
 def _respuesta_ayuda(area: str | None = None, nombre: str = "") -> dict:
-    """Ayuda general por áreas o ayuda de una sola área (5 preguntas reales)."""
+    """Ayuda general o ayuda de un área, siempre con ejemplos reales y sin datos."""
     _saludo = f"Hola, {nombre}. " if nombre else ""
+    _nombres = {clave: etiqueta for clave, etiqueta, _ in _AYUDA_AREAS}
     if area:
-        _nombres = {clave: etiqueta for clave, etiqueta, _ in _AYUDA_AREAS}
         _etiqueta = _nombres.get(area) or str(area).replace("_", " ").capitalize()
+        _etiqueta_baja = _etiqueta.lower()
+        _detalle = _AYUDA_DETALLE.get(area)
+        if _detalle:
+            _secciones, _ejemplos = _detalle
+        else:
+            _secciones, _ejemplos = (), _AYUDA_PREGUNTAS.get(area, ())
         _resp = _resp_vaga(
-            _saludo + f"Estas son las preguntas que puedo responder sobre "
-                      f"{_etiqueta.lower()}. Escríbeme una parecida y la consulto por ti.")
-        _resp["titulo"] = f"Ayuda con {_etiqueta}"
-        _resp["lista"] = list(_AYUDA_PREGUNTAS.get(area, ()))
-        _resp["pregunta"] = "\u00bfPor cu\u00e1l empezamos?"
+            _saludo + f"Puedo ayudarte con {_etiqueta_baja}. Estas son las opciones:")
+        _resp["titulo"] = f"¿En qué puedo ayudarte con {_etiqueta_baja}?"
+        _resp["lista"] = [
+            f"**{rotulo}** {detalle}." for rotulo, detalle in _secciones
+        ]
+        _resp["ejemplos"] = list(_ejemplos)
+        _resp["conclusion"] = "**Ejemplos de lo que puedes preguntarme:**"
+        _resp["pregunta"] = "¿Por cuál empezamos?"
         return _resp
     _items = [
-        f"{etiqueta}: " + ", ".join(f"«{e}»" for e in ejemplos[:-1])
-        + f" y «{ejemplos[-1]}»."
+        f"**{etiqueta}:** " + ", ".join(f"«{e}»" for e in ejemplos[:2])
+        + ("…" if len(ejemplos) > 2 else ".")
         for _, etiqueta, ejemplos in _AYUDA_AREAS
     ]
     _resp = _resp_vaga(
         _saludo + "Puedo ayudarte con estas áreas. Elige una y te muestro ejemplos.")
-    _resp["titulo"] = "En qué puedo ayudarte"
+    _resp["titulo"] = "¿En qué puedo ayudarte?"
     _resp["lista"] = _items
-    _resp["pregunta"] = "\u00bfPor cu\u00e1l empezamos?"
+    _resp["ejemplos"] = []
+    _resp["pregunta"] = "¿Por cuál empezamos?"
     return _resp
 
 
@@ -2771,9 +2782,31 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
             nuevo_turno={"pregunta": pregunta[:300],
                          "resumen": _resp_cap["respuesta"][:300],
                          "ts": datetime.now().isoformat()},
-            tema_activo={}, pregunta_pendiente=None,
+            tema_activo={"ayuda_activa": True}, pregunta_pendiente=None,
         )
         return _resp_cap
+
+    # ── Eligió un área del menú de ayuda: «en inventario», «el 4», «ventas» ───
+    _area_elegida = _area_solo_ayuda(pregunta)
+    if _area_elegida and not accion:
+        _saluda_area = _turnos_previos == 0 or any(
+            k in _qt(pregunta).lower() for k in ("hola", "buenas", "buenos dias"))
+        _resp_area = _respuesta_ayuda(
+            _area_elegida, _nombre_usuario_display if _saluda_area else "")
+        log_query(
+            user_id=context["user_id"], username=context["username"],
+            sucursal_id=context["sucursal_id"], pregunta=pregunta,
+            sql_generado="", estado="OK", categoria="conversacion",
+            tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+        )
+        upsert_contexto(
+            context["user_id"],
+            nuevo_turno={"pregunta": pregunta[:300],
+                         "resumen": _resp_area["respuesta"][:300],
+                         "ts": datetime.now().isoformat()},
+            tema_activo={"ayuda_activa": True}, pregunta_pendiente=None,
+        )
+        return _resp_area
 
     # ── Ayuda general / por área: ejemplos concretos, sin tabla ni datos ───────
     if _es_ayuda(pregunta) and not accion:
@@ -2793,7 +2826,7 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
             nuevo_turno={"pregunta": pregunta[:300],
                          "resumen": _resp_ayu["respuesta"][:300],
                          "ts": datetime.now().isoformat()},
-            tema_activo={}, pregunta_pendiente=None,
+            tema_activo={"ayuda_activa": True}, pregunta_pendiente=None,
         )
         return _resp_ayu
 
@@ -7314,8 +7347,9 @@ _FMT_TITULO_CAT = {
 
 
 def _fmt_titulo_respuesta(r: dict, pregunta: str) -> str:
-    if r.get("titulo"):
-        return str(r["titulo"]).strip()[:70]
+    _titulo_dado = str(r.get("titulo") or "").strip()
+    if _titulo_dado and _qt(_titulo_dado).lower() != _qt(pregunta or "").lower():
+        return _titulo_dado[:70]
     tr = str(r.get("tipo_respuesta") or "")
     if tr == "vista_previa":
         return "Vista previa del reporte"
@@ -7342,9 +7376,16 @@ def _fmt_titulo_respuesta(r: dict, pregunta: str) -> str:
         return ("Reporte de " + _resto[1].split()[0]) if len(_resto) > 1 and _resto[1].split() else "Reporte"
     if any(k in _np for k in ("muestras", "muestrame", "muestreme")):
         return "Resultado en tabla"
-    base = str(pregunta or "").strip()
-    if base and len(base.split()) <= 6:
-        return base.strip(".,:;!?¿¡ ")[:60] or "Resultado de tu consulta"
+    # Los títulos se generan por tipo de resultado: nunca se copia la pregunta.
+    if r.get("grafico_solicitado") and r.get("tiene_grafico"):
+        if (str(r.get("mostrar") or "") == "tabla_grafico"
+                or str(r.get("orden_mostrar") or "")):
+            return "Gráfico y tabla del resultado"
+        return "Gráfico del resultado"
+    if str(r.get("mostrar") or "") in ("tabla", "datos"):
+        return "Resultado en tabla"
+    if str(r.get("tipo_respuesta") or "") == "conversacion":
+        return "¿En qué puedo ayudarte?"
     base = str(r.get("explicacion") or "").strip()
     if not base:
         return "Resultado de tu consulta"

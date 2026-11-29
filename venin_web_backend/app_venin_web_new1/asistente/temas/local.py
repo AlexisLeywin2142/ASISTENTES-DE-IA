@@ -40,12 +40,12 @@ _AYUDA_AREAS = (
         "Clientes nuevos de este mes",
         "Clientes que más compraron en noviembre",
     )),
-    ("productos", "Productos e inventario", (
+    ("productos", "Inventario", (
         "¿Qué productos tienen stock bajo?",
         "Stock de mi sucursal",
         "Productos más vendidos de noviembre",
     )),
-    ("cobranzas", "Cobranzas y deudas", (
+    ("cobranzas", "Cobranzas", (
         "¿Cuánto cobramos este mes?",
         "¿Quién nos debe?",
         "Cobranzas por cliente",
@@ -55,12 +55,150 @@ _AYUDA_AREAS = (
         "Últimas notas de crédito",
         "Notas de crédito por cliente",
     )),
+    ("proveedores", "Proveedores", (
+        "Proveedores con más compras",
+        "Directorio de proveedores",
+        "Compras por proveedor",
+    )),
     ("reportes", "Reportes y gráficos", (
         "Hazme un reporte de ventas",
         "Reporte de ventas de octubre en PDF",
         "Quiero hacer un gráfico",
     )),
 )
+
+# Cada área: (secciones en negrita, ejemplos reales de preguntas).
+_AYUDA_DETALLE = {
+    "ventas": (
+        (
+            ("Resumen de ventas:", "cuánto vendimos en un periodo"),
+            ("Comprobantes:", "facturas y boletas emitidas"),
+            ("Ventas por cliente:", "totales agrupados por cliente"),
+            ("Ventas por vendedor:", "totales agrupados por vendedor"),
+            ("Productos vendidos:", "unidades y monto por producto"),
+            ("Ventas al crédito:", "lo que está pendiente de cobro"),
+            ("Comparación y gráficos:", "un periodo contra otro"),
+        ),
+        (
+            "¿Cómo nos fue esta semana?", "Ventas de octubre",
+            "Ventas por vendedor de octubre", "Productos más vendidos de noviembre",
+            "Ventas al crédito pendientes de cobro", "Compara setiembre con octubre",
+        ),
+    ),
+    "compras": (
+        (
+            ("Resumen de compras:", "cuánto compramos en un periodo"),
+            ("Comprobantes de compra:", "facturas y boletas recibidas"),
+            ("Compras por proveedor:", "totales agrupados por proveedor"),
+            ("Productos comprados:", "unidades y monto por producto"),
+            ("Comparación de compras:", "un periodo contra otro"),
+            ("Órdenes y documentos:", "consulta de compras del mes"),
+            ("Reportes de compras:", "listado o PDF/Excel"),
+        ),
+        (
+            "Compras de octubre", "¿Cuánto le compramos a cada proveedor este mes?",
+            "Últimas compras", "Productos más comprados de noviembre",
+            "Compras de octubre comparadas con setiembre",
+        ),
+    ),
+    "clientes": (
+        (
+            ("Total de clientes:", "cuántos hay registrados o con compras"),
+            ("Clientes nuevos:", "primera compra en el periodo"),
+            ("Clientes que más compran:", "por monto o cantidad de compras"),
+            ("Datos de clientes:", "RUC/DNI, dirección y teléfono"),
+            ("Clientes con deuda:", "saldo pendiente de cobro"),
+            ("Buscar cliente:", "por nombre o RUC"),
+            ("Reportes de clientes:", "listado o PDF/Excel"),
+        ),
+        (
+            "¿Cuántos clientes tengo?", "Clientes nuevos de este mes",
+            "Clientes que más compraron en noviembre", "Nombres de todos los clientes",
+            "¿Quiénes hicieron más compras este mes?",
+            "Me pasas los datos del cliente nuevo",
+        ),
+    ),
+    "productos": (
+        (
+            ("Consultar stock:", "saldo disponible en tu sucursal"),
+            ("Listar productos:", "catálogo de artículos"),
+            ("Productos con stock bajo:", "por debajo del mínimo"),
+            ("Productos sin stock:", "saldo cero en la sucursal"),
+            ("Valor del inventario:", "costo y precio de los artículos"),
+            ("Buscar productos:", "por nombre o código"),
+            ("Reportes de inventario:", "listado o PDF/Excel"),
+        ),
+        (
+            "Stock de mi sucursal", "¿Qué productos tienen stock bajo?",
+            "Productos sin stock", "Precio del cemento",
+            "Dime los productos más vendidos", "Productos más comprados de noviembre",
+        ),
+    ),
+    "cobranzas": (
+        (
+            ("Resumen de cobranzas:", "cuánto cobramos en el periodo"),
+            ("Quién nos debe:", "clientes con saldo pendiente"),
+            ("Cobranzas por cliente:", "totales cobrados por cliente"),
+            ("Últimas cobranzas:", "los cobros más recientes"),
+            ("Comprobantes cobrados:", "facturas y boletas canceladas"),
+            ("Comparación de cobranzas:", "un periodo contra otro"),
+            ("Reportes de cobranzas:", "listado o PDF/Excel"),
+        ),
+        (
+            "¿Cuánto cobramos este mes?", "¿Quién nos debe?",
+            "Últimas cobranzas", "Cobranzas por cliente",
+            "Cobranzas de noviembre", "Compara las cobranzas con el mes anterior",
+        ),
+    ),
+    "notas_credito": (
+        (
+            ("Resumen de notas:", "total emitido en el periodo"),
+            ("Últimas notas:", "las más recientes de la sucursal"),
+            ("Notas por cliente:", "totales agrupados por cliente"),
+            ("Notas por comprobante:", "documento de origen"),
+            ("Comparación de notas:", "un periodo contra otro"),
+            ("Motivos:", "por qué se emitieron"),
+            ("Reportes de notas:", "listado o PDF/Excel"),
+        ),
+        (
+            "Notas de crédito de noviembre", "Últimas notas de crédito",
+            "Notas de crédito por cliente", "Notas de crédito de octubre",
+            "Resumen de notas de crédito de este mes",
+        ),
+    ),
+    "proveedores": (
+        (
+            ("Directorio de proveedores:", "RUC, contacto y teléfono"),
+            ("Proveedores con más compras:", "por monto comprado"),
+            ("Compras por proveedor:", "comprobantes agrupados"),
+            ("Datos de proveedor:", "buscar uno por nombre o RUC"),
+            ("Productos por proveedor:", "qué le compramos"),
+            ("Comparación:", "un periodo contra otro"),
+            ("Reportes de proveedores:", "listado o PDF/Excel"),
+        ),
+        (
+            "Proveedores con más compras", "Directorio de proveedores",
+            "Compras por proveedor", "¿Cuánto le compramos a cada proveedor este mes?",
+            "Compras por proveedor de octubre",
+        ),
+    ),
+    "reportes": (
+        (
+            ("Reporte conversado:", "crear listado/registro/informe"),
+            ("Columnas:", "elegir las que quieres ver"),
+            ("Gráficos:", "de barras, línea o comparación"),
+            ("Comparaciones:", "dos periodos lado a lado"),
+            ("Descargas:", "PDF o Excel"),
+            ("Edición:", "cambiar columnas o quitar gráfico"),
+            ("Vista previa:", "revisar antes de descargar"),
+        ),
+        (
+            "Hazme un reporte de ventas", "Reporte de ventas de octubre en PDF",
+            "Quiero hacer un gráfico", "Compara setiembre con octubre",
+            "Muéstrame la tabla", "Agrega el vendedor al reporte",
+        ),
+    ),
+}
 
 _AYUDA_PREGUNTAS = {
     "ventas": (
@@ -115,15 +253,18 @@ _AYUDA_PREGUNTAS = {
 }
 
 _AYUDA_AREA_PALABRAS = {
-    "notas_credito": ("notas de credito", "nota de credito", "notas credito"),
-    "reportes": ("reporte", "informe", "grafico", "graficas", "graficos",
-                 "pdf", "excel", "comparacion", "comparar"),
+    "notas_credito": ("notas de credito", "nota de credito", "notas credito",
+                      "notas", "creditos", "credito"),
+    "proveedores": ("proveedores", "proveedor", "directorio de proveedores"),
+    "reportes": ("reporte", "reportes", "informe", "grafico", "grafica",
+                 "graficas", "graficos", "pdf", "excel", "comparacion",
+                 "comparar"),
     "cobranzas": ("cobranzas", "cobranza", "cobros", "cobro", "deudas", "deuda"),
     "ventas": ("ventas", "venta", "facturas", "factura", "boletas", "boleta"),
-    "compras": ("compras", "compra", "proveedores", "proveedor"),
+    "compras": ("compras", "compra"),
     "clientes": ("clientes", "cliente", "empresas", "empresa"),
     "productos": ("productos", "producto", "articulos", "articulo", "stock",
-                  "stok", "inventario"),
+                  "stok", "inventario", "almacen"),
 }
 _AYUDA_GENERAL_EXACTAS = (
     "ayuda", "ayudame", "opciones", "opcion", "que opciones tienes",
@@ -146,6 +287,7 @@ def _quitar_saludo(texto: str) -> str:
 
 
 def _es_capacidades(texto: str) -> bool:
+    """Preguntas sobre qué sabe hacer el asistente (no piden datos)."""
     t = _re.sub(r"\s+", " ", _qt(texto or "").lower()).strip(" .!?¿¡")
     if not t:
         return False
@@ -154,6 +296,9 @@ def _es_capacidades(texto: str) -> bool:
         "que puedes consultar", "que consultas puedes hacer", "que informacion tienes",
         "que informacion puedes", "en que areas", "en que area", "areas tienes",
         "areas de informacion", "que areas manejas", "que areas tienes informacion",
+        "eres bueno", "eres buena", "en que eres bueno", "en que eres buena",
+        "que sabes hacer", "que sabes", "que haces", "para que sirves",
+        "que me puedes contar", "que puedes contarme", "cuales son tus opciones",
     ))
 
 
@@ -180,6 +325,48 @@ def _area_de_ayuda(texto: str) -> "str | None":
         return None
     for area, palabras in _AYUDA_AREA_PALABRAS.items():
         if any(k in t for k in palabras):
+            return area
+    return None
+
+
+_AREA_POR_NUMERO = {str(i + 1): clave for i, (clave, _, _)
+                    in enumerate(_AYUDA_AREAS)}
+_RE_AREA_NUMERO = _re.compile(
+    r"^(?:el|la|opcion|numero|num|nro|alternativa)\s+(\d{1,2})$")
+
+
+def _area_solo_ayuda(texto: str) -> "str | None":
+    """El usuario eligió un área del menú: «en inventario», «el 4», «ventas».
+
+    Se usa solo justo después de la ayuda (lo decide el orquestador), así que
+    una frase con periodo o con pedido de datos no se interpreta como ayuda.
+    """
+    t = _re.sub(r"\s+", " ", _qt(texto or "").lower()).strip(" .!?¿¡")
+    if not t:
+        return None
+    _m_num = _RE_AREA_NUMERO.match(t)
+    if _m_num:
+        return _AREA_POR_NUMERO.get(str(int(_m_num.group(1))))
+    if t.isdigit():
+        return _AREA_POR_NUMERO.get(str(int(t)))
+    # Quitar cortesía y preposiciones de una respuesta corta al menú.
+    for _prefijo in (
+        "hola ", "buenas ", "buenos dias ", "ayudame con ", "ayudame ",
+        "quiero ayuda de ", "quiero ayuda con ", "ayuda de ", "ayuda con ",
+        "ayuda ", "opciones de ", "opcion de ", "menu de ", "en ", "sobre ",
+        "de ", "con ",
+    ):
+        if t.startswith(_prefijo):
+            t = t[len(_prefijo):].strip()
+            break
+    if not t or any(k in t for k in (
+        "esta semana", "este mes", "mes pasado", "semana pasada", "octubre",
+        "noviembre", "setiembre", "cuanto", "muestrame", "pasame", "dame",
+        "listado", "reporte", "grafico", "compar",
+    )):
+        return None
+    for area, palabras in _AYUDA_AREA_PALABRAS.items():
+        if t in palabras:
             return area
     return None
 

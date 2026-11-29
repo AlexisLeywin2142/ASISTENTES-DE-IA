@@ -298,9 +298,16 @@
                                     <ng-container *ngFor="let seg of textoSegmentos(msg.texto)"><strong *ngIf="seg.negrita">{{ seg.texto }}</strong><ng-container *ngIf="!seg.negrita">{{ seg.texto }}</ng-container></ng-container>
                                 </ng-template>
                                 <ol *ngIf="msg.lista && msg.lista.length > 0 && !msg.listaRanking" class="respuesta-lista">
-                                    <li *ngFor="let item of msg.lista">{{ item }}</li>
+                                    <li *ngFor="let item of msg.lista">
+                                        <ng-container *ngFor="let seg of textoSegmentos(item)"><strong *ngIf="seg.negrita">{{ seg.texto }}</strong><ng-container *ngIf="!seg.negrita">{{ seg.texto }}</ng-container></ng-container>
+                                    </li>
                                 </ol>
-                                <div *ngIf="msg.conclusion" class="respuesta-conclusion">{{ msg.conclusion }}</div>
+                                <div *ngIf="msg.conclusion" class="respuesta-conclusion">
+                                    <ng-container *ngFor="let seg of textoSegmentos(msg.conclusion)"><strong *ngIf="seg.negrita">{{ seg.texto }}</strong><ng-container *ngIf="!seg.negrita">{{ seg.texto }}</ng-container></ng-container>
+                                </div>
+                                <ol *ngIf="msg.ejemplos && msg.ejemplos.length > 0" class="respuesta-ejemplos">
+                                    <li *ngFor="let ej of msg.ejemplos">{{ ej }}</li>
+                                </ol>
                                 <div *ngIf="msg.preguntaFinal" class="respuesta-pregunta">{{ msg.preguntaFinal }}</div>
                                 <div *ngIf="msg.tablaOpciones" class="lista-opciones-conv">
                                     <div *ngIf="msg.tablaOpciones.intro" class="lista-opciones-intro">

@@ -173,6 +173,7 @@ class MensajeChat {
   lista: string[];
   conclusion: string;
   preguntaFinal: string;
+  ejemplos: string[];
 
   constructor() {
     this.tipo = 'assistant';
@@ -308,6 +309,7 @@ class MensajeChat {
     this.lista = [];
     this.conclusion = '';
     this.preguntaFinal = '';
+    this.ejemplos = [];
   }
 }
 
@@ -1530,6 +1532,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     msg.lista = Array.isArray(r.lista) ? r.lista.map((x: any) => String(x)) : [];
     msg.conclusion = r.conclusion || '';
     msg.preguntaFinal = r.pregunta || '';
+    msg.ejemplos = Array.isArray(r.ejemplos) ? r.ejemplos.map((x: any) => String(x)) : [];
     // Menús de opciones (tema del gráfico, temas vagos, "no entendí", periodo).
     if (r.tabla_opciones && Array.isArray(r.tabla_opciones.columnas)
         && Array.isArray(r.tabla_opciones.filas)) {

@@ -326,6 +326,16 @@ hr.line {
     margin-bottom: 2px;
 }
 
+.respuesta-ejemplos {
+    margin: 4px 0 2px;
+    padding-left: 24px;
+    color: #374151;
+}
+
+.respuesta-ejemplos li {
+    margin-bottom: 2px;
+}
+
 .respuesta-conclusion {
     margin-top: 6px;
     color: #374151;
