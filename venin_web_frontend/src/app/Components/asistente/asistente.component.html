@@ -290,7 +290,7 @@
 
                             <div *ngIf="!msg.wizardOculto && msg.tipoRespuesta !== 'vista_previa' && !(msg.modoEleccionTipo || (msg.wizardPaso >= 10 && (msg.wizardGrupoActivo || (msg.wizardPaso === 25 && msg.wizardGraficoActivo) || (msg.wizardPaso === 27 && msg.wizardDudaActiva) || msg.wizardPaso === 28 || msg.wizardPaso === 30)))" class="msg-texto">
                                 <!-- Formato estándar: título + 1-2 frases + tarjetas/lista + conclusión + UNA pregunta. -->
-                                <div *ngIf="msg.titulo" class="respuesta-titulo">{{ msg.titulo }}</div>
+                                <div *ngIf="msg.titulo" class="respuesta-titulo"><ng-container *ngFor="let seg of textoSegmentos(msg.titulo)"><strong *ngIf="seg.negrita">{{ seg.texto }}</strong><ng-container *ngIf="!seg.negrita">{{ seg.texto }}</ng-container></ng-container></div>
                                 <ng-container *ngIf="msg.textoEstructurado; else textoPlanoBubble">
                                     <ng-container *ngFor="let seg of textoSegmentos(msg.textoEstructurado)"><strong *ngIf="seg.negrita">{{ seg.texto }}</strong><ng-container *ngIf="!seg.negrita">{{ seg.texto }}</ng-container></ng-container>
                                 </ng-container>
@@ -308,7 +308,7 @@
                                 <ol *ngIf="msg.ejemplos && msg.ejemplos.length > 0" class="respuesta-ejemplos">
                                     <li *ngFor="let ej of msg.ejemplos">{{ ej }}</li>
                                 </ol>
-                                <div *ngIf="msg.preguntaFinal" class="respuesta-pregunta">{{ msg.preguntaFinal }}</div>
+                                <div *ngIf="msg.preguntaFinal" class="respuesta-pregunta"><ng-container *ngFor="let seg of textoSegmentos(msg.preguntaFinal)"><strong *ngIf="seg.negrita">{{ seg.texto }}</strong><ng-container *ngIf="!seg.negrita">{{ seg.texto }}</ng-container></ng-container></div>
                                 <div *ngIf="msg.tablaOpciones" class="lista-opciones-conv">
                                     <div *ngIf="msg.tablaOpciones.intro" class="lista-opciones-intro">
                                         {{ msg.tablaOpciones.intro }}
@@ -342,6 +342,16 @@
                                         (click)="_wizEditarPaso(msg)">✎</button>
                             </div>
 
+                            <!-- Punto 5: tarjetas arriba; la lista compacta va debajo -->
+                            <div *ngIf="msg.tarjetas && msg.tarjetas.length > 0" class="tarjetas-grid">
+                                <div *ngFor="let t of msg.tarjetas"
+                                     class="tarjeta-item"
+                                     [ngClass]="'tarjeta-' + t.tono">
+                                    <span class="tarjeta-etiqueta">{{ t.etiqueta }}</span>
+                                    <span class="tarjeta-valor">{{ t.valor }}</span>
+                                </div>
+                            </div>
+
                             <!-- Punto 3: lista de ranking compacta (top productos/clientes/nuevos) -->
                             <div *ngIf="msg.listaRanking" class="lista-ranking">
                                 <div *ngIf="msg.listaRanking.titulo" class="lista-ranking-titulo">{{ msg.listaRanking.titulo }}</div>
@@ -358,16 +368,6 @@
                                     </tbody>
                                 </table>
                                 <div *ngIf="msg.listaRanking.nota" class="lista-ranking-nota">{{ msg.listaRanking.nota }}</div>
-                            </div>
-
-                            <!-- Punto 5: tarjetas de resumen -->
-                            <div *ngIf="msg.tarjetas && msg.tarjetas.length > 0" class="tarjetas-grid">
-                                <div *ngFor="let t of msg.tarjetas"
-                                     class="tarjeta-item"
-                                     [ngClass]="'tarjeta-' + t.tono">
-                                    <span class="tarjeta-etiqueta">{{ t.etiqueta }}</span>
-                                    <span class="tarjeta-valor">{{ t.valor }}</span>
-                                </div>
                             </div>
 
                             <div *ngIf="msg.tipo === 'assistant' && msg.totalFilas > 0" class="msg-meta">

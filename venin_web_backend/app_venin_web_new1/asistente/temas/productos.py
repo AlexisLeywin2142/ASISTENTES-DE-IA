@@ -151,6 +151,16 @@ def _respuesta_top_productos_vago(context: dict, max_rows: int,
     )
     if _log_tp and _log_tp > 0:
         crear_conversacion(context["user_id"], _log_tp)
+    _tarjetas_tp = [
+        {"etiqueta": "Productos vendidos",
+         "valor": f"{len(_filas_tp):,}", "tono": "naranja"},
+        {"etiqueta": "Unidades vendidas",
+         "valor": f"{int(round(sum(float(_f[1] or 0) for _f in _filas_tp))):,}",
+         "tono": "verde"},
+        {"etiqueta": "Total vendido",
+         "valor": f"S/ {sum(float(_f[2] or 0) for _f in _filas_tp):,.2f}",
+         "tono": "azul"},
+    ]
     return {
         "success": True, "tipo_respuesta": "consulta", "respuesta": _txt_tp,
         "mostrar": "texto", "mostrar_tabla": False, "ofrecer_reporte": False,
@@ -160,5 +170,5 @@ def _respuesta_top_productos_vago(context: dict, max_rows: int,
         "filas": _filas_tp[:max_rows], "total_filas": len(_filas_tp),
         "totales": {}, "tiene_grafico": False, "log_id": _log_tp,
         "lista_ranking": _lista_ranking_tp,
-        "tarjetas": [],
+        "tarjetas": _tarjetas_tp,
     }

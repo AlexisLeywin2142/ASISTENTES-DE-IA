@@ -1094,7 +1094,9 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
 
     if (typeof val === 'string') {
       const m = val.match(/^(\d{4})-(\d{2})-(\d{2})/);
-      if (m && DATE_COLS.includes(colL)) { return `${m[3]}/${m[2]}/${m[1]}`; }
+      if (m && (DATE_COLS.includes(colL) || colL.includes('fecha') || colL.includes('compra'))) {
+        return `${m[3]}/${m[2]}/${m[1]}`;
+      }
       return String(val);
     }
 

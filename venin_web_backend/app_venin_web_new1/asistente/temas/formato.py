@@ -62,6 +62,15 @@ def _limpiar_texto_respuesta(texto: str, pregunta: str = "", filas: int = 0) -> 
     def _pct_txt(m):
         return f"{round(float(m.group(1)), 1)} %"
     limpio = _re.sub(r"(?<![\w])([+-]?\d+(?:\.\d+)?)\s*%", _pct_txt, limpio)
+    # Fechas siempre en dd/mm/yyyy, incluso si vienen como ISO de la BD.
+    limpio = _re.sub(r"\b(\d{4})-(\d{2})-(\d{2})\b", r"\3/\2/\1", limpio)
+    # Conteos enteros: "11,717.0 unidades" → "11,717 unidades".
+    limpio = _re.sub(
+        r"(?<![\d,])(\d[\d,]*)\.0(?=\s+(?:unidades|unidad|productos|producto|"
+        r"clientes|cliente|comprobantes|comprobante|ventas|venta|filas|fila|"
+        r"registros|registro)\b)",
+        r"\1", limpio, flags=_re.IGNORECASE,
+    )
     if not _ya_anotado:
         limpio = _anotar_periodo_en_curso(limpio, pregunta)
     # Tope global: ninguna fecha explícita (incluido texto de Gemini) puede ser

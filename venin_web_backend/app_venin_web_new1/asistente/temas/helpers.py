@@ -24,6 +24,17 @@ def _detectar_limite_pedido(texto: str) -> int | None:
 
 # ── Lista de ranking compacta ─────────────────────────────────────────────────
 
+def _fecha_ddmmaaaa(valor) -> str:
+    """Fecha para mostrar siempre como dd/mm/yyyy (sin ISO en la interfaz)."""
+    if not valor:
+        return ""
+    texto = str(valor).strip()
+    try:
+        return date.fromisoformat(texto[:10]).strftime("%d/%m/%Y")
+    except (TypeError, ValueError):
+        return texto
+
+
 def _construir_lista_ranking(titulo: str, cabecera: list,
                               filas_data: list, total_real: int = 0) -> dict | None:
     """Construye el payload lista_ranking para el frontend.
@@ -69,6 +80,28 @@ def _construir_tarjetas(categoria: str, columnas: list,
             return str(v or "—")
 
     tarjetas: list = []
+
+    if categoria in ("inventario", "productos") and any(
+            k in c for c in _cl for k in ("vendid", "cantidad")) and not any(
+            "stock" in c for c in _cl):
+        # Ranking de productos VENDIDOS: nunca se etiqueta como catálogo.
+        _idx_cant = next((i for i, c in enumerate(_cl)
+                          if "cantidad" in c or "unidad" in c), -1)
+        _idx_monto = next((i for i, c in enumerate(_cl)
+                           if any(k in c for k in ("monto", "total", "importe"))), -1)
+        tarjetas.append({"etiqueta": "Productos vendidos",
+                         "valor": _fn(len(filas)), "tono": "naranja"})
+        if _idx_cant >= 0:
+            _u = sum(float(f[_idx_cant] or 0) for f in filas
+                     if len(f) > _idx_cant)
+            tarjetas.append({"etiqueta": "Unidades vendidas",
+                             "valor": _fn(_u), "tono": "verde"})
+        if _idx_monto >= 0:
+            _m = sum(float(f[_idx_monto] or 0) for f in filas
+                     if len(f) > _idx_monto)
+            tarjetas.append({"etiqueta": "Total vendido",
+                             "valor": _fs(_m), "tono": "azul"})
+        return tarjetas
 
     if categoria == "inventario":
         _idx_stock = next((i for i, c in enumerate(_cl)

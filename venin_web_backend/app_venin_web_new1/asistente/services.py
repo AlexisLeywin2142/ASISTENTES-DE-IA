@@ -104,6 +104,7 @@ from .temas.ventas import (_texto_ventas_por_vendedor,)
 from .temas.helpers import (
     serialize_cell_value, _ids_y_rucs_desde_pendiente, _periodo_del_pendiente,
     _detectar_limite_pedido, _construir_lista_ranking, _construir_tarjetas,
+    _fecha_ddmmaaaa,
 )
 from .temas.formato import (
     _resumen_claro_o_total, _limpiar_texto_respuesta,
@@ -943,7 +944,7 @@ def _respuesta_clientes_nuevos(context: dict, pregunta: str, inicio, fin,
     _lista_ranking_cn = _construir_lista_ranking(
         f"Clientes nuevos — {etiqueta}",
         ["Cliente", "Primera compra"],
-        [[str(_f[1] or "").strip() or "Cliente", str(_f[2] or "")[:10]]
+        [[str(_f[1] or "").strip() or "Cliente", _fecha_ddmmaaaa(_f[2])]
          for _f in _filas[:20]],
     ) if n else None
     _tarjetas_cn = _construir_tarjetas("clientes_nuevos", _cols, _filas, {})
@@ -7399,6 +7400,11 @@ _FMT_NUM_RE = _re.compile(
 )
 
 
+def _fmt_sin_markdown(texto) -> str:
+    """Títulos y preguntas van como texto plano: sin marcas **."""
+    return str(texto or "").replace("**", "").strip()
+
+
 def _fmt_negritas(texto: str) -> str:
     if not texto or "**" in texto:
         return texto or ""
@@ -7452,6 +7458,7 @@ def _formatear_respuesta_estandar(r: dict, pregunta: str = "") -> dict:
         base = str(r.get("error") or "No pude completar la consulta.")
         cuerpo, preg = _fmt_separar_pregunta(base)
         r.setdefault("titulo", "No pude completar la consulta")
+        r["titulo"] = _fmt_sin_markdown(r["titulo"])
         r.setdefault("texto", _fmt_negritas(cuerpo or base))
         r.setdefault("tarjetas", [])
         r.setdefault("lista", [])
@@ -7459,10 +7466,11 @@ def _formatear_respuesta_estandar(r: dict, pregunta: str = "") -> dict:
         _preg_err = str(r.get("pregunta") or "").strip()
         if "?" not in _preg_err and "¿" not in _preg_err:
             _preg_err = ""
-        r["pregunta"] = preg or _preg_err or "¿Lo intentamos de nuevo?"
+        r["pregunta"] = _fmt_sin_markdown(preg or _preg_err or "¿Lo intentamos de nuevo?")
         return r
 
-    r["titulo"] = str(r.get("titulo") or "").strip()[:70] or _fmt_titulo_respuesta(r, pregunta)
+    r["titulo"] = (_fmt_sin_markdown(r.get("titulo"))[:70]
+                   or _fmt_sin_markdown(_fmt_titulo_respuesta(r, pregunta))[:70])
     r["tarjetas"] = r.get("tarjetas") or []
     r["lista"] = r.get("lista") or _fmt_lista_respuesta(r)
 
@@ -7482,7 +7490,7 @@ def _formatear_respuesta_estandar(r: dict, pregunta: str = "") -> dict:
     _pregunta_gem = str(r.get("pregunta") or "").strip()
     if "?" not in _pregunta_gem and "¿" not in _pregunta_gem:
         _pregunta_gem = ""
-    r["pregunta"] = preg or _pregunta_gem or _fmt_pregunta_por_tipo(r)
+    r["pregunta"] = _fmt_sin_markdown(preg or _pregunta_gem or _fmt_pregunta_por_tipo(r))
     return r
 
 
