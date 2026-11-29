@@ -4,7 +4,7 @@
     "tipo_respuesta": "consulta",
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 4,
+    "nro_filas": 5,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "columnas": [
@@ -15,7 +15,7 @@
       "total_vendido"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Esta semana (del 23/11 al 28/11, en curso) vendimos S/ 3,667.56 en 5 comprobante"
+    "respuesta_inicio": "Esta semana (del 23/11 al 29/11, en curso) vendimos S/ 4,475.86 en 6 comprobante"
   },
   "ventas_octubre__0__ventas de octubre": {
     "success": true,
@@ -96,7 +96,7 @@
     "tiene_grafico": false,
     "columnas": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Diciembre aún no llega (hoy es 28/11). ¿Quieres ver noviembre hasta hoy?"
+    "respuesta_inicio": "Diciembre aún no llega (hoy es 29/11). ¿Quieres ver noviembre hasta hoy?"
   },
   "ventas_periodo_largo__0__ventas de agosto a octubre": {
     "success": true,
@@ -134,7 +134,7 @@
       "Venta neta (sin IGV)"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Ventas de 2026 del 01/01 al 28/11: total 43.962,30 (neto 37.256,20, IGV 6.706,10"
+    "respuesta_inicio": "Ventas de 2026 del 01/01 al 29/11: total 44.770,60 (neto 37.941,20, IGV 6.829,40"
   },
   "menu_ventas_1_3__0__ventas": {
     "success": true,
@@ -225,7 +225,7 @@
       "total"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Periodo del 01/11 al 28/11 (mes en curso). Resultado del periodo solicitado disp"
+    "respuesta_inicio": "Periodo del 01/11 al 29/11 (mes en curso). Resultado del periodo solicitado disp"
   },
   "capacidades__0__que puede hacer": {
     "success": true,
@@ -256,7 +256,7 @@
     "tipo_respuesta": "consulta",
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 15,
+    "nro_filas": 16,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "columnas": [
@@ -267,14 +267,14 @@
       "total_vendido"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Este mes del 01/11 al 28/11 (mes en curso) vendimos S/ 13,217.30 en 18 comproban"
+    "respuesta_inicio": "Este mes del 01/11 al 29/11 (mes en curso) vendimos S/ 14,025.60 en 19 comproban"
   },
   "memoria_noviembre__1__en grafico": {
     "success": true,
     "tipo_respuesta": "consulta",
     "mostrar": "grafico",
     "solo_lectura": null,
-    "nro_filas": 15,
+    "nro_filas": 16,
     "tipo_grafico": "",
     "tiene_grafico": true,
     "columnas": [
@@ -289,7 +289,7 @@
     "tipo_respuesta": "consulta",
     "mostrar": "grafico",
     "solo_lectura": null,
-    "nro_filas": 15,
+    "nro_filas": 16,
     "tipo_grafico": "",
     "tiene_grafico": true,
     "columnas": [
@@ -304,7 +304,7 @@
     "tipo_respuesta": "consulta",
     "mostrar": "tabla_grafico",
     "solo_lectura": null,
-    "nro_filas": 15,
+    "nro_filas": 16,
     "tipo_grafico": "",
     "tiene_grafico": true,
     "columnas": [
@@ -327,7 +327,7 @@
     "tiene_grafico": true,
     "columnas": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Comparando octubre 2026 (01/10–28/10) con noviembre 2026 (01/11–28/11)."
+    "respuesta_inicio": "Comparando octubre 2026 (01/10–29/10) con noviembre 2026 (01/11–29/11)."
   },
   "comparacion_libre__0__compara setiembre con octubre": {
     "success": true,
@@ -353,7 +353,7 @@
       "Total de clientes"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Tienes **35 clientes** con compras en tu sucursal (Sucursal Yura). ¿Quieres ver "
+    "respuesta_inicio": "Tienes **36 clientes** con compras en tu sucursal (Sucursal Yura). ¿Quieres ver "
   },
   "empresas_nombres_datos__0__cuantas empresas trabajan con nosotros": {
     "success": true,
@@ -367,7 +367,7 @@
       "Total de clientes"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Tienes **19 empresas** con compras en tu sucursal (Sucursal Yura). ¿Quieres ver "
+    "respuesta_inicio": "Tienes **20 empresas** con compras en tu sucursal (Sucursal Yura). ¿Quieres ver "
   },
   "empresas_nombres_datos__1__me pasas su nombres de todos las empresa": {
     "success": true,
@@ -379,7 +379,7 @@
     "tiene_grafico": false,
     "columnas": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Estos son los nombres de las empresas:\nTotal: **19 empresas**."
+    "respuesta_inicio": "Estos son los nombres de las empresas:\nTotal: **20 empresas**."
   },
   "empresas_nombres_datos__2__cual de ellas mas ha comprado en este me": {
     "success": true,
@@ -398,7 +398,7 @@
       "total"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Periodo del 01/11 al 28/11 (mes en curso). Resultado del periodo solicitado disp"
+    "respuesta_inicio": "Periodo del 01/11 al 29/11 (mes en curso). Resultado del periodo solicitado disp"
   },
   "empresas_nombres_datos__3__me pasas su datos": {
     "success": true,
@@ -436,7 +436,7 @@
     "tipo_respuesta": "consulta",
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 5,
+    "nro_filas": 6,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "columnas": [
@@ -448,7 +448,7 @@
       "total_comprado_periodo"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Ganaste 5 clientes nuevos del 01/11 al 28/11 (este mes). El directorio no asocia"
+    "respuesta_inicio": "Ganaste 6 clientes nuevos del 01/11 al 29/11 (este mes). El directorio no asocia"
   },
   "stock_bajo__0__que productos tienen stock bajo": {
     "success": true,
@@ -488,7 +488,7 @@
       "producto"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Los productos más vendidos en noviembre 2026 (hasta 28/11): **10 productos** con"
+    "respuesta_inicio": "Los productos más vendidos en noviembre 2026 (hasta 29/11): **10 productos** con"
   },
   "precio_cemento__0__precio del cemento": {
     "success": false,
@@ -536,7 +536,7 @@
       "total"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Periodo del 01/11 al 28/11 (mes en curso). Resultado del periodo solicitado disp"
+    "respuesta_inicio": "Periodo del 01/11 al 29/11 (mes en curso). Resultado del periodo solicitado disp"
   },
   "cobranzas_mes__0__cuanto cobramos este mes": {
     "success": true,
@@ -554,7 +554,7 @@
       "total_cobrado"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Cobramos S/ 1,792.77 en este mes (hasta 28/11), en 2 cobranzas de 2 clientes. ¿L"
+    "respuesta_inicio": "Cobramos S/ 1,792.77 en este mes (hasta 29/11), en 2 cobranzas de 2 clientes. ¿L"
   },
   "deudores__0__quien nos debe": {
     "success": true,
@@ -589,7 +589,7 @@
       "total"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Periodo del 01/11 al 28/11 (mes en curso). Resultado del periodo solicitado disp"
+    "respuesta_inicio": "Periodo del 01/11 al 29/11 (mes en curso). Resultado del periodo solicitado disp"
   },
   "reporte_conversado__0__hazme un reporte de ventas": {
     "success": true,
@@ -625,7 +625,7 @@
     "tiene_grafico": false,
     "columnas": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Período: del 01/11 al 28/11 (mes en curso).\n¿Quieres gráfico de barras, línea, c"
+    "respuesta_inicio": "Período: del 01/11 al 29/11 (mes en curso).\n¿Quieres gráfico de barras, línea, c"
   },
   "reporte_conversado__3__con comparacion": {
     "success": true,
@@ -637,7 +637,7 @@
     "tiene_grafico": true,
     "columnas": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Aquí tienes el reporte de ventas (18 registros). ¿Lo descargo en PDF o Excel? Si"
+    "respuesta_inicio": "Aquí tienes el reporte de ventas (19 registros). ¿Lo descargo en PDF o Excel? Si"
   },
   "reporte_conversado__4__editar": {
     "success": true,

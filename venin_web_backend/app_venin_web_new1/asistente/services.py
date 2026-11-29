@@ -2210,7 +2210,10 @@ _RE_D_ONDE = _re.compile(
     r"|de\s*onde\s+se\s+vend", _re.IGNORECASE)
 _RE_D_COMPROB = _re.compile(
     r"comprobantes?\s+(?:de\s+)?(?:esas?|estas?|los|esos)\s+ventas"
-    r"|comprobantes?\s+de\s+(?:esas?|estas?)\b", _re.IGNORECASE)
+    r"|comprobantes?\s+de\s+(?:esas?|estas?)\b"
+    r"|\b(?:los|las|esos|esas|estos|estas|mis|sus)\s+comprobantes?\b"
+    r"|\b(?:pasame|muestrame|dame|ver|lista)\s+(?:los|esos|estos|mis)\s+comprobantes?\b",
+    _re.IGNORECASE)
 _RE_D_TIPO_DOC = _re.compile(
     r"(?:son|son\s+eso|eso\s+son|son\s+estos)\b.{0,40}\b(?:facturas?|boletas?)\b"
     r"|(?:facturas?|boletas?)\b.{0,30}\b(?:facturas?|boletas?)\b", _re.IGNORECASE)
@@ -2386,15 +2389,15 @@ def _responder_D(context: dict, pregunta: str, contexto_activo: dict | None,
             ["Producto", "Fecha", "Comprobante", "Cliente", "Unidades", "Total"],
             _filas, "ventas_detalle", start_time, _ta, _cols_full, _filas_full)
 
-    # 2) «los comprobantes de esas ventas».
+    # 2) «los comprobantes de esas ventas» / «esos comprobantes».
     if _RE_D_COMPROB.search(t):
         _tema = _tema_reciente(
             hist, ("ventas_detalle", "ventas", "financiero"),
             ("ventas", "comprobantes", "movimientos", "vend", "donde"))
-        if not _tema:
-            return None
-        _cf = _tema.get("columnas_completas") or _tema.get("columnas") or []
-        _ff = _tema.get("filas_completas") or _tema.get("filas") or []
+        _cf = ((_tema.get("columnas_completas") or _tema.get("columnas") or [])
+               if _tema else [])
+        _ff = ((_tema.get("filas_completas") or _tema.get("filas") or [])
+               if _tema else [])
         _bajo = [str(c).lower() for c in _cf]
         i_comp = next((i for i, c in enumerate(_bajo)
                        if "comprobante" in c or "numero" in c), -1)
@@ -2403,35 +2406,84 @@ def _responder_D(context: dict, pregunta: str, contexto_activo: dict | None,
         i_tot = next((i for i, c in enumerate(_bajo)
                       if "total" in c or "monto" in c), -1)
         i_tip = next((i for i, c in enumerate(_bajo)
-                      if c in ("tipo", "documen", "tipo_documento")), -1)
-        if i_comp < 0 and i_fec < 0:
+                      if "tipo" in c or c == "documen"), -1)
+
+        if i_comp >= 0 or i_fec >= 0:
+            def _cel(f, i):
+                return f[i] if 0 <= i < len(f) else ""
+            # Un mismo comprobante puede tener varios productos: se muestra una
+            # sola fila por comprobante con el total acumulado.
+            _agrupados = {}
+            for f in _ff:
+                _clave = str(_cel(f, i_comp) or _cel(f, i_fec))
+                if _clave not in _agrupados:
+                    _agrupados[_clave] = [_cel(f, i_comp) or _cel(f, i_fec),
+                                          _cel(f, i_fec), _cel(f, i_cli),
+                                          0.0, _cel(f, i_tip)]
+                try:
+                    _agrupados[_clave][3] += float(_cel(f, i_tot) or 0)
+                except (TypeError, ValueError):
+                    pass
+            _filas = list(_agrupados.values())[:50]
+            _monto = sum(fila[3] for fila in _agrupados.values())
+            _txt = (f"Aquí tienes los {len(_filas)} comprobantes de esas ventas, "
+                    f"por **S/ {_monto:,.2f}**. "
+                    "¿Quieres que te diga cuáles son facturas y cuáles boletas?")
+            _cols_full = ["comprobante", "fecha", "cliente", "total", "tipo"]
+            return _respuesta_seguimiento_D(
+                context, pregunta, "Comprobantes de esas ventas", _txt,
+                ["Comprobante", "Fecha", "Cliente", "Total", "Tipo"],
+                _filas, "ventas_comprobantes", start_time, _ta, _cols_full,
+                [list(f) for f in _filas])
+
+        # El tema anterior no trae comprobantes (p. ej. «productos más vendidos»):
+        # se consultan directamente los del periodo, SIN pasar por Gemini.
+        _per_comp = (
+            _detectar_periodo_simple(str(_ta.get("periodo_etiqueta") or ""))
+            or _detectar_periodo_simple((_tema or {}).get("pregunta") or "")
+            or _detectar_periodo_simple(pregunta)
+        )
+        if _per_comp:
+            _ini_comp, _fin_comp, _etq_comp = _per_comp[0], _per_comp[1], _per_comp[2]
+        else:
+            _ini_comp, _fin_comp, _etq_comp = date(2026, 7, 1), date.today(), "el historial disponible"
+        _sql_comp = [
+            "SELECT CONCAT(f.documen,' ',f.serie,'-',LPAD(f.numero,8,'0')) AS comprobante,",
+            "  DATE_FORMAT(f.fecha,'%%d/%%m/%%Y') AS fecha,",
+            "  TRIM(CONCAT_WS(' ',NULLIF(c.nombre,''),NULLIF(c.apellidos,''))) AS cliente,",
+            "  f.total AS total,",
+            "  CASE f.documen WHEN 'FAC' THEN 'Factura' WHEN 'BOL' THEN 'Boleta' ELSE f.documen END AS tipo",
+            "FROM factura f",
+            "JOIN clientes c ON f.idcliente = c.idcliente",
+            "JOIN sucursal s ON f.idsucursal = s.idsucursal",
+            "WHERE f.estado != 'ANU' AND f.documen IN ('FAC','BOL')",
+            "  AND f.fecha BETWEEN %s AND %s AND DATE(f.fecha) <= CURDATE()",
+        ]
+        _p_comp = [str(_ini_comp), str(_fin_comp)]
+        if not context.get("is_admin") and context.get("sucursal_id"):
+            _sql_comp.append("  AND f.idsucursal = %s")
+            _p_comp.append(int(context["sucursal_id"]))
+        _sql_comp.append("ORDER BY f.fecha DESC, f.idfactura DESC LIMIT 50")
+        try:
+            with connection.cursor() as _cur_comp:
+                _cur_comp.execute("\n".join(_sql_comp), _p_comp)
+                _filas_comp = [[serialize_cell_value(v) for v in r]
+                               for r in _cur_comp.fetchall()]
+        except Exception as _e_comp:
+            logger.warning("comprobantes de esas ventas: %s", _e_comp)
             return None
-        def _cel(f, i):
-            return f[i] if 0 <= i < len(f) else ""
-        # Un mismo comprobante puede tener varios productos: se muestra una
-        # sola fila por comprobante con el total acumulado.
-        _agrupados = {}
-        for f in _ff:
-            _clave = str(_cel(f, i_comp) or _cel(f, i_fec))
-            if _clave not in _agrupados:
-                _agrupados[_clave] = [_cel(f, i_comp) or _cel(f, i_fec),
-                                      _cel(f, i_fec), _cel(f, i_cli),
-                                      0.0, _cel(f, i_tip)]
-            try:
-                _agrupados[_clave][3] += float(_cel(f, i_tot) or 0)
-            except (TypeError, ValueError):
-                pass
-        _filas = list(_agrupados.values())[:50]
-        _monto = sum(fila[3] for fila in _agrupados.values())
-        _txt = (f"Aquí tienes los {len(_filas)} comprobantes de esas ventas, "
-                f"por **S/ {_monto:,.2f}**. "
-                "¿Quieres que te diga cuáles son facturas y cuáles boletas?")
-        _cols_full = ["comprobante", "fecha", "cliente", "total", "tipo"]
+        if not _filas_comp:
+            return None
+        _monto_comp = sum(float(f[3] or 0) for f in _filas_comp)
+        _txt_comp = (f"Aquí tienes los {len(_filas_comp)} comprobantes de esas "
+                     f"ventas en {_etq_comp}, por **S/ {_monto_comp:,.2f}**. "
+                     "¿Quieres que te diga cuáles son facturas y cuáles boletas?")
         return _respuesta_seguimiento_D(
-            context, pregunta, "Comprobantes de esas ventas", _txt,
+            context, pregunta, "Comprobantes de esas ventas", _txt_comp,
             ["Comprobante", "Fecha", "Cliente", "Total", "Tipo"],
-            _filas, "ventas_comprobantes", start_time, _ta, _cols_full,
-            [list(f) for f in _filas])
+            _filas_comp, "ventas_comprobantes", start_time, _ta,
+            ["comprobante", "fecha", "cliente", "total", "tipo"],
+            [list(f) for f in _filas_comp])
 
     # 3) «son facturas o boletas».
     if _RE_D_TIPO_DOC.search(t) and "factura" in t and "boleta" in t:
@@ -2959,7 +3011,20 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
                     f"{_en_frase_label_cl(_lbl_favor_cl)}."
                 )
         _resp_txt_cl += "\n¿Lo quieres en línea, en tabla o te lo preparo como reporte?"
-        _tono_diff_cl = "verde" if _diff_cl >= 0 else "rojo"
+        # Tarjetas con el MISMO sentido que el texto y la fila TOTAL: primero el
+        # período más reciente, luego el anterior; diferencia = reciente - anterior
+        # y variación % calculada sobre el anterior (no sobre el reciente).
+        _tono_diff_cl = "verde" if _diff_rec_cl >= 0 else "rojo"
+        _signo_tarj_cl = "+" if _diff_rec_cl >= 0 else "-"
+
+        def _nombre_tarjeta_cl(valor):
+            _txt = str(valor or "").strip()
+            for _art in ("La ", "El ", "la ", "el "):
+                if _txt.startswith(_art):
+                    _txt = _txt[len(_art):]
+                    break
+            return (_txt[:1].upper() + _txt[1:]) if _txt else str(valor or "")
+
         return {
             "success": True,
             "tipo_respuesta": "comparacion_libre",
@@ -2970,15 +3035,16 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
             "granularidad": _gran_cl,
             "respuesta_texto": _resp_txt_cl,
             "tarjetas": [
-                {"etiqueta": "Periodo A", "valor": _fmt_sol(_total_a_cl),
-                 "tono": "azul"},
-                {"etiqueta": "Periodo B", "valor": _fmt_sol(_total_b_cl),
-                 "tono": "naranja"},
-                {"etiqueta": "Diferencia S/",
-                 "valor": f"{_signo_cl}{_fmt_sol(abs(_diff_cl))}",
+                {"etiqueta": _nombre_tarjeta_cl(_lbl_reciente_cl),
+                 "valor": _fmt_sol(_tot_reciente_cl), "tono": "azul"},
+                {"etiqueta": _nombre_tarjeta_cl(_lbl_anterior_cl),
+                 "valor": _fmt_sol(_tot_anterior_cl), "tono": "naranja"},
+                {"etiqueta": "Diferencia",
+                 "valor": f"{_signo_tarj_cl}{_fmt_sol(abs(_diff_rec_cl))}",
                  "tono": _tono_diff_cl},
-                {"etiqueta": "Variación %",
-                 "valor": f"{_signo_cl}{_pct_cl} %", "tono": _tono_diff_cl},
+                {"etiqueta": "Variación",
+                 "valor": f"{_signo_tarj_cl}{_pct_rec_cl} %",
+                 "tono": _tono_diff_cl},
             ],
         }
 
