@@ -20,7 +20,7 @@ def generar(datos: dict) -> dict:
 
     tarjetas = datos.get("tarjetas") or []
     if tarjetas:
-        bloques += base.tarjetas(tarjetas, ancho)
+        bloques += base.tarjetas(tarjetas, ancho, ranking=True)
 
     etiquetas = datos.get("etiquetas") or []
     valores = datos.get("valores") or []

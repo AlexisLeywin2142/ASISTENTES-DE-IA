@@ -583,6 +583,13 @@ SECUENCIAS = [
     ("pedido_nuevo_descarta_reporte",
      ["hazme un reporte de ventas",
       "muestrame todas las facturas de este mes", "en pdf"]),
+
+    # ── PASO 7: editar por chat el PDF ya generado (título y color) ───────────
+    ("pdf_editar_titulo_color",
+     ["productos mas vendidos de este mes", "en pdf",
+      "cambia el titulo a Top productos de noviembre",
+      "cambia el color a verde",
+      "quiero cambiar el color", "3", "cambia los numeros"]),
 ]
 
 

@@ -744,17 +744,19 @@ def _procesar_resumen_alertas(user, pregunta: str, context: dict,
                 logger.error("resumen/alertas: falló el PDF: %s", exc)
                 return _resp_vaga("No pude generar el PDF en este momento. ¿Lo intentamos de nuevo?")
             texto_ok = f"Listo. Generé el PDF de {clase} con datos reales de tu sucursal."
+            tema_pdf = {k: v for k, v in ta.items() if not k.startswith("ra_")}
+            tema_pdf = _pdf_edit_iniciar_estado(tema_pdf, clase, datos)
             upsert_contexto(user.id,
                             nuevo_turno={"pregunta": texto[:300], "resumen": texto_ok,
                                          "ts": datetime.now().isoformat()},
-                            tema_activo={k: v for k, v in ta.items() if not k.startswith("ra_")},
-                            pregunta_pendiente=None)
+                            tema_activo=tema_pdf,
+                            pregunta_pendiente=_PDF_EDIT_PENDIENTE)
             return {
                 "success": True, "tipo_respuesta": "reporte_generado",
                 "respuesta": texto_ok, "mostrar": "texto",
                 "mostrar_tabla": False, "puede_generar_reporte": False,
                 "columnas": [], "filas": [], "total_filas": 0,
-                "pregunta": "¿Quieres generar otro reporte?",
+                "pregunta": _PDF_PREGUNTA_EDITAR,
                 "pdf_url": archivo["url"], "pdf_nombre": archivo["filename"],
             }
 
@@ -794,13 +796,14 @@ def _procesar_resumen_alertas(user, pregunta: str, context: dict,
         upsert_contexto(user.id,
                         nuevo_turno={"pregunta": texto[:300], "resumen": texto_ok,
                                      "ts": datetime.now().isoformat()},
-                        tema_activo={}, pregunta_pendiente=None)
+                        tema_activo=_pdf_edit_iniciar_estado({}, clase, payload),
+                        pregunta_pendiente=_PDF_EDIT_PENDIENTE)
         return {
             "success": True, "tipo_respuesta": "reporte_generado",
             "respuesta": texto_ok, "mostrar": "texto",
             "mostrar_tabla": False, "puede_generar_reporte": False,
             "columnas": [], "filas": [], "total_filas": 0,
-            "pregunta": "¿Quieres generar otro reporte?",
+            "pregunta": _PDF_PREGUNTA_EDITAR,
             "pdf_url": archivo["url"], "pdf_nombre": archivo["filename"],
         }
 
@@ -8716,6 +8719,16 @@ def _formatear_respuesta_estandar(r: dict, pregunta: str = "") -> dict:
     r["tarjetas"] = r.get("tarjetas") or []
     r["lista"] = r.get("lista") or _fmt_lista_respuesta(r)
 
+    # La edición del PDF trae su propia pregunta (con texto después del «?»).
+    # El separador genérico cortaría en el primer signo, así que se conserva.
+    if r.get("_pdf_edit_respuesta"):
+        crudo_edit = str(r.get("respuesta") or "").strip()
+        cuerpo_edit, _ = _fmt_separar_pregunta(crudo_edit)
+        r["texto"] = _fmt_negritas(cuerpo_edit or crudo_edit)
+        r["conclusion"] = ""
+        r["pregunta"] = _fmt_sin_markdown(r.get("pregunta") or "")
+        return r
+
     # El botón «Comparación» solo aparece si el USUARIO pidió comparar (no cuando
     # el asistente ofrece la comparación al final de una respuesta).
     if r.get("comparacion_solicitada") is None:
@@ -8794,10 +8807,28 @@ def _registrar_tema_reciente(user: User, pregunta: str, respuesta: dict) -> None
 # Estos helpers solo reempaquetan datos ya calculados por el orquestador. El
 # comparativo vuelve a ejecutar la acción «comparar_libre» (SELECT, con filtro
 # de sucursal y sin días futuros) para recuperar las dos series reales.
-_PDF_TIPOS_TIPADOS = ("listado", "comparativo", "ranking", "resumen")
+_PDF_TIPOS_TIPADOS = ("listado", "comparativo", "ranking", "resumen",
+                      "alertas")
 _PDF_NOMBRES_TIPO = {
     "listado": "listado", "comparativo": "comparativo", "ranking": "ranking",
-    "resumen": "resumen",
+    "resumen": "resumen", "alertas": "alertas",
+}
+# Edición del PDF ya generado (por chat): solo título y color principal.
+_PDF_EDIT_PENDIENTE = "pdf_editar"
+_PDF_PREGUNTA_EDITAR = (
+    "¿Quieres cambiar algo del PDF? Puedo cambiar el título o el color.")
+_PDF_SOLO_TITULO_COLOR = (
+    "Por ahora solo puedo cambiar el título y el color principal del PDF. "
+    + _PDF_PREGUNTA_EDITAR)
+_PDF_OPCIONES_COLOR = (
+    ("azul", "Azul"), ("verde", "Verde"), ("rojo", "Rojo"),
+    ("naranja", "Naranja"), ("gris", "Gris"))
+_PDF_TIPOS_TITULO_COLOR = {
+    "azul": "azul", "azult": "azul", "asul": "azul",
+    "verde": "verde", "berde": "verde", "verd": "verde",
+    "rojo": "rojo", "rrojo": "rojo", "royo": "rojo",
+    "naranja": "naranja", "narnaja": "naranja", "naranj": "naranja",
+    "gris": "gris", "griss": "gris", "gray": "gris",
 }
 _PDF_MONEDA_CLAVES = (
     "total", "monto", "importe", "igv", "precio", "subtotal", "comprado",
@@ -9241,7 +9272,10 @@ def _payload_ranking(pregunta: str, respuesta: dict, sucursal: str = "") -> dict
     tarjetas = []
     if datos:
         tarjetas.append({
-            "etiqueta": "N.º 1", "valor": _pdf_cortar(datos[0]["nombre"], 22),
+            # Nombre completo: base.tarjetas(ranking=True) lo ajusta a dos
+            # líneas y recorta con «…» solo cuando realmente no cabe.
+            "etiqueta": "N.º 1",
+            "valor": " ".join(str(datos[0]["nombre"] or "").split()),
             "detalle": (_pdf_money(datos[0]["monto"]) if not por_cantidad
                         else f"{datos[0]['cantidad']} unidades"),
             "principal": True,
@@ -9588,12 +9622,13 @@ def _generar_pdf_tipado_desde_contexto(user: User, pregunta: str, contexto: dict
                 "con datos reales de tu sucursal.")
     tema.pop("pdf_tipo", None)
     tema.pop("pdf_datos", None)
+    tema = _pdf_edit_iniciar_estado(tema, tipo, datos)
     upsert_contexto(
         user.id,
         nuevo_turno={"pregunta": str(pregunta)[:300], "resumen": texto_ok,
                      "ts": datetime.now().isoformat()},
         tema_activo=tema,
-        pregunta_pendiente=None,
+        pregunta_pendiente=_PDF_EDIT_PENDIENTE,
     )
     return {
         "success": True,
@@ -9604,7 +9639,7 @@ def _generar_pdf_tipado_desde_contexto(user: User, pregunta: str, contexto: dict
         "puede_generar_reporte": False,
         "columnas": [], "filas": [], "total_filas": 0,
         "totales": {}, "tiene_grafico": False,
-        "pregunta": "¿Quieres generar otro reporte?",
+        "pregunta": _PDF_PREGUNTA_EDITAR,
         "pdf_url": archivo["url"],
         "pdf_nombre": archivo["filename"],
     }
@@ -9677,12 +9712,13 @@ def _generar_pdf_desde_pendiente(user: User, pregunta: str, contexto: dict) -> d
                 "con datos reales de tu sucursal.")
     tema.pop("pdf_tipo", None)
     tema.pop("pdf_datos", None)
+    tema = _pdf_edit_iniciar_estado(tema, tipo, datos)
     upsert_contexto(
         user.id,
         nuevo_turno={"pregunta": str(pregunta)[:300], "resumen": texto_ok,
                      "ts": datetime.now().isoformat()},
         tema_activo=tema,
-        pregunta_pendiente=None,
+        pregunta_pendiente=_PDF_EDIT_PENDIENTE,
     )
     return {
         "success": True,
@@ -9693,16 +9729,300 @@ def _generar_pdf_desde_pendiente(user: User, pregunta: str, contexto: dict) -> d
         "puede_generar_reporte": False,
         "columnas": [], "filas": [], "total_filas": 0,
         "totales": {}, "tiene_grafico": False,
-        "pregunta": "¿Quieres generar otro reporte?",
+        "pregunta": _PDF_PREGUNTA_EDITAR,
         "pdf_url": archivo["url"],
         "pdf_nombre": archivo["filename"],
+    }
+
+
+def _pdf_edit_leer_estado(contexto: dict) -> dict | None:
+    """Lee el estado de edición del último PDF generado en el chat."""
+    raw = (contexto or {}).get("tema_activo") or {}
+    estado = raw.get("pdf_edit") if isinstance(raw, dict) else None
+    if isinstance(estado, str):
+        try:
+            estado = _json_global.loads(estado)
+        except (TypeError, ValueError):
+            return None
+    return dict(estado) if isinstance(estado, dict) else None
+
+
+def _pdf_edit_guardar_estado(user: User, estado: dict) -> None:
+    ctx = get_contexto_activo(user.id) or {}
+    tema = dict(ctx.get("tema_activo") or {})
+    tema["pdf_edit"] = _json_global.dumps(estado, ensure_ascii=False, default=str)
+    upsert_contexto(user.id, None, tema, _PDF_EDIT_PENDIENTE)
+
+
+def _pdf_edit_iniciar_estado(tema: dict, tipo: str, datos: dict) -> dict:
+    """Prepara el estado para poder editar el PDF recién generado por chat."""
+    salida = dict(tema or {})
+    salida["pdf_edit"] = _json_global.dumps({
+        "tipo": str(tipo or ""),
+        "datos": dict(datos or {}),
+        "titulo": str((datos or {}).get("titulo") or ""),
+        "color": "azul",
+        "esperando": "",
+    }, ensure_ascii=False, default=str)
+    return salida
+
+
+def _pdf_edit_resolver_color(texto: str, actual: str = "azul") -> tuple:
+    """Devuelve (valor_para_base, nombre_para_el_texto) o (None, None)."""
+    t = _qt(str(texto or "")).lower()
+    if _re.search(r"\bmas\s+oscur", t):
+        from reportlab.lib import colors as _rl_colors
+        clave = str(actual or "azul").lower().split()[0]
+        if clave not in _COLORES_HEX_PDF:
+            clave = "azul"
+        c = _rl_colors.HexColor(_COLORES_HEX_PDF[clave])
+        oscuro = "#%02x%02x%02x" % (
+            max(0, int(c.red * 255 * 0.72)),
+            max(0, int(c.green * 255 * 0.72)),
+            max(0, int(c.blue * 255 * 0.72)),
+        )
+        return oscuro, f"{clave} oscuro"
+    opcion = _re.fullmatch(
+        r"\s*(?:el\s+|la\s+|opcion\s+|numero\s+|color\s+)?"
+        r"(?:d|#)?\s*([1-5])\s*\)?\s*[.]?\s*", t)
+    if opcion:
+        idx = int(opcion.group(1)) - 1
+        clave, nombre = _PDF_OPCIONES_COLOR[idx]
+        return clave, nombre
+    for typo, clave in _PDF_TIPOS_TITULO_COLOR.items():
+        if _re.search(r"\b" + _re.escape(typo) + r"\w*\b", t):
+            nombre = dict(_PDF_OPCIONES_COLOR).get(clave, clave.title())
+            return clave, nombre
+    return None, None
+
+
+_COLORES_HEX_PDF = {
+    "azul": "#1f3b57", "verde": "#276749", "rojo": "#c53030",
+    "naranja": "#f39c12", "gris": "#718096",
+}
+
+
+def _pdf_edit_extraer_titulo(texto: str):
+    """Devuelve el título escrito, '' si pidió cambio sin decir cuál, None si no habló de título."""
+    original = str(texto or "").strip()
+    normal = _qt(original).lower()
+    if "titulo" not in normal:
+        return None
+    idx = normal.rfind("titulo")
+    resto = original[idx + len("titulo"):].strip()
+    resto = _re.sub(r"^(?:a|por|de|como|el|la|:|=)\s+", "", resto,
+                    flags=_re.IGNORECASE).strip()
+    resto = resto.strip('"').strip("'").strip()
+    if not resto or _qt(resto).lower() in ("actual", "el actual", "igual"):
+        return ""
+    return resto[:120]
+
+
+def _pdf_edit_menu_color(estado: dict) -> str:
+    actual = str(estado.get("color") or "azul").split()[0]
+    lineas = []
+    for idx, (clave, nombre) in enumerate(_PDF_OPCIONES_COLOR, 1):
+        sufijo = " (actual)" if clave == actual else ""
+        lineas.append(f"{idx}. {nombre}{sufijo}")
+    return "\n".join(lineas) + " (acepta número, texto o typo)"
+
+
+def _pdf_edit_regenerar(user: User, estado: dict, titulo: str = None,
+                        color: str = None) -> dict:
+    """Regenera el MISMO PDF con los mismos datos; solo cambia título/color."""
+    from . import reportes_pdf as _reportes_pdf
+    from .reportes_pdf import base as _base
+    from .excel_generator import generar_excel_reporte
+
+    datos = dict(estado.get("datos") or {})
+    tipo = str(estado.get("tipo") or "")
+    if tipo not in _PDF_TIPOS_TIPADOS:
+        tipo = "listado"
+    titulo_final = str(titulo or estado.get("titulo") or datos.get("titulo") or "Reporte")
+    color_final = str(color or estado.get("color") or "azul")
+    datos["titulo"] = titulo_final
+    datos["nombre_archivo"] = (
+        f"reporte_{tipo}_{datetime.now():%Y%m%d_%H%M%S}.pdf")
+
+    with _base.color_tema(color_final):
+        archivo = _reportes_pdf.generar_pdf(tipo, datos)
+
+    # El Excel se guarda con el MISMO título que el PDF.
+    tabla = datos.get("tabla") or {}
+    columnas = datos.get("columnas") or tabla.get("columnas") or []
+    filas = datos.get("filas") or tabla.get("filas") or []
+    excel = None
+    if columnas and filas:
+        try:
+            ctx_user = get_user_context(user) or {}
+            excel = generar_excel_reporte(
+                pregunta=str(datos.get("pregunta") or ""),
+                explicacion=titulo_final,
+                columnas=columnas,
+                filas=filas,
+                username=str(ctx_user.get("username") or ""),
+                sucursal=str(datos.get("sucursal")
+                             or ctx_user.get("sucursal_nombre") or ""),
+            )
+        except Exception:
+            logger.exception("edición PDF: falló el Excel con el mismo título")
+
+    # Versión persistente en «Mis reportes» (auditoría, sin tocar datos de negocio).
+    log_id = None
+    try:
+        ctx_user = get_user_context(user) or {}
+        log_id = log_query(
+            user_id=user.id,
+            username=str(ctx_user.get("username") or ""),
+            sucursal_id=int(ctx_user.get("sucursal_id") or 0),
+            pregunta=str(datos.get("pregunta") or "")[:500],
+            sql_generado="",
+            estado="OK",
+            filas_devueltas=len(filas),
+            tiempo_ejecucion_ms=0.0,
+            excel_filename=(excel or {}).get("filename"),
+            pdf_filename=archivo["filename"],
+            categoria=tipo,
+            explicacion=titulo_final[:200],
+            resumen=f"PDF editado por chat: {titulo_final}"[:300],
+        )
+        if log_id and log_id > 0:
+            crear_conversacion(user.id, log_id)
+    except Exception:
+        logger.exception("edición PDF: no se pudo guardar en Mis reportes")
+
+    estado["datos"] = datos
+    estado["titulo"] = titulo_final
+    estado["color"] = color_final
+    estado["esperando"] = ""
+    _pdf_edit_guardar_estado(user, estado)
+    return {
+        "archivo": archivo,
+        "excel": excel or {},
+        "log_id": log_id,
+        "titulo": titulo_final,
+        "color": color_final,
+    }
+
+
+def _resp_edicion_texto(texto: str, pregunta: str = None) -> dict:
+    """Respuesta conversacional de la edición con su pregunta final explícita."""
+    r = _resp_vaga(texto)
+    r["_pdf_edit_respuesta"] = True
+    r["pregunta"] = pregunta or _PDF_PREGUNTA_EDITAR
+    return r
+
+
+def _procesar_edicion_pdf_chat(user: User, pregunta: str,
+                               contexto: dict) -> dict | None:
+    """Edita título/color del último PDF generado. Devuelve None si no aplica."""
+    if (contexto or {}).get("pregunta_pendiente") != _PDF_EDIT_PENDIENTE:
+        return None
+    estado = _pdf_edit_leer_estado(contexto)
+    if not estado:
+        return None
+    texto = str(pregunta or "").strip()
+    normal = _qt(texto).lower()
+    if normal in ("editar", "quiero editar"):
+        # Es el editor del asistente (wizard-conf), no la edición del PDF.
+        upsert_contexto(user.id, None,
+                        {k: v for k, v in ((contexto or {}).get("tema_activo") or {}).items()
+                         if k != "pdf_edit"}, None)
+        return None
+
+    esperando = str(estado.get("esperando") or "")
+    if esperando == "titulo":
+        return _responder_edicion_pdf(
+            user, estado, titulo=texto,
+            mensaje="Listo, cambié el título.")
+
+    # Lo que no se puede cambiar: responder antes de cualquier regeneración.
+    if _re.search(
+            r"\b(numeros?|cifras?|valores?|montos?|columnas?|filas?|"
+            r"fechas?|totales?|grafic\w*|datos?)\b", normal):
+        return _resp_edicion_texto(_PDF_SOLO_TITULO_COLOR)
+
+    if esperando == "color":
+        valor, nombre = _pdf_edit_resolver_color(texto, estado.get("color"))
+        if valor is None:
+            return _resp_edicion_texto(_pdf_edit_menu_color(estado),
+                                       "¿Cuál quieres?")
+        return _responder_edicion_pdf(
+            user, estado, color=valor,
+            mensaje=f"Listo, cambié el color a {nombre.lower()}.")
+
+    titulo = _pdf_edit_extraer_titulo(texto)
+    if titulo == "":
+        estado["esperando"] = "titulo"
+        _pdf_edit_guardar_estado(user, estado)
+        return _resp_edicion_texto("¿Qué título quieres?")
+
+    if titulo is not None:
+        return _responder_edicion_pdf(
+            user, estado, titulo=titulo,
+            mensaje="Listo, cambié el título.")
+
+    valor, nombre = _pdf_edit_resolver_color(texto, estado.get("color"))
+    if valor is not None:
+        return _responder_edicion_pdf(
+            user, estado, color=valor,
+            mensaje=f"Listo, cambié el color a {nombre.lower()}.")
+
+    if "color" in normal:
+        estado["esperando"] = "color"
+        _pdf_edit_guardar_estado(user, estado)
+        return _resp_edicion_texto(_pdf_edit_menu_color(estado), "¿Cuál quieres?")
+
+    if _re.search(r"\b(cambia|cambiar|pon|ponle|agrega|quita|modifica)\b", normal):
+        return _resp_edicion_texto(_PDF_SOLO_TITULO_COLOR)
+    if normal in _AFIRMATIVAS_RESULTADO:
+        return _resp_edicion_texto(_PDF_PREGUNTA_EDITAR)
+
+    # Nueva consulta: se libera el estado y continúa el flujo normal.
+    tema = dict((contexto or {}).get("tema_activo") or {})
+    tema.pop("pdf_edit", None)
+    upsert_contexto(user.id, None, tema, None)
+    return None
+
+
+def _responder_edicion_pdf(user: User, estado: dict, mensaje: str,
+                           titulo: str = None, color: str = None) -> dict:
+    try:
+        generado = _pdf_edit_regenerar(user, estado, titulo, color)
+    except Exception:
+        logger.exception("edición PDF: falló la regeneración")
+        return _resp_edicion_texto(
+            "No pude regenerar el PDF con ese cambio. ¿Lo intentamos de nuevo?",
+            "¿Lo intentamos de nuevo?")
+    return {
+        "success": True,
+        "tipo_respuesta": "reporte_generado",
+        "_pdf_edit_respuesta": True,
+        "respuesta": mensaje,
+        "pregunta": _PDF_PREGUNTA_EDITAR,
+        "mostrar": "texto",
+        "mostrar_tabla": False,
+        "puede_generar_reporte": False,
+        "columnas": [], "filas": [], "total_filas": 0,
+        "totales": {}, "tiene_grafico": False,
+        "titulo": generado["titulo"],
+        "pdf_url": generado["archivo"]["url"],
+        "pdf_nombre": generado["archivo"]["filename"],
+        "excel_url": (generado["excel"] or {}).get("url") or "",
+        "excel_nombre": (generado["excel"] or {}).get("filename") or "",
+        "log_id": generado.get("log_id"),
     }
 
 
 def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None, diseno_config=None, guardar_plantilla=True, accion=None) -> dict:
     """Entrada pública: ejecuta la consulta y aplica el formato estándar."""
     if not accion:
-        _ctx_antes_pdf = get_contexto_activo(user.id) or {}
+        _ctx_edicion = get_contexto_activo(user.id) or {}
+        _resp_edicion = _procesar_edicion_pdf_chat(user, pregunta, _ctx_edicion)
+        if _resp_edicion is not None:
+            _registrar_tema_reciente(user, pregunta, _resp_edicion)
+            return _formatear_respuesta_estandar(_resp_edicion, pregunta)
+        _ctx_antes_pdf = _ctx_edicion
         _resp_pdf_tipado = _generar_pdf_tipado_desde_contexto(
             user, pregunta, _ctx_antes_pdf)
         if _resp_pdf_tipado is None:

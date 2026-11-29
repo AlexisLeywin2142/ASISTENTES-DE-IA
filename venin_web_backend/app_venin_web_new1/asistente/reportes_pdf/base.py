@@ -8,8 +8,12 @@ Se usa reportlab (ya instalado en el proyecto), igual que el generador actual.
 """
 import html as _html
 import os as _os
+import re as _re_hex
 import uuid
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import date, datetime
+from pathlib import Path
 
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
@@ -18,15 +22,16 @@ from reportlab.lib.enums import TA_CENTER, TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import cm
+from reportlab.lib.utils import ImageReader
 from reportlab.graphics.charts.barcharts import VerticalBarChart, HorizontalBarChart
 from reportlab.graphics.charts.linecharts import HorizontalLineChart
 from reportlab.graphics.shapes import Drawing, String
 from reportlab.pdfgen import canvas as _pdfgen_canvas
-from reportlab.platypus import (KeepTogether, Paragraph, SimpleDocTemplate,
+from reportlab.platypus import (Image, KeepTogether, Paragraph, SimpleDocTemplate,
                                 Spacer, Table, TableStyle)
 
-from ..comun.archivos import (get_exports_dir, get_empresa_datos,
-                              limpiar_archivos_antiguos, RETENCION_HORAS)
+from ..comun.archivos import (get_exports_dir, limpiar_archivos_antiguos,
+                              RETENCION_HORAS)
 
 AZUL     = colors.HexColor("#1f3b57")
 NARANJA  = colors.HexColor("#f39c12")
@@ -40,6 +45,63 @@ BORDE    = colors.HexColor("#d9e2ec")
 
 _PIE_TEXTO = ("Generado automáticamente por el Asistente Conversacional "
               "— Serpico S.R.L.")
+
+# Color principal del PDF. Se guarda en un ContextVar para que dos peticiones
+# concurrentes no se pinten una a la otra. El cambio por chat solo toca este
+# color: el logo y el resto de la paleta semántica (verde/rojo de variaciones)
+# no se modifican.
+_COLOR_VAR = ContextVar("serpico_pdf_color", default=None)
+_re_hex = _re_hex.compile(r"^#[0-9a-f]{6}$")
+_COLORES = {
+    "azul": AZUL,
+    "verde": VERDE,
+    "rojo": ROJO,
+    "naranja": NARANJA,
+    "gris": GRIS,
+}
+_LOGO = Path(__file__).resolve().parent / "assets" / "logo_serpico.png"
+
+
+def _principal():
+    """Color principal vigente (azul Serpico por defecto)."""
+    return _COLOR_VAR.get() or AZUL
+
+
+def resolver_color(nombre: str):
+    """Devuelve (nombre_normalizado, colors.Color); None si no se reconoce."""
+    clave = str(nombre or "").strip().lower()
+    if clave in _COLORES:
+        return clave, _COLORES[clave]
+    if _re_hex.match(clave):
+        try:
+            return clave, colors.HexColor(clave)
+        except Exception:
+            pass
+    return None, None
+
+
+@contextmanager
+def color_tema(nombre: str):
+    """Contexto que aplica el color principal pedido y lo restaura al salir."""
+    _, color = resolver_color(nombre)
+    token = _COLOR_VAR.set(color)
+    try:
+        yield
+    finally:
+        _COLOR_VAR.reset(token)
+
+
+def _logo_flowable():
+    """Imagen real del logotipo, sin estirar, con altura de 1.2 cm."""
+    if not _LOGO.is_file():
+        return None
+    try:
+        ancho_px, alto_px = ImageReader(str(_LOGO)).getSize()
+        alto = 1.2 * cm
+        ancho = alto * ancho_px / alto_px
+        return Image(str(_LOGO), width=ancho, height=alto)
+    except Exception:
+        return None
 
 # Helvetica no trae los triángulos ▲/▼; si hay una fuente con esos glifos se
 # registra solo para las celdas de variación. Si no, se cae a Helvetica.
@@ -89,7 +151,7 @@ def _estilos():
     return {
         "empresa": ParagraphStyle(
             "SpEmpresa", parent=base["Normal"], fontSize=11, leading=13,
-            fontName="Helvetica-Bold", textColor=AZUL),
+            fontName="Helvetica-Bold", textColor=_principal()),
         "subtitulo": ParagraphStyle(
             "SpSubtitulo", parent=base["Normal"], fontSize=7.5, leading=9,
             textColor=GRIS),
@@ -101,7 +163,7 @@ def _estilos():
             fontName="Helvetica-Bold", textColor=colors.white),
         "titulo": ParagraphStyle(
             "SpTitulo", parent=base["Normal"], fontSize=16, leading=20,
-            fontName="Helvetica-Bold", textColor=AZUL, spaceBefore=4),
+            fontName="Helvetica-Bold", textColor=_principal(), spaceBefore=4),
         "pregunta": ParagraphStyle(
             "SpPregunta", parent=base["Normal"], fontSize=8, leading=11,
             textColor=GRIS),
@@ -114,12 +176,18 @@ def _estilos():
         "tarjeta_principal": ParagraphStyle(
             "SpTarjetaPrincipal", parent=base["Normal"], fontSize=13, leading=16,
             fontName="Helvetica-Bold", textColor=NARANJA),
+        "ranking_nombre": ParagraphStyle(
+            "SpRankingNombre", parent=base["Normal"], fontSize=10, leading=12,
+            fontName="Helvetica-Bold", textColor=AZUL),
+        "ranking_monto": ParagraphStyle(
+            "SpRankingMonto", parent=base["Normal"], fontSize=8.5, leading=10,
+            fontName="Helvetica-Bold", textColor=AZUL),
         "tarjeta_detalle": ParagraphStyle(
             "SpTarjetaDetalle", parent=base["Normal"], fontSize=6.5, leading=8,
             textColor=GRIS),
         "seccion": ParagraphStyle(
             "SpSeccion", parent=base["Normal"], fontSize=10, leading=12,
-            fontName="Helvetica-Bold", textColor=AZUL),
+            fontName="Helvetica-Bold", textColor=_principal()),
         "celda": ParagraphStyle(
             "SpCelda", parent=base["Normal"], fontSize=7.5, leading=9.5),
         "variacion": ParagraphStyle(
@@ -133,7 +201,7 @@ def _estilos():
             textColor=colors.HexColor("#374151")),
         "chart_title": ParagraphStyle(
             "SpChartTitle", parent=base["Normal"], fontSize=9, leading=11,
-            fontName="Helvetica-Bold", textColor=AZUL),
+            fontName="Helvetica-Bold", textColor=_principal()),
     }
 
 
@@ -153,25 +221,24 @@ def cabecera(sucursal: str = "", periodo: str = "",
     generado = generado or date.today()
     if isinstance(generado, datetime):
         generado = generado.date()
-    emp = get_empresa_datos()
     suc = str(sucursal or "General")
     if suc.lower().startswith("sucursal "):
         suc = suc[9:].strip()
 
-    logo = Table([["S"]], colWidths=[1.05 * cm], rowHeights=[1.05 * cm])
-    logo.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, -1), AZUL),
-        ("TEXTCOLOR", (0, 0), (-1, -1), NARANJA),
-        ("FONTNAME", (0, 0), (-1, -1), "Helvetica-Bold"),
-        ("FONTSIZE", (0, 0), (-1, -1), 18),
-        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("LEFTPADDING", (0, 0), (-1, -1), 0),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-    ]))
+    logo = _logo_flowable()
+    if logo is None:  # fallback mínimo si falta el archivo de imagen
+        logo = Table([["S"]], colWidths=[1.05 * cm], rowHeights=[1.05 * cm])
+        logo.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, -1), AZUL),
+            ("TEXTCOLOR", (0, 0), (-1, -1), NARANJA),
+            ("FONTNAME", (0, 0), (-1, -1), "Helvetica-Bold"),
+            ("FONTSIZE", (0, 0), (-1, -1), 18),
+            ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ]))
+    # El logotipo ya incluye el nombre SERPICO: no repetir "SERPICO S.R.L.".
     datos = Table([
-        [Paragraph(_esc(emp["nombre"]), estilos["empresa"])],
-        [Paragraph("Asistente Conversacional", estilos["subtitulo"])],
+        [Paragraph("Asistente Conversacional", estilos["empresa"])],
     ], colWidths=[ancho - 1.35 * cm] if ancho else None)
     datos.setStyle(TableStyle([
         ("VALIGN", (0, 0), (-1, -1), "BOTTOM"),
@@ -208,7 +275,7 @@ def cabecera(sucursal: str = "", periodo: str = "",
             pildora = Table([[Paragraph(texto_tipo, estilos["etiqueta"])]],
                             colWidths=[ancho_pildora - 0.5 * cm])
             pildora.setStyle(TableStyle([
-                ("BACKGROUND", (0, 0), (-1, -1), NARANJA),
+                ("BACKGROUND", (0, 0), (-1, -1), _principal()),
                 ("ROUNDEDCORNERS", [5]),
                 ("LEFTPADDING", (0, 0), (-1, -1), 6),
                 ("RIGHTPADDING", (0, 0), (-1, -1), 6),
@@ -239,11 +306,55 @@ def cabecera(sucursal: str = "", periodo: str = "",
     return story
 
 
-def tarjetas(items: list, ancho: float):
+def _cabe_en_linea(texto: str, size: float, ancho: float) -> bool:
+    return pdfmetrics.stringWidth(texto, "Helvetica-Bold", size) <= ancho
+
+
+def _lineas_nombre(texto: str, size: float, ancho: float) -> list:
+    lineas, actual = [], ""
+    for palabra in str(texto or "").split():
+        candidato = f"{actual} {palabra}".strip()
+        if _cabe_en_linea(candidato, size, ancho):
+            actual = candidato
+            continue
+        if actual:
+            lineas.append(actual)
+            actual = ""
+        if _cabe_en_linea(palabra, size, ancho):
+            actual = palabra
+            continue
+        recorte = palabra
+        while recorte and not _cabe_en_linea(recorte + "…", size, ancho):
+            recorte = recorte[:-1]
+        actual = recorte + "…"
+    if actual:
+        lineas.append(actual)
+    return lineas
+
+
+def _nombre_ranking(nombre, ancho: float) -> tuple:
+    """Nombre en azul, hasta 2 líneas; achica la letra y solo recorta si hace falta."""
+    texto = str(nombre or "").strip() or "—"
+    disponible = max(ancho - 10, 20)
+    for size in (11, 10.5, 10, 9.5, 9, 8.5, 8, 7.5, 7, 6.5, 6):
+        lineas = _lineas_nombre(texto, size, disponible)
+        if len(lineas) <= 2:
+            return "<br/>".join(_esc(linea) for linea in lineas), size
+    size, lineas = 6, _lineas_nombre(texto, 6, disponible)[:2]
+    if len(lineas) == 2:
+        segunda = lineas[1]
+        while segunda and not _cabe_en_linea(segunda + "…", size, disponible):
+            segunda = segunda[:-1]
+        lineas[1] = segunda + "…"
+    return "<br/>".join(_esc(linea) for linea in lineas), size
+
+
+def tarjetas(items: list, ancho: float, ranking: bool = False):
     """Tarjetas separadas, con borde redondeado y espacio entre ellas.
 
-    La principal va en azul con el valor en naranja. El detalle (subtexto) se
-    agrega solo cuando existe, para no dibujar filas vacías.
+    La principal va con el color principal y el valor en naranja. En el ranking
+    la tarjeta N.º 1 es blanca con borde izquierdo naranja, el nombre se ajusta
+    a dos líneas y el monto va debajo; las tres tarjetas miden lo mismo.
     """
     items = [i for i in (items or []) if i][:5]
     if not items:
@@ -253,45 +364,78 @@ def tarjetas(items: list, ancho: float):
     separacion = 0.22 * cm
     w = (ancho - separacion * (n - 1)) / n
     celdas, anchos = [], []
+    # Misma altura para las tres tarjetas del ranking.
+    altos_ranking = [0.38 * cm, 0.86 * cm, 0.45 * cm]
 
     for idx, it in enumerate(items):
         principal = bool(it.get("principal"))
+        lbl_color = colors.white if (principal and not ranking) else GRIS
         lbl_style = ParagraphStyle(
             f"SpCardLabel{idx}", parent=estilos["tarjeta_label"],
-            textColor=colors.white if principal else GRIS)
-        val_style = estilos["tarjeta_principal"] if principal else estilos["tarjeta_valor"]
-        det_style = ParagraphStyle(
-            f"SpCardDetalle{idx}", parent=estilos["tarjeta_detalle"],
-            textColor=colors.HexColor("#dce6f0") if principal else GRIS)
+            textColor=lbl_color)
         detalle = str(it.get("detalle") or "").strip()
 
-        filas = [
-            [Paragraph(_esc(it.get("etiqueta", "")).upper(), lbl_style)],
-            [Paragraph(_esc(it.get("valor", "")), val_style)],
-        ]
-        alto_valor = 0.72 * cm
-        if detalle:
-            filas.append([Paragraph(_esc(detalle), det_style)])
+        if ranking:
+            nombre_html, size_nombre = _nombre_ranking(it.get("valor"), w)
+            nombre_style = ParagraphStyle(
+                f"SpRankingNombre{idx}", parent=estilos["ranking_nombre"],
+                fontSize=size_nombre, leading=size_nombre * 1.25,
+                textColor=AZUL)
+            if principal:
+                filas = [
+                    [Paragraph(_esc(it.get("etiqueta", "")).upper(), lbl_style)],
+                    [Paragraph(nombre_html, nombre_style)],
+                    [Paragraph(_esc(detalle), estilos["ranking_monto"])],
+                ]
+            else:
+                val_style = ParagraphStyle(
+                    f"SpCardValor{idx}", parent=estilos["tarjeta_valor"],
+                    textColor=(VERDE if it.get("tono") == "verde" else
+                               ROJO if it.get("tono") == "rojo" else AZUL))
+                filas = [
+                    [Paragraph(_esc(it.get("etiqueta", "")).upper(), lbl_style)],
+                    [Paragraph(_esc(it.get("valor", "")), val_style)],
+                    [Paragraph(_esc(detalle), estilos["tarjeta_detalle"])],
+                ]
+            altos = altos_ranking
         else:
-            # Misma altura visual que las tarjetas con subtexto, sin fila vacía.
-            alto_valor = 1.14 * cm
-        altos = [0.42 * cm, alto_valor] + ([0.42 * cm] if detalle else [])
+            val_style = (estilos["tarjeta_principal"] if principal
+                         else estilos["tarjeta_valor"])
+            det_style = ParagraphStyle(
+                f"SpCardDetalle{idx}", parent=estilos["tarjeta_detalle"],
+                textColor=colors.HexColor("#dce6f0") if principal else GRIS)
+            filas = [
+                [Paragraph(_esc(it.get("etiqueta", "")).upper(), lbl_style)],
+                [Paragraph(_esc(it.get("valor", "")), val_style)],
+            ]
+            alto_valor = 0.72 * cm
+            if detalle:
+                filas.append([Paragraph(_esc(detalle), det_style)])
+            else:
+                # Misma altura visual que las tarjetas con subtexto, sin fila vacía.
+                alto_valor = 1.14 * cm
+            altos = [0.42 * cm, alto_valor] + ([0.42 * cm] if detalle else [])
 
         tarjeta = Table(filas, colWidths=[w], rowHeights=altos)
         cmds = [
             ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
             ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-            ("BACKGROUND", (0, 0), (-1, -1), AZUL if principal else colors.white),
-            ("BOX", (0, 0), (-1, -1), 0.6, NARANJA if principal else BORDE),
+            ("BACKGROUND", (0, 0), (-1, -1),
+             colors.white if ranking else (_principal() if principal else colors.white)),
+            ("BOX", (0, 0), (-1, -1),
+             (0.7 if principal else 0.6),
+             NARANJA if principal else BORDE),
             ("ROUNDEDCORNERS", [6]),
             ("LEFTPADDING", (0, 0), (-1, -1), 4),
             ("RIGHTPADDING", (0, 0), (-1, -1), 4),
             ("TOPPADDING", (0, 0), (-1, -1), 1),
             ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
         ]
-        if not principal and it.get("tono") == "verde":
+        if ranking and principal:
+            cmds.append(("LINEBEFORE", (0, 0), (0, -1), 4, NARANJA))
+        if not ranking and not principal and it.get("tono") == "verde":
             cmds.append(("TEXTCOLOR", (1, 0), (1, 0), VERDE))
-        elif not principal and it.get("tono") == "rojo":
+        elif not ranking and not principal and it.get("tono") == "rojo":
             cmds.append(("TEXTCOLOR", (1, 0), (1, 0), ROJO))
         tarjeta.setStyle(TableStyle(cmds))
         celdas.append(tarjeta)
@@ -315,7 +459,7 @@ def subtitulo(texto: str):
     """Subtítulo con barrita naranja a la izquierda."""
     estilos = _estilos()
     barra = Table([[""]], colWidths=[3], rowHeights=[0.45 * cm],
-                  style=TableStyle([("BACKGROUND", (0, 0), (-1, -1), NARANJA),
+                  style=TableStyle([("BACKGROUND", (0, 0), (-1, -1), _principal()),
                                     ("LEFTPADDING", (0, 0), (-1, -1), 0),
                                     ("RIGHTPADDING", (0, 0), (-1, -1), 0)]))
     tabla = Table([[barra, Paragraph(_esc(texto), estilos["seccion"])]],
@@ -377,7 +521,7 @@ def tabla(columnas: list, filas: list, ancho: float, total=None,
     anchos = [ancho * p / suma for p in pesos]
     t = Table(datos, colWidths=anchos, repeatRows=1)
     cmds = [
-        ("BACKGROUND", (0, 0), (-1, 0), AZUL),
+        ("BACKGROUND", (0, 0), (-1, 0), _principal()),
         ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
         ("GRID", (0, 0), (-1, -1), 0.4, BORDE),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
@@ -401,7 +545,7 @@ def tabla(columnas: list, filas: list, ancho: float, total=None,
         ultima = len(datos) - 1
         cmds += [
             ("BACKGROUND", (0, ultima), (-1, ultima), CREMA),
-            ("BOX", (0, ultima), (-1, ultima), 1, NARANJA),
+            ("BOX", (0, ultima), (-1, ultima), 1, _principal()),
         ]
     t.setStyle(TableStyle(cmds))
     return [t, Spacer(1, 0.3 * cm)]
@@ -438,7 +582,7 @@ def conclusion(texto: str, ancho: float):
     caja = Table([[cuerpo]], colWidths=[ancho])
     caja.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, -1), CONCLUSION_BG),
-        ("LINEBEFORE", (0, 0), (0, -1), 3, NARANJA),
+        ("LINEBEFORE", (0, 0), (0, -1), 3, _principal()),
         ("BOX", (0, 0), (-1, -1), 0.4, CREMA),
         ("LEFTPADDING", (0, 0), (-1, -1), 10),
         ("RIGHTPADDING", (0, 0), (-1, -1), 8),
@@ -463,7 +607,7 @@ def _grafico_base(titulo: str, etiquetas: list, valores: list, ancho: float,
         chart.x, chart.y, chart.width, chart.height = 45, 35, ancho - 70, 130
         chart.data = [valores]
         chart.categoryAxis.categoryNames = [str(e) for e in etiquetas]
-        chart.lines[0].strokeColor = AZUL
+        chart.lines[0].strokeColor = _principal()
         chart.lines[0].strokeWidth = 2
         chart.valueAxis.valueMin = 0
     else:
@@ -471,7 +615,7 @@ def _grafico_base(titulo: str, etiquetas: list, valores: list, ancho: float,
         chart.x, chart.y, chart.width, chart.height = 45, 35, ancho - 70, 130
         chart.data = [valores]
         chart.categoryAxis.categoryNames = [str(e) for e in etiquetas]
-        chart.bars[0].fillColor = AZUL
+        chart.bars[0].fillColor = _principal()
         chart.valueAxis.valueMin = 0
         # Acceso directo: recorrer chart.bars bloquea el render en reportlab.
         chart.bars[(0, max_idx)].fillColor = NARANJA
@@ -508,7 +652,7 @@ def grafico_barras_agrupadas(titulo: str, etiquetas: list, series: list,
     estilos = _estilos()
     if not etiquetas or not series:
         return []
-    colores = list(colores or [GRIS, AZUL])
+    colores = list(colores or [GRIS, _principal()])
     drawing = Drawing(ancho, 190)
     chart = VerticalBarChart()
     chart.x, chart.y, chart.width, chart.height = 45, 35, ancho - 70, 130
@@ -568,7 +712,7 @@ def grafico_barras_horizontales(titulo: str, etiquetas: list, valores: list,
     chart.data = [valores]
     chart.categoryAxis.categoryNames = etiquetas
     chart.valueAxis.valueMin = 0
-    chart.bars[0].fillColor = AZUL
+    chart.bars[0].fillColor = _principal()
     chart.bars[(0, len(valores) - 1)].fillColor = NARANJA
     chart.categoryAxis.labels.fontName = "Helvetica"
     chart.categoryAxis.labels.fontSize = 6.5
@@ -585,7 +729,8 @@ def pie():
 
 
 def construir(tipo: str, titulo: str, pregunta: str, sucursal: str,
-              periodo: str, bloques: list, nombre_archivo: str = "") -> dict:
+              periodo: str, bloques: list, nombre_archivo: str = "",
+              color: str = None) -> dict:
     """Arma y guarda el PDF. ``bloques`` son flowables ya construidos.
 
     Devuelve {filename, filepath, url} con la misma forma que el generador
@@ -597,16 +742,22 @@ def construir(tipo: str, titulo: str, pregunta: str, sucursal: str,
     if not filename.endswith(".pdf"):
         filename += ".pdf"
     filepath = get_exports_dir() / filename
-    doc = SimpleDocTemplate(
-        str(filepath), pagesize=A4,
-        leftMargin=1.5 * cm, rightMargin=1.5 * cm,
-        topMargin=1.2 * cm, bottomMargin=1.4 * cm,
-    )
-    ancho = A4[0] - 3 * cm
-    story = cabecera(sucursal, periodo, date.today(), tipo, titulo,
-                     pregunta, ancho)
-    story += list(bloques or [])
-    doc.build(story, canvasmaker=_LienzoNumerado)
+    _, color_hex = resolver_color(color)
+    token = _COLOR_VAR.set(color_hex) if color_hex is not None else None
+    try:
+        doc = SimpleDocTemplate(
+            str(filepath), pagesize=A4,
+            leftMargin=1.5 * cm, rightMargin=1.5 * cm,
+            topMargin=1.2 * cm, bottomMargin=1.4 * cm,
+        )
+        ancho = A4[0] - 3 * cm
+        story = cabecera(sucursal, periodo, date.today(), tipo, titulo,
+                         pregunta, ancho)
+        story += list(bloques or [])
+        doc.build(story, canvasmaker=_LienzoNumerado)
+    finally:
+        if token is not None:
+            _COLOR_VAR.reset(token)
     return {
         "filename": filename,
         "filepath": str(filepath),

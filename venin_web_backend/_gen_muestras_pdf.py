@@ -36,6 +36,9 @@ SEQS = [
     ("listado", ["muestrame todas las facturas de este mes", "en pdf"]),
     ("comparativo", ["compara las ventas de este mes con el mes pasado", "en pdf"]),
     ("ranking", ["productos mas vendidos de este mes", "en pdf"]),
+    ("ranking_verde", ["productos mas vendidos de este mes", "en pdf",
+                       "cambia el titulo a Top productos de noviembre",
+                       "cambia el color a verde"]),
 ]
 
 with patch("app_venin_web_new1.asistente.services.call_gemini",
