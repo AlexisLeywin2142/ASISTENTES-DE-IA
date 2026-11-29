@@ -8,7 +8,7 @@ from .periodos import _qt, _detectar_periodo_simple
 # ── Detección de límite pedido por el usuario ─────────────────────────────────
 _RE_LIMITE_PEDIDO = _re_h.compile(
     r"\b(?:los?|top|primeros?|dame|mu[eé]strame)\s+(\d{1,2})\b"
-    r"|\b(\d{1,2})\s+(?:productos?|clientes?|proveedores?|vendedores?|primeros?)\b",
+    r"|\b(\d{1,2})\s+(?:productos?d?|clientes?|proveedores?|vendedores?|primeros?)\b",
     _re_h.IGNORECASE,
 )
 

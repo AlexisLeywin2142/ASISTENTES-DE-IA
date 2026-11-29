@@ -145,6 +145,9 @@ def _detectar_periodo_simple(pregunta: str):
     import calendar as _cal
 
     t = _qt(pregunta or "")
+    # Faltas de ortografía frecuentes en el chat: «estasemana», «estemes».
+    t = _re.sub(r"\bestasemana\b", "esta semana", t)
+    t = _re.sub(r"\bestemes\b", "este mes", t)
     hoy = _d.today()
     # Rangos "de enero a marzo" / "de agosto a octubre": todo el rango.
     _m_rango = _re.search(

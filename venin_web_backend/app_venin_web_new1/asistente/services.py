@@ -1259,6 +1259,7 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
     columnas_vis = pendiente.get("columnas_visibles") or columnas_full
     filas_vis = pendiente.get("filas_visibles") or filas_full
     t = _qt(pregunta or "").lower().strip().rstrip(".!?")
+    t = _re.sub(r"\bdaots\b", "datos", t)
     if not t:
         return None
 
@@ -1421,6 +1422,11 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
     elif es_datos and str(pendiente.get("categoria") or "") in (
             "clientes", "clientes_nuevos"):
         objetivo = "datos"
+    elif es_datos and str(pendiente.get("categoria") or "") in (
+            "inventario", "productos"):
+        # «detallado los datos de los productos»: tabla completa del inventario,
+        # nunca la plantilla de datos de clientes.
+        objetivo = "tabla"
     elif (_VER_RESULTADO_TABLA_RE.match(t)
           or _MOSTRAR_ESOS_RE.match(pregunta or "")
           or _SEGUIMIENTO_TABLA_RE.match(t)
@@ -2186,7 +2192,10 @@ def _respuesta_marcas(context: dict, pregunta: str, start_time: float,
         _escrita = _temas_marcas._token_solicitado(pregunta)
         if not _escrita:
             return None
-        _disp = ", ".join(_m for _m, _ in _reales[:12]) or "ninguna registrada"
+        _nombres = [_m for _m, _ in _reales]
+        _disp = (", ".join(_nombres) if len(_nombres) <= 20
+                 else ", ".join(_nombres[:20]) + f"… y {len(_nombres) - 20} más") \
+            or "ninguna registrada"
         _txt = (f"No encontré la marca {_escrita}. "
                 f"Las marcas disponibles son: {_disp}.")
         _r = _resp_vaga(_txt)
@@ -2241,10 +2250,10 @@ def _respuesta_marcas(context: dict, pregunta: str, start_time: float,
             _txt,
             _tabla_desde_opciones(_items, intro=""),
             _opciones_struct(_items, intro="",
-                             pregunta_final="¿Los quieres en tabla o en gráfico?"),
+                             pregunta_final="¿Los quieres en tabla o ver cuánto se vendió este mes?"),
         )
         _r["titulo"] = f"Productos de {_display}"
-        _r["pregunta"] = "¿Los quieres en tabla o en gráfico?"
+        _r["pregunta"] = "¿Los quieres en tabla o ver cuánto se vendió este mes?"
         return _log_y_guardar_marcas(
             context, pregunta, _sql, _filas, _txt, start_time,
             "productos_marca", _r, f"Productos de {_display}",
@@ -2299,6 +2308,8 @@ def _respuesta_marcas(context: dict, pregunta: str, start_time: float,
         _r["titulo"] = (f"Ventas de {_display}" if _accion == "ventas"
                         else "Marca más vendida")
         return _r
+    # Respuesta inicial: texto + tarjetas (+ lista numerada si es ranking).
+    # La tabla y el gráfico se dejan al pendiente, solo si el usuario los pide.
     if _accion == "top":
         _mejor = _filas[0]
         _txt = (f"La marca más vendida {_rango} es "
@@ -2309,17 +2320,68 @@ def _respuesta_marcas(context: dict, pregunta: str, start_time: float,
         _titulo, _cols, _cat = ("Marca más vendida",
                                 ["Marca", "Total vendido", "Unidades"], "top_marca")
         _filas_mostrar = _filas[:5]
+        # «Productos» es un dato real de la marca ganadora, no el número de filas
+        # del ranking (que son marcas, no productos).
+        _n_productos = 0
+        try:
+            _sql_det = _temas_marcas._sql_ventas(
+                _mejor[0], context, _ini, _fin, top=False)
+            _params_det = _temas_marcas._parametros_ventas(
+                _mejor[0], _ini, _fin, top=False)
+            with connection.cursor() as _cur_det:
+                _cur_det.execute(_sql_det, _params_det)
+                _n_productos = len(_cur_det.fetchall())
+        except Exception as _e_det:
+            logger.warning("detalle de marca ganadora: %s", _e_det)
+        _tarjetas = [
+            {"etiqueta": "Total vendido",
+             "valor": f"S/ {float(_mejor[1] or 0):,.2f}", "tono": "azul"},
+            {"etiqueta": "Unidades",
+             "valor": f"{float(_mejor[2] or 0):,.0f}", "tono": "verde"},
+            {"etiqueta": "Productos",
+             "valor": f"{_n_productos:,}", "tono": "naranja"},
+        ]
+        _lista_ranking = _construir_lista_ranking(
+            f"Marcas más vendidas — {_etq}",
+            ["Marca", "Total vendido", "Unidades"],
+            [[_temas_marcas._nombre_display(f[0]),
+              f"S/ {float(f[1] or 0):,.2f}", f"{float(f[2] or 0):,.0f}"]
+             for f in _filas_mostrar],
+        )
     else:
         _total_v = sum(float(f[2] or 0) for f in _filas)
+        _unidades_v = sum(float(f[1] or 0) for f in _filas)
         _txt = (f"Vendimos **S/ {_total_v:,.2f}** de {_display} {_rango} "
                 f"en {_suc_txt}, en {len(_filas)} productos. "
                 "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior?")
         _titulo, _cols, _cat = (f"Ventas de {_display}",
                                 ["Producto", "Cantidad", "Total"], "ventas_marca")
         _filas_mostrar = _filas
-    _r = _respuesta_seguimiento_D(
-        context, pregunta, _titulo, _txt, _cols, _filas_mostrar,
-        _cat, start_time, None)
+        _tarjetas = [
+            {"etiqueta": "Total vendido",
+             "valor": f"S/ {_total_v:,.2f}", "tono": "azul"},
+            {"etiqueta": "Unidades",
+             "valor": f"{_unidades_v:,.0f}", "tono": "verde"},
+            {"etiqueta": "Productos",
+             "valor": f"{len(_filas):,}", "tono": "naranja"},
+        ]
+        _lista_ranking = None
+    _r = {
+        "success": True, "tipo_respuesta": "consulta", "pregunta": pregunta,
+        "categoria": _cat, "titulo": _titulo, "respuesta": _txt,
+        "explicacion": _titulo, "mostrar": "texto", "mostrar_tabla": False,
+        "ofrecer_reporte": False, "sugerencia": None,
+        "puede_generar_reporte": False, "plantilla_disponible": None,
+        "columnas": _cols, "filas": _filas_mostrar,
+        "total_filas": len(_filas_mostrar), "totales": {},
+        "tiene_grafico": False, "grafico_tipo": "ninguno",
+        "grafico_solicitado": False, "opciones": None, "log_id": None,
+        "tiempo_ms": round((time.time() - start_time) * 1000, 2),
+        "sucursal": context.get("sucursal_nombre") or "",
+        "max_rows_alcanzado": False, "columnas_opcionales": [],
+        "preguntas_relacionadas": [], "tarjetas": _tarjetas,
+        "lista_ranking": _lista_ranking,
+    }
     return _log_y_guardar_marcas(
         context, pregunta, _sql, _filas_mostrar, _txt, start_time,
         _cat, _r, _titulo)
@@ -4614,10 +4676,10 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
     # «dime los productos mas vendidos» sin periodo debe resolverse siempre aquí
     # con SQL fijo: este mes hasta hoy, top 10 numerado y sin tabla completa.
     _TOP_PRODUCTOS_RE = _re.compile(
-        r"\b(?:productos?\s+(?:mas|m[aá]s)\s+vendid\w*"
-        r"|(?:mas|m[aá]s)\s+vendid\w*\s+(?:productos?|art[ií]culos?)"
-        r"|top\s+(?:de\s+)?productos?"
-        r"|productos?\s+top)\b",
+        r"\b(?:productos?d?\s+(?:mas|m[aá]s)\s+vendid\w*"
+        r"|(?:mas|m[aá]s)\s+vendid\w*\s+(?:productos?d?|art[ií]culos?)"
+        r"|top\s+(?:de\s+)?productos?d?"
+        r"|productos?d?\s+top)\b",
         _re.IGNORECASE,
     )
     if (not accion and not _es_reporte_vago
@@ -7250,11 +7312,12 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
             mensaje_error="Acción bloqueada por ENTENDER.",
             modelo_usado=modelo_usado,
         )
-        return {
-            "success": False,
-            "error": _resp_blq or "Solo puedo consultar información, no modificarla ni eliminarla.",
-            "status_code": 403,
-        }
+        _txt_blq = _resp_blq or "Solo puedo consultar información, no modificarla ni eliminarla."
+        _r_blq = _resp_vaga(_txt_blq)
+        _r_blq["titulo"] = "Consulta no permitida"
+        _r_blq["solo_lectura"] = True
+        _r_blq["pregunta"] = "¿Qué datos quieres consultar?"
+        return _r_blq
 
     if entender_tipo == "generar_reporte":
         if not conv:
@@ -7750,11 +7813,12 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
             mensaje_error="Acción bloqueada: consulta de escritura o SQL vacío rechazado.",
             modelo_usado=modelo_usado,
         )
-        return {
-            "success": False,
-            "error": "Solo puedo consultar información, no modificarla ni eliminarla.",
-            "status_code": 403,
-        }
+        _r_blq = _resp_vaga(
+            "Solo puedo consultar información, no modificarla ni eliminarla.")
+        _r_blq["titulo"] = "Consulta no permitida"
+        _r_blq["solo_lectura"] = True
+        _r_blq["pregunta"] = "¿Qué datos quieres consultar?"
+        return _r_blq
 
     # [F5] Aviso si el usuario menciona una sucursal diferente a la suya
     _suc_aviso_display = None

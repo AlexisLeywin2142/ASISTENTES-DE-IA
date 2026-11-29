@@ -390,6 +390,8 @@ def _tema_grafico_desde_texto(texto: str):
         " ", t,
     )
     t2 = _re.sub(r"\s+", " ", t2).strip()
+    # «d3» se entiende como «3» (falta de espacio/tecla en el chat).
+    t2 = _re.sub(r"^\s*d\s*(?=\d)", "", t2).strip()
     if t2 in _GRAFICO_TEMA_POR_NUM:
         return _GRAFICO_TEMA_POR_NUM[t2]
     for key, palabras in _GRAFICO_PALABRAS.items():
