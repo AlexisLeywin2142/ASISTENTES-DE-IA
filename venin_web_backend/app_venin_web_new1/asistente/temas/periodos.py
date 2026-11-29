@@ -167,6 +167,15 @@ def _detectar_periodo_simple(pregunta: str):
     if any(k in t for k in ("todo el historial", "toda la historia", "todo el tiempo",
                             "desde el inicio", "todos los meses", "historial completo")):
         return _HISTORIAL_DESDE, hoy, "Desde el 01/07/2026 hasta hoy", "historial"
+    # Un día atrás: el resumen de ayer es un periodo de un solo día y no debe
+    # caer en la máquina de reportes pendientes.
+    if _re.search(r"\bayer\b", t):
+        _ayer = hoy - _td(days=1)
+        return _ayer, _ayer, "ayer", "dia"
+    if any(k in t for k in ("semana pasada", "semana anterior")):
+        _lunes_ant = hoy - _td(days=hoy.weekday() + 7)
+        _domingo_ant = _lunes_ant + _td(days=6)
+        return _lunes_ant, _domingo_ant, "semana pasada", "semana"
     if ("hoy" in t or "hoy mismo" in t) and not any(
         k in t for k in ("semana", "mes", "ano", "anio")
     ) and "hasta hoy" not in t and "desde" not in t:

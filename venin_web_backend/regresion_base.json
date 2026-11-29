@@ -4421,5 +4421,425 @@
     "lista": [],
     "tiene_respuesta": true,
     "respuesta_inicio": "Al 29/11/2026 hay **1 producto con stock bajo** y **6 facturas vencidas** por **"
+  },
+  "resumen_ayer__0__resumen de ayer": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [],
+    "titulo": "Resumen de ventas — ayer",
+    "texto": "Ayer (28/11) no hubo ventas.",
+    "conclusion": "",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior? También puedo generarlo en PDF.",
+    "tarjetas": [
+      {
+        "etiqueta": "Total vendido",
+        "valor": "S/ 0.00",
+        "detalle": "Bajó 100.0%",
+        "principal": true
+      },
+      {
+        "etiqueta": "Comprobantes",
+        "valor": "0",
+        "detalle": "0 FAC"
+      },
+      {
+        "etiqueta": "Ticket promedio",
+        "valor": "S/ 0.00"
+      },
+      {
+        "etiqueta": "Clientes atendidos",
+        "valor": "0"
+      }
+    ],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Ayer (28/11) no hubo ventas."
+  },
+  "resumen_semana_pasada__0__resumen de la semana pasada": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [],
+    "titulo": "Resumen de ventas — semana pasada",
+    "texto": "Del 16/11 al 22/11 vendimos **S/ 1,706.87** (bajó 68.9% vs periodo anterior) en **4 comprobantes** (1 factura y 3 boletas), con ticket promedio **S/ 426.72** y **4 clientes atendidos**. El mejor día fue 20/11 · S/ 588.82.",
+    "conclusion": "",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior? También puedo generarlo en PDF.",
+    "tarjetas": [
+      {
+        "etiqueta": "Total vendido",
+        "valor": "S/ 1,706.87",
+        "detalle": "Bajó 68.9%",
+        "principal": true
+      },
+      {
+        "etiqueta": "Comprobantes",
+        "valor": "4",
+        "detalle": "1 FAC / 3 BOL"
+      },
+      {
+        "etiqueta": "Ticket promedio",
+        "valor": "S/ 426.72"
+      },
+      {
+        "etiqueta": "Clientes atendidos",
+        "valor": "4"
+      },
+      {
+        "etiqueta": "Mejor día",
+        "valor": "20/11",
+        "detalle": "S/ 588.82"
+      }
+    ],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Del 16/11 al 22/11 vendimos **S/ 1,706.87** (bajó 68.9% vs periodo anterior) en "
+  },
+  "resumen_mes_pasado__0__resumen del mes pasado": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [],
+    "titulo": "Resumen de ventas — mes pasado",
+    "texto": "Del 01/10 al 31/10 vendimos **S/ 12,610.07** (subió 81.8% vs periodo anterior) en **21 comprobantes** (10 facturas y 11 boletas), con ticket promedio **S/ 600.48** y **21 clientes atendidos**. El mejor día fue 15/10 · S/ 1,726.34.",
+    "conclusion": "",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior? También puedo generarlo en PDF.",
+    "tarjetas": [
+      {
+        "etiqueta": "Total vendido",
+        "valor": "S/ 12,610.07",
+        "detalle": "Subió 81.8%",
+        "principal": true
+      },
+      {
+        "etiqueta": "Comprobantes",
+        "valor": "21",
+        "detalle": "10 FAC / 11 BOL"
+      },
+      {
+        "etiqueta": "Ticket promedio",
+        "valor": "S/ 600.48"
+      },
+      {
+        "etiqueta": "Clientes atendidos",
+        "valor": "21"
+      },
+      {
+        "etiqueta": "Mejor día",
+        "valor": "15/10",
+        "detalle": "S/ 1,726.34"
+      }
+    ],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Del 01/10 al 31/10 vendimos **S/ 12,610.07** (subió 81.8% vs periodo anterior) e"
+  },
+  "resumen_octubre__0__resumen de octubre": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [],
+    "titulo": "Resumen de ventas — octubre 2026",
+    "texto": "Del 01/10 al 31/10 vendimos **S/ 12,610.07** (subió 81.8% vs periodo anterior) en **21 comprobantes** (10 facturas y 11 boletas), con ticket promedio **S/ 600.48** y **21 clientes atendidos**. El mejor día fue 15/10 · S/ 1,726.34.",
+    "conclusion": "",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior? También puedo generarlo en PDF.",
+    "tarjetas": [
+      {
+        "etiqueta": "Total vendido",
+        "valor": "S/ 12,610.07",
+        "detalle": "Subió 81.8%",
+        "principal": true
+      },
+      {
+        "etiqueta": "Comprobantes",
+        "valor": "21",
+        "detalle": "10 FAC / 11 BOL"
+      },
+      {
+        "etiqueta": "Ticket promedio",
+        "valor": "S/ 600.48"
+      },
+      {
+        "etiqueta": "Clientes atendidos",
+        "valor": "21"
+      },
+      {
+        "etiqueta": "Mejor día",
+        "valor": "15/10",
+        "detalle": "S/ 1,726.34"
+      }
+    ],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Del 01/10 al 31/10 vendimos **S/ 12,610.07** (subió 81.8% vs periodo anterior) e"
+  },
+  "listado_en_pdf__0__muestrame todas las facturas de este mes": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "tabla",
+    "solo_lectura": null,
+    "nro_filas": 23,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": true,
+    "tiene_tabla_opciones": false,
+    "columnas": [
+      "documen",
+      "fecha",
+      "idfactura",
+      "numero",
+      "serie",
+      "total"
+    ],
+    "titulo": "Ventas del mes",
+    "texto": "Periodo del 01/11 al 29/11 (mes en curso). Resultado del periodo solicitado disponible.",
+    "conclusion": "",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?",
+    "tarjetas": [
+      {
+        "etiqueta": "Cantidad",
+        "valor": "23",
+        "tono": "azul"
+      },
+      {
+        "etiqueta": "Total",
+        "valor": "S/ 13,830.94",
+        "tono": "verde"
+      }
+    ],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Periodo del 01/11 al 29/11 (mes en curso). Resultado del periodo solicitado disp"
+  },
+  "listado_en_pdf__1__en pdf": {
+    "success": true,
+    "tipo_respuesta": "reporte_generado",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [],
+    "titulo": "Resultado de tu consulta",
+    "texto": "Listo. Generé el PDF de listado con datos reales de tu sucursal.",
+    "conclusion": "",
+    "pregunta": "¿Quieres generar otro reporte?",
+    "tarjetas": [],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Listo. Generé el PDF de listado con datos reales de tu sucursal."
+  },
+  "comparativo_en_pdf__0__compara las ventas de este mes con el me": {
+    "success": true,
+    "tipo_respuesta": "comparacion_libre",
+    "mostrar": null,
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": true,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [],
+    "titulo": "Comparación de periodos",
+    "texto": "Comparando noviembre **2026** (01/11–29/11) con octubre **2026** (01/10–31/10).",
+    "conclusion": "",
+    "pregunta": "¿Quieres comparar con otro periodo?",
+    "tarjetas": [],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Comparando noviembre 2026 (01/11–29/11) con octubre 2026 (01/10–31/10)."
+  },
+  "comparativo_en_pdf__1__en pdf": {
+    "success": true,
+    "tipo_respuesta": "reporte_generado",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [],
+    "titulo": "Resultado de tu consulta",
+    "texto": "Listo. Generé el PDF de comparativo con datos reales de tu sucursal.",
+    "conclusion": "",
+    "pregunta": "¿Quieres generar otro reporte?",
+    "tarjetas": [],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Listo. Generé el PDF de comparativo con datos reales de tu sucursal."
+  },
+  "ranking_clientes_en_pdf__0__cuales son nuestros 10 clientes que mas ": {
+    "success": true,
+    "tipo_respuesta": "conversacion",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": true,
+    "columnas": [],
+    "titulo": "Clientes",
+    "texto": "¿De qué periodo quieres consultar los clientes?",
+    "conclusion": "",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?",
+    "tarjetas": [],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "¿De qué periodo quieres consultar los clientes?"
+  },
+  "ranking_clientes_en_pdf__1__este mes": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 10,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [
+      "Apellidos",
+      "Cliente",
+      "comprobantes",
+      "total_comprado"
+    ],
+    "titulo": "Clientes",
+    "texto": "Los clientes que más compraron en noviembre 2026 (hasta 29/11) son: • **10 clientes** con compras • **S/ 12,561.34** en total • **14 compras** realizadas",
+    "conclusion": "",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior?",
+    "tarjetas": [],
+    "lista": [
+      "1 · CONSTRUCTORA VOLCANES DEL SUR S.A. · 2 · S/ 1,815.55",
+      "2 · CONSTRUCTORA MISTI S.A.C. · 2 · S/ 1,716.90",
+      "3 · INMOBILIARIA LOS ANDES S.R.L. · 1 · S/ 1,545.80",
+      "4 · GRUPO INMOBILIARIO CHILI S.A.C. · 2 · S/ 1,402.55",
+      "5 · GLORIA PATRICIA APAZA MAMANI · 1 · S/ 1,162.30",
+      "6 · SOLUCIONES TECNICAS AQP S.A.C. · 1 · S/ 1,105.66",
+      "7 · PROYECTOS Y OBRAS CIVILES S.A.C. · 1 · S/ 1,059.64",
+      "8 · LUCIA BEATRIZ HUANCA TICONA · 1 · S/ 1,031.32",
+      "9 · CONSTRUCTORA HORIZONTE E.I.R.L. · 2 · S/ 913.32",
+      "10 · CORPORACION IMPERIAL S.A. · 1 · S/ 808.30"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Los clientes que más compraron en noviembre 2026 (hasta 29/11) son:\n• **10 clien"
+  },
+  "ranking_clientes_en_pdf__2__en pdf": {
+    "success": true,
+    "tipo_respuesta": "reporte_generado",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [],
+    "titulo": "Resultado de tu consulta",
+    "texto": "Listo. Generé el PDF de ranking con datos reales de tu sucursal.",
+    "conclusion": "",
+    "pregunta": "¿Quieres generar otro reporte?",
+    "tarjetas": [],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Listo. Generé el PDF de ranking con datos reales de tu sucursal."
+  },
+  "ranking_productos_en_pdf__0__productos mas vendidos de este mes": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 10,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [
+      "cantidad_vendida",
+      "monto_total",
+      "producto"
+    ],
+    "titulo": "Productos más vendidos",
+    "texto": "Los productos más vendidos en este mes (hasta 29/11): **10 productos** con ventas",
+    "conclusion": "",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior?",
+    "tarjetas": [
+      {
+        "etiqueta": "Productos vendidos",
+        "valor": "10",
+        "tono": "naranja"
+      },
+      {
+        "etiqueta": "Unidades vendidas",
+        "valor": "90",
+        "tono": "verde"
+      },
+      {
+        "etiqueta": "Total vendido",
+        "valor": "S/ 8,612.82",
+        "tono": "azul"
+      }
+    ],
+    "lista": [
+      "1 · MAPEI PRIMER G X 5LT IMPRIMANTE PARA PORCELLANATO · 13 · S/ 1,104.48",
+      "2 · CEMENTO YURA TIPO HE X 42.5KG ALTA RESISTENCIA INICIAL · 12 · S/ 488.52",
+      "3 · WEBER COLA PORCELANATO FLEX X 25KG ADHESIVO · 10 · S/ 967.60",
+      "4 · TUBERIA PVC SAP 3/4 X 5MT PAVCO · 10 · S/ 151.04",
+      "5 · MASTEREMACO S 5400 X 25KG MORTERO REPARACION ESTRUCTURAL · 9 · S/ 1,571.76",
+      "6 · CHEMA GROUT X 25KG MORTERO EPOXICO ANCLAJE · 9 · S/ 1,465.56",
+      "7 · EUCLID EUCO SPEED X 25KG ACELERANTE DE FRAGUADO · 8 · S/ 1,113.92",
+      "8 · ARENA FINA X M3 · 7 · S/ 454.30",
+      "9 · SIKAMUR INVISEAL X 20KG IMPERMEABILIZANTE CRISTALINO · 6 · S/ 814.20",
+      "10 · CHEMAPLAST PARED X 25KG MASILLA PARA INTERIORES · 6 · S/ 481.44"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Los productos más vendidos en este mes (hasta 29/11): **10 productos** con venta"
+  },
+  "ranking_productos_en_pdf__1__en pdf": {
+    "success": true,
+    "tipo_respuesta": "reporte_generado",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [],
+    "titulo": "Resultado de tu consulta",
+    "texto": "Listo. Generé el PDF de ranking con datos reales de tu sucursal.",
+    "conclusion": "",
+    "pregunta": "¿Quieres generar otro reporte?",
+    "tarjetas": [],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Listo. Generé el PDF de ranking con datos reales de tu sucursal."
   }
 }

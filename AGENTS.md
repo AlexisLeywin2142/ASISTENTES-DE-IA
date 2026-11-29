@@ -48,13 +48,16 @@ Carpeta de trabajo: D:\duplicado\serpico\serpico
 | `comparaciones.py` | Comparación de periodos, series de gráfico de comparación, `_armar_comparacion_reporte` |
 | `reportes.py` | Diseño, modelos (listado/registro/reporte) y generación de archivos PDF/Excel descargables |
 | `helpers.py` | `serialize_cell_value`, extracción de IDs/RUCs y periodo desde estado pendiente |
-| `asistente/reportes_pdf/` | Diseño común de PDF (`base.py`: cabecera, tarjetas, tabla, gráficos, conclusión y pie) y PDFs de resumen y alertas |
+| `asistente/reportes_pdf/` | Diseño común de PDF (`base.py`: cabecera, píldora, tarjetas, tabla con fila TOTAL, gráficos de barras agrupadas/horizontales, conclusión y pie) y los 5 tipos registrados en `__init__.py`: `listado.py`, `comparativo.py`, `resumen.py`, `ranking.py`, `alertas.py` |
 
 **Nota:** Las consultas SQL de compras y proveedores están en `asistente/tipos/compras.py`.
+
+**PDF tipados:** al mostrar un listado, una comparación o un ranking se guarda el tipo y los datos reales en `tema_activo`; un posterior «en pdf» genera el archivo reutilizando lo ya conversado (sin volver a preguntar y sin datos inventados). Muestras en `docs/muestras/`: `listado_muestra.pdf`, `comparativo_muestra.pdf`, `ranking_muestra.pdf`, además de `resumen_muestra.pdf` y `alertas_muestra.pdf`.
 
 ### Qué sigue en services.py (no movible)
 - Orquestador principal: `procesar_consulta_asistente`, `_revalidar_y_ejecutar`, `upsert_contexto`
 - Respuestas directas con DB: `_respuesta_capacidades`, `_respuesta_lista_nombres`, `_respuesta_top_clientes_vago`, `_respuesta_resumen_anual`
 - Lógica de pendiente: `_es_respuesta_corta_pendiente`, `_es_pedido_nuevo_para_pendiente`, `_armar_pendiente_resultado`, `_guardar_pendiente_resultado`, `_responder_pendiente_resultado`
 - Auxiliares del orquestador: `_enriquecer_filas`, `_llamar_responder`, `_fallback_tipo`, `_sanitizar_sql_stock`
+- PDF tipados: `_clasificar_tipo_pdf`, `_preparar_pdf_tipado`, `_generar_pdf_tipado_desde_contexto` y los payloads `_payload_listado`, `_payload_comparativo`, `_payload_ranking`
 - Constantes globales del orquestador (`_AFIRMATIVAS_RESULTADO`, `_VER_RESULTADO_*`, `_REINICIO_CONVERSACION_RE`, etc.)

@@ -1,15 +1,20 @@
 """Paquete de PDFs del Asistente con diseño común (Serpico).
 
-Registro tipo → función que arma el PDF. Por ahora: resumen y alertas.
-Listado, comparativo, tendencia, ranking, distribución, detallado y Excel
-quedan para la siguiente fase.
+Registro tipo → función que arma el PDF. Todos comparten ``base.py``:
+listado, comparativo, resumen, ranking y alertas.
 """
 from . import base
 from .resumen import generar as _generar_resumen
 from .alertas import generar as _generar_alertas
+from .listado import generar as _generar_listado
+from .comparativo import generar as _generar_comparativo
+from .ranking import generar as _generar_ranking
 
-# Los tipos 6 y 8 de la propuesta visual.
+# Tipos 1, 2, 4, 6 y 8 de la propuesta visual.
 _TIPOS = {
+    "listado": _generar_listado,
+    "comparativo": _generar_comparativo,
+    "ranking": _generar_ranking,
     "resumen": _generar_resumen,
     "alertas": _generar_alertas,
 }

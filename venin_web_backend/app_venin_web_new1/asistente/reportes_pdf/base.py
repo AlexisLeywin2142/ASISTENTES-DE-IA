@@ -7,15 +7,18 @@ calculados: este módulo no consulta la base ni inventa cifras.
 Se usa reportlab (ya instalado en el proyecto), igual que el generador actual.
 """
 import html as _html
+import os as _os
 import uuid
 from datetime import date, datetime
 
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import cm
-from reportlab.graphics.charts.barcharts import VerticalBarChart
+from reportlab.graphics.charts.barcharts import VerticalBarChart, HorizontalBarChart
 from reportlab.graphics.charts.linecharts import HorizontalLineChart
 from reportlab.graphics.shapes import Drawing, String
 from reportlab.pdfgen import canvas as _pdfgen_canvas
@@ -37,6 +40,21 @@ BORDE    = colors.HexColor("#d9e2ec")
 
 _PIE_TEXTO = ("Generado automáticamente por el Asistente Conversacional "
               "— Serpico S.R.L.")
+
+# Helvetica no trae los triángulos ▲/▼; si hay una fuente con esos glifos se
+# registra solo para las celdas de variación. Si no, se cae a Helvetica.
+_VARIACION_FONT = "Helvetica"
+for _ruta_font in (
+    r"C:\Windows\Fonts\DejaVuSans.ttf",
+    r"C:\Windows\Fonts\ARIALUNI.ttf",
+):
+    if _os.path.exists(_ruta_font):
+        try:
+            pdfmetrics.registerFont(TTFont("SerpicoVariacion", _ruta_font))
+            _VARIACION_FONT = "SerpicoVariacion"
+            break
+        except Exception:
+            pass
 
 
 class _LienzoNumerado(_pdfgen_canvas.Canvas):
@@ -104,6 +122,9 @@ def _estilos():
             fontName="Helvetica-Bold", textColor=AZUL),
         "celda": ParagraphStyle(
             "SpCelda", parent=base["Normal"], fontSize=7.5, leading=9.5),
+        "variacion": ParagraphStyle(
+            "SpVariacion", parent=base["Normal"], fontSize=7.5, leading=9.5,
+            fontName=_VARIACION_FONT),
         "cabecera_tabla": ParagraphStyle(
             "SpCabeceraTabla", parent=base["Normal"], fontSize=7.5, leading=9,
             fontName="Helvetica-Bold", textColor=colors.white),
@@ -313,11 +334,13 @@ _NUMEROS = ("total", "monto", "importe", "precio", "stock", "minimo",
             "comprobantes", "facturas", "boletas", "dia", "numero", "faltan")
 
 
-def tabla(columnas: list, filas: list, ancho: float, total=None):
+def tabla(columnas: list, filas: list, ancho: float, total=None,
+          variacion_col=False):
     """Tabla azul/blanco con cebra y fila TOTAL crema con borde naranja.
 
     ``total`` es una lista opcional con los valores de la última fila; su
     primera celda se fuerza a 'TOTAL'. Los números se alinean a la derecha.
+    Con ``variacion_col=True``, las celdas con ▲/▼ se pintan verdes/rojas.
     """
     columnas = [str(c) for c in (columnas or [])]
     if not columnas:
@@ -325,12 +348,24 @@ def tabla(columnas: list, filas: list, ancho: float, total=None):
     estilos = _estilos()
     datos = [[Paragraph(_esc(c).upper(), estilos["cabecera_tabla"])
               for c in columnas]]
+    valores = []
+
+    def _celda_parrafo(valor, negrita=False):
+        estilo = estilos["celda"]
+        if variacion_col and _variacion_color(valor):
+            estilo = estilos["variacion"]
+        texto = f"<b>{_esc(valor)}</b>" if negrita else _esc(valor)
+        return Paragraph(texto, estilo)
+
     for fila in (filas or []):
-        datos.append([Paragraph(_esc(v), estilos["celda"]) for v in fila])
+        fila_txt = [str(v) for v in fila]
+        valores.append(fila_txt)
+        datos.append([_celda_parrafo(v) for v in fila_txt])
     if total is not None:
         fila_total = ["TOTAL"] + list(total[1:])
-        datos.append([Paragraph(f"<b>{_esc(v)}</b>", estilos["celda"])
-                      for v in fila_total])
+        fila_total = [str(v) for v in fila_total]
+        valores.append(fila_total)
+        datos.append([_celda_parrafo(v, negrita=True) for v in fila_total])
 
     pesos = []
     for col in columnas:
@@ -357,6 +392,11 @@ def tabla(columnas: list, filas: list, ancho: float, total=None):
     for r in range(1, len(datos)):
         bg = colors.white if r % 2 else CEBRA
         cmds.append(("BACKGROUND", (0, r), (-1, r), bg))
+        if variacion_col:
+            for c, valor in enumerate(valores[r - 1]):
+                color = _variacion_color(valor)
+                if color:
+                    cmds.append(("TEXTCOLOR", (c, r), (c, r), color))
     if total is not None:
         ultima = len(datos) - 1
         cmds += [
@@ -456,6 +496,63 @@ def grafico_barras(titulo: str, etiquetas: list, valores: list, ancho: float):
 
 def grafico_linea(titulo: str, etiquetas: list, valores: list, ancho: float):
     return _grafico_base(titulo, etiquetas, valores, ancho, "linea")
+
+
+def grafico_barras_agrupadas(titulo: str, etiquetas: list, series: list,
+                             ancho: float, colores=None):
+    """Barras agrupadas A vs B: gris para A y azul para B por defecto.
+
+    ``series`` es una lista de pares (nombre, valores). Se usa en el
+    comparativo; el diseño (ejes, fuentes, máximo) viene de este módulo.
+    """
+    estilos = _estilos()
+    if not etiquetas or not series:
+        return []
+    colores = list(colores or [GRIS, AZUL])
+    drawing = Drawing(ancho, 190)
+    chart = VerticalBarChart()
+    chart.x, chart.y, chart.width, chart.height = 45, 35, ancho - 70, 130
+    chart.data = [[float(v or 0) for v in vals] for _, vals in series]
+    chart.categoryAxis.categoryNames = [str(e) for e in etiquetas]
+    chart.valueAxis.valueMin = 0
+    for idx in range(len(series)):
+        chart.bars[idx].fillColor = colores[idx % len(colores)]
+    chart.categoryAxis.labels.fontName = "Helvetica"
+    chart.categoryAxis.labels.fontSize = 7
+    chart.valueAxis.labels.fontName = "Helvetica"
+    chart.valueAxis.labels.fontSize = 7
+    drawing.add(chart)
+    for idx, (nombre, _) in enumerate(series):
+        drawing.add(String(
+            45 + idx * max(90, ancho / 3), 12, str(nombre),
+            fontName="Helvetica-Bold", fontSize=7,
+            fillColor=colores[idx % len(colores)]))
+    return [Paragraph(_esc(titulo), estilos["chart_title"]), drawing,
+            Spacer(1, 0.3 * cm)]
+
+
+def grafico_barras_horizontales(titulo: str, etiquetas: list, valores: list,
+                                ancho: float):
+    """Barras horizontales para ranking; el primero va en naranja."""
+    estilos = _estilos()
+    if not etiquetas or not valores:
+        return []
+    drawing = Drawing(ancho, 35 + 22 * len(etiquetas))
+    chart = HorizontalBarChart()
+    chart.x, chart.y = 100, 15
+    chart.width, chart.height = ancho - 125, 20 * len(etiquetas)
+    chart.data = [[float(v or 0) for v in valores]]
+    chart.categoryAxis.categoryNames = [str(e) for e in etiquetas]
+    chart.valueAxis.valueMin = 0
+    chart.bars[0].fillColor = AZUL
+    chart.bars[(0, 0)].fillColor = NARANJA
+    chart.categoryAxis.labels.fontName = "Helvetica"
+    chart.categoryAxis.labels.fontSize = 6.5
+    chart.valueAxis.labels.fontName = "Helvetica"
+    chart.valueAxis.labels.fontSize = 7
+    drawing.add(chart)
+    return [Paragraph(_esc(titulo), estilos["chart_title"]), drawing,
+            Spacer(1, 0.3 * cm)]
 
 
 def pie():

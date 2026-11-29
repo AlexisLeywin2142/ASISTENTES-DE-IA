@@ -523,6 +523,26 @@ SECUENCIAS = [
      ["que productos se estan acabando"]),
     ("alertas_sueltas",
      ["alertas"]),
+
+    # ── PASO 0: resumen con periodo (nunca cae a reporte pendiente) ──────────
+    ("resumen_ayer",
+     ["resumen de ayer"]),
+    ("resumen_semana_pasada",
+     ["resumen de la semana pasada"]),
+    ("resumen_mes_pasado",
+     ["resumen del mes pasado"]),
+    ("resumen_octubre",
+     ["resumen de octubre"]),
+
+    # ── PASOS 1-4: PDF tipados reutilizando datos ya mostrados ──────────────
+    ("listado_en_pdf",
+     ["muestrame todas las facturas de este mes", "en pdf"]),
+    ("comparativo_en_pdf",
+     ["compara las ventas de este mes con el mes pasado", "en pdf"]),
+    ("ranking_clientes_en_pdf",
+     ["cuales son nuestros 10 clientes que mas compran", "este mes", "en pdf"]),
+    ("ranking_productos_en_pdf",
+     ["productos mas vendidos de este mes", "en pdf"]),
 ]
 
 

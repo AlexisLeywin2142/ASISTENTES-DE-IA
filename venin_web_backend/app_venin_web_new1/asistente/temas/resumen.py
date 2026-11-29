@@ -220,7 +220,9 @@ def calcular(context: dict, pregunta: str) -> dict | None:
         + f", con ticket promedio **{_fmt_money(ticket)}** "
         + f"y **{cli_txt} {atend_txt}**."
     )
-    if n_dias == 1:
+    if n_dias == 1 and comps == 0 and total == 0:
+        respuesta = f"{prefijo} no hubo ventas."
+    elif n_dias == 1:
         respuesta += f" {comparacion_chat}"
     elif mejor:
         respuesta += f" El mejor día fue {mejor_txt}."

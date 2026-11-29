@@ -3,6 +3,7 @@ import os
 import shutil
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "venin_web_new1.settings")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -16,6 +17,9 @@ from django.contrib.auth.models import User
 from django.test import Client
 from app_venin_web_new1.asistente.audit_logger import vaciar_contexto
 
+# Se reutiliza el mock determinista de la regresión para no depender de Gemini.
+import test_regresion_asistente as _tr
+
 BASE = Path(__file__).resolve().parent.parent
 DOCS = BASE / "docs" / "muestras"
 DOCS.mkdir(parents=True, exist_ok=True)
@@ -28,25 +32,31 @@ client.force_login(user)
 SEQS = [
     ("resumen", ["dame un resumen de las ventas de esta semana", "generar reporte en pdf"]),
     ("alertas", ["identifica productos sin stock o con stock bajo", "generar reporte en pdf"]),
+    # PDFs tipados: reutilizan los datos reales ya mostrados en el chat.
+    ("listado", ["muestrame todas las facturas de este mes", "en pdf"]),
+    ("comparativo", ["compara las ventas de este mes con el mes pasado", "en pdf"]),
+    ("ranking", ["productos mas vendidos de este mes", "en pdf"]),
 ]
 
-for nombre, preguntas in SEQS:
-    vaciar_contexto(user.id)
-    for i, pregunta in enumerate(preguntas):
-        resp = client.post("/api/asistente/consultar/", {"pregunta": pregunta},
-                           content_type="application/json")
-        data = resp.json()
-        print(nombre, i, resp.status_code, data.get("tipo_respuesta"))
-        if i == len(preguntas) - 1:
-            pdf = data.get("pdf_nombre") or data.get("pdf_url")
-            print("  pdf:", pdf)
-            if pdf:
-                from app_venin_web_new1.asistente.comun.archivos import get_exports_dir
-                archivo = get_exports_dir() / (pdf if str(pdf).endswith(".pdf") else Path(str(pdf)).name)
-                if archivo.exists():
-                    destino = DOCS / f"{nombre}_muestra.pdf"
-                    shutil.copy2(archivo, destino)
-                    print("  guardado:", destino.name, destino.stat().st_size, "bytes")
-                    # Verificar descarga HTTP real.
-                    r = client.get(f"/api/asistente/descargar_pdf/{archivo.name}/")
-                    print("  descarga HTTP:", r.status_code, r.get("Content-Type"))
+with patch("app_venin_web_new1.asistente.services.call_gemini",
+           side_effect=_tr._gemini_mock):
+    for nombre, preguntas in SEQS:
+        vaciar_contexto(user.id)
+        for i, pregunta in enumerate(preguntas):
+            resp = client.post("/api/asistente/consultar/", {"pregunta": pregunta},
+                               content_type="application/json")
+            data = resp.json()
+            print(nombre, i, resp.status_code, data.get("tipo_respuesta"))
+            if i == len(preguntas) - 1:
+                pdf = data.get("pdf_nombre") or data.get("pdf_url")
+                print("  pdf:", pdf)
+                if pdf:
+                    from app_venin_web_new1.asistente.comun.archivos import get_exports_dir
+                    archivo = get_exports_dir() / (pdf if str(pdf).endswith(".pdf") else Path(str(pdf)).name)
+                    if archivo.exists():
+                        destino = DOCS / f"{nombre}_muestra.pdf"
+                        shutil.copy2(archivo, destino)
+                        print("  guardado:", destino.name, destino.stat().st_size, "bytes")
+                        # Verificar descarga HTTP real.
+                        r = client.get(f"/api/asistente/descargar_pdf/{archivo.name}/")
+                        print("  descarga HTTP:", r.status_code, r.get("Content-Type"))
