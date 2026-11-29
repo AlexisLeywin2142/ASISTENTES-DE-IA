@@ -99,6 +99,26 @@ def calcular(context: dict, pregunta: str) -> dict | None:
         logger.error("resumen: falló la consulta: %s", exc)
         return {"error": "No pude obtener las ventas de ese periodo en este momento."}
 
+    # Serie completa del periodo: los días sin ventas se muestran en 0 y nunca
+    # se incluyen fechas futuras (el rango ya vino limitado por _rango).
+    por_dia = {}
+    for f in filas:
+        dia = f[0]
+        if isinstance(dia, str):
+            try:
+                dia = date.fromisoformat(str(dia)[:10])
+            except ValueError:
+                continue
+        elif hasattr(dia, "date"):
+            dia = dia.date()
+        por_dia[dia] = f
+    serie = []
+    dia_actual = inicio
+    while dia_actual <= fin:
+        fila_dia = por_dia.get(dia_actual)
+        serie.append((dia_actual, float(fila_dia[5] or 0) if fila_dia else 0.0))
+        dia_actual += timedelta(days=1)
+
     total = sum(float(f[5] or 0) for f in filas)
     comps = sum(int(f[1] or 0) for f in filas)
     facturas = sum(int(f[2] or 0) for f in filas)
@@ -134,13 +154,20 @@ def calcular(context: dict, pregunta: str) -> dict | None:
     fecha_txt = f"del {inicio.day:02d}/{inicio.month:02d} al {fin.day:02d}/{fin.month:02d}"
     fac_txt = f"{facturas} factura{'s' if facturas != 1 else ''}"
     bol_txt = f"{boletas} boleta{'s' if boletas != 1 else ''}"
+    documentos = [t for t in (fac_txt if facturas else "", bol_txt if boletas else "") if t]
+    doc_txt = " y ".join(documentos)
+    comp_txt = f"{comps} comprobante{'s' if comps != 1 else ''}"
+    cli_txt = f"{clientes:,} cliente{'s' if clientes != 1 else ''}"
+    atend_txt = f"atendido{'s' if clientes != 1 else ''}"
+    dia_txt = f"{n_dias} día{'s' if n_dias != 1 else ''}"
     titulo = f"Resumen de ventas — {etiqueta.lower()}"
     _variacion_corta = variacion.split(" vs periodo", 1)[0]
     tarjetas = [
         {"etiqueta": "Total vendido", "valor": _fmt_money(total),
          "detalle": _variacion_corta, "principal": True},
         {"etiqueta": "Comprobantes", "valor": str(comps),
-         "detalle": f"{facturas} FAC / {boletas} BOL"},
+         "detalle": " / ".join([f"{facturas} FAC", f"{boletas} BOL"]) if boletas
+         else f"{facturas} FAC"},
         {"etiqueta": "Ticket promedio", "valor": _fmt_money(ticket)},
         {"etiqueta": "Clientes atendidos", "valor": f"{clientes:,}"},
         {"etiqueta": "Mejor día", "valor": mejor_valor,
@@ -148,23 +175,26 @@ def calcular(context: dict, pregunta: str) -> dict | None:
     ]
 
     puntos = [
-        f"Ventas {fecha_txt} ({n_dias} día{'s' if n_dias != 1 else ''}): {_fmt_money(total)}.",
+        f"Ventas {fecha_txt} ({dia_txt}): {_fmt_money(total)}.",
         f"{variacion} (mismo número de días).",
-        f"{comps} comprobantes: {fac_txt} y {bol_txt}; ticket promedio {_fmt_money(ticket)}.",
-        f"Mejor día: {mejor_txt}. Clientes atendidos: {clientes:,}.",
+        f"{comp_txt}" + (f" ({doc_txt})" if doc_txt else "")
+        + f"; ticket promedio {_fmt_money(ticket)}.",
+        f"Clientes atendidos: {cli_txt}.",
     ]
     respuesta = (
-        f"{titulo}. {fecha_txt}: ventas de {_fmt_money(total)} "
-        f"({variacion.lower()}) en {comps} comprobantes "
-        f"({fac_txt} y {bol_txt}), ticket promedio {_fmt_money(ticket)} "
-        f"y {clientes:,} clientes atendidos. Mejor día: {mejor_txt}."
+        f"Del {inicio.day:02d}/{inicio.month:02d} al {fin.day:02d}/{fin.month:02d} "
+        f"vendimos **{_fmt_money(total)}** ({variacion.lower()}) "
+        f"en **{comp_txt}**" + (f" ({doc_txt})" if doc_txt else "")
+        + f", con ticket promedio **{_fmt_money(ticket)}** "
+        f"y **{cli_txt} {atend_txt}**."
+        + (f" El mejor día fue {mejor_txt}." if mejor else "")
     )
 
     grafico = {
         "titulo": "Ventas por día",
-        "etiquetas": [f"{f[0]:%d/%m}" for f in filas],
-        "valores": [float(f[5] or 0) for f in filas],
-        "tipo": "barras" if n_dias <= 10 else "linea",
+        "etiquetas": [d.strftime("%d/%m") for d, _ in serie],
+        "valores": [valor for _, valor in serie],
+        "tipo": "barras" if len(serie) <= 10 else "linea",
     }
     return {
         "titulo": titulo,
@@ -179,7 +209,7 @@ def calcular(context: dict, pregunta: str) -> dict | None:
         "puntos": puntos,
         "conclusion": (
             f"Entre {inicio:%d/%m/%Y} y {fin:%d/%m/%Y} se vendió {_fmt_money(total)} "
-            f"en {comps} comprobantes. {variacion}. "
+            f"en {comp_txt}. {variacion}. "
             "Datos reales de la sucursal consultada, sin proyecciones."
         ),
         "grafico": grafico,

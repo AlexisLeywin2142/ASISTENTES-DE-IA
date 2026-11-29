@@ -4,22 +4,22 @@ El stock es al día de hoy: NUNCA se pide periodo. Respeta la columna saldo de
 la sucursal del usuario (suma de saldos para administradores).
 """
 import logging
-import os
+import re as _re
 from datetime import date
 
 from django.db import connection
 
-from .marcas import _saldo_expr
+from .productos import _build_stock_bajo_sql
 
 logger = logging.getLogger(__name__)
 
-# Umbral configurable por variable de entorno; solo se usa si el producto no
-# tiene stockmin (0 o NULL). Nunca se inventa el mínimo del producto.
-_UMBRAL_CONFIG = 5
-try:
-    _UMBRAL_CONFIG = max(1, int(os.environ.get("SERPICO_STOCK_UMBRAL", "5")))
-except (TypeError, ValueError):
-    _UMBRAL_CONFIG = 5
+# CRITERIO ÚNICO de stock: la misma función que usa «productos con stock bajo».
+# Así «alertas» y esa consulta siempre coinciden. Además se incluye stock 0.
+_CRITERIO_TEXTO = (
+    "Criterio único: stock menor o igual al mínimo registrado del producto "
+    "(stockmin; si es 0 o NULL se usa 11) y como máximo 1.5 veces ese mínimo; "
+    "se incluyen productos con stock 0."
+)
 
 _RE_ALERTAS = (
     "sin stock", "stock bajo", "se estan acabando", "se están acabando",
@@ -43,21 +43,14 @@ def calcular(context: dict, pregunta: str) -> dict | None:
     """Devuelve los datos reales de alertas o None si no aplica."""
     if not es_alertas(pregunta):
         return None
-    saldo = _saldo_expr(context)
     hoy = date.today()
 
-    sql = "\n".join([
-        "SELECT a.codigo, a.nombre,",
-        f" {saldo} AS stock,",
-        " COALESCE(a.stockmin, 0) AS minimo,",
-        " COALESCE(a.stockmini, 0) AS minimo_ini,",
-        " a.valvta AS precio",
-        "FROM articulos a",
-        f"WHERE {saldo} <= {_UMBRAL_CONFIG}"
-        f"   OR (COALESCE(a.stockmin, 0) > 0 AND {saldo} <= a.stockmin)",
-        "ORDER BY stock ASC, a.nombre ASC",
-        "LIMIT 200",
-    ])
+    # Mismo SQL y mismo umbral que «qué productos tienen stock bajo». La única
+    # adaptación es incluir también el stock 0 (el SQL base exige stock > 0).
+    sql = _build_stock_bajo_sql(
+        context.get("sucursal_id"), bool(context.get("is_admin")),
+        context.get("sucursales"))
+    sql = _re.sub(r"(\bWHERE\s+.+?)\s>\s0(\s+AND\b)", r"\1 >= 0\2", sql, count=1)
     try:
         with connection.cursor() as cur:
             cur.execute(sql)
@@ -67,19 +60,18 @@ def calcular(context: dict, pregunta: str) -> dict | None:
         return {"error": "No pude obtener el stock actual en este momento."}
 
     sin_stock, bajo = [], []
-    ue = [f.lower() for f in (context.get("sucursal_nombre") or "").split()]
     for fila in productos:
-        codigo, nombre, stock, minimo, minimo_ini, precio = fila
+        codigo, nombre, _unidad, stock, minimo, _faltan, nivel = fila[:7]
         stock_v = float(stock or 0)
-        min_v = float(minimo or 0) or float(minimo_ini or 0)
-        umbral_usado = min_v if min_v > 0 else float(_UMBRAL_CONFIG)
-        origen = "mínimo registrado" if min_v > 0 else f"umbral configurable ({_UMBRAL_CONFIG})"
+        umbral_usado = float(minimo or 0)
+        critico = str(nivel or "").strip().upper() == "CRITICO"
         filas_tabla = [
             str(codigo or "").strip(),
             str(nombre or "").strip(),
             f"{stock_v:,.2f}",
             f"{umbral_usado:,.2f}",
-            "Reponer de inmediato" if stock_v <= 0 else "Reponer esta semana",
+            "Reponer de inmediato" if stock_v <= 0 or critico
+            else "Reponer esta semana",
         ]
         if stock_v <= 0:
             sin_stock.append(filas_tabla)
@@ -88,8 +80,13 @@ def calcular(context: dict, pregunta: str) -> dict | None:
 
     # Segunda sección SOLO si el dato real existe: factura.fvcto + saldo.
     sql_venc = "\n".join([
-        "SELECT c.nombre, f.serie, f.numero, f.fvcto,",
-        "       COALESCE(f.saldo, 0) AS pendiente",
+        "SELECT COALESCE(NULLIF(TRIM(c.nombre), ''),"
+        "                NULLIF(TRIM(c.apellidos), ''),"
+        "                NULLIF(TRIM(c.ruc), ''),"
+        "                CONCAT('Cliente ', f.idcliente)) AS cliente,",
+        "       f.serie, f.numero, f.fvcto,",
+        "       COALESCE(f.saldo, 0) AS pendiente,",
+        "       DATEDIFF(CURDATE(), f.fvcto) AS dias_vencida",
         "FROM factura f",
         "LEFT JOIN clientes c ON c.idcliente = f.idcliente",
         "WHERE f.estado = 'EMI' AND f.clasepago = 'CRE'",
@@ -106,11 +103,13 @@ def calcular(context: dict, pregunta: str) -> dict | None:
             filas_v = [list(r) for r in cur.fetchall()]
         if filas_v:
             vencidas = {
-                "columnas": ["Cliente", "Comprobante", "Vencimiento", "Por cobrar"],
+                "columnas": ["Cliente", "Comprobante", "Vencimiento",
+                             "Días vencida", "Por cobrar"],
                 "filas": [
                     [str(f[0] or "").strip(),
                      f"{str(f[1] or '').strip()}-{str(f[2] or '').strip()}",
                      f[3].strftime("%d/%m/%Y") if hasattr(f[3], "strftime") else str(f[3] or ""),
+                     str(int(f[5] or 0)),
                      f"S/ {float(f[4] or 0):,.2f}"]
                     for f in filas_v
                 ],
@@ -123,28 +122,25 @@ def calcular(context: dict, pregunta: str) -> dict | None:
         {"etiqueta": "Stock bajo", "valor": f"{len(bajo)}"},
     ]
     filas = sin_stock + bajo
-    nota = ("Stock al " + hoy.strftime("%d/%m/%Y") + ". El mínimo usado es el de "
-            "cada producto cuando está registrado; si no lo está, se usa el umbral "
-            f"configurable de {_UMBRAL_CONFIG} unidades (variable SERPICO_STOCK_UMBRAL). "
-            "No se proyecta demanda ni se inventan datos.")
+    dia = hoy.strftime("%d/%m/%Y")
+    nota = (f"Stock al {dia}. {_CRITERIO_TEXTO} Datos reales de la sucursal "
+            "consultada; no se proyecta demanda ni se inventan datos.")
 
     partes = []
     if sin_stock:
-        partes.append(f"**{len(sin_stock)} productos sin stock**")
+        partes.append(f"**{len(sin_stock)} producto{'s' if len(sin_stock) != 1 else ''} sin stock**")
     if bajo:
         partes.append(f"**{len(bajo)} con stock bajo**")
     if not partes:
-        respuesta = (f"Al {hoy.strftime('%d/%m/%Y')} no hay productos sin stock ni por debajo "
-                     f"del mínimo registrado o del umbral de {_UMBRAL_CONFIG} unidades "
-                     "en tu sucursal.")
+        respuesta = (f"Al {dia} no hay productos sin stock ni con stock bajo "
+                     "según el criterio único. " + _CRITERIO_TEXTO)
     else:
-        respuesta = ("Al " + hoy.strftime("%d/%m/%Y") + ": " + " y ".join(parts)
-                     + ". " + nota)
+        respuesta = f"Al {dia}: " + " y ".join(partes) + ". " + _CRITERIO_TEXTO
     if vencidas["filas"]:
-        total_v = sum(float(f[3].replace("S/ ", "").replace(",", "")) for f in vencidas["filas"])
+        total_v = sum(float(f[4].replace("S/ ", "").replace(",", "")) for f in vencidas["filas"])
         respuesta += (f" Además hay {len(vencidas['filas'])} facturas vencidas por cobrar "
                       f"por S/ {total_v:,.2f}.")
-    respuesta += " ¿Quieres verlo en tabla, en PDF o solo los productos más críticos?"
+    respuesta += f" Stock al {dia}, sin proyecciones. ¿Quieres verlo en tabla, en PDF o solo los productos más críticos?"
 
     return {
         "titulo": "Alertas de stock y cobranzas",
@@ -158,8 +154,9 @@ def calcular(context: dict, pregunta: str) -> dict | None:
         "vencidas": vencidas,
         "nota": nota,
         "conclusion": (
-            f"Al {hoy:%d/%m/%Y}: {len(sin_stock)} productos sin stock y "
+            f"Al {dia}: {len(sin_stock)} productos sin stock y "
             f"{len(bajo)} con stock bajo en la sucursal consultada. "
+            + _CRITERIO_TEXTO + " "
             + (f"Hay {len(vencidas['filas'])} facturas vencidas por cobrar. "
                if vencidas["filas"] else "No hay facturas vencidas por cobrar. ")
             + "Datos reales, sin proyecciones."

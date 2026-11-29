@@ -175,25 +175,42 @@ def cabecera(sucursal: str = "", periodo: str = "",
         ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
     ]))
 
-    story = [fila, Spacer(1, 0.25 * cm),
-             Table([[""]], colWidths=[ancho] if ancho else None,
-                   rowHeights=[2.5],
-                   style=TableStyle([("BACKGROUND", (0, 0), (-1, -1), NARANJA),
-                                     ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                                     ("RIGHTPADDING", (0, 0), (-1, -1), 0)])),
-             Spacer(1, 0.3 * cm)]
-    if nombre_tipo:
-        etiqueta = Table([[Paragraph(_esc(nombre_tipo).upper(), estilos["etiqueta"])]],
-                         colWidths=[ancho] if ancho else None)
-        etiqueta.setStyle(TableStyle([
-            ("BACKGROUND", (0, 0), (-1, -1), NARANJA),
-            ("LEFTPADDING", (0, 0), (-1, -1), 6),
-            ("TOPPADDING", (0, 0), (-1, -1), 3),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+    story = [fila, Spacer(1, 0.3 * cm)]
+    # Etiqueta del tipo como PÍLDORA pequeña junto al título (no barra ancha).
+    ancho_util = ancho or 18 * cm
+    if titulo or nombre_tipo:
+        celdas, anchos = [], []
+        if nombre_tipo:
+            texto_tipo = _esc(nombre_tipo).upper()
+            ancho_pildora = min(4 * cm, max(2.1 * cm,
+                                            0.25 * cm * len(texto_tipo) + 0.9 * cm))
+            pildora = Table([[Paragraph(texto_tipo, estilos["etiqueta"])]],
+                            colWidths=[ancho_pildora - 0.5 * cm])
+            pildora.setStyle(TableStyle([
+                ("BACKGROUND", (0, 0), (-1, -1), NARANJA),
+                ("ROUNDEDCORNERS", [5]),
+                ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+                ("TOPPADDING", (0, 0), (-1, -1), 3),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+            ]))
+            celdas.append(pildora)
+            anchos.append(ancho_pildora)
+        if titulo:
+            if celdas:
+                celdas.append("")
+                anchos.append(0.25 * cm)
+            celdas.append(Paragraph(_esc(titulo), estilos["titulo"]))
+            anchos.append(ancho_util - sum(anchos))
+        fila_titulo = Table([celdas], colWidths=anchos)
+        fila_titulo.setStyle(TableStyle([
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 0),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+            ("TOPPADDING", (0, 0), (-1, -1), 0),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
         ]))
-        story += [etiqueta, Spacer(1, 0.15 * cm)]
-    if titulo:
-        story.append(Paragraph(_esc(titulo), estilos["titulo"]))
+        story.append(fila_titulo)
     if pregunta:
         story.append(Paragraph(
             f'Pregunta: <i>"{_esc(pregunta)}"</i>', estilos["pregunta"]))
@@ -202,43 +219,75 @@ def cabecera(sucursal: str = "", periodo: str = "",
 
 
 def tarjetas(items: list, ancho: float):
-    """Fila de 2 a 5 tarjetas: etiqueta / valor / detalle opcional."""
+    """Tarjetas separadas, con borde redondeado y espacio entre ellas.
+
+    La principal va en azul con el valor en naranja. El detalle (subtexto) se
+    agrega solo cuando existe, para no dibujar filas vacías.
+    """
     items = [i for i in (items or []) if i][:5]
     if not items:
         return []
     estilos = _estilos()
     n = len(items)
-    w = ancho / n
-    fila_labels, fila_valores, fila_detalles = [], [], []
-    for it in items:
-        principal = bool(it.get("principal"))
-        lbl = Paragraph(_esc(it.get("etiqueta", "")).upper(), estilos["tarjeta_label"])
-        val_style = estilos["tarjeta_principal"] if principal else estilos["tarjeta_valor"]
-        val = Paragraph(_esc(it.get("valor", "")), val_style)
-        det = Paragraph(_esc(it.get("detalle", "")), estilos["tarjeta_detalle"])
-        fila_labels.append(lbl)
-        fila_valores.append(val)
-        fila_detalles.append(det)
-    tabla = Table([fila_labels, fila_valores, fila_detalles], colWidths=[w] * n,
-                  rowHeights=[0.55 * cm, 1.05 * cm, 0.5 * cm])
-    cmds = [
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-        ("GRID", (0, 0), (-1, -1), 0.5, BORDE),
-        ("BACKGROUND", (0, 0), (-1, -1), colors.white),
-        ("TOPPADDING", (0, 0), (-1, -1), 1),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
-    ]
+    separacion = 0.22 * cm
+    w = (ancho - separacion * (n - 1)) / n
+    celdas, anchos = [], []
+
     for idx, it in enumerate(items):
-        if it.get("principal"):
-            cmds += [("BACKGROUND", (idx, 0), (idx, 2), AZUL),
-                     ("TEXTCOLOR", (idx, 2), (idx, 2), colors.white)]
-        elif it.get("tono") == "verde":
-            cmds.append(("TEXTCOLOR", (idx, 1), (idx, 1), VERDE))
-        elif it.get("tono") == "rojo":
-            cmds.append(("TEXTCOLOR", (idx, 1), (idx, 1), ROJO))
-    tabla.setStyle(TableStyle(cmds))
-    return [tabla, Spacer(1, 0.4 * cm)]
+        principal = bool(it.get("principal"))
+        lbl_style = ParagraphStyle(
+            f"SpCardLabel{idx}", parent=estilos["tarjeta_label"],
+            textColor=colors.white if principal else GRIS)
+        val_style = estilos["tarjeta_principal"] if principal else estilos["tarjeta_valor"]
+        det_style = ParagraphStyle(
+            f"SpCardDetalle{idx}", parent=estilos["tarjeta_detalle"],
+            textColor=colors.HexColor("#dce6f0") if principal else GRIS)
+        detalle = str(it.get("detalle") or "").strip()
+
+        filas = [
+            [Paragraph(_esc(it.get("etiqueta", "")).upper(), lbl_style)],
+            [Paragraph(_esc(it.get("valor", "")), val_style)],
+        ]
+        alto_valor = 0.72 * cm
+        if detalle:
+            filas.append([Paragraph(_esc(detalle), det_style)])
+        else:
+            # Misma altura visual que las tarjetas con subtexto, sin fila vacía.
+            alto_valor = 1.14 * cm
+        altos = [0.42 * cm, alto_valor] + ([0.42 * cm] if detalle else [])
+
+        tarjeta = Table(filas, colWidths=[w], rowHeights=altos)
+        cmds = [
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+            ("BACKGROUND", (0, 0), (-1, -1), AZUL if principal else colors.white),
+            ("BOX", (0, 0), (-1, -1), 0.6, NARANJA if principal else BORDE),
+            ("ROUNDEDCORNERS", [6]),
+            ("LEFTPADDING", (0, 0), (-1, -1), 4),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+            ("TOPPADDING", (0, 0), (-1, -1), 1),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
+        ]
+        if not principal and it.get("tono") == "verde":
+            cmds.append(("TEXTCOLOR", (1, 0), (1, 0), VERDE))
+        elif not principal and it.get("tono") == "rojo":
+            cmds.append(("TEXTCOLOR", (1, 0), (1, 0), ROJO))
+        tarjeta.setStyle(TableStyle(cmds))
+        celdas.append(tarjeta)
+        anchos.append(w)
+        if idx < n - 1:
+            celdas.append("")
+            anchos.append(separacion)
+
+    fila = Table([celdas], colWidths=anchos)
+    fila.setStyle(TableStyle([
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+        ("TOPPADDING", (0, 0), (-1, -1), 0),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+    ]))
+    return [fila, Spacer(1, 0.35 * cm)]
 
 
 def subtitulo(texto: str):
@@ -318,6 +367,19 @@ def tabla(columnas: list, filas: list, ancho: float, total=None):
     return [t, Spacer(1, 0.3 * cm)]
 
 
+def puntos(items: list, ancho: float):
+    """Lista de 'Puntos clave' como viñetas (no como tabla)."""
+    visibles = [str(p).strip() for p in (items or []) if str(p).strip()]
+    if not visibles:
+        return []
+    estilo = ParagraphStyle(
+        "SpPunto", parent=_estilos()["celda"], fontSize=8.5, leading=12,
+        leftIndent=12, firstLineIndent=-12, spaceAfter=4,
+        textColor=colors.HexColor("#374151"))
+    bloques = [Paragraph(f"• {_esc(p)}", estilo) for p in visibles]
+    return bloques + [Spacer(1, 0.2 * cm)]
+
+
 def _variacion_color(texto: str):
     s = str(texto or "")
     if "▲" in s or s.strip().startswith("+"):
@@ -348,34 +410,42 @@ def conclusion(texto: str, ancho: float):
 
 def _grafico_base(titulo: str, etiquetas: list, valores: list, ancho: float,
                   tipo: str = "barras"):
-    """Dibuja barras o línea en azul; el valor máximo resaltado en naranja."""
+    """Dibuja barras o línea; la barra del mejor día va en naranja."""
     estilos = _estilos()
     if not etiquetas or not valores:
         return []
+    valores = [float(v or 0) for v in valores]
+    max_val = max(valores)
+    max_idx = valores.index(max_val)
     drawing = Drawing(ancho, 190)
     if tipo == "linea":
         chart = HorizontalLineChart()
         chart.x, chart.y, chart.width, chart.height = 45, 35, ancho - 70, 130
-        chart.data = [list(valores)]
+        chart.data = [valores]
         chart.categoryAxis.categoryNames = [str(e) for e in etiquetas]
         chart.lines[0].strokeColor = AZUL
         chart.lines[0].strokeWidth = 2
         chart.valueAxis.valueMin = 0
-        punto_max = chart.lines[0]
-        _ = punto_max  # el máximo se anota abajo, sin inventar valores
     else:
         chart = VerticalBarChart()
         chart.x, chart.y, chart.width, chart.height = 45, 35, ancho - 70, 130
-        chart.data = [list(valores)]
+        chart.data = [valores]
         chart.categoryAxis.categoryNames = [str(e) for e in etiquetas]
         chart.bars[0].fillColor = AZUL
         chart.valueAxis.valueMin = 0
+        # Acceso directo: recorrer chart.bars bloquea el render en reportlab.
+        chart.bars[(0, max_idx)].fillColor = NARANJA
+
+    # Helvetica en ambos ejes (reportlab usa Times-Roman por defecto).
+    chart.categoryAxis.labels.fontName = "Helvetica"
+    chart.categoryAxis.labels.fontSize = 7
+    chart.valueAxis.labels.fontName = "Helvetica"
+    chart.valueAxis.labels.fontSize = 7
     drawing.add(chart)
-    max_val = max(valores)
-    max_idx = valores.index(max_val)
-    drawing.add(String(45, 12,
-                       f"Máximo: {etiquetas[max_idx]} — {max_val:,.2f}".replace(",", "_").replace(".", ",").replace("_", "."),
-                       fontName="Helvetica-Bold", fontSize=7, fillColor=NARANJA))
+    max_txt = f"{max_val:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
+    drawing.add(String(
+        45, 12, f"Máximo: {etiquetas[max_idx]} — {max_txt}",
+        fontName="Helvetica-Bold", fontSize=7, fillColor=NARANJA))
     return [Paragraph(_esc(titulo), estilos["chart_title"]), drawing,
             Spacer(1, 0.3 * cm)]
 

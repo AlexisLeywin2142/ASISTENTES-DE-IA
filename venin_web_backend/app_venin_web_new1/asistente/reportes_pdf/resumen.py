@@ -25,7 +25,7 @@ def generar(datos: dict) -> dict:
     puntos = [p for p in (datos.get("puntos") or []) if str(p).strip()]
     if puntos:
         bloques += base.subtitulo("Puntos clave")
-        bloques += base.tabla(["Punto clave"], [[p] for p in puntos], ancho)
+        bloques += base.puntos(puntos, ancho)
 
     tabla = datos.get("tabla") or {}
     if tabla.get("columnas") and tabla.get("filas"):
