@@ -1103,7 +1103,9 @@ _VER_RESULTADO_COMP_RE = _re.compile(
 # "primero el gráfico y luego la tabla"… Se resuelve sobre el resultado que ya
 # está en pantalla; nunca abre un reporte ni una plantilla.
 _MOSTRAR_AMBOS_RE = _re.compile(
-    r"\b(?:las\s+dos\s+cosas|los\s+dos|todo\s+junto)\b", _re.IGNORECASE)
+    r"\b(?:las\s+dos\s+cosas|los\s+dos(?:\s+(?:juntos?|juntas?))?|"
+    r"ambos(?:\s+(?:juntos?|juntas?))?|todo\s+junto|juntos?|juntas?)\b",
+    _re.IGNORECASE)
 _GRAFICO_PALABRA_RE = _re.compile(r"\bgrafic[oa]s?\b|\bgr[aá]fic[oa]s?\b", _re.IGNORECASE)
 _TABLA_PALABRA_RE = _re.compile(r"\btabla(?:s)?\b|\btabal\b", _re.IGNORECASE)
 _ORDEN_AMBOS_RE = _re.compile(
@@ -1595,6 +1597,144 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
                                 if _pend_actualizado else None),
         )
     return respuesta
+
+
+# ── Seguimiento «compáralo / los puedes comparar / pero por día» ──────────────
+# Se resuelve en Python sobre el último resultado. Nunca abre la tarjeta de
+# vista previa: devuelve la comparación directa en el chat.
+_RE_COMPARAR_SEGUIMIENTO = _re.compile(
+    r"\bcompar\w*\b|\bconpara\w*\b", _re.IGNORECASE)
+_RE_POR_DIA_SEGUIMIENTO = _re.compile(
+    r"\b(?:por\s+d[ií]as?|d[ií]a\s+a\s+d[ií]a|diario)\b", _re.IGNORECASE)
+_RE_INICIO_SEGUIMIENTO = _re.compile(
+    r"^\s*(?:pero|mas|ahora|entonces|sino|y|ademas)\b", _re.IGNORECASE)
+
+
+def _resp_comparacion_chat(context: dict, pregunta: str, ini_a, fin_a,
+                           ini_b, fin_b, label_a: str, label_b: str,
+                           granularidad: str, start_time: float) -> dict:
+    """Arma la respuesta de comparación en el chat con el corte de días válido."""
+    from datetime import date as _d_chat, timedelta as _td_chat
+    hoy = _d_chat.today()
+    if ini_a < ini_b:
+        # El más reciente se dibuja en naranja; el corte solo aplica al anterior.
+        fin_cmp = None
+    elif granularidad == "semana":
+        fin_cmp = min(fin_b, hoy - _td_chat(days=7))
+    else:
+        fin_cmp = min(fin_a, hoy)
+    texto = (
+        f"Aquí tienes la comparación de {label_a} con {label_b}, "
+        f"{'día por día' if granularidad in ('dia', 'mes') else 'por semana'}. "
+        "¿Quieres la tabla de variación o preparar el reporte?"
+    )
+    _ta_act = {k: v for k, v in (
+        (get_contexto_activo(context["user_id"]) or {}).get("tema_activo") or {}
+    ).items() if k != "reporte_conv"}
+    _ta_act.update({
+        "es_comparacion": True,
+        "fecha_inicio": str(ini_a), "fecha_fin": str(fin_a),
+        "inicio_b": str(ini_b), "fin_b": str(fin_b),
+        "fin_b_comparado": str(fin_cmp),
+        "label_a": label_a, "label_b": label_b,
+        "granularidad": granularidad,
+        "categoria": _ta_act.get("categoria") or "ventas",
+        "grafico_activo": True,
+    })
+    upsert_contexto(
+        context["user_id"],
+        nuevo_turno={"pregunta": str(pregunta)[:300],
+                     "resumen": texto[:300],
+                     "ts": datetime.now().isoformat()},
+        tema_activo=_ta_act,
+        pregunta_pendiente=None,
+    )
+    return {
+        "success": True,
+        "tipo_respuesta": "comparacion_libre",
+        "respuesta": texto,
+        "mostrar": "tabla_grafico",
+        "mostrar_tabla": True,
+        "inicio_a": str(ini_a), "fin_a": str(fin_a),
+        "inicio_b": str(ini_b), "fin_b": str(fin_b),
+        "fin_b_comparado": str(fin_cmp),
+        "label_a": label_a, "label_b": label_b,
+        "granularidad": granularidad,
+        "comparacion_solicitada": True,
+        "grafico_solicitado": True,
+        "puede_generar_reporte": False,
+        "sugerencia": None,
+        "plantilla_disponible": None,
+        "columnas": [], "filas": [], "total_filas": 0,
+        "totales": {}, "tiene_grafico": True,
+        "log_id": None,
+        "tiempo_ms": round((time.time() - start_time) * 1000, 2),
+        "sucursal": context.get("sucursal_nombre") or "",
+    }
+
+
+def _respuesta_comparar_sobre_resultado(context: dict, pregunta: str,
+                                        tema_activo: dict | None,
+                                        pendiente: dict | None,
+                                        start_time: float) -> dict | None:
+    """Compara el resultado anterior con el periodo anterior inmediato."""
+    t = _qt(pregunta or "").lower()
+    pide_comparar = bool(_RE_COMPARAR_SEGUIMIENTO.search(t))
+    por_dia = bool(_RE_POR_DIA_SEGUIMIENTO.search(t))
+    if not pide_comparar and not por_dia:
+        return None
+    tema = tema_activo or {}
+    # «ventas del mes pasado por dia» es un pedido nuevo, no un seguimiento.
+    if por_dia and not pide_comparar and not (
+            tema.get("es_comparacion") or _RE_INICIO_SEGUIMIENTO.match(t)):
+        return None
+
+    from datetime import date as _d_cmp, timedelta as _td_cmp
+    import calendar as _cal_cmp
+    hoy = _d_cmp.today()
+
+    def _fecha(valor):
+        try:
+            return _d_cmp.fromisoformat(str(valor)[:10])
+        except (TypeError, ValueError):
+            return None
+
+    if tema.get("es_comparacion"):
+        fi, ff = _fecha(tema.get("fecha_inicio")), _fecha(tema.get("fecha_fin"))
+        ib, bf = _fecha(tema.get("inicio_b")), _fecha(tema.get("fin_b"))
+        if fi and ff and ib and bf:
+            _gran_tema = str(tema.get("granularidad") or "mes")
+            # Una semana ya se compara día por día (Lun–Dom): «por día» no la
+            # convierte en una comparación de días del mes.
+            _gran_salida = _gran_tema if _gran_tema == "semana" else (
+                "dia" if por_dia else _gran_tema)
+            return _resp_comparacion_chat(
+                context, pregunta, fi, ff, ib, bf,
+                str(tema.get("label_a") or "Período actual"),
+                str(tema.get("label_b") or "Período anterior"),
+                _gran_salida, start_time)
+
+    pend = pendiente or {}
+    fi, ff = _fecha(pend.get("fecha_inicio")), _fecha(pend.get("fecha_fin"))
+    if not (fi and ff):
+        return None
+    _gran_texto = f"{tema.get('granularidad') or ''} {pend.get('periodo_etiqueta') or ''} {t}"
+    es_semana = "semana" in _gran_texto.lower()
+    if es_semana:
+        ini_b, fin_b = fi - _td_cmp(days=7), ff - _td_cmp(days=7)
+        label_b = "Semana anterior"
+        label_a = "Esta semana"
+    else:
+        anio_b, mes_b = (fi.year - 1, 12) if fi.month == 1 else (fi.year, fi.month - 1)
+        ultimo_b = _cal_cmp.monthrange(anio_b, mes_b)[1]
+        ini_b = _d_cmp(anio_b, mes_b, min(fi.day, ultimo_b))
+        fin_b = _d_cmp(anio_b, mes_b, min(ff.day, ultimo_b))
+        label_b = f"{_MESES_NOMBRE[mes_b - 1].capitalize()} {anio_b}"
+        label_a = str(pend.get("periodo_etiqueta") or "").strip() or "Este mes"
+    _gran_final = "semana" if es_semana else ("dia" if por_dia else "mes")
+    return _resp_comparacion_chat(
+        context, pregunta, fi, ff, ini_b, fin_b, label_a, label_b,
+        _gran_final, start_time)
 
 
 def _es_pregunta_completa_vaga(texto: str, grupo: str = "") -> bool:
@@ -2972,13 +3112,22 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
         # Si el período A es el mes en curso, la comparación usa solo los mismos
         # días del mes anterior (el resto queda como fechas futuras / null).
         try:
-            from datetime import date as _d_fc2
+            from datetime import date as _d_fc2, timedelta as _td_fc2
             _hoy_cmp = _d_fc2.today()
-            _ia_cmp = _d_fc2.fromisoformat(_comp_libre["inicio_a"][:10])
+            _gran_cmp = _comp_libre.get("granularidad") or "mes"
             _fin_b_cmp = None
-            if (_ia_cmp.year, _ia_cmp.month) == (_hoy_cmp.year, _hoy_cmp.month):
+            if _gran_cmp == "semana":
+                # Lun–Dom: el gráfico muestra la semana anterior completa, pero
+                # la tabla compara solo hasta el mismo día de la semana en curso.
                 _fin_b_cmp = min(
-                    _d_fc2.fromisoformat(_comp_libre["fin_a"][:10]), _hoy_cmp).isoformat()
+                    _d_fc2.fromisoformat(_comp_libre["fin_b"][:10]),
+                    _hoy_cmp - _td_fc2(days=7)).isoformat()
+            else:
+                _ia_cmp = _d_fc2.fromisoformat(_comp_libre["inicio_a"][:10])
+                if (_ia_cmp.year, _ia_cmp.month) == (_hoy_cmp.year, _hoy_cmp.month):
+                    _fin_b_cmp = min(
+                        _d_fc2.fromisoformat(_comp_libre["fin_a"][:10]),
+                        _hoy_cmp).isoformat()
         except (TypeError, ValueError):
             _fin_b_cmp = None
         log_query(
@@ -3377,6 +3526,13 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
             tema_activo=_ta_int)
         if _resp_pend_resultado is not None:
             return _resp_pend_resultado
+
+    # «los puedes comparar», «compáralo con el anterior», «pero por día»:
+    # comparación directa en el chat, nunca vista previa de un reporte.
+    _resp_cmp_seg = _respuesta_comparar_sobre_resultado(
+        context, pregunta, _ta_int, _pend_resultado, start_time)
+    if _resp_cmp_seg is not None:
+        return _resp_cmp_seg
 
     # «el gráfico y la tabla» después de una comparación por chat: se vuelve a
     # dibujar esa comparación con su tabla de variación, sin abrir reportes.
@@ -7801,6 +7957,16 @@ def _formatear_respuesta_estandar(r: dict, pregunta: str = "") -> dict:
                    or _fmt_sin_markdown(_fmt_titulo_respuesta(r, pregunta))[:70])
     r["tarjetas"] = r.get("tarjetas") or []
     r["lista"] = r.get("lista") or _fmt_lista_respuesta(r)
+
+    # El botón «Comparación» solo aparece si el USUARIO pidió comparar (no cuando
+    # el asistente ofrece la comparación al final de una respuesta).
+    if r.get("comparacion_solicitada") is None:
+        _pn_comp = _normalizar_pregunta(pregunta)
+        r["comparacion_solicitada"] = bool(
+            str(r.get("tipo_respuesta") or "") in ("comparacion", "comparacion_libre")
+            or _re.search(r"\bcompar\w*\b", _pn_comp))
+    if r["comparacion_solicitada"] and r.get("tiene_grafico"):
+        r["grafico_solicitado"] = True
 
     crudo = str(r.get("respuesta") or r.get("explicacion") or "").strip()
     cuerpo, preg = _fmt_separar_pregunta(crudo)

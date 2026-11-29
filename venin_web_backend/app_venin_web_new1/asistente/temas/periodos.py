@@ -682,6 +682,13 @@ def _detectar_comparacion_libre(pregunta: str, today=None) -> "dict | None":
     if _m_meses:
         partes = (_m_meses.group(1).strip(), _m_meses.group(2).strip())
 
+    # «quiero comparar el mes de setiembre con noviembre en ventas».
+    if not partes:
+        _m_mes_con = _re2.search(
+            r"compar\w*\s+(?:el\s+)?mes\s+de\s+(.+?)\s+con\s+(.+)$", t)
+        if _m_mes_con:
+            partes = (_m_mes_con.group(1).strip(), _m_mes_con.group(2).strip())
+
     if not partes:
         _m = _re2.search(
             r"(?:cuadro\s+comparativ\w+|comparativ\w+|diferencia)\s+(?:entre|de)\s+(.+?)\s+(?:y|e|con|vs\.?)\s+(.+)",
@@ -710,6 +717,20 @@ def _detectar_comparacion_libre(pregunta: str, today=None) -> "dict | None":
 
     if not partes:
         return None
+
+    def _limpiar_parte_comp(txt: str) -> str:
+        """Quita artículos, «mes de» y el tema final («en ventas»)."""
+        x = str(txt or "").strip()
+        x = _re2.sub(
+            r"\s+en\s+(?:ventas?|compras?|clientes?|productos?|inventario|"
+            r"cobranzas?|creditos?|pagos?)\b.*$", "", x, flags=_re2.IGNORECASE)
+        x = _re2.sub(r"^(?:el|la|los|las)\s+", "", x)
+        x = _re2.sub(
+            r"^(?:mes|semana)\s+de\s+(?=(?:ene|feb|mar|abr|may|jun|jul|ago|"
+            r"sep|set|oct|nov|dic))", "", x)
+        return x.strip()
+
+    partes = (_limpiar_parte_comp(partes[0]), _limpiar_parte_comp(partes[1]))
 
     _per_a = _parsear_periodo_libre(partes[0], today)
     if not _per_a:

@@ -389,8 +389,15 @@
                                         (click)="toggleTabla(msg)">
                                     {{ msg.tablaVisible ? 'Ocultar tabla' : 'Mostrar tabla' }}
                                 </button>
-                                <!-- Un solo botón de comparación, solo si el usuario pidió gráfico -->
-                                <button *ngIf="msg.graficoSolicitado && msg.graficoDatos && msg.periodoTipo && !msg.comparacionDatos && !msg.comparacionLibre"
+                                <!-- El gráfico también se puede ocultar y volver a mostrar. -->
+                                <button *ngIf="msg.graficoSolicitado && msg.graficoDatos"
+                                        type="button"
+                                        [ngClass]="msg.graficVisible ? 'btn btn-sm btn-ocultar-tabla' : 'btn btn-sm btn-ver-tabla'"
+                                        (click)="toggleGrafico(msg)">
+                                    {{ msg.graficVisible ? 'Ocultar gráfico' : 'Mostrar gráfico' }}
+                                </button>
+                                <!-- «Comparación» solo si el usuario pidió comparar -->
+                                <button *ngIf="msg.comparacionSolicitada && msg.graficoSolicitado && msg.graficoDatos && msg.periodoTipo && !msg.comparacionDatos && !msg.comparacionLibre"
                                         type="button" class="btn btn-sm btn-comparar"
                                         (click)="compararGrafico(msg)"
                                         [disabled]="consultando || msg.comparacionCargando">
