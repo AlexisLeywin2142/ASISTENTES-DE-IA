@@ -487,6 +487,26 @@ SECUENCIAS = [
      ["ventas de diciembre"]),
     ("fechas_enero_marzo",
      ["ventas de enero a marzo"]),
+
+    # Documentos y formatos (handler Python, sin Gemini)
+    ("documentos_menu",
+     ["que tipo de documentos puedes hacer"]),
+    ("documentos_menu_typo",
+     ["ueq tipo de documento puede hacer el asistente"]),
+    ("documentos_reportes",
+     ["que reportes puedes generar"]),
+    ("documentos_formatos",
+     ["en que formatos exportas"]),
+    ("documentos_excel_ventas",
+     ["puedes hacer un reporte en excel de ventas de este mes"]),
+    ("documentos_pdf_compras",
+     ["dame un pdf de compras de octubre"]),
+    ("documentos_excel_clientes",
+     ["exporta clientes a excel"]),
+    ("documentos_inventario",
+     ["reporte de inventario"]),
+    ("documentos_opcion_2",
+     ["que tipo de documentos puedes hacer", "2"]),
 ]
 
 

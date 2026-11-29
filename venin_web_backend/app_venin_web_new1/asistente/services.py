@@ -86,6 +86,7 @@ from .temas.productos import (
     _build_stock_bajo_sql, _texto_stock_bajo_natural, _respuesta_top_productos_vago,
 )
 from .temas import marcas as _temas_marcas
+from .temas.documentos import procesar_documentos
 from .temas.notas_credito import (
     _es_credito_pendente, _respuesta_credito_pendiente_vago,
 )
@@ -3690,6 +3691,13 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
         contexto_activo = dict(contexto_activo or {})
         contexto_activo["pregunta_pendiente"] = None
         contexto_activo["tema_activo"] = _ta_reinicio
+
+    # ── Documentos: menú y generación directa (handler Python, sin Gemini) ─────
+    if not accion:
+        _resp_documentos = procesar_documentos(
+            user, pregunta, context, contexto_activo, max_rows, start_time)
+        if _resp_documentos is not None:
+            return _resp_documentos
 
     # ── Capacidades / áreas: menú numerado, con saludo solo en el primer turno ─
     if _es_capacidades(pregunta) and not accion:

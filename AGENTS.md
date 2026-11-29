@@ -38,6 +38,7 @@ Carpeta de trabajo: D:\duplicado\serpico\serpico
 | `intent.py` | Constantes de intención (`_GRAFICO_PALABRAS`, `_REPORTE_KEYWORDS`, etc.) y detección de tipo |
 | `formato.py` | Formateo de texto de respuesta, limpieza, resúmenes y desglose por tipo de doc |
 | `clientes.py` | Detección de consultas de clientes (tengo/nuevos) y resumen detallado |
+| `documentos.py` | Menú de documentos reales y generación directa PDF/Excel con periodo y filtro de sucursal (sin Gemini) |
 | `productos.py` | SQL de stock bajo, top productos, texto natural de stock |
 | `notas_credito.py` | Detección y respuesta de créditos pendientes |
 | `cobranzas.py` | Detección y respuesta de cobranzas |
