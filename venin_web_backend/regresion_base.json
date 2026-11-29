@@ -502,6 +502,159 @@
     "tiene_respuesta": false,
     "respuesta_inicio": ""
   },
+  "marcas_lista__0__me puede decir el nombre de las marca de": {
+    "success": true,
+    "tipo_respuesta": "conversacion",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Tenemos **18 marcas**."
+  },
+  "marcas_lista__1__en tabla": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "tabla",
+    "solo_lectura": null,
+    "nro_filas": 18,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "Cantidad",
+      "Marca"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Aquí tienes la tabla de Marcas de productos (18 filas). ¿Lo quieres en gráfico o"
+  },
+  "marcas_lista__2__en grafico": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "grafico",
+    "solo_lectura": null,
+    "nro_filas": 10,
+    "tipo_grafico": "",
+    "tiene_grafico": true,
+    "columnas": [
+      "cantidad",
+      "marca"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Aquí tienes el gráfico de Marcas de productos. Como son nombres, lo muestro en b"
+  },
+  "marcas_productos__0__pasa solo los productos de la marca sika": {
+    "success": true,
+    "tipo_respuesta": "conversacion",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Estos son los 8 productos de SIKA en Sucursal Yura."
+  },
+  "marcas_productos__1__sus datos": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "tabla",
+    "solo_lectura": null,
+    "nro_filas": 8,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "Precio",
+      "Producto",
+      "Stock"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Aquí tienes la tabla de Productos de SIKA (8 filas). ¿Lo quieres en gráfico o co"
+  },
+  "marcas_ventas__0__cuanto vendimos de sika este mes": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "tabla",
+    "solo_lectura": null,
+    "nro_filas": 5,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "Cantidad",
+      "Producto",
+      "Total"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Vendimos **S/ 1,962.34** de SIKA del 01/11 al 29/11 (este mes) en Sucursal Yura,"
+  },
+  "marcas_stock__0__stock de sika": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "tabla",
+    "solo_lectura": null,
+    "nro_filas": 8,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "Producto",
+      "Stock"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "SIKA tiene 8 productos con stock en Sucursal Yura, con 551 unidades en total. ¿L"
+  },
+  "marcas_top__0__marca mas vendida este mes": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "tabla",
+    "solo_lectura": null,
+    "nro_filas": 5,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [
+      "Marca",
+      "Total vendido",
+      "Unidades"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "La marca más vendida del 01/11 al 29/11 (este mes) es CHEMA, con **S/ 2,284.48**"
+  },
+  "marcas_desconocida__0__productos de la marca xyz": {
+    "success": true,
+    "tipo_respuesta": "conversacion",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "No encontré la marca XYZ. Las marcas disponibles son: Sika, Aceros Arequipa, Che"
+  },
+  "marcas_falta_ortografia__0__pásame los de chemma": {
+    "success": true,
+    "tipo_respuesta": "conversacion",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "columnas": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Estos son los 7 productos de CHEMA en Sucursal Yura."
+  },
+  "comparacion_semanas_orden_fechas__0__puedes hacer una comparacion de esta sem": {
+    "success": true,
+    "tipo_respuesta": "comparacion_libre",
+    "mostrar": null,
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": true,
+    "columnas": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Comparando la semana actual (23/11–29/11) con la semana anterior (16/11–22/11)."
+  },
   "compras_octubre__0__compras de octubre": {
     "success": true,
     "tipo_respuesta": "consulta",

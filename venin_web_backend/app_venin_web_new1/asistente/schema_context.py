@@ -2,6 +2,18 @@ from datetime import date
 
 # Diccionario semántico de tablas y columnas reales del proyecto (verificado con models.py)
 SCHEMA_INFO = """
+MARCAS DE PRODUCTOS (verificado en la base):
+  - La marca es la columna real articulos.marca (VARCHAR(25)). NO existe una
+    tabla marca/marcas y NO se deduce del nombre del producto.
+  - Valores reales: Sika, Aceros Arequipa, Chema, Mapei, Weber, Master Builders,
+    Yura, Fosroc, Pacasmayo, Euclid, Pavco, Bellota, Stanley, Anypsa, Montana,
+    Fortes, Oatey, Cppq. El valor '-' significa producto SIN marca registrada.
+  - Listar: SELECT TRIM(a.marca), COUNT(*) FROM articulos a
+    WHERE TRIM(a.marca) NOT IN ('','-') GROUP BY TRIM(a.marca)
+    ORDER BY COUNT(*) DESC.
+  - Ventas por marca: JOIN detfactu df -> factura f -> articulos a, filtrar
+    f.idsucursal del usuario; para stock usar saldo de su sucursal.
+
 TABLAS Y COLUMNAS DISPONIBLES EN MYSQL:
 
 1. factura: Comprobantes de venta emitidos

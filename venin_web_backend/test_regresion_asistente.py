@@ -327,6 +327,31 @@ SECUENCIAS = [
     ("precio_cemento",
      ["precio del cemento"]),
 
+    # ── Marcas (handler Python, sin Gemini) ────────────────────────────────────
+    ("marcas_lista",
+     [
+         "me puede decir el nombre de las marca de producto que tenemos",
+         "en tabla",
+         "en grafico",
+     ]),
+    ("marcas_productos",
+     [
+         "pasa solo los productos de la marca sika",
+         "sus datos",
+     ]),
+    ("marcas_ventas",
+     ["cuanto vendimos de sika este mes"]),
+    ("marcas_stock",
+     ["stock de sika"]),
+    ("marcas_top",
+     ["marca mas vendida este mes"]),
+    ("marcas_desconocida",
+     ["productos de la marca xyz"]),
+    ("marcas_falta_ortografia",
+     ["pásame los de chemma"]),
+    ("comparacion_semanas_orden_fechas",
+     ["puedes hacer una comparacion de esta semana con la semana anterior en ventas"]),
+
     # ── Compras / proveedores ─────────────────────────────────────────────────
     ("compras_octubre",
      ["compras de octubre"]),

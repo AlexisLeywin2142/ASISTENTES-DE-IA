@@ -85,6 +85,7 @@ from .temas.clientes import (
 from .temas.productos import (
     _build_stock_bajo_sql, _texto_stock_bajo_natural, _respuesta_top_productos_vago,
 )
+from .temas import marcas as _temas_marcas
 from .temas.notas_credito import (
     _es_credito_pendente, _respuesta_credito_pendiente_vago,
 )
@@ -1444,6 +1445,13 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
     elif _VER_RESULTADO_COMP_RE.match(t):
         objetivo = "comparacion"
 
+    # «sus datos» sobre un resultado de marcas es la tabla completa, no un
+    # reporte: se resuelve aquí con las filas que ya estaban en el pendiente.
+    if objetivo is None and str(pendiente.get("categoria") or "") in _CATEGORIAS_MARCA:
+        if any(k in t for k in ("sus datos", "datos completos", "tabla completa",
+                                "los datos", "ver todo", "ver todos")):
+            objetivo = "tabla"
+
     if objetivo is None:
         return None
 
@@ -1554,6 +1562,8 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
         "columnas_opcionales": [],
         "preguntas_relacionadas": [],
     }
+    if str(pendiente.get("categoria") or "") in _CATEGORIAS_MARCA:
+        respuesta["titulo"] = pendiente.get("sujeto") or "Marcas de productos"
     # Conserva el pendiente original (con las columnas ocultas y el periodo).
     _pend_para_guardar = dict(respuesta)
     _pend_para_guardar["columnas"] = columnas_full
@@ -2091,6 +2101,228 @@ def _respuesta_lista_nombres(context: dict, categoria: str, pregunta: str,
 
 
 
+
+
+_CATEGORIAS_MARCA = (
+    "marcas", "productos_marca", "stock_marca", "ventas_marca", "top_marca",
+)
+
+
+def _log_y_guardar_marcas(context: dict, pregunta: str, sql: str, filas: list,
+                          resumen: str, start_time: float, categoria: str,
+                          respuesta: dict, sujeto: str, tema_extra: dict | None = None,
+                          pend_columnas=None, pend_filas=None):
+    """Auditoría y memoria de una respuesta de marcas (sin datos confidenciales)."""
+    _base_pend = dict(respuesta)
+    if pend_columnas is not None:
+        _base_pend["columnas"] = pend_columnas
+        _base_pend["filas"] = pend_filas or []
+    _pend = _armar_pendiente_resultado(
+        _base_pend, ["tabla", "grafico"], sujeto=sujeto, categoria=categoria)
+    _tema = {"categoria": categoria, "sujeto": sujeto, "es_marca": True}
+    _tema.update(tema_extra or {})
+    log_query(
+        user_id=context["user_id"], username=context["username"],
+        sucursal_id=context["sucursal_id"], pregunta=pregunta,
+        sql_generado=sql, estado="OK", categoria=categoria,
+        filas_devueltas=len(filas),
+        tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+        resumen=str(resumen)[:300],
+    )
+    upsert_contexto(
+        context["user_id"],
+        nuevo_turno={"pregunta": pregunta[:300], "resumen": str(resumen)[:300],
+                     "ts": datetime.now().isoformat()},
+        tema_activo=_tema,
+        pregunta_pendiente=(_json_global.dumps(_pend, ensure_ascii=False)
+                            if _pend else None),
+    )
+    respuesta["pendiente_resultado"] = _pend
+    return respuesta
+
+
+def _respuesta_marcas(context: dict, pregunta: str, start_time: float,
+                      max_rows: int) -> dict | None:
+    """Handler Python de marcas: sin Gemini, con datos reales de articulos.marca."""
+    _reales = _temas_marcas._marcas_reales()
+    _int = _temas_marcas._intencion_marca(pregunta, _reales)
+    if not _int:
+        return None
+    _accion = _int["accion"]
+    _marca = _int["marca"]
+
+    if _accion == "lista":
+        if not _reales:
+            _r = _resp_vaga(
+                "No hay marcas registradas en la base de datos. ¿Quieres ver el catálogo de productos?")
+            _r["titulo"] = "Marcas de productos"
+            return _r
+        _items = [
+            f"{_temas_marcas._nombre_display(_m)} — {_n} producto"
+            f"{'s' if _n != 1 else ''}" for _m, _n in _reales
+        ]
+        _txt = f"Tenemos **{len(_reales)} marcas**."
+        _r = _resp_vaga(
+            _txt,
+            _tabla_desde_opciones(_items, intro=""),
+            _opciones_struct(_items, intro="",
+                             pregunta_final="¿Quieres ver los productos de alguna marca?"),
+        )
+        _r["titulo"] = "Marcas de productos"
+        _r["pregunta"] = "¿Quieres ver los productos de alguna marca?"
+        _sin = _temas_marcas._productos_sin_marca()
+        if _sin:
+            _r["conclusion"] = f"{_sin} productos sin marca registrada en la base."
+        return _log_y_guardar_marcas(
+            context, pregunta,
+            "SELECT TRIM(marca), COUNT(*) FROM articulos GROUP BY TRIM(marca)",
+            _reales, _txt, start_time, "marcas", _r, "Marcas de productos",
+            pend_columnas=["Marca", "Cantidad"],
+            pend_filas=[[_m, _n] for _m, _n in _reales])
+
+    # «Marca más vendida» no necesita una marca previa: se calcula de los datos.
+    # El resto necesita una marca concreta; nunca se deduce del nombre del producto.
+    if not _marca and _accion != "top":
+        _escrita = _temas_marcas._token_solicitado(pregunta)
+        if not _escrita:
+            return None
+        _disp = ", ".join(_m for _m, _ in _reales[:12]) or "ninguna registrada"
+        _txt = (f"No encontré la marca {_escrita}. "
+                f"Las marcas disponibles son: {_disp}.")
+        _r = _resp_vaga(_txt)
+        _r["titulo"] = "Marcas de productos"
+        _r["pregunta"] = "¿Quieres ver los productos de alguna marca?"
+        log_query(
+            user_id=context["user_id"], username=context["username"],
+            sucursal_id=context["sucursal_id"], pregunta=pregunta,
+            sql_generado="", estado="OK", categoria="marcas",
+            filas_devueltas=0,
+            tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+            resumen=_txt[:300],
+        )
+        upsert_contexto(
+            context["user_id"],
+            nuevo_turno={"pregunta": pregunta[:300], "resumen": _txt[:300],
+                         "ts": datetime.now().isoformat()},
+            tema_activo={"categoria": "marcas", "sujeto": "Marcas de productos",
+                         "es_marca": True},
+            pregunta_pendiente=None,
+        )
+        return _r
+
+    _display = _temas_marcas._nombre_display(_marca)
+    _suc_txt = context.get("sucursal_nombre") or "tu sucursal"
+
+    if _accion == "productos":
+        _sql = _temas_marcas._sql_productos(_marca, context)
+        try:
+            with connection.cursor() as _cur_m:
+                _cur_m.execute(_sql, [_marca])
+                _filas = [[str(r[0] or ""), serialize_cell_value(r[1]),
+                           serialize_cell_value(r[2])] for r in _cur_m.fetchall()]
+        except Exception as _e_m:
+            logger.warning("productos por marca: %s", _e_m)
+            return None
+        if not _filas:
+            return None
+        def _fmt_producto(f):
+            try:
+                _precio = f"{float(f[2] or 0):,.2f}"
+            except (TypeError, ValueError):
+                _precio = str(f[2] or "")
+            try:
+                _st = f"{float(f[1] or 0):g}"
+            except (TypeError, ValueError):
+                _st = str(f[1] or "")
+            return f"{f[0]} — Stock {_st} — S/ {_precio}"
+        _items = [_fmt_producto(f) for f in _filas]
+        _txt = f"Estos son los {len(_filas)} productos de {_display} en {_suc_txt}."
+        _r = _resp_vaga(
+            _txt,
+            _tabla_desde_opciones(_items, intro=""),
+            _opciones_struct(_items, intro="",
+                             pregunta_final="¿Los quieres en tabla o en gráfico?"),
+        )
+        _r["titulo"] = f"Productos de {_display}"
+        _r["pregunta"] = "¿Los quieres en tabla o en gráfico?"
+        return _log_y_guardar_marcas(
+            context, pregunta, _sql, _filas, _txt, start_time,
+            "productos_marca", _r, f"Productos de {_display}",
+            {"marca": _marca},
+            pend_columnas=["Producto", "Stock", "Precio"], pend_filas=_filas)
+
+    if _accion == "stock":
+        _sql = _temas_marcas._sql_stock(_marca, context)
+        try:
+            with connection.cursor() as _cur_m:
+                _cur_m.execute(_sql, [_marca])
+                _filas = [[str(r[0] or ""), serialize_cell_value(r[1])]
+                          for r in _cur_m.fetchall()]
+        except Exception as _e_m:
+            logger.warning("stock por marca: %s", _e_m)
+            return None
+        if not _filas:
+            _txt = f"No hay stock registrado de {_display} en {_suc_txt}."
+            _r = _resp_vaga(_txt)
+            _r["titulo"] = f"Stock de {_display}"
+            return _r
+        _total_st = sum(float(f[1] or 0) for f in _filas)
+        _txt = (f"{_display} tiene {len(_filas)} productos con stock en {_suc_txt}, "
+                f"con {_total_st:,.0f} unidades en total. "
+                "¿Lo quieres en gráfico o comparado con otra marca?")
+        _r = _respuesta_seguimiento_D(
+            context, pregunta, f"Stock de {_display}", _txt,
+            ["Producto", "Stock"], _filas, "stock_marca", start_time, None)
+        return _log_y_guardar_marcas(
+            context, pregunta, _sql, _filas, _txt, start_time,
+            "stock_marca", _r, f"Stock de {_display}", {"marca": _marca})
+
+    _ini, _fin, _etq = _temas_marcas._periodo_de(pregunta)
+    _rango = (f"del {_ini.day:02d}/{_ini.month:02d} al "
+              f"{_fin.day:02d}/{_fin.month:02d} ({_etq})")
+    _sql = _temas_marcas._sql_ventas(
+        None if _accion == "top" else _marca, context, _ini, _fin,
+        top=(_accion == "top"))
+    _params = _temas_marcas._parametros_ventas(
+        _marca, _ini, _fin, top=(_accion == "top"))
+    try:
+        with connection.cursor() as _cur_m:
+            _cur_m.execute(_sql, _params)
+            _filas = [[str(r[0] or ""), serialize_cell_value(r[1]),
+                       serialize_cell_value(r[2])] for r in _cur_m.fetchall()]
+    except Exception as _e_m:
+        logger.warning("ventas por marca: %s", _e_m)
+        return None
+    if not _filas:
+        _txt = f"No hay ventas registradas de {_display} {_rango} en {_suc_txt}."
+        _r = _resp_vaga(_txt)
+        _r["titulo"] = (f"Ventas de {_display}" if _accion == "ventas"
+                        else "Marca más vendida")
+        return _r
+    if _accion == "top":
+        _mejor = _filas[0]
+        _txt = (f"La marca más vendida {_rango} es "
+                f"{_temas_marcas._nombre_display(_mejor[0])}, con "
+                f"**S/ {float(_mejor[1] or 0):,.2f}** vendidos "
+                f"({float(_mejor[2] or 0):,.0f} unidades) en {_suc_txt}. "
+                "¿Quieres ver sus productos o compararla con el mes anterior?")
+        _titulo, _cols, _cat = ("Marca más vendida",
+                                ["Marca", "Total vendido", "Unidades"], "top_marca")
+        _filas_mostrar = _filas[:5]
+    else:
+        _total_v = sum(float(f[2] or 0) for f in _filas)
+        _txt = (f"Vendimos **S/ {_total_v:,.2f}** de {_display} {_rango} "
+                f"en {_suc_txt}, en {len(_filas)} productos. "
+                "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior?")
+        _titulo, _cols, _cat = (f"Ventas de {_display}",
+                                ["Producto", "Cantidad", "Total"], "ventas_marca")
+        _filas_mostrar = _filas
+    _r = _respuesta_seguimiento_D(
+        context, pregunta, _titulo, _txt, _cols, _filas_mostrar,
+        _cat, start_time, None)
+    return _log_y_guardar_marcas(
+        context, pregunta, _sql, _filas_mostrar, _txt, start_time,
+        _cat, _r, _titulo)
 
 
 def _tabla_detallada_clientes(context: dict, ids, rucs, ini=None, fin=None):
@@ -2955,15 +3187,17 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
                 except (TypeError, ValueError):
                     return str(_iso_cl or "")[:10]
 
+            # Mismo orden que la frase: primero el período reciente, luego el
+            # anterior (antes se imprimían en orden cronológico, al revés).
             if _a_es_reciente_cl:
-                _ini_antes_cl, _fin_antes_cl = _ib_str, _fb_str
-                _ini_despues_cl, _fin_despues_cl = _ia_str, _fa_str
+                _ini_reciente_cl, _fin_reciente_cl = _ia_str, _fa_str
+                _ini_anterior_cl, _fin_anterior_cl = _ib_str, _fb_str
             else:
-                _ini_antes_cl, _fin_antes_cl = _ia_str, _fa_str
-                _ini_despues_cl, _fin_despues_cl = _ib_str, _fb_str
+                _ini_reciente_cl, _fin_reciente_cl = _ib_str, _fb_str
+                _ini_anterior_cl, _fin_anterior_cl = _ia_str, _fa_str
             _comparar_hasta_cl = (
-                f" ({_ddmm_cl(_ini_antes_cl)}–{_ddmm_cl(_fin_antes_cl)} vs "
-                f"{_ddmm_cl(_ini_despues_cl)}–{_ddmm_cl(_fin_despues_cl)})"
+                f" ({_ddmm_cl(_ini_reciente_cl)}–{_ddmm_cl(_fin_reciente_cl)} vs "
+                f"{_ddmm_cl(_ini_anterior_cl)}–{_ddmm_cl(_fin_anterior_cl)})"
             )
         if _tot_anterior_cl > 0:
             _resp_txt_cl = (
@@ -3247,6 +3481,34 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
     if _comp_libre:
         _lca = _comp_libre.get("label_corto_a") or _comp_libre["label_a"]
         _lcb = _comp_libre.get("label_corto_b") or _comp_libre["label_b"]
+
+        def _txt_comparando_frase_cl():
+            """Mismo orden que la frase: primero A, luego B (no cronológico)."""
+            from datetime import datetime as _dt_cl
+            def _ddmm_cl(_iso_cl):
+                try:
+                    _f_cl = _dt_cl.strptime(str(_iso_cl)[:10], "%Y-%m-%d").date()
+                    return f"{_f_cl.day:02d}/{_f_cl.month:02d}"
+                except (TypeError, ValueError):
+                    return str(_iso_cl or "")[:10]
+
+            def _en_frase_cl(_valor_cl):
+                _txt_cl = str(_valor_cl or "").strip()
+                _bajo_cl = _txt_cl.lower()
+                if _bajo_cl.startswith("semana "):
+                    return "la " + _bajo_cl
+                if _bajo_cl.startswith("mes "):
+                    return "el " + _bajo_cl
+                return _txt_cl[:1].lower() + _txt_cl[1:]
+
+            return (
+                f"Comparando {_en_frase_cl(_lca)} "
+                f"({_ddmm_cl(_comp_libre['inicio_a'])}\u2013{_ddmm_cl(_comp_libre['fin_a'])}) con "
+                f"{_en_frase_cl(_lcb)} "
+                f"({_ddmm_cl(_comp_libre['inicio_b'])}\u2013{_ddmm_cl(_comp_libre['fin_b'])})."
+            )
+
+        _txt_cmp_cl = _txt_comparando_frase_cl()
         # Si el período A es el mes en curso, la comparación usa solo los mismos
         # días del mes anterior (el resto queda como fechas futuras / null).
         try:
@@ -3284,7 +3546,7 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
         upsert_contexto(
             context["user_id"],
             nuevo_turno={"pregunta": pregunta[:300],
-                         "resumen": _texto_comparando_cronologico(_comp_libre),
+                         "resumen": _txt_cmp_cl,
                          "ts": datetime.now().isoformat()},
             tema_activo={
                 **_ta_cl,
@@ -3304,7 +3566,7 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
         return {
             "success": True,
             "tipo_respuesta": "comparacion_libre",
-            "respuesta": _texto_comparando_cronologico(_comp_libre),
+            "respuesta": _txt_cmp_cl,
             "inicio_a":    _comp_libre["inicio_a"],
             "fin_a":       _comp_libre["fin_a"],
             "label_a":     _lca,
@@ -3314,7 +3576,7 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
             "label_b":     _lcb,
             "label_largo_b": _comp_libre["label_b"],
             "fin_b_comparado": _fin_b_cmp,
-            "respuesta_texto": _texto_comparando_cronologico(_comp_libre),
+            "respuesta_texto": _txt_cmp_cl,
             "granularidad": _comp_libre["granularidad"],
             "puede_generar_reporte": False,
             "sugerencia": None,
@@ -3431,6 +3693,14 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
             tema_activo={"ayuda_activa": True}, pregunta_pendiente=None,
         )
         return _resp_ayu
+
+    # ── Marcas reales (articulos.marca): handler Python, sin Gemini ────────────
+    # Va ANTES de la lista genérica de nombres de productos: «nombre de las
+    # marcas de producto» debe devolver marcas, no el catálogo de artículos.
+    if not accion:
+        _resp_marcas = _respuesta_marcas(context, pregunta, start_time, max_rows)
+        if _resp_marcas is not None:
+            return _resp_marcas
 
     # ── Seguimientos sobre los últimos temas (comprobantes, facturas/boletas,
     #    datos del cliente nuevo). Se resuelven antes de Gemini y nunca fallan. ─
