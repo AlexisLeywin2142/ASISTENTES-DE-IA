@@ -1,5 +1,60 @@
-"""Funciones de texto y respuesta para ventas por vendedor."""
+"""Funciones de texto y respuesta para ventas por vendedor y por periodo."""
+from datetime import date
+
 from .periodos import _detectar_periodo_en_curso, _detectar_periodo_simple, _MESES_NOMBRE
+
+
+def _texto_conteo_ventas(columns: list, rows: list, inicio, fin, etiqueta: str) -> str:
+    """Texto natural para '¿cuántas ventas hicimos...?': comprobantes y días reales."""
+    cl = [str(c).lower() for c in (columns or [])]
+    idx_comp = next((i for i, c in enumerate(cl)
+                     if "comprobante" in c or "cantidad_comp" in c), -1)
+    idx_total = next((i for i, c in enumerate(cl)
+                      if "total" in c and "vendido" in c), -1)
+    if idx_total < 0:
+        idx_total = next((i for i, c in enumerate(cl) if "total" in c), -1)
+    idx_dia = next((i for i, c in enumerate(cl)
+                    if "fecha" in c or c in ("dia", "fecha_emision")), -1)
+
+    def _num(v):
+        try:
+            return float(v or 0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    def _clave(v):
+        s = str(v or "").strip()[:10]
+        try:
+            return date.fromisoformat(s).isoformat()
+        except (TypeError, ValueError):
+            pass
+        try:
+            d, m, a = s.split("/")
+            return date(int(a), int(m), int(d)).isoformat()
+        except (TypeError, ValueError):
+            return s
+
+    dias = {_clave(f[idx_dia]) for f in rows
+            if idx_dia >= 0 and len(f) > idx_dia and _clave(f[idx_dia])}
+    if idx_comp >= 0:
+        n_comp = int(round(sum(_num(f[idx_comp]) for f in rows if len(f) > idx_comp)))
+    else:
+        n_comp = len(rows)
+    total = (sum(_num(f[idx_total]) for f in rows if len(f) > idx_total)
+             if idx_total >= 0 else 0.0)
+    n_dias = len(dias) or len(rows)
+    try:
+        ini = date.fromisoformat(str(inicio)[:10])
+        finv = date.fromisoformat(str(fin)[:10])
+        periodo = (f"del {ini.day:02d}/{ini.month:02d}/{ini.year} "
+                   f"al {finv.day:02d}/{finv.month:02d}/{finv.year}")
+    except (TypeError, ValueError):
+        periodo = str(etiqueta or "el periodo consultado")
+    venta_txt = "venta" if n_comp == 1 else "ventas"
+    dia_txt = "día" if n_dias == 1 else "días"
+    return (f"Hicimos **{n_comp} {venta_txt}** {periodo}, repartidas en "
+            f"**{n_dias} {dia_txt} con ventas**, por un total de **S/ {total:,.2f}**. "
+            "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?")
 
 
 def _texto_ventas_por_vendedor(pregunta: str, columns: list, rows: list) -> str:

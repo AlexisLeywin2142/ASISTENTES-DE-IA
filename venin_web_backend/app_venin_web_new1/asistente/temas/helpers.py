@@ -133,6 +133,31 @@ def _construir_tarjetas(categoria: str, columnas: list,
             _idx_total = next((i for i, c in enumerate(_cl) if "total" in c), -1)
         _idx_comp = next((i for i, c in enumerate(_cl)
                           if "comprobante" in c or "cantidad_comp" in c), -1)
+        _idx_dia = next((i for i, c in enumerate(_cl)
+                         if "fecha" in c or c in ("dia", "fecha_emision")), -1)
+
+        def _clave_dia(valor):
+            texto = str(valor or "").strip()[:10]
+            try:
+                return date.fromisoformat(texto).isoformat()
+            except (TypeError, ValueError):
+                pass
+            try:
+                dia, mes, anio = texto.split("/")
+                return date(int(anio), int(mes), int(dia)).isoformat()
+            except (TypeError, ValueError):
+                return texto
+
+        _dias = {}
+        for f in filas:
+            if _idx_dia < 0 or len(f) <= _idx_dia:
+                continue
+            _clave = _clave_dia(f[_idx_dia])
+            if not _clave:
+                continue
+            _monto = (float(f[_idx_total] or 0)
+                      if _idx_total >= 0 and len(f) > _idx_total else 0.0)
+            _dias[_clave] = _dias.get(_clave, 0.0) + _monto
 
         if _idx_total >= 0 and columnas:
             _tv = totales.get(columnas[_idx_total]) or sum(
@@ -140,9 +165,25 @@ def _construir_tarjetas(categoria: str, columnas: list,
             tarjetas.append({"etiqueta": "Total vendido", "valor": _fs(_tv), "tono": "azul"})
         if _idx_comp >= 0:
             _nc = sum(int(float(f[_idx_comp] or 0)) for f in filas if len(f) > _idx_comp)
+        elif any(k in c for c in _cl for k in ("documen", "serie", "numero")):
+            # Cada fila es un comprobante (FAC/BOL), no un día.
+            _nc = len(filas)
+        else:
+            _nc = 0
+        if _nc:
             tarjetas.append({"etiqueta": "Comprobantes", "valor": _fn(_nc), "tono": "verde"})
-        if filas:
-            tarjetas.append({"etiqueta": "Días con ventas", "valor": _fn(len(filas)), "tono": "naranja"})
+        tarjetas.append({
+            "etiqueta": "Días con ventas",
+            "valor": _fn(len(_dias) if _dias else len(filas)), "tono": "naranja",
+        })
+        if len(_dias) > 1:
+            _mejor = max(_dias.items(), key=lambda kv: kv[1])
+            try:
+                _mejor_txt = date.fromisoformat(_mejor[0]).strftime("%d/%m/%Y")
+            except (TypeError, ValueError):
+                _mejor_txt = _mejor[0]
+            tarjetas.append({"etiqueta": "Mejor día",
+                             "valor": f"{_mejor_txt} · {_fs(_mejor[1])}", "tono": "azul"})
 
     elif categoria == "clientes_nuevos":
         # "fecha_primera_compra" también contiene "compra": buscar primero el

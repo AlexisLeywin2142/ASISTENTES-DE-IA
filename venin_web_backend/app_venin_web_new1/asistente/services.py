@@ -100,7 +100,7 @@ from .temas.reportes import (
 from .temas.cobranzas import (
     _es_cobranza, _respuesta_cobranza_vago,
 )
-from .temas.ventas import (_texto_ventas_por_vendedor,)
+from .temas.ventas import (_texto_ventas_por_vendedor, _texto_conteo_ventas)
 from .temas.helpers import (
     serialize_cell_value, _ids_y_rucs_desde_pendiente, _periodo_del_pendiente,
     _detectar_limite_pedido, _construir_lista_ranking, _construir_tarjetas,
@@ -675,8 +675,15 @@ def get_user_context(user: User) -> dict:
 
 # ── Python-first: periodos simples resueltos sin Gemini ──────────────────────
 _RE_PERIODO_SIMPLE = _re.compile(
-    r"^(?:c[oó]mo\s+(?:nos\s+)?fue|ventas?\s+(?:de|del)|c[uá]nto\s+(?:vendimos|se\s+vendi[oó]))"
+    r"^(?:c[oó]mo\s+(?:nos\s+)?fue|ventas?\s+(?:de|del)|cu[aá]nto\s+(?:vendimos|se\s+vendi[oó]))"
     r"\s+(?:la\s+)?(.*)$",
+    _re.IGNORECASE,
+)
+# «cuantas venta hicimos esta semana», «cuantos comprobantes tuvimo este mes».
+_RE_CONTEO_VENTAS = _re.compile(
+    r"^(?:ahora\s+)?(?:dime\s+|pasame\s+|muestreme\s+)?"
+    r"(?:cu[aá]ntas?\s+(?:ventas?|comprobantes?|facturas?|boletas?)|"
+    r"cu[aá]nto\s+(?:vendimos|se\s+vendi[oó]))\b",
     _re.IGNORECASE,
 )
 
@@ -3783,8 +3790,9 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
     # Preguntas fijas reconocidas: hoy, esta semana, este mes, mes pasado y
     # meses concretos. SQL determinista, filtro de sucursal y tope de hoy.
     _per_simple = _detectar_periodo_simple(pregunta)
+    _ps_conteo = bool(_RE_CONTEO_VENTAS.match(_qt(pregunta.strip())))
     if (_per_simple and not accion
-            and _RE_PERIODO_SIMPLE.match(_qt(pregunta.strip()))):
+            and (_RE_PERIODO_SIMPLE.match(_qt(pregunta.strip())) or _ps_conteo)):
         _ps_ini, _ps_fin, _ps_etq, _ps_gran = _per_simple
         _ps_sql = _sql_periodo_simple(_ps_ini, _ps_fin, context, max_rows)
         try:
@@ -3800,6 +3808,10 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
                 pregunta, _ps_cols, _ps_rows, _ps_tot, _ps_cat, "", context=context
             )
             _ps_resp = _limpiar_texto_respuesta(_ps_resp, pregunta, len(_ps_rows))
+            if _ps_conteo:
+                _ps_resp = _texto_conteo_ventas(
+                    _ps_cols, _ps_rows, _ps_ini, _ps_fin, _ps_etq)
+            _ps_tarjetas = _construir_tarjetas("ventas", _ps_cols, _ps_rows, _ps_tot)
             _ps_grafico = bool(
                 _grafico_vago_resuelto
                 or any(k in _qt(pregunta_original).lower() for k in (
@@ -3856,6 +3868,7 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
                 "grafico_solicitado": _ps_grafico, "opciones": None,
                 "log_id": _ps_log,
                 "columnas_opcionales": [], "preguntas_relacionadas": [],
+                "tarjetas": _ps_tarjetas,
             }
         except Exception as _e_ps:
             logger.warning("Python-first periodo simple falló, siguiendo a Gemini: %s", _e_ps)
