@@ -327,7 +327,7 @@
     "tiene_grafico": true,
     "columnas": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Comparando Octubre 2026 (01/10–28/10) con Noviembre 2026 (01/11–28/11)."
+    "respuesta_inicio": "Comparando octubre 2026 (01/10–28/10) con noviembre 2026 (01/11–28/11)."
   },
   "comparacion_libre__0__compara setiembre con octubre": {
     "success": true,
@@ -339,7 +339,7 @@
     "tiene_grafico": true,
     "columnas": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Comparando Septiembre 2026 (01/09–30/09) con Octubre 2026 (01/10–31/10)."
+    "respuesta_inicio": "Comparando septiembre 2026 (01/09–30/09) con octubre 2026 (01/10–31/10)."
   },
   "clientes_tengo__0__cuantos clientes tengo": {
     "success": true,

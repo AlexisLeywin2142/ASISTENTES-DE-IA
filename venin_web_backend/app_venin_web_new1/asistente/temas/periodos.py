@@ -605,6 +605,18 @@ def _texto_comparando_cronologico(comp: dict) -> str:
     # Los labels largos ya incluyen las fechas; usarlos aqui duplicaba el periodo.
     lbl_a = comp.get("label_corto_a") or comp["label_a"]
     lbl_b = comp.get("label_corto_b") or comp["label_b"]
+
+    def _en_frase_fc(valor: str) -> str:
+        _txt = str(valor or "").strip()
+        if not _txt:
+            return _txt
+        _bajo = _txt.lower()
+        if _bajo.startswith("semana "):
+            return "la " + _bajo
+        if _bajo.startswith("mes "):
+            return "el " + _bajo
+        return _txt[:1].lower() + _txt[1:]
+
     if str(inicio_a) <= str(inicio_b):
         antes, despues = lbl_a, lbl_b
         ia, fa = inicio_a, comp.get("fin_a", "")
@@ -613,8 +625,8 @@ def _texto_comparando_cronologico(comp: dict) -> str:
         antes, despues = lbl_b, lbl_a
         ia, fa = inicio_b, comp.get("fin_b", "")
         ib, fb = inicio_a, comp.get("fin_a", "")
-    return (f"Comparando {antes} ({_fmt_fc(ia)}\u2013{_fmt_fc(fa)}) con "
-            f"{despues} ({_fmt_fc(ib)}\u2013{_fmt_fc(fb)}).")
+    return (f"Comparando {_en_frase_fc(antes)} ({_fmt_fc(ia)}\u2013{_fmt_fc(fa)}) con "
+            f"{_en_frase_fc(despues)} ({_fmt_fc(ib)}\u2013{_fmt_fc(fb)}).")
 
 
 def _respuesta_mes_futuro(pregunta: str) -> str:

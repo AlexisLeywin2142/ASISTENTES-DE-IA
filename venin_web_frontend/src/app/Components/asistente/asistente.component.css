@@ -2308,6 +2308,13 @@ hr.line {
     text-align: left;
     border-bottom: 1px solid #d0dde9;
 }
+/* styles.css fija `thead th { color: white !important }`; esta regla tiene mas
+   especificidad y corrige solo las cabeceras de la lista compacta. */
+.lista-ranking-table thead th {
+    background: #eaf1f9 !important;
+    color: #1f3b57 !important;
+    font-weight: 700 !important;
+}
 .lista-ranking-table td {
     padding: 4px 10px;
     color: #243746;

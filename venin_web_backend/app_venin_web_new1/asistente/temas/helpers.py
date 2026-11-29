@@ -79,6 +79,13 @@ def _construir_tarjetas(categoria: str, columnas: list,
         except (TypeError, ValueError):
             return str(v or "—")
 
+    def _num(v):
+        """Valor numérico tolerante: un texto como «Factura» suma 0, no revienta."""
+        try:
+            return float(v or 0)
+        except (TypeError, ValueError):
+            return 0.0
+
     tarjetas: list = []
 
     if categoria in ("inventario", "productos") and any(
@@ -155,16 +162,21 @@ def _construir_tarjetas(categoria: str, columnas: list,
             _clave = _clave_dia(f[_idx_dia])
             if not _clave:
                 continue
-            _monto = (float(f[_idx_total] or 0)
+            _monto = (_num(f[_idx_total])
                       if _idx_total >= 0 and len(f) > _idx_total else 0.0)
             _dias[_clave] = _dias.get(_clave, 0.0) + _monto
 
         if _idx_total >= 0 and columnas:
             _tv = totales.get(columnas[_idx_total]) or sum(
-                float(f[_idx_total] or 0) for f in filas if len(f) > _idx_total)
+                _num(f[_idx_total]) for f in filas if len(f) > _idx_total)
             tarjetas.append({"etiqueta": "Total vendido", "valor": _fs(_tv), "tono": "azul"})
         if _idx_comp >= 0:
-            _nc = sum(int(float(f[_idx_comp] or 0)) for f in filas if len(f) > _idx_comp)
+            # La columna puede llamarse «tipo_comprobante» y traer texto
+            # («Factura»/«Boleta»): en ese caso cada fila ES un comprobante.
+            try:
+                _nc = sum(int(_num(f[_idx_comp])) for f in filas if len(f) > _idx_comp)
+            except (TypeError, ValueError):
+                _nc = len(filas)
         elif any(k in c for c in _cl for k in ("documen", "serie", "numero")):
             # Cada fila es un comprobante (FAC/BOL), no un día.
             _nc = len(filas)

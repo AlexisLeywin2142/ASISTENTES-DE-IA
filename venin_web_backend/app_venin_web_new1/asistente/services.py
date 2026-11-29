@@ -1124,6 +1124,8 @@ def _detectar_mostrar_ambos(texto: str, tema_activo: dict | None = None) -> "dic
     t = _re.sub(r"\b(?:primeor|primeroo|primerito)\b", "primero", t)
     t = _re.sub(r"\b(?:tabal|tabl|tablaa)\b", "tabla", t)
     t = _re.sub(r"\b(?:lel|veo|vel)\b", "ver", t)
+    # El usuario escribe «glafico» (con l) y se lo entiende como «gráfico».
+    t = _re.sub(r"\bglafic\w*\b", "grafico", t)
     tiene_grafico = bool(_GRAFICO_PALABRA_RE.search(t))
     tiene_tabla = bool(_TABLA_PALABRA_RE.search(t))
     if "grafico" in t and "barras" in t and not tiene_tabla:
@@ -1623,8 +1625,20 @@ def _resp_comparacion_chat(context: dict, pregunta: str, ini_a, fin_a,
         fin_cmp = min(fin_b, hoy - _td_chat(days=7))
     else:
         fin_cmp = min(fin_a, hoy)
+    def _en_frase_chat(valor: str) -> str:
+        _txt = str(valor or "").strip()
+        if not _txt:
+            return _txt
+        _bajo = _txt.lower()
+        if _bajo.startswith("semana "):
+            return "la " + _bajo
+        if _bajo.startswith("mes "):
+            return "el " + _bajo
+        return _txt[:1].lower() + _txt[1:]
+
     texto = (
-        f"Aquí tienes la comparación de {label_a} con {label_b}, "
+        f"Aquí tienes la comparación de {_en_frase_chat(label_a)} con "
+        f"{_en_frase_chat(label_b)}, "
         f"{'día por día' if granularidad in ('dia', 'mes') else 'por semana'}. "
         "¿Quieres la tabla de variación o preparar el reporte?"
     )
@@ -2255,7 +2269,8 @@ def _inferir_categoria_tema(pregunta: str, columnas=None) -> str:
 def _respuesta_seguimiento_D(context: dict, pregunta: str, titulo: str, texto: str,
                              columnas: list, filas: list, categoria: str,
                              start_time: float, tema_actual: dict | None,
-                             columnas_completas=None, filas_completas=None) -> dict:
+                             columnas_completas=None, filas_completas=None,
+                             tarjetas=None) -> dict:
     """Respuesta de seguimiento: siempre válida, con tabla, pendiente y pregunta."""
     total = sum(float(f[-1] or 0) for f in filas
                 if f and isinstance(f[-1], (int, float, Decimal))) if filas else 0
@@ -2281,6 +2296,7 @@ def _respuesta_seguimiento_D(context: dict, pregunta: str, titulo: str, texto: s
         "sucursal": context.get("sucursal_nombre") or "",
         "max_rows_alcanzado": False, "columnas_opcionales": [],
         "preguntas_relacionadas": [],
+        "tarjetas": tarjetas or [],
     }
     if columnas_completas is not None:
         base["columnas_completas"] = columnas_completas
@@ -2419,15 +2435,26 @@ def _responder_D(context: dict, pregunta: str, contexto_activo: dict | None,
 
     # 3) «son facturas o boletas».
     if _RE_D_TIPO_DOC.search(t) and "factura" in t and "boleta" in t:
-        _tema = _tema_reciente(hist, ("ventas_comprobantes", "ventas_detalle",
-                                      "ventas", "financiero"))
+        # Gemini suele guardar el tema anterior como «clientes» o «financiero»
+        # aunque la pregunta fuera de comprobantes. Buscar por columna, no por
+        # categoría: el tema útil es el que trae tipo_comprobante/documen.
+        def _tiene_tipo(_th):
+            _cc = [str(c).lower() for c in (
+                _th.get("columnas_completas") or _th.get("columnas") or [])]
+            return any("tipo" in c or c == "documen" for c in _cc)
+
+        _tema = next((_th for _th in reversed(list(hist or []))
+                      if isinstance(_th, dict) and _tiene_tipo(_th)), None)
+        if not _tema:
+            _tema = _tema_reciente(hist, ("ventas_comprobantes", "ventas_detalle",
+                                          "ventas", "financiero"))
         if not _tema:
             return None
         _cf = _tema.get("columnas_completas") or _tema.get("columnas") or []
         _ff = _tema.get("filas_completas") or _tema.get("filas") or []
         _bajo = [str(c).lower() for c in _cf]
         i_tip = next((i for i, c in enumerate(_bajo)
-                      if c in ("tipo", "documen", "tipo_documento")), -1)
+                      if "tipo" in c or c in ("documen", "tipo_documento")), -1)
         i_tot = next((i for i, c in enumerate(_bajo)
                       if "total" in c or "monto" in c), -1)
         if i_tip < 0:
@@ -2448,17 +2475,24 @@ def _responder_D(context: dict, pregunta: str, contexto_activo: dict | None,
         if not _agr:
             return None
         _filas = [[k, c, f"S/ {m:,.2f}"] for k, (c, m) in sorted(_agr.items())]
-        _fact = _agr.get("Factura", (0, 0))[0]
-        _bol = _agr.get("Boleta", (0, 0))[0]
+        _fact, _fact_m = _agr.get("Factura", (0, 0.0))
+        _bol, _bol_m = _agr.get("Boleta", (0, 0.0))
         _fact_txt = f"{_fact} {'es factura' if _fact == 1 else 'son facturas'}"
         _bol_txt = f"{_bol} {'es boleta' if _bol == 1 else 'son boletas'}"
         _txt = (f"De esos {len(_ff)} comprobantes, **{_fact_txt}** y "
                 f"**{_bol_txt}**. "
                 "¿Quieres el listado separado por tipo?")
+        _tarjetas_tipo = [
+            {"etiqueta": "Facturas",
+             "valor": f"{_fact} · S/ {_fact_m:,.2f}", "tono": "azul"},
+            {"etiqueta": "Boletas",
+             "valor": f"{_bol} · S/ {_bol_m:,.2f}", "tono": "naranja"},
+        ]
         return _respuesta_seguimiento_D(
             context, pregunta, "Facturas y boletas de esas ventas", _txt,
             ["Tipo", "Cantidad", "Total"], _filas,
-            "ventas_tipo_comprobante", start_time, _ta)
+            "ventas_tipo_comprobante", start_time, _ta,
+            tarjetas=_tarjetas_tipo)
 
     # 4) «información del cliente nuevo» (datos completos del tema anterior).
     if _RE_D_CLIENTE_NUEVO.search(t):
@@ -2818,14 +2852,22 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
 
         _label_a_cl = _cap_label_txt_cl(_label_a_cl)
         _label_b_cl = _cap_label_txt_cl(_label_b_cl)
-        # "Semana anterior"/"Mes anterior" van en minúscula a mitad de frase.
-        _label_b_en_frase_cl = _label_b_cl
-        if _label_b_en_frase_cl.lower().startswith(("semana", "mes")):
-            _label_b_en_frase_cl = (
-                _label_b_en_frase_cl[:1].lower() + _label_b_en_frase_cl[1:]
-            )
-        # Los meses se presentan siempre en orden cronológico, aunque el usuario
-        # haya nombrado primero el más reciente.
+
+        def _en_frase_label_cl(valor):
+            _txt = str(valor or "").strip()
+            return (_txt[:1].lower() + _txt[1:]) if _txt else _txt
+
+        def _con_articulo_label_cl(valor, mayuscula=False):
+            _txt = _en_frase_label_cl(valor)
+            _bajo = _txt.lower()
+            if _bajo.startswith("semana "):
+                return ("La " if mayuscula else "la ") + _bajo
+            if _bajo.startswith("mes "):
+                return ("El " if mayuscula else "el ") + _bajo
+            return (_txt[:1].upper() + _txt[1:]) if mayuscula else _txt
+
+        # El texto empieza por el periodo más reciente y nombra el anterior
+        # en minúscula a mitad de frase ("... más que la semana anterior").
         try:
             _a_es_reciente_cl = (
                 _dt_cl.strptime(_ia_str, "%Y-%m-%d").date()
@@ -2834,20 +2876,21 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
         except ValueError:
             _a_es_reciente_cl = True
         if _a_es_reciente_cl:
-            _lbl_antes_cl, _tot_antes_cl = _label_b_en_frase_cl, _total_b_cl
-            _lbl_despues_cl, _tot_despues_cl = _label_a_cl, _total_a_cl
-            _ia_reciente_cl, _fa_reciente_cl = _ia_str, _fa_str
+            _lbl_reciente_cl, _tot_reciente_cl = (
+                _con_articulo_label_cl(_label_a_cl, mayuscula=True), _total_a_cl)
+            _lbl_anterior_cl, _tot_anterior_cl = (
+                _con_articulo_label_cl(_label_b_cl), _total_b_cl)
         else:
-            _lbl_antes_cl, _tot_antes_cl = _label_a_cl, _total_a_cl
-            _lbl_despues_cl, _tot_despues_cl = _label_b_en_frase_cl, _total_b_cl
-            _ia_reciente_cl, _fa_reciente_cl = _ib_str, _fb_str
-        _diff_orden_cl = round(_tot_despues_cl - _tot_antes_cl, 2)
-        _pct_orden_cl = (
-            round(abs(_diff_orden_cl) / _tot_antes_cl * 100, 1)
-            if _tot_antes_cl > 0 else 0.0
+            _lbl_reciente_cl, _tot_reciente_cl = (
+                _con_articulo_label_cl(_label_b_cl, mayuscula=True), _total_b_cl)
+            _lbl_anterior_cl, _tot_anterior_cl = (
+                _con_articulo_label_cl(_label_a_cl), _total_a_cl)
+        _diff_rec_cl = round(_tot_reciente_cl - _tot_anterior_cl, 2)
+        _pct_rec_cl = (
+            round(abs(_diff_rec_cl) / _tot_anterior_cl * 100, 1)
+            if _tot_anterior_cl > 0 else 0.0
         )
-        _mas_orden_cl = "más" if _diff_orden_cl >= 0 else "menos"
-        _signo_orden_cl = "+" if _diff_orden_cl >= 0 else "-"
+        _mas_rec_cl = "más" if _diff_rec_cl >= 0 else "menos"
         # Aclarar el corte real con fechas exactas, en orden cronológico.
         # Antes se decía "del 1 al 26 de cada mes", lo cual ocultaba que el
         # mes anterior también se corta el día 26 y no estaba completo.
@@ -2870,14 +2913,17 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
                 f" ({_ddmm_cl(_ini_antes_cl)}–{_ddmm_cl(_fin_antes_cl)} vs "
                 f"{_ddmm_cl(_ini_despues_cl)}–{_ddmm_cl(_fin_despues_cl)})"
             )
-        _resp_txt_cl = (
-            f"{_lbl_antes_cl} ({_fmt_sol(_tot_antes_cl)}) vs "
-            f"{_lbl_despues_cl} ({_fmt_sol(_tot_despues_cl)}). "
-            f"{_lbl_despues_cl} vendió {_pct_orden_cl}% {_mas_orden_cl} "
-            f"que {_lbl_antes_cl}, "
-            f"{_signo_orden_cl}{_fmt_sol(abs(_diff_orden_cl))}"
-            f"{_comparar_hasta_cl}."
-        )
+        if _tot_anterior_cl > 0:
+            _resp_txt_cl = (
+                f"{_lbl_reciente_cl} vendió {_fmt_sol(_tot_reciente_cl)}, "
+                f"un {_pct_rec_cl} % {_mas_rec_cl} que {_lbl_anterior_cl} "
+                f"({_fmt_sol(_tot_anterior_cl)}){_comparar_hasta_cl}."
+            )
+        else:
+            _resp_txt_cl = (
+                f"{_lbl_reciente_cl} vendió {_fmt_sol(_tot_reciente_cl)}, "
+                f"sin ventas en {_lbl_anterior_cl}{_comparar_hasta_cl}."
+            )
         # Día de mayor diferencia — alinear por número de día del mes (1..31)
         if _gran_cl == "mes" and _rows_a and _rows_b:
             _map_a_txt = {}
@@ -2888,17 +2934,32 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
             for r in _rows_b:
                 _dk = int(str(r[0]).split('/')[0]) if '/' in str(r[0]) else int(r[0] or 0)
                 _map_b_txt[_dk] = float(r[1] or 0)
+            _map_reciente_txt = _map_a_txt if _a_es_reciente_cl else _map_b_txt
+            _map_anterior_txt = _map_b_txt if _a_es_reciente_cl else _map_a_txt
+            _lbl_reciente_dk_cl = _con_articulo_label_cl(
+                _label_a_cl if _a_es_reciente_cl else _label_b_cl, mayuscula=True)
+            _lbl_anterior_dk_cl = _con_articulo_label_cl(
+                _label_b_cl if _a_es_reciente_cl else _label_a_cl)
             _max_dv_cl, _max_dk_cl = 0.0, 0
-            for _k_cl in set(list(_map_a_txt.keys()) + list(_map_b_txt.keys())):
-                _dv_cl = abs(_map_a_txt.get(_k_cl, 0) - _map_b_txt.get(_k_cl, 0))
+            for _k_cl in set(list(_map_reciente_txt.keys()) + list(_map_anterior_txt.keys())):
+                _dv_cl = abs(
+                    _map_reciente_txt.get(_k_cl, 0) - _map_anterior_txt.get(_k_cl, 0))
                 if _dv_cl > _max_dv_cl:
                     _max_dv_cl, _max_dk_cl = _dv_cl, _k_cl
             if _max_dk_cl:
-                _a_dk = _map_a_txt.get(_max_dk_cl, 0)
-                _b_dk = _map_b_txt.get(_max_dk_cl, 0)
-                _signo_dk = "+" if _a_dk >= _b_dk else "-"
-                _resp_txt_cl += f"\nEl día {_max_dk_cl} fue el de mayor diferencia ({_signo_dk}{_fmt_sol(_max_dv_cl)})."
+                _v_rec_cl = _map_reciente_txt.get(_max_dk_cl, 0)
+                _v_ant_cl = _map_anterior_txt.get(_max_dk_cl, 0)
+                _lbl_favor_cl = (
+                    _lbl_reciente_dk_cl if _v_rec_cl >= _v_ant_cl
+                    else _lbl_anterior_dk_cl
+                )
+                _resp_txt_cl += (
+                    f"\nEl día {_max_dk_cl} fue el de mayor diferencia: "
+                    f"+{_fmt_sol(_max_dv_cl)} a favor de "
+                    f"{_en_frase_label_cl(_lbl_favor_cl)}."
+                )
         _resp_txt_cl += "\n¿Lo quieres en línea, en tabla o te lo preparo como reporte?"
+        _tono_diff_cl = "verde" if _diff_cl >= 0 else "rojo"
         return {
             "success": True,
             "tipo_respuesta": "comparacion_libre",
@@ -2908,6 +2969,17 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
             "inicio_b": _ib_str, "fin_b": _fb_str,
             "granularidad": _gran_cl,
             "respuesta_texto": _resp_txt_cl,
+            "tarjetas": [
+                {"etiqueta": "Periodo A", "valor": _fmt_sol(_total_a_cl),
+                 "tono": "azul"},
+                {"etiqueta": "Periodo B", "valor": _fmt_sol(_total_b_cl),
+                 "tono": "naranja"},
+                {"etiqueta": "Diferencia S/",
+                 "valor": f"{_signo_cl}{_fmt_sol(abs(_diff_cl))}",
+                 "tono": _tono_diff_cl},
+                {"etiqueta": "Variación %",
+                 "valor": f"{_signo_cl}{_pct_cl} %", "tono": _tono_diff_cl},
+            ],
         }
 
     # ── Acción: comparar período anterior ───────────────────────────────────
@@ -3540,12 +3612,35 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
     if _ambos_cmp and _ta_int.get("es_comparacion"):
         _lbl_cmp_a = _ta_int.get("label_a") or "Período A"
         _lbl_cmp_b = _ta_int.get("label_b") or "Período B"
+
+        def _en_frase_ambos_cmp(valor):
+            _txt = str(valor or "").strip()
+            if not _txt:
+                return _txt
+            _bajo = _txt.lower()
+            if _bajo.startswith("semana "):
+                return "la " + _bajo
+            if _bajo.startswith("mes "):
+                return "el " + _bajo
+            return _txt[:1].lower() + _txt[1:]
+
+        _resp_ambos_cmp = (
+            f"Aquí tienes el gráfico y la tabla de la comparación "
+            f"entre {_en_frase_ambos_cmp(_lbl_cmp_a)} y "
+            f"{_en_frase_ambos_cmp(_lbl_cmp_b)}. "
+            "¿Quieres comparar con otro periodo?"
+        )
         return {
             "success": True,
             "tipo_respuesta": "comparacion_libre",
-            "respuesta": (f"Aquí tienes el gráfico y la tabla de la comparación "
-                          f"entre {_lbl_cmp_a} y {_lbl_cmp_b}. "
-                          "¿Quieres comparar con otro periodo?"),
+            "respuesta": _resp_ambos_cmp,
+            # El frontend vuelve a pedir los datos (periodo_a/periodo_b) y
+            # reemplaza el texto con respuesta_texto; sin este campo se perdía
+            # el mensaje «Aquí tienes el gráfico y la tabla…».
+            "respuesta_texto": _resp_ambos_cmp,
+            # Marcador para que el frontend NO reemplace este texto al volver a
+            # pedir los datos de periodo_a/periodo_b en `compararLibre()`.
+            "texto_definitivo": True,
             "orden_mostrar": _ambos_cmp["orden"],
             "mostrar": "tabla_grafico",
             "mostrar_tabla": True,

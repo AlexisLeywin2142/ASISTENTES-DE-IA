@@ -1575,6 +1575,10 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     // Comparación libre de dos períodos arbitrarios
     if (msg.tipoRespuesta === 'comparacion_libre') {
       msg.ordenMostrar            = (r as any).orden_mostrar || '';
+      msg.tarjetas                = Array.isArray(r.tarjetas) ? r.tarjetas : [];
+      if (r.tabla_libre === true || r.mostrar === 'tabla_grafico') {
+        msg.tablaLibreVisible = true;
+      }
       msg.comparacionLibre        = true;
       msg.comparacionLibreInicio  = r.inicio_a  || null;
       msg.comparacionLibreFin     = r.fin_a     || null;
@@ -1584,6 +1588,9 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       msg.comparacionLibreGranularidad = r.granularidad || 'mes';
       msg.comparacionLibreLabelA  = r.label_a   || 'Período A';
       msg.comparacionLibreLabelB  = r.label_b   || 'Período B';
+      // «Aquí tienes el gráfico y la tabla…» es texto final: compararLibre()
+      // no debe sobrescribirlo con el resumen de datos que trae la 2.ª petición.
+      (msg as any).textoDefinitivo = (r as any).texto_definitivo === true;
       // Minimal graficoDatos so the chart canvas is rendered
       const _tipoMapCL: {[k: string]: string} = {barras: 'bar', lineas: 'line', apiladas: 'bar', barras_h: 'horizontalBar'};
       const _tipoChartCL = _tipoMapCL[r.grafico_tipo] || 'bar';
@@ -2808,11 +2815,16 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
           if (r.fin_b)    { msg.comparacionLibreFinB = r.fin_b; }
           this._buildComparacionDatosLibre(msg, r.granularidad, r.periodo_a, r.periodo_b);
           msg.tablaLibreVisible = true;
-          // Solo reemplaza el texto del marcador genérico "Comparando ...".
-          // Si el backend ya puso una respuesta concreta (p. ej. "Aquí tienes
-          // la comparación en gráfico. ¿Lo preparo como reporte..."), se conserva.
-          if (r.respuesta_texto && /^Comparando\b/i.test((msg.texto || '').trim())) {
+          if (Array.isArray(r.tarjetas)) { msg.tarjetas = r.tarjetas; }
+          // La petición «comparar_libre» devuelve el texto con datos reales.
+          // La respuesta «en gráfico y tabla» no trae respuesta_texto y conserva
+          // el texto concreto que el backend puso en ese turno.
+          // La plantilla prefiere `textoEstructurado` sobre `texto`, así que hay
+          // que reemplazar AMBOS; si no, seguía visible el «Comparando …» inicial.
+          if (r.respuesta_texto && !(msg as any).textoDefinitivo) {
             msg.texto = r.respuesta_texto;
+            msg.textoEstructurado = r.respuesta_texto;
+            msg.preguntaFinal = '';   // el texto ya termina con UNA pregunta útil
           }
           this._scheduleChart(msg);
         } else {
@@ -3017,40 +3029,42 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!msg.comparacionDatos) { return ''; }
     const { totalActual, totalAnterior, labelA, labelB, esLibre } = msg.comparacionDatos;
     const fmt = (n: number) => 'S/ ' + n.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    if (esLibre) {
-      const lA = labelA || 'Período A';
-      const lB = labelB || 'Período B';
-      // labelA/valoresActual son siempre el periodo A pedido; al mostrarlo en
-      // texto se ordena cronológicamente para no anteponer un mes future.
-      const fechaA = msg.comparacionLibreInicio || '';
-      const fechaB = msg.comparacionLibreInicioB || '';
-      const aEsReciente = !!fechaA && !!fechaB && fechaA > fechaB;
-      const lblAnterior = aEsReciente ? lB : lA;
-      const totAnterior = aEsReciente ? totalAnterior : totalActual;
-      const lblActual   = aEsReciente ? lA : lB;
-      const totActual   = aEsReciente ? totalActual : totalAnterior;
-      if (totAnterior === 0) {
-        return `${lblAnterior}: sin ventas — ${lblActual}: ${fmt(totActual)}.`;
+    const conArticulo = (valor: string, mayuscula = false): string => {
+      let txt = String(valor || '').trim();
+      const bajo = txt.toLowerCase();
+      if (bajo.startsWith('semana ')) {
+        txt = (mayuscula ? 'La ' : 'la ') + bajo;
+      } else if (bajo.startsWith('mes ')) {
+        txt = (mayuscula ? 'El ' : 'el ') + bajo;
+      } else {
+        txt = mayuscula
+          ? txt.charAt(0).toUpperCase() + txt.slice(1)
+          : txt.charAt(0).toLowerCase() + txt.slice(1);
       }
-      const diff  = totActual - totAnterior;
-      const pct   = Math.abs(Math.round((diff / totAnterior) * 1000) / 10);
-      const arrow = diff >= 0 ? '▲' : '▼';
-      return `${lblAnterior}: ${fmt(totAnterior)} vs ${lblActual}: ${fmt(totActual)} (${arrow} ${pct} %)`;
+      return txt;
+    };
+    const frase = (reciente: string, totReciente: number, anterior: string, totAnterior: number): string => {
+      const lblReciente = conArticulo(reciente, true);
+      const lblAnterior = conArticulo(anterior);
+      if (totAnterior === 0) {
+        return `${lblReciente} vendió ${fmt(totReciente)}, sin ventas en ${lblAnterior}.`;
+      }
+      const diff = totReciente - totAnterior;
+      const pct = Math.abs(Math.round((diff / totAnterior) * 1000) / 10);
+      return `${lblReciente} vendió ${fmt(totReciente)}, un ${pct} % ${diff >= 0 ? 'más' : 'menos'} que ${lblAnterior} (${fmt(totAnterior)}).`;
+    };
+    if (esLibre) {
+      // _buildComparacionDatosLibre ya guarda labelA/totalActual como el
+      // período más reciente; invertir de nuevo por las fechas originales
+      // anteponía el mes antiguo en el resumen del gráfico.
+      return frase(
+        labelA || 'Período A', totalActual,
+        labelB || 'Período B', totalAnterior
+      );
     }
-    const lbl = msg.periodoTipo === 'semana' ? 'semana' : 'mes';
     const lA = labelA || (msg.periodoTipo === 'semana' ? 'Esta semana' : 'Este mes');
     const lB = labelB || (msg.periodoTipo === 'semana' ? 'Semana anterior' : 'Mes anterior');
-    if (totalAnterior === 0) {
-      return `${lA}: ${fmt(totalActual)} — sin ventas en el período anterior.`;
-    }
-    const diff  = totalActual - totalAnterior;
-    const pct   = Math.abs(Math.round((diff / totalAnterior) * 1000) / 10);
-    const arrow = diff >= 0 ? '▲' : '▼';
-    const labelsComp = msg.comparacionDatos.labelsDisplay || [];
-    const ultimoDia = labelsComp.length ? String(labelsComp[labelsComp.length - 1]) : '';
-    const nota = msg.periodoTipo === 'mes' && ultimoDia
-      ? ` (comparando del 1 al ${ultimoDia} de cada mes)` : '';
-    return `${lA}: ${fmt(totalActual)} vs ${lB}: ${fmt(totalAnterior)} (${arrow} ${pct} %)${nota}`;
+    return frase(lA, totalActual, lB, totalAnterior);
   }
 
   _comparacionClase(msg: MensajeChat): string {
