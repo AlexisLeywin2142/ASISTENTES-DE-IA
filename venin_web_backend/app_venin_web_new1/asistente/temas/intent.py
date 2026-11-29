@@ -4,6 +4,7 @@ Datos puros: frozensets, tuplas, dicts y regex compilados. Sin logica de ejecuci
 """
 import re as _re
 import unicodedata as _unicodedata
+import difflib as _difflib
 
 # ── Intent classification ─────────────────────────────────────────────────────
 _AFIRMATIVAS_RESPONDIDO = frozenset({
@@ -147,3 +148,99 @@ def _fallback_tipo(pregunta: str, conv: dict = None) -> str:
             if norm in _AFIRMATIVAS_VISTAPREVIA:
                 return "generar_reporte"
     return "consulta"
+
+
+# ── Normalización previa a la detección de intención (sección E) ──────────────
+# Se aplica a TODAS las intenciones antes de clasificar. Solo toca palabras
+# relacionadas con el asistente; los nombres propios (productos, clientes,
+# proveedores) se dejan intactos cuando vienen en mayúsculas.
+_VOCAB_NORMALIZACION = frozenset("""
+    ventas venta vender vendido vendidos vendio comprar compras compraron compro
+    clientes cliente nuevo nuevos ganados productos producto inventario stock
+    comprobantes comprobante facturas factura boletas boleta documento documentos
+    grafico graficos graficar tabla tablas comparar comparacion comparativo
+    semana semanas mes meses anio año hoy ayer anteayer dia dias diario diarias
+    informacion info detalles detalle direccion telefono direcciones telefonos
+    cuanto cuantas cuantos hicimos tuvimos hicieron tuvieron pasame muestrame
+    muestra muestren dime decir quiero necesito reporte registro listado lista
+    informe resumen cuadro por ambos juntos juntas ocultar mostrar anterior
+    actual anteriormente linea lineas barras barra comparada comparadas
+    setiembre septiembre octubre noviembre diciembre enero febrero marzo abril
+    mayo junio julio agosto mismos mismo igual otro otros
+    si no me lo los las la el los un una del de en y o con para por que
+    eres bueno ayuda capacidades areas area ejemplo ejemplos como porque
+    primero segundo tercero cuarto quinto uno dos tres cuatro cinco seis
+    sin con bajo critico alto disponible registrados registradas
+    primera compra pagos cobranzas cobranza credito creditos pendiente
+""".split())
+_PALABRAS_PEGADAS = (
+    (r"\bestasemana\b", "esta semana"),
+    (r"\bestemes\b", "este mes"),
+    (r"\bestaanio\b|\besteanio\b", "este anio"),
+    (r"\blasemana\b", "la semana"),
+    (r"\bdelos\b", "de los"),
+    (r"\bdelas\b", "de las"),
+    (r"\bdeonde\b", "de onde"),
+    (r"\bdeonde se\b", "de onde se"),
+    (r"\bporfavor\b", "por favor"),
+    (r"\bmasvendidos\b", "mas vendidos"),
+    (r"\bproductosmas\b", "productos mas"),
+    (r"\bclientesnuevos\b", "clientes nuevos"),
+    (r"\bsemanaanterior\b", "semana anterior"),
+    (r"\bcuantasventas\b", "cuantas ventas"),
+    (r"\bcomprobantes\b", "comprobantes"),
+)
+_CORRECCIONES_FIJAS = {
+    "comporbante": "comprobante", "comporbantes": "comprobantes",
+    "compobante": "comprobante", "compobantes": "comprobantes",
+    "comprobantes": "comprobantes", "comprovante": "comprobante",
+    "glafico": "grafico", "glaficos": "graficos",
+    "grafik": "grafico", "grafico": "grafico",
+    "tuvimo": "tuvimos", "hicimo": "hicimos", "comparamos": "comparar",
+    "comparacion": "comparacion", "comparation": "comparacion",
+    "informasion": "informacion", "informaciones": "informacion",
+    "cliente": "cliente", "clientenuevo": "cliente nuevo",
+    "vendido": "vendido", "vendios": "vendidos",
+    "estasemana": "esta semana", "estemes": "este mes",
+}
+
+
+def _normalizar_pregunta(texto: str) -> str:
+    """Normaliza una pregunta antes de detectar la intención.
+
+    Minúsculas, sin tildes, separa palabras pegadas y corrige faltas de
+    ortografía frecuentes con ``difflib`` contra el vocabulario del asistente.
+    Las palabras escritas en mayúsculas (nombres de productos, clientes, etc.)
+    no se corrigen para no inventar datos.
+    """
+    if not texto:
+        return ""
+    original = str(texto)
+    sin_tildes = "".join(
+        c for c in _unicodedata.normalize("NFD", original)
+        if _unicodedata.category(c) != "Mn"
+    )
+    t = sin_tildes.lower().strip()
+    for patron, reemplazo in _PALABRAS_PEGADAS:
+        t = _re.sub(patron, reemplazo, t)
+    palabras = t.split()
+    corregidas = []
+    for i, palabra in enumerate(palabras):
+        if palabra in _CORRECCIONES_FIJAS:
+            corregidas.append(_CORRECCIONES_FIJAS[palabra])
+            continue
+        if palabra in _VOCAB_NORMALIZACION or palabra.isdigit():
+            corregidas.append(palabra)
+            continue
+        # No tocar nombres propios escritos con mayúsculas.
+        token_original = original.split()[i] if i < len(original.split()) else palabra
+        if any(c.isupper() for c in token_original):
+            corregidas.append(palabra)
+            continue
+        if len(palabra) < 4:
+            corregidas.append(palabra)
+            continue
+        candidato = _difflib.get_close_matches(
+            palabra, _VOCAB_NORMALIZACION, n=1, cutoff=0.83)
+        corregidas.append(candidato[0] if candidato else palabra)
+    return _re.sub(r"\s{2,}", " ", " ".join(corregidas)).strip()
