@@ -758,6 +758,13 @@ def _procesar_resumen_alertas(user, pregunta: str, context: dict,
                 "pdf_url": archivo["url"], "pdf_nombre": archivo["filename"],
             }
 
+    # «resumen/ventas del año» lo resuelve el handler anual con SQL mensual real.
+    # Si llegara aquí, _calcular_resumen no reconoce el periodo y respondería
+    # con un menú que no corresponde a lo pedido.
+    if (_es_anio(texto) and not quiere_pdf
+            and pendiente != "resumen_alertas_pdf"):
+        return None
+
     datos = _calcular_resumen(context, texto)
     clase = "resumen"
     if datos is None:
@@ -1418,6 +1425,67 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
     if not t:
         return None
 
+    # Un periodo suelto («este año», «del mes pasado») sobre el último ranking
+    # de clientes cambia el periodo de ESE tema; no abre ventas ni el asistente
+    # de columnas. Conserva el mismo tipo de ranking (monto o compras).
+    if str(pendiente.get("categoria") or "") == "clientes":
+        _per_cl = _periodo_en_respuesta_vago(t)
+        _rango_cl = _rango_desde_etiqueta(_per_cl) if _per_cl else None
+        if (not _rango_cl and _es_anio(t)
+                and not any(p in t for p in ("anterior", "pasado", "compar"))):
+            _anio_cl = _anio_solicitado(t)
+            if _anio_cl:
+                _fin_cl = date.today() if _anio_cl == date.today().year \
+                    else date(_anio_cl, 12, 31)
+                _rango_cl = (date(_anio_cl, 1, 1), _fin_cl, f"año {_anio_cl}")
+        _palabras_cl = t.split()
+        _excluidas_cl = (
+            "tabla", "grafic", "barras", "linea", "compar", "esos", "estos",
+            "cuanto", "cliente", "venta", "factura", "boleta", "producto",
+            "reporte", "pdf", "excel", "detalle", "muestra", "muesta",
+        )
+        _solo_periodo_cl = (
+            bool(_rango_cl)
+            and len(_palabras_cl) <= 6
+            and not any(p in t for p in _excluidas_cl)
+        )
+        if _solo_periodo_cl:
+            _filtros_cl = pendiente.get("filtros") or {}
+            _resp_cl = _respuesta_top_clientes_vago(
+                context,
+                max(int(pendiente.get("total_filas") or 10), len(filas_full)),
+                start_time,
+                _rango_cl[2],
+                por_cantidad=str(_filtros_cl.get("orden") or "") == "comprobantes",
+                limite=int(pendiente.get("total_filas") or 10),
+            )
+            if _resp_cl.get("success"):
+                _pend_cl = (_resp_cl.get("pendiente_resultado")
+                            or _armar_pendiente_resultado(
+                                _resp_cl, ["tabla", "grafico", "comparacion"],
+                                sujeto="los clientes que más compraron",
+                                categoria="clientes"))
+                _ta_cl = {k: v for k, v in (tema_activo or {}).items()
+                          if k not in ("reporte_conv", "pdf_tipo", "pdf_datos")}
+                _ta_cl.update({
+                    "categoria": "clientes", "sql": _resp_cl.get("sql") or "",
+                    "periodo": _resp_cl.get("periodo") or "",
+                    "periodo_etiqueta": _resp_cl.get("periodo_etiqueta") or "",
+                    "fecha_inicio": _resp_cl.get("fecha_inicio") or "",
+                    "fecha_fin": _resp_cl.get("fecha_fin") or "",
+                    "idclientes": _resp_cl.get("idclientes") or [],
+                })
+                upsert_contexto(
+                    context["user_id"],
+                    nuevo_turno={"pregunta": pregunta[:300],
+                                 "resumen": _resp_cl.get("respuesta", "")[:300],
+                                 "ts": datetime.now().isoformat()},
+                    tema_activo=_ta_cl,
+                    pregunta_pendiente=(_json_global.dumps(_pend_cl, ensure_ascii=False)
+                                        if _pend_cl else None),
+                )
+                return _resp_cl
+
     # «muéstrame en reporte sus datos» sobre clientes: vista previa SOLO lectura
     # de LOS MISMOS clientes y periodo, sin volver a preguntar nada.
     if (str(pendiente.get("categoria") or "") in ("clientes", "clientes_nuevos")
@@ -2045,6 +2113,13 @@ def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float
     # La etiqueta del pendiente puede ser "Desde el 01/07/2026 hasta hoy";
     # no debe reinterpretarse como "hoy".
     _per = _detectar_periodo_simple(_qt(periodo or "").lower()) if periodo else None
+    _periodo_txt = _qt(periodo or "").lower()
+    if _periodo_txt and "historial" not in _periodo_txt and any(
+            k in _periodo_txt for k in ("ano", "año", "anio")):
+        _anio_tc = _anio_solicitado(_periodo_txt)
+        if _anio_tc:
+            _fin_tc = _hoy if _anio_tc == _hoy.year else date(_anio_tc, 12, 31)
+            _per = (date(_anio_tc, 1, 1), _fin_tc, f"año {_anio_tc}", "año")
     if periodo and ("01/07/2026" in periodo or "historial" in periodo.lower()):
         _per = (_HISTORIAL_DESDE, _hoy, "Desde el 01/07/2026 hasta hoy", "historial")
     _es_historial = bool(_per and _per[3] == "historial")
@@ -2105,6 +2180,16 @@ def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float
         + f"\n• **S/ {_total_monto:,.2f}** en total"
         + f"\n• **{_total_compras} compras** realizadas\n" + _pag
     )
+    _nombre_top = " ".join(
+        str(x or "").strip() for x in (_filas[0][0], _filas[0][1])
+    ).strip() or "Cliente"
+    _monto_top = float(_filas[0][3] or 0)
+    _tarjetas_tc = [
+        {"etiqueta": "Cliente N.º 1", "valor": _pdf_cortar(_nombre_top, 18),
+         "detalle": f"S/ {_monto_top:,.2f}", "principal": True},
+        {"etiqueta": "Total", "valor": f"S/ {_total_monto:,.2f}"},
+        {"etiqueta": "Compras", "valor": f"{_total_compras:,}"},
+    ]
     _lista_ranking_tc = _construir_lista_ranking(
         _encabezado.capitalize(),
         ["Cliente", "Compras", "Total"] if por_cantidad else ["Cliente", "Total", "Compras"],
@@ -2144,7 +2229,7 @@ def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float
                             else context.get("sucursal_id")),
         },
         "lista_ranking": _lista_ranking_tc,
-        "tarjetas": [],
+        "tarjetas": _tarjetas_tc,
     }
     if con_grafico:
         # Los nombres de cliente van en barras horizontales (ver _prepararSerieBarra).
@@ -3837,8 +3922,12 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
     # es la continuación del PDF que ya ofrecimos con esos mismos datos.
     if (contexto_activo or {}).get("pregunta_pendiente") == "resumen_alertas_pdf":
         _pedido_nuevo_detectado = False
-    if ((contexto_activo or {}).get("pregunta_pendiente")
-            and _pedido_nuevo_detectado):
+    _tiene_reporte_conv = isinstance(
+        ((contexto_activo or {}).get("tema_activo") or {}).get("reporte_conv"),
+        dict)
+    if _pedido_nuevo_detectado and (
+            (contexto_activo or {}).get("pregunta_pendiente")
+            or _tiene_reporte_conv):
         _ta_reinicio = {
             k: v for k, v in ((contexto_activo or {}).get("tema_activo") or {}).items()
             if k not in ("reporte_conv", "es_comparacion",
@@ -4794,7 +4883,8 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
     # ── Año completo (hasta hoy), con tabla mensual y gráfico si se pidió ─────
     # Se coloca después del flujo vagos para que "gráfico → ventas → todo el año"
     # llegue aquí con la intención de gráfico ya resuelta.
-    if (_es_anio(pregunta) and not accion and not _es_reporte_vago
+    if (_es_anio(pregunta) and not accion
+            and (not _es_reporte_vago or _es_resumen(pregunta))
             and not _es_clientes_nuevos(pregunta_original)):
         _con_grafico_anual = bool(
             _grafico_vago_resuelto
@@ -8704,9 +8794,10 @@ def _registrar_tema_reciente(user: User, pregunta: str, respuesta: dict) -> None
 # Estos helpers solo reempaquetan datos ya calculados por el orquestador. El
 # comparativo vuelve a ejecutar la acción «comparar_libre» (SELECT, con filtro
 # de sucursal y sin días futuros) para recuperar las dos series reales.
-_PDF_TIPOS_TIPADOS = ("listado", "comparativo", "ranking")
+_PDF_TIPOS_TIPADOS = ("listado", "comparativo", "ranking", "resumen")
 _PDF_NOMBRES_TIPO = {
     "listado": "listado", "comparativo": "comparativo", "ranking": "ranking",
+    "resumen": "resumen",
 }
 _PDF_MONEDA_CLAVES = (
     "total", "monto", "importe", "igv", "precio", "subtotal", "comprado",
@@ -8795,6 +8886,158 @@ def _pdf_periodo_desde_pregunta(pregunta: str) -> str:
     return encontrado.group(1) if encontrado else ""
 
 
+def _pdf_rango_fechas(pregunta: str, respuesta: dict):
+    """Fechas exactas del resultado ya mostrado (reales, sin inventar)."""
+    hoy = date.today()
+
+    def _parse(valor):
+        if isinstance(valor, datetime):
+            return valor.date()
+        if isinstance(valor, date):
+            return valor
+        try:
+            return date.fromisoformat(str(valor)[:10])
+        except (TypeError, ValueError):
+            return None
+
+    inicio = _parse((respuesta or {}).get("fecha_inicio"))
+    fin = _parse((respuesta or {}).get("fecha_fin"))
+    if not (inicio and fin):
+        texto = str((respuesta or {}).get("respuesta") or "")
+        encontrado = _re.search(
+            r"Periodo del (\d{1,2})/(\d{1,2})(?:/(\d{4}))?\s+al\s+"
+            r"(\d{1,2})/(\d{1,2})(?:/(\d{4}))?", texto, _re.IGNORECASE)
+        if encontrado:
+            anio_ini = int(encontrado.group(3) or hoy.year)
+            anio_fin = int(encontrado.group(6) or anio_ini)
+            try:
+                inicio = date(anio_ini, int(encontrado.group(2)),
+                              int(encontrado.group(1)))
+                fin = date(anio_fin, int(encontrado.group(5)),
+                           int(encontrado.group(4)))
+            except ValueError:
+                inicio = fin = None
+    if not (inicio and fin):
+        simple = _detectar_periodo_simple(pregunta)
+        if simple:
+            inicio, fin = simple[0], simple[1]
+    if not (inicio and fin):
+        etiqueta = _periodo_en_respuesta_vago(pregunta)
+        rango = _rango_desde_etiqueta(etiqueta)
+        if rango:
+            inicio, fin = rango[0], rango[1]
+    if inicio and fin and fin < inicio:
+        return None, None
+    return inicio, fin
+
+
+def _pdf_periodo_rango(inicio, fin) -> str:
+    """Periodo para la cabecera: 01/11/2026 – 29/11/2026."""
+    if not inicio or not fin:
+        return ""
+    return (f"{inicio.day:02d}/{inicio.month:02d}/{inicio.year} – "
+            f"{fin.day:02d}/{fin.month:02d}/{fin.year}")
+
+
+def _pdf_etiqueta_periodo(inicio, fin, pregunta: str = "") -> str:
+    """Etiqueta breve del periodo para títulos: 'noviembre 2026'."""
+    if not inicio or not fin:
+        return _pdf_periodo_desde_pregunta(pregunta)
+    if inicio == fin:
+        return f"{inicio.day:02d}/{inicio.month:02d}/{inicio.year}"
+    if inicio.year == fin.year and inicio.month == fin.month:
+        return f"{_MESES_NOMBRE[inicio.month - 1].lower()} {inicio.year}"
+    if inicio.year == fin.year:
+        return (f"{_MESES_NOMBRE[inicio.month - 1].lower()} – "
+                f"{_MESES_NOMBRE[fin.month - 1].lower()} {fin.year}")
+    return f"{inicio.year} – {fin.year}"
+
+
+def _pdf_tipo_comprobante(pregunta: str):
+    """(documentos permitidos, título) según lo que pidió el usuario."""
+    texto = _qt(str(pregunta or "")).lower()
+    tipos = (
+        (("nota de credito", "notas de credito", "nota cred", "notas credito"),
+         ("NCR", "NC"), "Notas de crédito emitidas"),
+        (("factura",), ("FAC",), "Facturas emitidas"),
+        (("boleta",), ("BOL",), "Boletas emitidas"),
+        (("comprobante", "venta"), ("FAC", "BOL"), "Comprobantes de venta"),
+    )
+    for palabras, documentos, titulo in tipos:
+        if any(p in texto for p in palabras):
+            return set(documentos), titulo
+    return {"FAC", "BOL"}, "Comprobantes de venta"
+
+
+def _pdf_fecha_ddmmyyyy(valor) -> str:
+    if isinstance(valor, (date, datetime)):
+        return f"{valor.day:02d}/{valor.month:02d}/{valor.year}"
+    texto = str(valor or "").strip()
+    encontrado = _re.match(r"(\d{4})-(\d{1,2})-(\d{1,2})", texto)
+    if encontrado:
+        return (f"{int(encontrado.group(3)):02d}/"
+                f"{int(encontrado.group(2)):02d}/{encontrado.group(1)}")
+    return texto or "—"
+
+
+def _pdf_cortar(texto: str, maximo: int = 32) -> str:
+    limpio = " ".join(str(texto or "").split())
+    return limpio if len(limpio) <= maximo else limpio[:maximo - 1].rstrip() + "…"
+
+
+def _pdf_enriquecer_comprobantes(respuesta: dict) -> dict:
+    """Cliente/RUC/Estado reales por idfactura (SELECT acotado, nunca inventado)."""
+    columnas = [str(c) for c in _pdf_columnas(respuesta)]
+    filas = list(respuesta.get("filas") or [])
+    idx_id = _pdf_indice(columnas, ("idfactura",))
+    if idx_id is None:
+        return {}
+    ids = []
+    for fila in filas:
+        try:
+            valor = int(fila[idx_id])
+        except (TypeError, ValueError, IndexError):
+            continue
+        if valor not in ids:
+            ids.append(valor)
+    if not ids:
+        return {}
+    # Los IDs vienen de las filas ya ejecutadas; la SELECT es solo de lectura.
+    cerco = ",".join(str(int(v)) for v in ids[:200])
+    sql = (
+        "SELECT f.idfactura, "
+        "  COALESCE(c.nombre,''), COALESCE(c.apellidos,''), "
+        "  COALESCE(c.ruc,''), COALESCE(c.documento,''), "
+        "  COALESCE(c.tip_iden,''), COALESCE(f.estado,'') "
+        "FROM factura f LEFT JOIN clientes c ON c.idcliente = f.idcliente "
+        f"WHERE f.idfactura IN ({cerco})"
+    )
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(sql)
+            filas_sql = cursor.fetchall()
+    except Exception as exc:
+        logger.warning("no se pudo enriquecer el listado con clientes: %s", exc)
+        return {}
+    resultado = {}
+    for fila in filas_sql:
+        nombre = " ".join(
+            parte.strip() for parte in (fila[1], fila[2]) if str(parte or "").strip()
+        ).strip() or "—"
+        ruc = str(fila[3] or "").strip() or str(fila[4] or "").strip()
+        tipo_doc = str(fila[5] or "").strip()
+        if ruc and tipo_doc == "1" and len(ruc) == 8:
+            ruc = f"DNI {ruc}"
+        elif ruc:
+            ruc = f"RUC {ruc}" if not ruc.upper().startswith(("RUC", "DNI")) else ruc
+        resultado[int(fila[0])] = {
+            "cliente": nombre,
+            "ruc": ruc or "—",
+            "estado": str(fila[6] or "").strip(),
+        }
+    return resultado
+
+
 def _pdf_indice(columnas: list, palabras: tuple):
     for idx, col in enumerate(columnas):
         texto = _qt(str(col)).lower()
@@ -8804,30 +9047,105 @@ def _pdf_indice(columnas: list, palabras: tuple):
 
 
 def _payload_listado(pregunta: str, respuesta: dict, sucursal: str = "") -> dict:
-    columnas = _pdf_columnas(respuesta)
+    """Listado de comprobantes: solo el tipo pedido y con los datos reales."""
+    columnas = [str(c) for c in _pdf_columnas(respuesta)]
     filas = list(respuesta.get("filas") or [])
     totales = dict(respuesta.get("totales") or {})
-    tarjetas = []
+    permitidos, titulo_tipo = _pdf_tipo_comprobante(pregunta)
+    inicio, fin = _pdf_rango_fechas(pregunta, respuesta)
 
-    if filas:
-        tarjetas.append({"etiqueta": "Cantidad", "valor": f"{len(filas):,}",
-                         "tono": "azul"})
-        clave_total = None
-        for candidata in ("total", "total_comprado", "monto_total"):
-            if candidata in totales:
-                clave_total = candidata
-                break
-        if clave_total is None:
-            monetarias = [k for k in totales if _pdf_es_moneda(k)]
-            clave_total = monetarias[0] if monetarias else None
-        if clave_total is not None:
+    idx_id = _pdf_indice(columnas, ("idfactura",))
+    idx_serie = _pdf_indice(columnas, ("serie",))
+    idx_numero = _pdf_indice(columnas, ("numero", "número"))
+    idx_fecha = _pdf_indice(columnas, ("fecha",))
+    idx_total = _pdf_indice(columnas, ("total", "monto", "importe"))
+    idx_doc = _pdf_indice(columnas, ("documen", "tipo de comprobante", "tipo"))
+
+    # Nunca mezclar FAC/BOL con NCR: si el usuario pidió facturas, solo FAC.
+    filas_filtradas = []
+    for fila in filas:
+        if idx_doc is not None and idx_doc < len(fila):
+            doc = str(fila[idx_doc] or "").strip().upper()
+            if doc and doc not in permitidos and doc not in ("FACTURA", "BOLETA"):
+                continue
+            if doc == "FACTURA" and "FAC" not in permitidos:
+                continue
+            if doc == "BOLETA" and "BOL" not in permitidos:
+                continue
+        filas_filtradas.append(fila)
+
+    tarjetas = []
+    total_calculado = None
+    es_comprobantes = idx_id is not None and (
+        idx_serie is not None or idx_numero is not None)
+    enriquecido = _pdf_enriquecer_comprobantes(respuesta) if es_comprobantes else {}
+
+    if es_comprobantes:
+        montos = []
+        filas_pdf = []
+        con_estado = False
+        for numero, fila in enumerate(filas_filtradas, 1):
+            serie = _pdf_txt(fila[idx_serie]) if idx_serie is not None else ""
+            numero_doc = _pdf_txt(fila[idx_numero]) if idx_numero is not None else ""
+            comprobante = "-".join(p for p in (serie.strip(), numero_doc.strip()) if p)
+            fecha = (_pdf_fecha_ddmmyyyy(fila[idx_fecha])
+                     if idx_fecha is not None else "—")
+            completo = None
+            if idx_id is not None and idx_id < len(fila):
+                try:
+                    completo = enriquecido.get(int(fila[idx_id]))
+                except (TypeError, ValueError):
+                    completo = None
+            completo = completo or {}
+            monto = (_pdf_num(fila[idx_total])
+                     if idx_total is not None and idx_total < len(fila) else 0.0)
+            montos.append(monto)
+            estado = str(completo.get("estado") or "").strip()
+            con_estado = con_estado or bool(estado)
+            filas_pdf.append([
+                str(numero), comprobante or "—", fecha,
+                completo.get("cliente") or "—", completo.get("ruc") or "—",
+                _pdf_money(monto),
+            ] + ([estado or "—"] if estado else []))
+        total_calculado = round(sum(montos), 2)
+        columnas_pdf = ["N.º", "Comprobante", "Fecha", "Cliente", "RUC/DNI", "Total"]
+        if any(len(f) == 7 for f in filas_pdf):
+            columnas_pdf.append("Estado")
+        else:
+            filas_pdf = [f[:6] for f in filas_pdf]
+        total_pdf = ["TOTAL", "", "", "", "", _pdf_money(total_calculado)]
+        if len(columnas_pdf) == 7:
+            total_pdf.append("")
+    else:
+        columnas_pdf = ["N.º"] + [_pdf_etiqueta_columna(c) for c in columnas]
+        filas_pdf = []
+        for numero, fila in enumerate(filas_filtradas, 1):
+            nueva = [str(numero)]
+            for idx, col in enumerate(columnas):
+                valor = _pdf_txt(fila[idx] if idx < len(fila) else "")
+                if valor and _pdf_es_moneda(col):
+                    valor = _pdf_money(valor)
+                nueva.append(valor)
+            filas_pdf.append(nueva)
+        total_pdf = ["TOTAL"] + [""] * len(columnas)
+        for clave, valor in totales.items():
+            if not _pdf_es_moneda(clave) or clave not in columnas:
+                continue
+            total_pdf[columnas.index(clave) + 1] = _pdf_money(valor)
+        montos = [v for k, v in totales.items() if _pdf_es_moneda(k)]
+        total_calculado = float(montos[0]) if montos else None
+
+    if filas_filtradas:
+        if total_calculado is not None:
             tarjetas.append({"etiqueta": "Total",
-                             "valor": _pdf_money(totales[clave_total]),
-                             "tono": "verde"})
+                             "valor": _pdf_money(total_calculado),
+                             "principal": True})
+        tarjetas.append({"etiqueta": "Cantidad",
+                         "valor": f"{len(filas_filtradas):,}", "tono": "azul"})
         idx_estado = _pdf_indice(columnas, ("estado", "situacion", "condicion"))
         if idx_estado is not None:
             pendientes = sum(
-                1 for fila in filas
+                1 for fila in filas_filtradas
                 if idx_estado < len(fila)
                 and any(p in _pdf_txt(fila[idx_estado]).upper()
                         for p in ("PEN", "PEND", "POR PAGAR", "DEUD"))
@@ -8835,38 +9153,25 @@ def _payload_listado(pregunta: str, respuesta: dict, sucursal: str = "") -> dict
             if pendientes:
                 tarjetas.append({"etiqueta": "Pendientes",
                                  "valor": f"{pendientes:,}", "tono": "naranja"})
-
-    columnas_pdf = ["N.º"] + [_pdf_etiqueta_columna(c) for c in columnas]
-    filas_pdf = []
-    for numero, fila in enumerate(filas, 1):
-        nueva = [str(numero)]
-        for idx, col in enumerate(columnas):
-            valor = _pdf_txt(fila[idx] if idx < len(fila) else "")
-            if valor and _pdf_es_moneda(col):
-                valor = _pdf_money(valor)
-            nueva.append(valor)
-        filas_pdf.append(nueva)
-
-    total_pdf = ["TOTAL"] + [""] * len(columnas)
-    for clave, valor in totales.items():
-        if not _pdf_es_moneda(clave) or clave not in columnas:
-            continue
-        total_pdf[columnas.index(clave) + 1] = _pdf_money(valor)
     fila_total = total_pdf if any(total_pdf[1:]) else None
 
-    if filas:
-        resumen = f"El listado contiene {len(filas):,} registros"
-        if any(t["etiqueta"] == "Total" for t in tarjetas):
-            resumen += f" por {next(t['valor'] for t in tarjetas if t['etiqueta'] == 'Total')}"
+    if filas_filtradas:
+        resumen = f"El listado contiene {len(filas_filtradas):,} registros"
+        if tarjetas and tarjetas[0].get("etiqueta") == "Total":
+            resumen += f" por {tarjetas[0]['valor']}"
         conclusion = resumen + " en el periodo consultado."
     else:
         conclusion = "No hay registros para el periodo consultado."
 
+    etiqueta = _pdf_etiqueta_periodo(inicio, fin, pregunta)
+    titulo = f"{titulo_tipo} — {etiqueta}" if etiqueta else titulo_tipo
     return {
-        "titulo": str(respuesta.get("titulo") or "Listado"),
+        "titulo": titulo,
         "pregunta": str(pregunta or ""),
         "sucursal": sucursal or str(respuesta.get("sucursal") or ""),
-        "periodo": _pdf_periodo(respuesta) or _pdf_periodo_desde_pregunta(pregunta),
+        "periodo": _pdf_periodo_rango(inicio, fin)
+                   or _pdf_periodo(respuesta)
+                   or _pdf_periodo_desde_pregunta(pregunta),
         "tarjetas": tarjetas,
         "columnas": columnas_pdf,
         "filas": filas_pdf,
@@ -8876,6 +9181,7 @@ def _payload_listado(pregunta: str, respuesta: dict, sucursal: str = "") -> dict
 
 
 def _payload_ranking(pregunta: str, respuesta: dict, sucursal: str = "") -> dict:
+    """Ranking ordenado por el MISMO criterio en barras y tabla."""
     columnas = _pdf_columnas(respuesta)
     filas = list(respuesta.get("filas") or [])
     idx_nombre = _pdf_indice(columnas, ("cliente", "producto", "marca", "nombre"))
@@ -8883,14 +9189,15 @@ def _payload_ranking(pregunta: str, respuesta: dict, sucursal: str = "") -> dict
         idx_nombre = 0
     idx_cantidad = _pdf_indice(columnas, _PDF_CANTIDAD_CLAVES)
     idx_monto = _pdf_indice(columnas, _PDF_MONEDA_CLAVES)
-    _pdf_tiene_clientes = any(k in _qt(str(col)).lower() for col in columnas
-                              for k in ("cliente", "apellido"))
+    tiene_clientes = any(k in _qt(str(col)).lower() for col in columnas
+                         for k in ("cliente", "apellido"))
+    texto = _qt(str(pregunta or "")).lower()
+    por_cantidad = bool(_re.search(
+        r"m[áa]s unidades|por unidades|m[áa]s cantidad|m[áa]s compras", texto))
 
-    nombres = []
-    cantidades = []
-    montos = []
+    datos = []
     for fila in filas:
-        if _pdf_tiene_clientes:
+        if tiene_clientes:
             partes = [
                 _pdf_txt(fila[i]) for i, col in enumerate(columnas)
                 if any(k in _qt(str(col)).lower() for k in ("cliente", "apellido"))
@@ -8900,57 +9207,88 @@ def _payload_ranking(pregunta: str, respuesta: dict, sucursal: str = "") -> dict
         else:
             nombre = (_pdf_txt(fila[idx_nombre])
                       if idx_nombre is not None and idx_nombre < len(fila) else "")
-        nombres.append(nombre or "—")
-        cantidades.append(
-            _pdf_txt(fila[idx_cantidad])
-            if idx_cantidad is not None and idx_cantidad < len(fila) else "—"
-        )
-        montos.append(
-            _pdf_num(fila[idx_monto])
-            if idx_monto is not None and idx_monto < len(fila) else 0.0
-        )
+        cantidad_txt = (_pdf_txt(fila[idx_cantidad])
+                        if idx_cantidad is not None and idx_cantidad < len(fila) else "—")
+        monto = (_pdf_num(fila[idx_monto])
+                 if idx_monto is not None and idx_monto < len(fila) else 0.0)
+        datos.append({
+            "nombre": nombre or "—",
+            "cantidad": cantidad_txt,
+            "cantidad_num": _pdf_num(cantidad_txt),
+            "monto": monto,
+        })
+    datos.sort(key=lambda d: d["cantidad_num"] if por_cantidad else d["monto"],
+               reverse=True)
 
-    total = round(sum(montos), 2)
+    denominador = sum(
+        d["cantidad_num"] if por_cantidad else d["monto"] for d in datos)
     acumulado = 0.0
     filas_pdf = []
-    for numero, (nombre, cantidad, monto) in enumerate(zip(nombres, cantidades, montos), 1):
-        parte = (monto / total * 100) if total > 0 else 0.0
+    for numero, dato in enumerate(datos, 1):
+        valor = dato["cantidad_num"] if por_cantidad else dato["monto"]
+        parte = (valor / denominador * 100) if denominador > 0 else 0.0
         acumulado += parte
         filas_pdf.append([
-            str(numero), nombre, cantidad, _pdf_money(monto),
+            str(numero), dato["nombre"], dato["cantidad"],
+            _pdf_money(dato["monto"]),
             f"{parte:,.1f} %", f"{acumulado:,.1f} %",
         ])
 
-    top3 = round(sum(montos[:3]) / total * 100, 1) if total > 0 else 0.0
+    total_monto = round(sum(d["monto"] for d in datos), 2)
+    top3 = (round(sum(d["cantidad_num"] if por_cantidad else d["monto"]
+                      for d in datos[:3]) / denominador * 100, 1)
+            if denominador > 0 else 0.0)
     tarjetas = []
-    if nombres:
-        tarjetas.append({"etiqueta": "N.º 1", "valor": nombres[0][:24],
-                         "tono": "naranja"})
+    if datos:
+        tarjetas.append({
+            "etiqueta": "N.º 1", "valor": _pdf_cortar(datos[0]["nombre"], 22),
+            "detalle": (_pdf_money(datos[0]["monto"]) if not por_cantidad
+                        else f"{datos[0]['cantidad']} unidades"),
+            "principal": True,
+        })
         tarjetas.append({"etiqueta": "Top 3", "valor": f"{top3:,.1f} %",
                          "tono": "verde"})
-        tarjetas.append({"etiqueta": "Total", "valor": _pdf_money(total),
-                         "tono": "azul"})
+        tarjetas.append({
+            "etiqueta": "Unidades" if por_cantidad else "Total",
+            "valor": (f"{int(denominador):,}" if por_cantidad
+                      else _pdf_money(total_monto)),
+            "tono": "azul",
+        })
 
+    inicio, fin = _pdf_rango_fechas(pregunta, respuesta)
+    etiqueta = _pdf_etiqueta_periodo(inicio, fin, pregunta)
+    if tiene_clientes:
+        limite = _re.search(r"\b(?:top\s*)?(\d{1,2})\s+(?:clientes|mejores)", texto)
+        base = f"Top {limite.group(1)} clientes" if limite else "Clientes que más compraron"
+    elif "marca" in texto:
+        base = "Marcas más vendidas"
+    else:
+        base = "Productos más vendidos"
+    titulo = f"{base} — {etiqueta}" if etiqueta else base
     conclusion = (
         f"Los tres primeros puestos concentran el {top3:,.1f} % de "
-        f"{_pdf_money(total)} en el periodo consultado."
-        if montos else "No hay datos para armar el ranking."
+        f"{('las unidades' if por_cantidad else _pdf_money(total_monto))} "
+        "en el periodo consultado."
+        if datos else "No hay datos para armar el ranking."
     )
+    valores_grafico = [
+        d["cantidad_num"] if por_cantidad else d["monto"] for d in datos]
     return {
-        "titulo": str(respuesta.get("titulo") or "Ranking"),
+        "titulo": titulo,
         "pregunta": str(pregunta or ""),
         "sucursal": sucursal or str(respuesta.get("sucursal") or ""),
-        "periodo": _pdf_periodo(respuesta) or _pdf_periodo_desde_pregunta(pregunta),
+        "periodo": _pdf_periodo_rango(inicio, fin)
+                   or _pdf_periodo(respuesta)
+                   or _pdf_periodo_desde_pregunta(pregunta),
         "tarjetas": tarjetas,
-        "etiquetas": [n[:20] for n in nombres],
-        "valores": montos,
+        "etiquetas": [_pdf_cortar(d["nombre"], 32) for d in datos],
+        "valores": valores_grafico,
+        "grafico_titulo": base,
         "columnas": ["Puesto", "Nombre", "Cantidad", "Monto",
-                     "Participación", "Acumulado"],
+                      "Particip.", "Acumulado"],
         "filas": filas_pdf,
         "conclusion": conclusion,
     }
-
-
 def _pdf_fechas_comparativo(respuesta: dict, contexto: dict) -> dict:
     tema = dict((contexto or {}).get("tema_activo") or {})
     return {
@@ -8975,19 +9313,23 @@ def _pdf_flechas(diferencia: float, porcentaje) -> tuple:
     return texto_diff, texto_pct
 
 
-def _payload_comparativo(user: User, fechas: dict, sucursal: str = "") -> dict:
-    """Recupera las dos series reales con la acción existente y arma el PDF."""
+def _payload_comparativo(user: User, fechas: dict, sucursal: str = "",
+                         pregunta: str = "") -> dict:
+    """Recupera las dos series reales y las agrupa según el rango pedido."""
     parametros = {k: v for k, v in (fechas or {}).items()
                   if k in ("inicio_a", "fin_a", "inicio_b", "fin_b",
                            "fin_b_comparado", "granularidad", "label_a", "label_b")}
     comparacion = _procesar_consulta_asistente_raw(
         user, _json_global.dumps(parametros, ensure_ascii=False), accion="comparar_libre"
     )
+    label_a = str(parametros.get("label_a") or "Periodo A")
+    label_b = str(parametros.get("label_b") or "Periodo B")
+    titulo = f"Ventas: {label_a.lower()} vs {label_b.lower()} (mismos días)"
     base_payload = {
-        "titulo": "Comparación de periodos",
-        "pregunta": "",
+        "titulo": titulo,
+        "pregunta": str(pregunta or ""),
         "sucursal": sucursal,
-        "periodo": f"{parametros.get('label_a', '')} vs {parametros.get('label_b', '')}",
+        "periodo": f"{label_a} vs {label_b}",
         "tarjetas": [],
         "etiquetas": [], "series": [], "columnas": [], "filas": [],
         "total": None, "conclusion": "",
@@ -9004,67 +9346,147 @@ def _payload_comparativo(user: User, fechas: dict, sucursal: str = "") -> dict:
 
     filas_a = list((comparacion.get("periodo_a") or {}).get("filas") or [])
     filas_b = list((comparacion.get("periodo_b") or {}).get("filas") or [])
-    es_anio = parametros.get("granularidad") == "año"
 
-    def _clave_serie(etiqueta):
+    def _parse(valor):
+        try:
+            return date.fromisoformat(str(valor)[:10])
+        except (TypeError, ValueError):
+            return None
+
+    ini_a, fin_a = _parse(parametros.get("inicio_a")), _parse(parametros.get("fin_a"))
+    dias = ((fin_a - ini_a).days + 1) if (ini_a and fin_a) else 31
+    if dias <= 10:
+        modo = "dia"
+    elif (str(parametros.get("granularidad") or "").lower().startswith("a")
+          or (ini_a and fin_a and (ini_a.month != fin_a.month
+                                   or ini_a.year != fin_a.year))):
+        modo = "mes"
+    else:
+        modo = "semana"
+
+    def _bucket(etiqueta):
         partes = str(etiqueta or "").split("/")
-        if es_anio:
-            return (partes[0] if len(partes) >= 2 and len(partes[0]) <= 2
-                    else str(etiqueta)[-2:]).zfill(2)
-        # mes/día/semana: se comparan los mismos días del mes (1 contra 1, …)
-        return partes[0].zfill(2)
+        if len(partes) < 3:
+            return None, ""
+        try:
+            dia, mes = int(partes[0]), int(partes[1])
+        except ValueError:
+            return None, ""
+        if modo == "dia":
+            return dia, f"{dia:02d}/{mes:02d}"
+        if modo == "mes":
+            return mes, _MESES_CORTOS[mes - 1]
+        semana = min((dia - 1) // 7 + 1, 5)
+        return semana, (f"Sem {semana}" if semana < 5 else "Días restantes")
 
-    mapa_a, mapa_b = {}, {}
-    for fila in filas_a:
-        if len(fila) > 1:
-            clave = _clave_serie(fila[0])
-            mapa_a[clave] = mapa_a.get(clave, 0.0) + _pdf_num(fila[1])
-    for fila in filas_b:
-        if len(fila) > 1:
-            clave = _clave_serie(fila[0])
-            mapa_b[clave] = mapa_b.get(clave, 0.0) + _pdf_num(fila[1])
-    claves = sorted(set(mapa_a) | set(mapa_b),
-                    key=lambda k: int(k) if k.isdigit() else k)
+    mapa_a, mapa_b, etiquetas_clave = {}, {}, {}
+    for filas, mapa in ((filas_a, mapa_a), (filas_b, mapa_b)):
+        for fila in filas:
+            if len(fila) < 2:
+                continue
+            clave, texto = _bucket(fila[0])
+            if clave is None:
+                continue
+            mapa[clave] = mapa.get(clave, 0.0) + _pdf_num(fila[1])
+            etiquetas_clave.setdefault(clave, texto)
+    claves = sorted(set(mapa_a) | set(mapa_b))
+    if not claves:
+        base_payload["conclusion"] = (
+            "No hay ventas reales en los periodos solicitados para armar la comparación."
+        )
+        return base_payload
 
     etiquetas, valores_a, valores_b, filas_pdf = [], [], [], []
     for clave in claves:
-        valor_a = mapa_a.get(clave, 0.0)
-        valor_b = mapa_b.get(clave, 0.0)
-        etiqueta = clave if es_anio else f"{int(clave):02d}"
-        etiquetas.append(etiqueta)
+        valor_a, valor_b = mapa_a.get(clave, 0.0), mapa_b.get(clave, 0.0)
+        etiquetas.append(etiquetas_clave[clave])
         valores_a.append(valor_a)
         valores_b.append(valor_b)
         diferencia, porcentaje = _pdf_flechas(
             valor_a - valor_b,
             abs(valor_a - valor_b) / valor_b * 100 if valor_b > 0 else None,
         )
-        filas_pdf.append([etiqueta, _pdf_money(valor_a), _pdf_money(valor_b),
-                          diferencia, porcentaje])
+        filas_pdf.append([etiquetas_clave[clave], _pdf_money(valor_a),
+                          _pdf_money(valor_b), diferencia, porcentaje])
 
-    total_a = round(sum(valores_a), 2)
-    total_b = round(sum(valores_b), 2)
+    total_a, total_b = round(sum(valores_a), 2), round(sum(valores_b), 2)
     dif_total, pct_total = _pdf_flechas(
         total_a - total_b,
         abs(total_a - total_b) / total_b * 100 if total_b > 0 else None,
     )
+    tono_diff = "verde" if total_a >= total_b else "rojo"
+    tarjetas = [
+        {"etiqueta": label_a, "valor": _pdf_money(total_a), "principal": True},
+        {"etiqueta": label_b, "valor": _pdf_money(total_b), "tono": "azul"},
+        {"etiqueta": "Diferencia", "valor": dif_total, "tono": tono_diff},
+    ]
     texto = str(comparacion.get("respuesta_texto") or "").split("\n")[0]
     texto = _re.sub(r"\*\*", "", texto).strip()
     return {
-        "titulo": "Comparación de periodos",
-        "pregunta": "",
+        "titulo": titulo,
+        "pregunta": str(pregunta or ""),
         "sucursal": sucursal,
-        "periodo": f"{parametros.get('label_a', '')} vs {parametros.get('label_b', '')}",
-        "tarjetas": comparacion.get("tarjetas") or [],
+        "periodo": f"{label_a} vs {label_b}",
+        "tarjetas": tarjetas,
         "etiquetas": etiquetas,
         "series": [
-            {"nombre": parametros.get("label_a") or "Periodo A", "valores": valores_a},
-            {"nombre": parametros.get("label_b") or "Periodo B", "valores": valores_b},
+            {"nombre": label_a, "valores": valores_a},
+            {"nombre": label_b, "valores": valores_b},
         ],
-        "columnas": ["Periodo", "Periodo A", "Periodo B", "Diferencia", "Variación"],
+        "columnas": ["Periodo", label_a, label_b, "Diferencia", "Variación"],
         "filas": filas_pdf,
         "total": ["TOTAL", _pdf_money(total_a), _pdf_money(total_b),
                   dif_total, pct_total],
         "conclusion": texto or "Comparación construida con ventas reales de ambos periodos.",
+    }
+def _payload_resumen_anual(pregunta: str, respuesta: dict, sucursal: str = "") -> dict:
+    """Empaqueta el resumen anual ya calculado en Python (sin nuevas SQL)."""
+    totales = dict(respuesta.get("totales") or {})
+    columnas = [str(c) for c in (respuesta.get("columnas") or [])]
+    filas = [list(f) for f in (respuesta.get("filas") or [])]
+    fila_total = filas[-1] if filas and str(filas[-1][0]).upper().startswith("TOTAL") else None
+    filas_tabla = filas[:-1] if fila_total else filas
+
+    def _num(clave):
+        return _pdf_num(totales.get(clave, 0))
+
+    total = _pdf_money(totales.get("Total", 0))
+    comprobantes = int(_num("Comprobantes"))
+    facturas = int(_num("Facturas"))
+    boletas = int(_num("Boletas"))
+    tarjetas = [
+        {"etiqueta": "Total ventas", "valor": total, "principal": True},
+        {"etiqueta": "Comprobantes", "valor": f"{comprobantes:,}", "tono": "azul"},
+        {"etiqueta": "Facturas", "valor": f"{facturas:,}", "tono": "verde"},
+        {"etiqueta": "Boletas", "valor": f"{boletas:,}", "tono": "azul"},
+    ]
+    puntos = [
+        f"Venta total del periodo: {total}.",
+        f"{comprobantes:,} comprobantes ({facturas:,} facturas y {boletas:,} boletas).",
+        f"Venta neta {_pdf_money(totales.get('Venta neta (sin IGV)', 0))} "
+        f"e IGV {_pdf_money(totales.get('IGV', 0))}.",
+    ]
+    inicio, fin = _pdf_rango_fechas(pregunta, respuesta)
+    etiqueta = _pdf_etiqueta_periodo(inicio, fin, pregunta)
+    anio = str(fin.year if fin else date.today().year)
+    titulo = f"Resumen anual de ventas — {etiqueta or anio}"
+    texto = str(respuesta.get("respuesta") or "").split(". ")[0]
+    return {
+        "titulo": titulo,
+        "pregunta": str(pregunta or ""),
+        "sucursal": sucursal or str(respuesta.get("sucursal") or ""),
+        "periodo": _pdf_periodo_rango(inicio, fin)
+                   or _pdf_periodo(respuesta)
+                   or _pdf_periodo_desde_pregunta(pregunta),
+        "tarjetas": tarjetas,
+        "puntos": puntos,
+        "tabla": {
+            "titulo": "Detalle mensual",
+            "columnas": columnas,
+            "filas": filas_tabla,
+            "total": fila_total,
+        },
+        "conclusion": texto + ("." if texto and not texto.endswith(".") else ""),
     }
 
 
@@ -9076,6 +9498,9 @@ def _clasificar_tipo_pdf(pregunta: str, respuesta: dict) -> str:
     if str(respuesta.get("tipo_respuesta") or "") == "comparacion_libre" and (
             respuesta.get("inicio_a") or respuesta.get("fecha_inicio")):
         return "comparativo"
+    if (str(respuesta.get("explicacion") or "").startswith("Resumen mensual")
+            or "Venta neta (sin IGV)" in (respuesta.get("totales") or {})):
+        return "resumen"
     if not respuesta.get("filas"):
         return ""
     ranking_palabras = ("mas vendid", "más vendid", "top ", "los 10",
@@ -9121,9 +9546,12 @@ def _preparar_pdf_tipado(user: User, pregunta: str, respuesta: dict) -> dict:
             respuesta["tarjetas"] = datos["tarjetas"]
     elif tipo == "ranking":
         datos = _payload_ranking(pregunta, respuesta, sucursal)
+    elif tipo == "resumen":
+        datos = _payload_resumen_anual(pregunta, respuesta, sucursal)
     else:
         datos = _pdf_fechas_comparativo(respuesta, contexto)
         datos["sucursal"] = sucursal
+    datos["pregunta"] = str(pregunta or "")
     tema["pdf_tipo"] = tipo
     tema["pdf_datos"] = _json_global.dumps(datos, ensure_ascii=False, default=str)
     upsert_contexto(user.id, None, tema, contexto.get("pregunta_pendiente"))
@@ -9145,7 +9573,8 @@ def _generar_pdf_tipado_desde_contexto(user: User, pregunta: str, contexto: dict
             datos = _json_global.loads(datos)
         datos = dict(datos or {})
         if tipo == "comparativo":
-            datos = _payload_comparativo(user, datos, datos.get("sucursal", ""))
+            datos = _payload_comparativo(
+                user, datos, datos.get("sucursal", ""), datos.get("pregunta", ""))
         datos["nombre_archivo"] = (
             f"reporte_{tipo}_{datetime.now():%Y%m%d_%H%M%S}.pdf")
         from .reportes_pdf import generar_pdf
@@ -9181,12 +9610,104 @@ def _generar_pdf_tipado_desde_contexto(user: User, pregunta: str, contexto: dict
     }
 
 
+def _generar_pdf_desde_pendiente(user: User, pregunta: str, contexto: dict) -> dict | None:
+    """Fallback de «en pdf» sobre un resultado ya conversado sin pdf_tipo.
+
+    Cubre el resumen anual y el ranking de clientes que se resolvieron por
+    handlers Python (no pasan por el guardado genérico de PDF tipado).
+    """
+    if not _RE_PDF_RESUMEN.search(str(pregunta or "")):
+        return None
+    tema = dict((contexto or {}).get("tema_activo") or {})
+    pendiente = None
+    raw = (contexto or {}).get("pregunta_pendiente")
+    if raw:
+        try:
+            candidato = _json_global.loads(raw)
+            if (isinstance(candidato, dict)
+                    and candidato.get("handler") == _PENDIENTE_RESULTADO_HANDLER):
+                pendiente = candidato
+        except (TypeError, ValueError):
+            pass
+
+    es_anual = (str(tema.get("granularidad") or "") == "anio"
+                and str(tema.get("categoria") or "") == "financiero")
+    es_clientes = bool(
+        pendiente and str(pendiente.get("categoria") or "") == "clientes"
+        and pendiente.get("columnas") and pendiente.get("filas"))
+
+    if es_anual:
+        tipo = "resumen"
+        respuesta = _respuesta_resumen_anual(
+            get_user_context(user), pregunta, 50, time.time())
+        if not respuesta.get("success"):
+            return None
+        datos = _payload_resumen_anual(
+            pregunta, respuesta, _sucursal_para_pdf(user, respuesta))
+    elif es_clientes:
+        tipo = "ranking"
+        por_cantidad = (str((pendiente.get("filtros") or {}).get("orden") or "")
+                        == "comprobantes")
+        base_pregunta = ("top clientes que hacen más compras" if por_cantidad
+                         else "top clientes que más compraron")
+        respuesta = {
+            "columnas": pendiente.get("columnas") or [],
+            "filas": pendiente.get("filas") or [],
+            "fecha_inicio": pendiente.get("fecha_inicio") or "",
+            "fecha_fin": pendiente.get("fecha_fin") or "",
+            "totales": pendiente.get("totales") or {},
+            "sucursal": str(tema.get("sucursal") or ""),
+        }
+        datos = _payload_ranking(
+            base_pregunta, respuesta, _sucursal_para_pdf(user, respuesta))
+    else:
+        return None
+
+    try:
+        datos["nombre_archivo"] = (
+            f"reporte_{tipo}_{datetime.now():%Y%m%d_%H%M%S}.pdf")
+        from .reportes_pdf import generar_pdf
+        archivo = generar_pdf(tipo, datos)
+    except Exception as exc:
+        logger.exception("PDF desde pendiente: falló la generación: %s", exc)
+        return _resp_vaga(
+            "No pude generar el PDF en este momento. ¿Lo intentamos de nuevo?")
+
+    texto_ok = (f"Listo. Generé el PDF de {_PDF_NOMBRES_TIPO[tipo]} "
+                "con datos reales de tu sucursal.")
+    tema.pop("pdf_tipo", None)
+    tema.pop("pdf_datos", None)
+    upsert_contexto(
+        user.id,
+        nuevo_turno={"pregunta": str(pregunta)[:300], "resumen": texto_ok,
+                     "ts": datetime.now().isoformat()},
+        tema_activo=tema,
+        pregunta_pendiente=None,
+    )
+    return {
+        "success": True,
+        "tipo_respuesta": "reporte_generado",
+        "respuesta": texto_ok,
+        "mostrar": "texto",
+        "mostrar_tabla": False,
+        "puede_generar_reporte": False,
+        "columnas": [], "filas": [], "total_filas": 0,
+        "totales": {}, "tiene_grafico": False,
+        "pregunta": "¿Quieres generar otro reporte?",
+        "pdf_url": archivo["url"],
+        "pdf_nombre": archivo["filename"],
+    }
+
+
 def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None, diseno_config=None, guardar_plantilla=True, accion=None) -> dict:
     """Entrada pública: ejecuta la consulta y aplica el formato estándar."""
     if not accion:
         _ctx_antes_pdf = get_contexto_activo(user.id) or {}
         _resp_pdf_tipado = _generar_pdf_tipado_desde_contexto(
             user, pregunta, _ctx_antes_pdf)
+        if _resp_pdf_tipado is None:
+            _resp_pdf_tipado = _generar_pdf_desde_pendiente(
+                user, pregunta, _ctx_antes_pdf)
         if _resp_pdf_tipado is not None:
             _registrar_tema_reciente(user, pregunta, _resp_pdf_tipado)
             return _formatear_respuesta_estandar(_resp_pdf_tipado, pregunta)

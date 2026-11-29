@@ -749,6 +749,14 @@ def _detectar_comparacion_libre(pregunta: str, today=None) -> "dict | None":
             r"\s+en\s+(?:ventas?|compras?|clientes?|productos?|inventario|"
             r"cobranzas?|creditos?|pagos?)\b.*$", "", x, flags=_re2.IGNORECASE)
         x = _re2.sub(r"^(?:el|la|los|las)\s+", "", x)
+        # «compara las ventas de noviembre con octubre»: el tema va delante
+        # del periodo, no detrás. Quitar «ventas de» deja «noviembre», que sí
+        # es un periodo reconocible (antes solo se limpiaba «en ventas»).
+        x = _re2.sub(
+            r"^(?:ventas?|compras?|clientes?|productos?|inventario|"
+            r"cobranzas?|creditos?|pagos?)\s+(?:de\s+|del\s+)"
+            r"(?=(?:ene|feb|mar|abr|may|jun|jul|ago|sep|set|oct|nov|dic))",
+            "", x, flags=_re2.IGNORECASE)
         x = _re2.sub(
             r"^(?:mes|semana)\s+de\s+(?=(?:ene|feb|mar|abr|may|jun|jul|ago|"
             r"sep|set|oct|nov|dic))", "", x)

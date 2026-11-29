@@ -522,30 +522,54 @@ def grafico_barras_agrupadas(titulo: str, etiquetas: list, series: list,
     chart.valueAxis.labels.fontName = "Helvetica"
     chart.valueAxis.labels.fontSize = 7
     drawing.add(chart)
+    # Leyenda ABAJO del gráfico: un cuadrito de color por serie con su nombre
+    # real (p. ej. «Noviembre 2026» / «Octubre 2026»).
+    estilo_leyenda = ParagraphStyle(
+        "SpLeyenda", parent=estilos["celda"], fontSize=7.5, leading=9,
+        textColor=colors.HexColor("#374151"))
+    filas_leyenda = []
     for idx, (nombre, _) in enumerate(series):
-        drawing.add(String(
-            45 + idx * max(90, ancho / 3), 12, str(nombre),
-            fontName="Helvetica-Bold", fontSize=7,
-            fillColor=colores[idx % len(colores)]))
-    return [Paragraph(_esc(titulo), estilos["chart_title"]), drawing,
+        color = colores[idx % len(colores)]
+        cuadro = Table([[""]], colWidths=[8], rowHeights=[8],
+                       style=TableStyle([
+                           ("BACKGROUND", (0, 0), (-1, -1), color),
+                           ("BOX", (0, 0), (-1, -1), 0.4, BORDE),
+                       ]))
+        filas_leyenda.append([
+            cuadro, Paragraph(_esc(nombre), estilo_leyenda)])
+    leyenda = Table(filas_leyenda, colWidths=[12, ancho - 12])
+    leyenda.setStyle(TableStyle([
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 2),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 2),
+        ("TOPPADDING", (0, 0), (-1, -1), 2),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+    ]))
+    return [Paragraph(_esc(titulo), estilos["chart_title"]), drawing, leyenda,
             Spacer(1, 0.3 * cm)]
 
 
 def grafico_barras_horizontales(titulo: str, etiquetas: list, valores: list,
                                 ancho: float):
-    """Barras horizontales para ranking; el primero va en naranja."""
+    """Barras horizontales para ranking: N.º 1 arriba y en naranja."""
     estilos = _estilos()
     if not etiquetas or not valores:
         return []
+    # HorizontalBarChart dibuja la primera categoría abajo; se invierte para
+    # que el orden del gráfico sea exactamente el de la tabla (N.º 1 arriba).
+    pares = list(zip(etiquetas, valores))
+    pares.reverse()
+    etiquetas = [str(e) for e, _ in pares]
+    valores = [float(v or 0) for _, v in pares]
     drawing = Drawing(ancho, 35 + 22 * len(etiquetas))
     chart = HorizontalBarChart()
     chart.x, chart.y = 100, 15
     chart.width, chart.height = ancho - 125, 20 * len(etiquetas)
-    chart.data = [[float(v or 0) for v in valores]]
-    chart.categoryAxis.categoryNames = [str(e) for e in etiquetas]
+    chart.data = [valores]
+    chart.categoryAxis.categoryNames = etiquetas
     chart.valueAxis.valueMin = 0
     chart.bars[0].fillColor = AZUL
-    chart.bars[(0, 0)].fillColor = NARANJA
+    chart.bars[(0, len(valores) - 1)].fillColor = NARANJA
     chart.categoryAxis.labels.fontName = "Helvetica"
     chart.categoryAxis.labels.fontSize = 6.5
     chart.valueAxis.labels.fontName = "Helvetica"

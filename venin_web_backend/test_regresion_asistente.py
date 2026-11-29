@@ -113,6 +113,23 @@ def _build_entender_sql(pregunta: str) -> dict:
     else:
         ini, fin, label = "2026-11-01", "2026-11-28", "este mes"
 
+    # Tipo de comprobante pedido explícitamente. El chat y el PDF deben mostrar
+    # exactamente las mismas filas: si dice «facturas», solo FAC (y hasta hoy,
+    # para incluir la última factura emitida); NCR solo si se pide.
+    _pide_nc = any(k in p for k in ("nota de credito", "notas de credito",
+                                    "nota cred", "notas credito"))
+    _pide_fac = any(k in p for k in ("factura", "facturas", "facturas emitidas"))
+    _pide_bol = any(k in p for k in ("boleta", "boletas"))
+    _filtro_doc = ""
+    if _pide_fac and not _pide_bol and not _pide_nc:
+        _filtro_doc = " AND f.documen = 'FAC' "
+        if ini[:7] == date.today().isoformat()[:7]:
+            fin = date.today().isoformat()
+    elif _pide_bol and not _pide_fac and not _pide_nc:
+        _filtro_doc = " AND f.documen = 'BOL' "
+        if ini[:7] == date.today().isoformat()[:7]:
+            fin = date.today().isoformat()
+
     # ── Clientes: más compras ─────────────────────────────────────────────────
     if any(k in p for k in ("mas ha comprado", "más ha comprado", "mas compro",
                              "mayor compra", "top clien")):
@@ -227,7 +244,7 @@ def _build_entender_sql(pregunta: str) -> dict:
         sql = (
             f"SELECT f.idfactura, f.serie, f.numero, f.fecha, f.total "
             f"FROM factura f "
-            f"WHERE f.idsucursal = {suc} AND f.documen = 'NC' "
+            f"WHERE f.idsucursal = {suc} AND f.documen IN ('NCR','NC') "
             f"AND f.fecha BETWEEN '{ini}' AND '{fin}' "
             f"ORDER BY f.fecha DESC LIMIT 50"
         )
@@ -253,6 +270,7 @@ def _build_entender_sql(pregunta: str) -> dict:
         f"SELECT f.idfactura, f.serie, f.numero, f.fecha, f.total, f.documen "
         f"FROM factura f "
         f"WHERE f.idsucursal = {suc} AND f.estado != 'ANU' "
+        f"{_filtro_doc}"
         f"AND f.fecha BETWEEN '{ini}' AND '{fin}' "
         f"ORDER BY f.fecha DESC LIMIT 50"
     )
@@ -543,6 +561,28 @@ SECUENCIAS = [
      ["cuales son nuestros 10 clientes que mas compran", "este mes", "en pdf"]),
     ("ranking_productos_en_pdf",
      ["productos mas vendidos de este mes", "en pdf"]),
+
+    # ── PASO 5: correcciones A–F pedidas (datos reales, PDF y contexto) ───────
+    ("listado_facturas_solo_fac",
+     ["muestrame todas las facturas de este mes"]),
+    ("listado_boletas_solo_bol",
+     ["muestrame todas las boletas de este mes"]),
+    ("listado_notas_credito",
+     ["notas de credito de noviembre"]),
+    ("comparativo_meses_nombres",
+     ["compara las ventas de noviembre con octubre", "en pdf"]),
+    ("ranking_productos_unidades",
+     ["productos mas vendidos por unidades de este mes", "en pdf"]),
+    ("ranking_clientes_anio_pdf",
+     ["cuales son nuestros 10 clientes que mas compran", "este año", "en pdf"]),
+    ("resumen_anual_pdf",
+     ["resumen de ventas del año", "generar reporte en pdf"]),
+    ("clientes_cambio_periodo",
+     ["cuales son nuestros 10 clientes que mas compran", "este mes",
+      "del mes pasado", "en pdf"]),
+    ("pedido_nuevo_descarta_reporte",
+     ["hazme un reporte de ventas",
+      "muestrame todas las facturas de este mes", "en pdf"]),
 ]
 
 
