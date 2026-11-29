@@ -126,21 +126,40 @@ def calcular(context: dict, pregunta: str) -> dict | None:
     nota = (f"Stock al {dia}. {_CRITERIO_TEXTO} Datos reales de la sucursal "
             "consultada; no se proyecta demanda ni se inventan datos.")
 
-    partes = []
+    # Texto para el chat: sin términos técnicos. La explicación detallada sigue
+    # disponible en 'nota'/'conclusion', que es lo que consume el PDF.
+    # El SQL ya devuelve 11 cuando el producto no tiene mínimo registrado.
+    sin_minimo = any(float(f[4] or 0) == 11 for f in productos)
+    explicacion = (
+        "Considero stock bajo cuando un producto está cerca de su stock mínimo "
+        "(hasta 1.5 veces el mínimo)"
+        + (" o menos de 11 unidades si no tiene mínimo registrado."
+           if sin_minimo else ".")
+    )
+
+    avisos = []
     if sin_stock:
-        partes.append(f"**{len(sin_stock)} producto{'s' if len(sin_stock) != 1 else ''} sin stock**")
+        avisos.append(
+            f"**{len(sin_stock)} producto{'s' if len(sin_stock) != 1 else ''} sin stock**")
     if bajo:
-        partes.append(f"**{len(bajo)} con stock bajo**")
-    if not partes:
-        respuesta = (f"Al {dia} no hay productos sin stock ni con stock bajo "
-                     "según el criterio único. " + _CRITERIO_TEXTO)
-    else:
-        respuesta = f"Al {dia}: " + " y ".join(partes) + ". " + _CRITERIO_TEXTO
+        avisos.append(
+            f"**{len(bajo)} producto{'s' if len(bajo) != 1 else ''} con stock bajo**")
     if vencidas["filas"]:
         total_v = sum(float(f[4].replace("S/ ", "").replace(",", "")) for f in vencidas["filas"])
-        respuesta += (f" Además hay {len(vencidas['filas'])} facturas vencidas por cobrar "
-                      f"por S/ {total_v:,.2f}.")
-    respuesta += f" Stock al {dia}, sin proyecciones. ¿Quieres verlo en tabla, en PDF o solo los productos más críticos?"
+        n_venc = len(vencidas["filas"])
+        avisos.append(
+            f"**{n_venc} factura{'s' if n_venc != 1 else ''} vencida{'s' if n_venc != 1 else ''}** "
+            f"por **S/ {total_v:,.2f}**")
+
+    if not avisos:
+        respuesta = f"Al {dia} no hay productos con stock bajo ni facturas vencidas."
+    elif len(avisos) == 1:
+        respuesta = f"Al {dia} hay {avisos[0]}."
+    elif len(avisos) == 2:
+        respuesta = f"Al {dia} hay {avisos[0]} y {avisos[1]}."
+    else:
+        respuesta = f"Al {dia} hay {', '.join(avisos[:-1])} y {avisos[-1]}."
+    respuesta += " " + explicacion
 
     return {
         "titulo": "Alertas de stock y cobranzas",

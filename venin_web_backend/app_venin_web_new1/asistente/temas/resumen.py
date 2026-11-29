@@ -85,6 +85,7 @@ def calcular(context: dict, pregunta: str) -> dict | None:
         return None
     inicio, fin, etiqueta = rango
     n_dias = _dias(inicio, fin)
+    hoy = date.today()
 
     suc = ""
     if not context.get("is_admin") and context.get("sucursal_id"):
@@ -151,6 +152,34 @@ def calcular(context: dict, pregunta: str) -> dict | None:
     else:
         variacion = "Sin datos del periodo anterior"
 
+    # Solo para el chat: en un solo día se habla del día, no de un rango.
+    # 'variacion' se conserva tal cual para las tarjetas/PDF.
+    if n_dias == 1:
+        if inicio == hoy:
+            prefijo = f"Hoy ({inicio:%d/%m})"
+            dia_ant = "Ayer"
+        elif inicio == hoy - timedelta(days=1):
+            prefijo = f"Ayer ({inicio:%d/%m})"
+            dia_ant = "El día anterior"
+        else:
+            prefijo = f"El {inicio:%d/%m}"
+            dia_ant = "El día anterior"
+        if dia_ant == "Ayer":
+            comparativo = "frente a ayer"
+            sin_datos = "No hay datos de ayer para comparar."
+        else:
+            comparativo = "frente al día anterior"
+            sin_datos = "No hay datos del día anterior para comparar."
+        if total_ant == 0:
+            comparacion_chat = f"{dia_ant} no hubo ventas para comparar."
+        elif total_ant and total_ant > 0:
+            comparacion_chat = variacion.replace("vs periodo anterior", comparativo) + "."
+        else:
+            comparacion_chat = sin_datos
+    else:
+        prefijo = f"Del {inicio.day:02d}/{inicio.month:02d} al {fin.day:02d}/{fin.month:02d}"
+        comparacion_chat = None
+
     fecha_txt = f"del {inicio.day:02d}/{inicio.month:02d} al {fin.day:02d}/{fin.month:02d}"
     fac_txt = f"{facturas} factura{'s' if facturas != 1 else ''}"
     bol_txt = f"{boletas} boleta{'s' if boletas != 1 else ''}"
@@ -170,9 +199,12 @@ def calcular(context: dict, pregunta: str) -> dict | None:
          else f"{facturas} FAC"},
         {"etiqueta": "Ticket promedio", "valor": _fmt_money(ticket)},
         {"etiqueta": "Clientes atendidos", "valor": f"{clientes:,}"},
-        {"etiqueta": "Mejor día", "valor": mejor_valor,
-         "detalle": mejor_detalle},
     ]
+    # En un solo día no hay "mejor día" entre varios: la consulta tampoco trae
+    # hora ni comprobante individual, así que no se inventa esa tarjeta.
+    if n_dias != 1:
+        tarjetas.append({"etiqueta": "Mejor día", "valor": mejor_valor,
+                         "detalle": mejor_detalle})
 
     puntos = [
         f"Ventas {fecha_txt} ({dia_txt}): {_fmt_money(total)}.",
@@ -182,13 +214,16 @@ def calcular(context: dict, pregunta: str) -> dict | None:
         f"Clientes atendidos: {cli_txt}.",
     ]
     respuesta = (
-        f"Del {inicio.day:02d}/{inicio.month:02d} al {fin.day:02d}/{fin.month:02d} "
-        f"vendimos **{_fmt_money(total)}** ({variacion.lower()}) "
-        f"en **{comp_txt}**" + (f" ({doc_txt})" if doc_txt else "")
+        f"{prefijo} vendimos **{_fmt_money(total)}**"
+        + (f" ({variacion.lower()})" if n_dias != 1 else "")
+        + f" en **{comp_txt}**" + (f" ({doc_txt})" if doc_txt else "")
         + f", con ticket promedio **{_fmt_money(ticket)}** "
-        f"y **{cli_txt} {atend_txt}**."
-        + (f" El mejor día fue {mejor_txt}." if mejor else "")
+        + f"y **{cli_txt} {atend_txt}**."
     )
+    if n_dias == 1:
+        respuesta += f" {comparacion_chat}"
+    elif mejor:
+        respuesta += f" El mejor día fue {mejor_txt}."
 
     grafico = {
         "titulo": "Ventas por día",

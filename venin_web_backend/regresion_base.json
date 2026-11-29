@@ -941,8 +941,8 @@
     "tiene_tabla_opciones": true,
     "columnas": [],
     "titulo": "Alertas de stock y cobranzas",
-    "texto": "Al 29/11/2026: **1 con stock bajo**. Criterio único: stock menor o igual al mínimo registrado del producto (stockmin; si es 0 o NULL se usa 11) y como máximo 1.5 veces ese mínimo; se incluyen productos con stock 0.",
-    "conclusion": "Además hay **6** facturas vencidas por cobrar por S/ **2,127.89**. Stock al 29/11/2026, sin proyecciones",
+    "texto": "Al 29/11/2026 hay **1 producto con stock bajo** y **6 facturas vencidas** por **S/ 2,127.89**. Considero stock bajo cuando un producto está cerca de su stock mínimo (hasta 1.5 veces el mínimo) o menos de 11 unidades si no tiene mínimo registrado.",
+    "conclusion": "",
     "pregunta": "¿Quieres verlo en tabla, en PDF o solo los productos más críticos?",
     "tarjetas": [
       {
@@ -957,7 +957,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Al 29/11/2026: **1 con stock bajo**. Criterio único: stock menor o igual al míni"
+    "respuesta_inicio": "Al 29/11/2026 hay **1 producto con stock bajo** y **6 facturas vencidas** por **"
   },
   "top_productos__0__productos mas vendidos de noviembre": {
     "success": true,
@@ -4194,7 +4194,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Resumen de ventas — hoy",
-    "texto": "Del 29/11 al 29/11 vendimos **S/ 808.30** (sin comparación: periodo anterior sin ventas) en **1 comprobante** (1 factura), con ticket promedio **S/ 808.30** y **1 cliente atendido**. El mejor día fue 29/11 · S/ 808.30.",
+    "texto": "Hoy (29/11) vendimos **S/ 808.30** en **1 comprobante** (1 factura), con ticket promedio **S/ 808.30** y **1 cliente atendido**. Ayer no hubo ventas para comparar.",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior? También puedo generarlo en PDF.",
     "tarjetas": [
@@ -4216,16 +4216,11 @@
       {
         "etiqueta": "Clientes atendidos",
         "valor": "1"
-      },
-      {
-        "etiqueta": "Mejor día",
-        "valor": "29/11",
-        "detalle": "S/ 808.30"
       }
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Del 29/11 al 29/11 vendimos **S/ 808.30** (sin comparación: periodo anterior sin"
+    "respuesta_inicio": "Hoy (29/11) vendimos **S/ 808.30** en **1 comprobante** (1 factura), con ticket "
   },
   "resumen_mes__0__resumen de este mes": {
     "success": true,
@@ -4349,8 +4344,8 @@
     "tiene_tabla_opciones": true,
     "columnas": [],
     "titulo": "Alertas de stock y cobranzas",
-    "texto": "Al 29/11/2026: **1 con stock bajo**. Criterio único: stock menor o igual al mínimo registrado del producto (stockmin; si es 0 o NULL se usa 11) y como máximo 1.5 veces ese mínimo; se incluyen productos con stock 0.",
-    "conclusion": "Además hay **6** facturas vencidas por cobrar por S/ **2,127.89**. Stock al 29/11/2026, sin proyecciones",
+    "texto": "Al 29/11/2026 hay **1 producto con stock bajo** y **6 facturas vencidas** por **S/ 2,127.89**. Considero stock bajo cuando un producto está cerca de su stock mínimo (hasta 1.5 veces el mínimo) o menos de 11 unidades si no tiene mínimo registrado.",
+    "conclusion": "",
     "pregunta": "¿Quieres verlo en tabla, en PDF o solo los productos más críticos?",
     "tarjetas": [
       {
@@ -4365,7 +4360,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Al 29/11/2026: **1 con stock bajo**. Criterio único: stock menor o igual al míni"
+    "respuesta_inicio": "Al 29/11/2026 hay **1 producto con stock bajo** y **6 facturas vencidas** por **"
   },
   "alertas_acabando__0__que productos se estan acabando": {
     "success": true,
@@ -4379,8 +4374,8 @@
     "tiene_tabla_opciones": true,
     "columnas": [],
     "titulo": "Alertas de stock y cobranzas",
-    "texto": "Al 29/11/2026: **1 con stock bajo**. Criterio único: stock menor o igual al mínimo registrado del producto (stockmin; si es 0 o NULL se usa 11) y como máximo 1.5 veces ese mínimo; se incluyen productos con stock 0.",
-    "conclusion": "Además hay **6** facturas vencidas por cobrar por S/ **2,127.89**. Stock al 29/11/2026, sin proyecciones",
+    "texto": "Al 29/11/2026 hay **1 producto con stock bajo** y **6 facturas vencidas** por **S/ 2,127.89**. Considero stock bajo cuando un producto está cerca de su stock mínimo (hasta 1.5 veces el mínimo) o menos de 11 unidades si no tiene mínimo registrado.",
+    "conclusion": "",
     "pregunta": "¿Quieres verlo en tabla, en PDF o solo los productos más críticos?",
     "tarjetas": [
       {
@@ -4395,7 +4390,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Al 29/11/2026: **1 con stock bajo**. Criterio único: stock menor o igual al míni"
+    "respuesta_inicio": "Al 29/11/2026 hay **1 producto con stock bajo** y **6 facturas vencidas** por **"
   },
   "alertas_sueltas__0__alertas": {
     "success": true,
@@ -4409,8 +4404,8 @@
     "tiene_tabla_opciones": true,
     "columnas": [],
     "titulo": "Alertas de stock y cobranzas",
-    "texto": "Al 29/11/2026: **1 con stock bajo**. Criterio único: stock menor o igual al mínimo registrado del producto (stockmin; si es 0 o NULL se usa 11) y como máximo 1.5 veces ese mínimo; se incluyen productos con stock 0.",
-    "conclusion": "Además hay **6** facturas vencidas por cobrar por S/ **2,127.89**. Stock al 29/11/2026, sin proyecciones",
+    "texto": "Al 29/11/2026 hay **1 producto con stock bajo** y **6 facturas vencidas** por **S/ 2,127.89**. Considero stock bajo cuando un producto está cerca de su stock mínimo (hasta 1.5 veces el mínimo) o menos de 11 unidades si no tiene mínimo registrado.",
+    "conclusion": "",
     "pregunta": "¿Quieres verlo en tabla, en PDF o solo los productos más críticos?",
     "tarjetas": [
       {
@@ -4425,6 +4420,6 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Al 29/11/2026: **1 con stock bajo**. Criterio único: stock menor o igual al míni"
+    "respuesta_inicio": "Al 29/11/2026 hay **1 producto con stock bajo** y **6 facturas vencidas** por **"
   }
 }
