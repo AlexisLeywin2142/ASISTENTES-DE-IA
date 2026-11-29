@@ -39,6 +39,8 @@ Carpeta de trabajo: D:\duplicado\serpico\serpico
 | `formato.py` | Formateo de texto de respuesta, limpieza, resúmenes y desglose por tipo de doc |
 | `clientes.py` | Detección de consultas de clientes (tengo/nuevos) y resumen detallado |
 | `documentos.py` | Menú de documentos reales y generación directa PDF/Excel con periodo y filtro de sucursal (sin Gemini) |
+| `resumen.py` | Resumen de ventas calculado en Python con datos reales (hoy/semana/mes/semana pasada) |
+| `alertas.py` | Alertas al día de hoy: stock sin mínimo/umbral configurable y facturas vencidas reales |
 | `productos.py` | SQL de stock bajo, top productos, texto natural de stock |
 | `notas_credito.py` | Detección y respuesta de créditos pendientes |
 | `cobranzas.py` | Detección y respuesta de cobranzas |
@@ -46,6 +48,7 @@ Carpeta de trabajo: D:\duplicado\serpico\serpico
 | `comparaciones.py` | Comparación de periodos, series de gráfico de comparación, `_armar_comparacion_reporte` |
 | `reportes.py` | Diseño, modelos (listado/registro/reporte) y generación de archivos PDF/Excel descargables |
 | `helpers.py` | `serialize_cell_value`, extracción de IDs/RUCs y periodo desde estado pendiente |
+| `asistente/reportes_pdf/` | Diseño común de PDF (`base.py`: cabecera, tarjetas, tabla, gráficos, conclusión y pie) y PDFs de resumen y alertas |
 
 **Nota:** Las consultas SQL de compras y proveedores están en `asistente/tipos/compras.py`.
 

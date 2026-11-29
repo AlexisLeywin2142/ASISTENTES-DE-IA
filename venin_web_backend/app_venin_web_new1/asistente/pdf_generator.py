@@ -1,51 +1,23 @@
-import uuid
 import logging
-from datetime import datetime
 
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib.units import cm
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
-from reportlab.pdfgen import canvas as _pdfgen_canvas
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
 from .comun.archivos import get_exports_dir, limpiar_archivos_antiguos, RETENCION_HORAS
 from .comun.formatos import _MONEY_KEYS
 from .comun.deteccion import detectar_tipo_reporte
 from .comun.calculos import calcular_totales_y_kpis, ordenar_kpis
 from .pdf.estilos import get_estilos
-from .pdf.bloques import (dibujar_cabecera, dibujar_metadata,
-                           dibujar_hallazgos, dibujar_kpis, construir_tabla)
+from .pdf.bloques import dibujar_hallazgos, dibujar_kpis
 from .pdf.graficos import elegir_grafico, titulo_grafico, dibujar_grafico, dibujar_comparacion
+from .reportes_pdf import base as _base
 
 logger = logging.getLogger(__name__)
 
-
-class _NumberedCanvas(_pdfgen_canvas.Canvas):
-    """Canvas con pie de página 'Página X de Y'."""
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self._saved_page_states = []
-
-    def showPage(self):
-        self._saved_page_states.append(dict(self.__dict__))
-        self._startPage()
-
-    def save(self):
-        n = len(self._saved_page_states)
-        for state in self._saved_page_states:
-            self.__dict__.update(state)
-            self._draw_footer(n)
-            super().showPage()
-        super().save()
-
-    def _draw_footer(self, total):
-        w, _ = self._pagesize
-        self.setFont("Helvetica", 6)
-        self.setFillColorRGB(0.47, 0.55, 0.60)
-        self.drawString(1.5 * cm, 0.7 * cm, "Generado por el Asistente de Serpico")
-        self.drawRightString(w - 1.5 * cm, 0.7 * cm,
-                             f"Página {self._pageNumber} de {total}")
+# El pie con "Pág. N" ahora vive en reportes_pdf.base._LienzoNumerado.
+_LienzoNumerado = _base._LienzoNumerado
 
 
 def generar_pdf_reporte(pregunta: str, explicacion: str, columnas: list, filas: list,
@@ -62,37 +34,33 @@ def generar_pdf_reporte(pregunta: str, explicacion: str, columnas: list, filas: 
                         encabezados: dict = None) -> dict:
     """
     Genera un archivo PDF profesional (.pdf) con los resultados de la consulta del Asistente.
+    Cabecera, tabla y pie usan el diseño común de reportes_pdf/base.py.
     Retorna un diccionario con el nombre del archivo y la URL de descarga.
     """
     limpiar_archivos_antiguos(horas=RETENCION_HORAS)
 
-    exports_dir = get_exports_dir()
-    timestamp_str = datetime.now().strftime("%Y%m%d_%H%M%S")
-    random_id = uuid.uuid4().hex[:8]
-    filename = f"reporte_asistente_{random_id}_{timestamp_str}.pdf"
-    filepath = exports_dir / filename
-
+    # El diseño común es A4 vertical; se conserva la Orientación horizontal
+    # cuando hay muchas columnas para no perder legibilidad (funcionalidad previa).
     pagesize = landscape(A4) if len(columnas) >= 6 else A4
-    doc = SimpleDocTemplate(
-        str(filepath),
-        pagesize=pagesize,
-        leftMargin=1.5 * cm,
-        rightMargin=1.5 * cm,
-        topMargin=1.5 * cm,
-        bottomMargin=1.5 * cm,
-    )
-    available_width = pagesize[0] - 3 * cm
+    ancho = pagesize[0] - 3 * cm
 
-    styles = getSampleStyleSheet()
-    estilos = get_estilos(styles)
+    estilos = get_estilos(getSampleStyleSheet())
 
-    story = []
-    now_str = datetime.now().strftime('%d/%m/%Y %H:%M')
+    # ── Cabecera común (logo S, empresa, sucursal, periodo, generado, línea) ──
+    titulo = explicacion or "Reporte de Consulta Inteligente"
+    _aviso = "Se muestran los datos de tu sucursal. "
+    if "Solo tienes acceso" in titulo and _aviso in titulo:
+        titulo = titulo.split(_aviso, 1)[1].strip() or titulo
+    # El "Periodo" se toma del propio texto cuando viene en la explicación.
+    from .temas.periodos import _detectar_periodo_simple
+    _per = _detectar_periodo_simple(pregunta or "")
+    periodo = str(_per[2]) if _per else ""
+    story = _base.cabecera(sucursal, periodo, None, "Consulta", titulo,
+                           pregunta, ancho)
 
-    dibujar_cabecera(story, filename, now_str, available_width, styles, estilos)
-    dibujar_metadata(story, explicacion, sucursal, username, now_str, pregunta, estilos)
     if incluir_resumen:
-        dibujar_hallazgos(story, resumen_ejecutivo, available_width, estilos, styles)
+        dibujar_hallazgos(story, resumen_ejecutivo, ancho, estilos,
+                          getSampleStyleSheet())
 
     if columnas and filas:
         tipo_reporte = detectar_tipo_reporte(columnas)
@@ -122,12 +90,12 @@ def generar_pdf_reporte(pregunta: str, explicacion: str, columnas: list, filas: 
                     else:
                         val_str = f"{v:,.2f}"
                     kpis.append((lbl, val_str))
-                dibujar_kpis(story, kpis, available_width, estilos)
+                dibujar_kpis(story, kpis, ancho, estilos)
 
             if incluir_grafico and filas:
                 _col_l_r = [c.lower() for c in columnas]
                 if comparacion and isinstance(comparacion, dict) and (comparacion.get("labels") or []):
-                    drawing = dibujar_comparacion(comparacion, available_width)
+                    drawing = dibujar_comparacion(comparacion, ancho)
                     chart_title = "Comparación con periodo anterior"
                 else:
                     if tipo_reporte == "conteo":
@@ -140,7 +108,7 @@ def generar_pdf_reporte(pregunta: str, explicacion: str, columnas: list, filas: 
                                 else "ninguno")
                     else:
                         tipo = elegir_grafico(columnas, filas, tipo_grafico)
-                    drawing = dibujar_grafico(tipo, columnas, filas, available_width)
+                    drawing = dibujar_grafico(tipo, columnas, filas, ancho)
                     chart_title = titulo_grafico(tipo)
                 if drawing:
                     story.append(Spacer(1, 0.4 * cm))
@@ -149,15 +117,21 @@ def generar_pdf_reporte(pregunta: str, explicacion: str, columnas: list, filas: 
                     story.append(Spacer(1, 0.3 * cm))
 
             if incluir_tabla:
-                totales_para_tabla = totales_pdf if incluir_totales else {}
-                tabla, meta_constantes = construir_tabla(
-                    columnas, filas, available_width, estilos, tipo_reporte, totales_para_tabla,
-                    encabezados=encabezados,
-                )
-                story.append(tabla)
-                if meta_constantes:
-                    story.append(Spacer(1, 0.15 * cm))
-                    story.append(Paragraph(meta_constantes, estilos["meta_gris"]))
+                # Tabla con el diseño común: azul/blanca, cebra y fila TOTAL.
+                _enc = encabezados or {}
+                columnas_mostrar = [_enc.get(c) or c.replace("_", " ").title()
+                                    for c in columnas]
+                filas_str = [
+                    [str(v) if v is not None else "" for v in fila]
+                    for fila in filas
+                ]
+                total_fila = None
+                if incluir_totales and totales_pdf and len(filas) > 1:
+                    total_fila = ["TOTAL"] + [
+                        str(totales_pdf.get(c, "")) for c in columnas[1:]
+                    ]
+                story += _base.tabla(columnas_mostrar, filas_str, ancho,
+                                     total_fila)
 
         if max_rows_alcanzado:
             story.append(Spacer(1, 0.3 * cm))
@@ -166,8 +140,18 @@ def generar_pdf_reporte(pregunta: str, explicacion: str, columnas: list, filas: 
                 estilos["warning"],
             ))
 
-    # [5] Pie de página con número de página
-    doc.build(story, canvasmaker=_NumberedCanvas)
+    from .reportes_pdf import base as _b
+    from datetime import datetime
+    import uuid
+    filename = f"reporte_asistente_{uuid.uuid4().hex[:8]}_{datetime.now():%Y%m%d_%H%M%S}.pdf"
+    filepath = _b.get_exports_dir() / filename
+    doc = SimpleDocTemplate(
+        str(filepath), pagesize=pagesize,
+        leftMargin=1.5 * cm, rightMargin=1.5 * cm,
+        topMargin=1.2 * cm, bottomMargin=1.4 * cm,
+    )
+    story += _b.pie()
+    doc.build(story, canvasmaker=_LienzoNumerado)
 
     return {
         "filename": filename,

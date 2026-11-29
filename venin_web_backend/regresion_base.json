@@ -934,48 +934,30 @@
     "tipo_respuesta": "consulta",
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 1,
+    "nro_filas": 0,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
     "tiene_tabla_opciones": false,
-    "columnas": [
-      "codigo",
-      "costo",
-      "faltan",
-      "marca",
-      "nivel_stock",
-      "nombre",
-      "precio_venta",
-      "stock",
-      "stock_minimo",
-      "subclase",
-      "unidad"
-    ],
-    "titulo": "Artículos con stock bajo",
-    "texto": "Hay **1** producto con stock bajo: MASTEREMACO S **5400** X **25**KG MORTERO REPARACION ESTRUCTURAL",
+    "columnas": [],
+    "titulo": "Alertas de stock y cobranzas",
+    "texto": "Al 29/11/2026 no hay productos sin stock ni por debajo del mínimo registrado o del umbral de **5** unidades en tu sucursal. Además hay **6** facturas vencidas por cobrar por S/ **2,127.89**",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior?",
+    "pregunta": "¿Quieres verlo en tabla, en PDF o solo los productos más críticos?",
     "tarjetas": [
       {
-        "etiqueta": "Valor del inventario",
-        "valor": "S/ 2,220.00",
-        "tono": "azul"
+        "etiqueta": "Sin stock",
+        "valor": "0",
+        "principal": true
       },
       {
-        "etiqueta": "Unidades en stock",
-        "valor": "15",
-        "tono": "verde"
-      },
-      {
-        "etiqueta": "Productos registrados",
-        "valor": "1",
-        "tono": "naranja"
+        "etiqueta": "Stock bajo",
+        "valor": "0"
       }
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hay 1 producto con stock bajo: MASTEREMACO S 5400 X 25KG MORTERO REPARACION ESTR"
+    "respuesta_inicio": "Al 29/11/2026 no hay productos sin stock ni por debajo del mínimo registrado o d"
   },
   "top_productos__0__productos mas vendidos de noviembre": {
     "success": true,
@@ -3922,15 +3904,15 @@
     "pregunta": "¿Cuál quieres generar y de qué periodo?",
     "tarjetas": [],
     "lista": [
-      "**1. Ventas** — facturas y boletas · PDF / Excel",
-      "**2. Compras** — comprobantes de proveedores · PDF / Excel",
-      "**3. Clientes** — directorio y ranking · PDF / Excel",
-      "**4. Inventario / productos** — stock de tu sucursal · PDF / Excel",
-      "**5. Cobranzas** — cobros registrados · PDF / Excel",
-      "**6. Notas de crédito** — ventas al crédito por cobrar · PDF / Excel",
-      "**7. Comparación de periodos** — dos periodos enfrentados · PDF / Excel",
-      "**8. Conteos** — cantidad por comprobante · PDF / Excel",
-      "**9. Marcas** — productos por marca y stock · PDF / Excel"
+      "**Ventas** — facturas y boletas · PDF / Excel",
+      "**Compras** — comprobantes de proveedores · PDF / Excel",
+      "**Clientes** — directorio y ranking · PDF / Excel",
+      "**Inventario / productos** — stock de tu sucursal · PDF / Excel",
+      "**Cobranzas** — cobros registrados · PDF / Excel",
+      "**Notas de crédito** — ventas al crédito por cobrar · PDF / Excel",
+      "**Comparación de periodos** — dos periodos enfrentados · PDF / Excel",
+      "**Conteos** — cantidad por comprobante · PDF / Excel",
+      "**Marcas** — productos por marca y stock · PDF / Excel"
     ],
     "tiene_respuesta": true,
     "respuesta_inicio": "Puedo generar estos documentos con datos reales de tu sucursal. Elige uno escrib"
@@ -3952,15 +3934,15 @@
     "pregunta": "¿Cuál quieres generar y de qué periodo?",
     "tarjetas": [],
     "lista": [
-      "**1. Ventas** — facturas y boletas · PDF / Excel",
-      "**2. Compras** — comprobantes de proveedores · PDF / Excel",
-      "**3. Clientes** — directorio y ranking · PDF / Excel",
-      "**4. Inventario / productos** — stock de tu sucursal · PDF / Excel",
-      "**5. Cobranzas** — cobros registrados · PDF / Excel",
-      "**6. Notas de crédito** — ventas al crédito por cobrar · PDF / Excel",
-      "**7. Comparación de periodos** — dos periodos enfrentados · PDF / Excel",
-      "**8. Conteos** — cantidad por comprobante · PDF / Excel",
-      "**9. Marcas** — productos por marca y stock · PDF / Excel"
+      "**Ventas** — facturas y boletas · PDF / Excel",
+      "**Compras** — comprobantes de proveedores · PDF / Excel",
+      "**Clientes** — directorio y ranking · PDF / Excel",
+      "**Inventario / productos** — stock de tu sucursal · PDF / Excel",
+      "**Cobranzas** — cobros registrados · PDF / Excel",
+      "**Notas de crédito** — ventas al crédito por cobrar · PDF / Excel",
+      "**Comparación de periodos** — dos periodos enfrentados · PDF / Excel",
+      "**Conteos** — cantidad por comprobante · PDF / Excel",
+      "**Marcas** — productos por marca y stock · PDF / Excel"
     ],
     "tiene_respuesta": true,
     "respuesta_inicio": "Puedo generar estos documentos con datos reales de tu sucursal. Elige uno escrib"
@@ -3982,15 +3964,15 @@
     "pregunta": "¿Cuál quieres generar y de qué periodo?",
     "tarjetas": [],
     "lista": [
-      "**1. Ventas** — facturas y boletas · PDF / Excel",
-      "**2. Compras** — comprobantes de proveedores · PDF / Excel",
-      "**3. Clientes** — directorio y ranking · PDF / Excel",
-      "**4. Inventario / productos** — stock de tu sucursal · PDF / Excel",
-      "**5. Cobranzas** — cobros registrados · PDF / Excel",
-      "**6. Notas de crédito** — ventas al crédito por cobrar · PDF / Excel",
-      "**7. Comparación de periodos** — dos periodos enfrentados · PDF / Excel",
-      "**8. Conteos** — cantidad por comprobante · PDF / Excel",
-      "**9. Marcas** — productos por marca y stock · PDF / Excel"
+      "**Ventas** — facturas y boletas · PDF / Excel",
+      "**Compras** — comprobantes de proveedores · PDF / Excel",
+      "**Clientes** — directorio y ranking · PDF / Excel",
+      "**Inventario / productos** — stock de tu sucursal · PDF / Excel",
+      "**Cobranzas** — cobros registrados · PDF / Excel",
+      "**Notas de crédito** — ventas al crédito por cobrar · PDF / Excel",
+      "**Comparación de periodos** — dos periodos enfrentados · PDF / Excel",
+      "**Conteos** — cantidad por comprobante · PDF / Excel",
+      "**Marcas** — productos por marca y stock · PDF / Excel"
     ],
     "tiene_respuesta": true,
     "respuesta_inicio": "Puedo generar estos documentos con datos reales de tu sucursal. Elige uno escrib"
@@ -4012,15 +3994,15 @@
     "pregunta": "¿Cuál quieres generar y de qué periodo?",
     "tarjetas": [],
     "lista": [
-      "**1. Ventas** — facturas y boletas · PDF / Excel",
-      "**2. Compras** — comprobantes de proveedores · PDF / Excel",
-      "**3. Clientes** — directorio y ranking · PDF / Excel",
-      "**4. Inventario / productos** — stock de tu sucursal · PDF / Excel",
-      "**5. Cobranzas** — cobros registrados · PDF / Excel",
-      "**6. Notas de crédito** — ventas al crédito por cobrar · PDF / Excel",
-      "**7. Comparación de periodos** — dos periodos enfrentados · PDF / Excel",
-      "**8. Conteos** — cantidad por comprobante · PDF / Excel",
-      "**9. Marcas** — productos por marca y stock · PDF / Excel"
+      "**Ventas** — facturas y boletas · PDF / Excel",
+      "**Compras** — comprobantes de proveedores · PDF / Excel",
+      "**Clientes** — directorio y ranking · PDF / Excel",
+      "**Inventario / productos** — stock de tu sucursal · PDF / Excel",
+      "**Cobranzas** — cobros registrados · PDF / Excel",
+      "**Notas de crédito** — ventas al crédito por cobrar · PDF / Excel",
+      "**Comparación de periodos** — dos periodos enfrentados · PDF / Excel",
+      "**Conteos** — cantidad por comprobante · PDF / Excel",
+      "**Marcas** — productos por marca y stock · PDF / Excel"
     ],
     "tiene_respuesta": true,
     "respuesta_inicio": "Puedo generar estos documentos con datos reales de tu sucursal. Elige uno escrib"
@@ -4122,15 +4104,15 @@
     "pregunta": "¿Cuál quieres generar y de qué periodo?",
     "tarjetas": [],
     "lista": [
-      "**1. Ventas** — facturas y boletas · PDF / Excel",
-      "**2. Compras** — comprobantes de proveedores · PDF / Excel",
-      "**3. Clientes** — directorio y ranking · PDF / Excel",
-      "**4. Inventario / productos** — stock de tu sucursal · PDF / Excel",
-      "**5. Cobranzas** — cobros registrados · PDF / Excel",
-      "**6. Notas de crédito** — ventas al crédito por cobrar · PDF / Excel",
-      "**7. Comparación de periodos** — dos periodos enfrentados · PDF / Excel",
-      "**8. Conteos** — cantidad por comprobante · PDF / Excel",
-      "**9. Marcas** — productos por marca y stock · PDF / Excel"
+      "**Ventas** — facturas y boletas · PDF / Excel",
+      "**Compras** — comprobantes de proveedores · PDF / Excel",
+      "**Clientes** — directorio y ranking · PDF / Excel",
+      "**Inventario / productos** — stock de tu sucursal · PDF / Excel",
+      "**Cobranzas** — cobros registrados · PDF / Excel",
+      "**Notas de crédito** — ventas al crédito por cobrar · PDF / Excel",
+      "**Comparación de periodos** — dos periodos enfrentados · PDF / Excel",
+      "**Conteos** — cantidad por comprobante · PDF / Excel",
+      "**Marcas** — productos por marca y stock · PDF / Excel"
     ],
     "tiene_respuesta": true,
     "respuesta_inicio": "Puedo generar estos documentos con datos reales de tu sucursal. Elige uno escrib"
@@ -4154,5 +4136,295 @@
     "lista": [],
     "tiene_respuesta": true,
     "respuesta_inicio": "Para generar compras, dime el periodo y el formato (PDF o Excel)."
+  },
+  "resumen_semana__0__dame un resumen de las ventas de esta se": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [],
+    "titulo": "Resumen de ventas — esta semana",
+    "texto": "Resumen de ventas — esta semana. del 23/11 al 29/11: ventas de S/ **4,475.86** (subió **162.2**% vs periodo anterior) en **6** comprobantes (**5** facturas y **1** boleta), ticket promedio S/ **745.98** y **6** clientes atendidos.",
+    "conclusion": "Mejor día: 23/11 · S/ **1,119.35**.",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior? También puedo generarlo en PDF.",
+    "tarjetas": [
+      {
+        "etiqueta": "Total vendido",
+        "valor": "S/ 4,475.86",
+        "detalle": "Subió 162.2%",
+        "principal": true
+      },
+      {
+        "etiqueta": "Comprobantes",
+        "valor": "6",
+        "detalle": "5 FAC / 1 BOL"
+      },
+      {
+        "etiqueta": "Ticket promedio",
+        "valor": "S/ 745.98"
+      },
+      {
+        "etiqueta": "Clientes atendidos",
+        "valor": "6"
+      },
+      {
+        "etiqueta": "Mejor día",
+        "valor": "23/11",
+        "detalle": "S/ 1,119.35"
+      }
+    ],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Resumen de ventas — esta semana. del 23/11 al 29/11: ventas de S/ 4,475.86 (subi"
+  },
+  "resumen_hoy__0__resumen de hoy": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [],
+    "titulo": "Resumen de ventas — hoy",
+    "texto": "Resumen de ventas — hoy. del 29/11 al 29/11: ventas de S/ **808.30** (sin comparación: periodo anterior sin ventas) en **1** comprobantes (**1** factura y **0** boletas), ticket promedio S/ **808.30** y **1** clientes atendidos.",
+    "conclusion": "Mejor día: 29/11 · S/ **808.30**.",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior? También puedo generarlo en PDF.",
+    "tarjetas": [
+      {
+        "etiqueta": "Total vendido",
+        "valor": "S/ 808.30",
+        "detalle": "Sin comparación: periodo anterior sin ventas",
+        "principal": true
+      },
+      {
+        "etiqueta": "Comprobantes",
+        "valor": "1",
+        "detalle": "1 FAC / 0 BOL"
+      },
+      {
+        "etiqueta": "Ticket promedio",
+        "valor": "S/ 808.30"
+      },
+      {
+        "etiqueta": "Clientes atendidos",
+        "valor": "1"
+      },
+      {
+        "etiqueta": "Mejor día",
+        "valor": "29/11",
+        "detalle": "S/ 808.30"
+      }
+    ],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Resumen de ventas — hoy. del 29/11 al 29/11: ventas de S/ 808.30 (sin comparació"
+  },
+  "resumen_mes__0__resumen de este mes": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [],
+    "titulo": "Resumen de ventas — este mes",
+    "texto": "Resumen de ventas — este mes. del 01/11 al 29/11: ventas de S/ **14,025.60** (subió **19.4**% vs periodo anterior) en **19** comprobantes (**10** facturas y **9** boletas), ticket promedio S/ **738.19** y **19** clientes atendidos.",
+    "conclusion": "Mejor día: 15/11 · S/ **2,605.44**.",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior? También puedo generarlo en PDF.",
+    "tarjetas": [
+      {
+        "etiqueta": "Total vendido",
+        "valor": "S/ 14,025.60",
+        "detalle": "Subió 19.4%",
+        "principal": true
+      },
+      {
+        "etiqueta": "Comprobantes",
+        "valor": "19",
+        "detalle": "10 FAC / 9 BOL"
+      },
+      {
+        "etiqueta": "Ticket promedio",
+        "valor": "S/ 738.19"
+      },
+      {
+        "etiqueta": "Clientes atendidos",
+        "valor": "19"
+      },
+      {
+        "etiqueta": "Mejor día",
+        "valor": "15/11",
+        "detalle": "S/ 2,605.44"
+      }
+    ],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Resumen de ventas — este mes. del 01/11 al 29/11: ventas de S/ 14,025.60 (subió "
+  },
+  "resumen_pdf__0__dame un resumen de las ventas de esta se": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [],
+    "titulo": "Resumen de ventas — esta semana",
+    "texto": "Resumen de ventas — esta semana. del 23/11 al 29/11: ventas de S/ **4,475.86** (subió **162.2**% vs periodo anterior) en **6** comprobantes (**5** facturas y **1** boleta), ticket promedio S/ **745.98** y **6** clientes atendidos.",
+    "conclusion": "Mejor día: 23/11 · S/ **1,119.35**.",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior? También puedo generarlo en PDF.",
+    "tarjetas": [
+      {
+        "etiqueta": "Total vendido",
+        "valor": "S/ 4,475.86",
+        "detalle": "Subió 162.2%",
+        "principal": true
+      },
+      {
+        "etiqueta": "Comprobantes",
+        "valor": "6",
+        "detalle": "5 FAC / 1 BOL"
+      },
+      {
+        "etiqueta": "Ticket promedio",
+        "valor": "S/ 745.98"
+      },
+      {
+        "etiqueta": "Clientes atendidos",
+        "valor": "6"
+      },
+      {
+        "etiqueta": "Mejor día",
+        "valor": "23/11",
+        "detalle": "S/ 1,119.35"
+      }
+    ],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Resumen de ventas — esta semana. del 23/11 al 29/11: ventas de S/ 4,475.86 (subi"
+  },
+  "resumen_pdf__1__generar reporte en pdf": {
+    "success": true,
+    "tipo_respuesta": "reporte_generado",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [],
+    "titulo": "Reporte",
+    "texto": "Listo. Generé el PDF de resumen con datos reales de tu sucursal.",
+    "conclusion": "",
+    "pregunta": "¿Quieres generar otro reporte?",
+    "tarjetas": [],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Listo. Generé el PDF de resumen con datos reales de tu sucursal."
+  },
+  "alertas_stock__0__identifica productos sin stock o con sto": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [],
+    "titulo": "Alertas de stock y cobranzas",
+    "texto": "Al 29/11/2026 no hay productos sin stock ni por debajo del mínimo registrado o del umbral de **5** unidades en tu sucursal. Además hay **6** facturas vencidas por cobrar por S/ **2,127.89**",
+    "conclusion": "",
+    "pregunta": "¿Quieres verlo en tabla, en PDF o solo los productos más críticos?",
+    "tarjetas": [
+      {
+        "etiqueta": "Sin stock",
+        "valor": "0",
+        "principal": true
+      },
+      {
+        "etiqueta": "Stock bajo",
+        "valor": "0"
+      }
+    ],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Al 29/11/2026 no hay productos sin stock ni por debajo del mínimo registrado o d"
+  },
+  "alertas_acabando__0__que productos se estan acabando": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [],
+    "titulo": "Alertas de stock y cobranzas",
+    "texto": "Al 29/11/2026 no hay productos sin stock ni por debajo del mínimo registrado o del umbral de **5** unidades en tu sucursal. Además hay **6** facturas vencidas por cobrar por S/ **2,127.89**",
+    "conclusion": "",
+    "pregunta": "¿Quieres verlo en tabla, en PDF o solo los productos más críticos?",
+    "tarjetas": [
+      {
+        "etiqueta": "Sin stock",
+        "valor": "0",
+        "principal": true
+      },
+      {
+        "etiqueta": "Stock bajo",
+        "valor": "0"
+      }
+    ],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Al 29/11/2026 no hay productos sin stock ni por debajo del mínimo registrado o d"
+  },
+  "alertas_sueltas__0__alertas": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [],
+    "titulo": "Alertas de stock y cobranzas",
+    "texto": "Al 29/11/2026 no hay productos sin stock ni por debajo del mínimo registrado o del umbral de **5** unidades en tu sucursal. Además hay **6** facturas vencidas por cobrar por S/ **2,127.89**",
+    "conclusion": "",
+    "pregunta": "¿Quieres verlo en tabla, en PDF o solo los productos más críticos?",
+    "tarjetas": [
+      {
+        "etiqueta": "Sin stock",
+        "valor": "0",
+        "principal": true
+      },
+      {
+        "etiqueta": "Stock bajo",
+        "valor": "0"
+      }
+    ],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Al 29/11/2026 no hay productos sin stock ni por debajo del mínimo registrado o d"
   }
 }

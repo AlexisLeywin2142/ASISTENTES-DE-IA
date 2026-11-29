@@ -87,6 +87,8 @@ from .temas.productos import (
 )
 from .temas import marcas as _temas_marcas
 from .temas.documentos import procesar_documentos
+from .temas.resumen import calcular as _calcular_resumen
+from .temas.alertas import calcular as _calcular_alertas
 from .temas.notas_credito import (
     _es_credito_pendente, _respuesta_credito_pendiente_vago,
 )
@@ -690,6 +692,153 @@ _RE_CONTEO_VENTAS = _re.compile(
 )
 
 
+
+
+# ── Python-first: resumen y alertas (sin Gemini, sin pedir periodo de stock) ──
+_RE_PDF_RESUMEN = _re.compile(
+    r"\b(?:en\s+pdf|genera(?:r)?\s+(?:el\s+)?(?:reporte|pdf|resumen|alertas?)"
+    r"|reporte\s+en\s+pdf|descarga(?:r)?\s+(?:el\s+)?pdf|en\s+archivo)\b",
+    _re.IGNORECASE,
+)
+
+
+def _procesar_resumen_alertas(user, pregunta: str, context: dict,
+                              contexto_activo: dict, max_rows: int,
+                              start_time: float):
+    """Responde resúmenes y alertas con datos reales; PDF si se pide.
+
+    Se llama ANTES de la maquina de reportes conversada para que 'resumen' no
+    dispare el '¿Quieres el reporte de «tema anterior»?' y para que 'alertas'
+    no pida un periodo (el stock es al dia de hoy).
+    """
+    if not context.get("is_authorized"):
+        return None
+    ta = dict((contexto_activo or {}).get("tema_activo") or {})
+    texto = str(pregunta or "")
+    pendiente = (contexto_activo or {}).get("pregunta_pendiente")
+    quiere_pdf = bool(_RE_PDF_RESUMEN.search(texto))
+
+    # Un turno pendiente de resumen/alertas: "en pdf" genera el archivo con los
+    # mismos datos que ya se mostraron (no se vuelve a consultar nada).
+    if pendiente == "resumen_alertas_pdf" and (
+            quiere_pdf or _re.search(r"\b(?:reporte|pdf|generar|descargar)\b",
+                                     _qt(texto).lower())):
+        clase = str(ta.get("ra_tipo") or "")
+        if clase in ("resumen", "alertas"):
+            try:
+                from .reportes_pdf import generar_pdf
+                datos = {}
+                for k in ("titulo", "pregunta", "sucursal", "periodo", "tarjetas",
+                          "puntos", "conclusion", "grafico", "columnas", "filas",
+                          "vencidas", "nota"):
+                    valor = ta.get("ra_" + k)
+                    if valor is not None:
+                        try:
+                            datos[k] = (_json_global.loads(valor)
+                                        if isinstance(valor, str) else valor)
+                        except (TypeError, ValueError):
+                            datos[k] = valor
+                datos["nombre_archivo"] = f"reporte_{clase}_{datetime.now():%Y%m%d_%H%M%S}.pdf"
+                archivo = generar_pdf(clase, datos)
+            except Exception as exc:
+                logger.error("resumen/alertas: falló el PDF: %s", exc)
+                return _resp_vaga("No pude generar el PDF en este momento. ¿Lo intentamos de nuevo?")
+            texto_ok = f"Listo. Generé el PDF de {clase} con datos reales de tu sucursal."
+            upsert_contexto(user.id,
+                            nuevo_turno={"pregunta": texto[:300], "resumen": texto_ok,
+                                         "ts": datetime.now().isoformat()},
+                            tema_activo={k: v for k, v in ta.items() if not k.startswith("ra_")},
+                            pregunta_pendiente=None)
+            return {
+                "success": True, "tipo_respuesta": "reporte_generado",
+                "respuesta": texto_ok, "mostrar": "texto",
+                "mostrar_tabla": False, "puede_generar_reporte": False,
+                "columnas": [], "filas": [], "total_filas": 0,
+                "pregunta": "¿Quieres generar otro reporte?",
+                "pdf_url": archivo["url"], "pdf_nombre": archivo["filename"],
+            }
+
+    datos = _calcular_resumen(context, texto)
+    clase = "resumen"
+    if datos is None:
+        datos = _calcular_alertas(context, texto)
+        clase = "alertas"
+    if datos is None:
+        return None
+
+    if datos.get("error"):
+        return _resp_vaga(datos["error"])
+
+    if quiere_pdf:
+        try:
+            from .reportes_pdf import generar_pdf
+            payload = dict(datos)
+            payload["nombre_archivo"] = f"reporte_{clase}_{datetime.now():%Y%m%d_%H%M%S}.pdf"
+            archivo = generar_pdf(clase, payload)
+        except Exception as exc:
+            logger.error("resumen/alertas: falló el PDF directo: %s", exc)
+            return _resp_vaga("No pude generar el PDF en este momento. ¿Lo intentamos de nuevo?")
+        texto_ok = f"Listo. Generé el PDF de {clase} con datos reales de tu sucursal."
+        upsert_contexto(user.id,
+                        nuevo_turno={"pregunta": texto[:300], "resumen": texto_ok,
+                                     "ts": datetime.now().isoformat()},
+                        tema_activo={}, pregunta_pendiente=None)
+        return {
+            "success": True, "tipo_respuesta": "reporte_generado",
+            "respuesta": texto_ok, "mostrar": "texto",
+            "mostrar_tabla": False, "puede_generar_reporte": False,
+            "columnas": [], "filas": [], "total_filas": 0,
+            "pregunta": "¿Quieres generar otro reporte?",
+            "pdf_url": archivo["url"], "pdf_nombre": archivo["filename"],
+        }
+
+    _elapsed = round((time.time() - start_time) * 1000, 2)
+    log_id = log_query(
+        user_id=context["user_id"], username=context["username"],
+        sucursal_id=context["sucursal_id"], pregunta=texto,
+        sql_generado=datos.get("sql", ""), estado="OK",
+        categoria="financiero" if clase == "resumen" else "inventario",
+        filas_devueltas=len(datos.get("filas") or []),
+        tiempo_ejecucion_ms=_elapsed,
+        explicacion=datos["titulo"], resumen=datos["respuesta"][:300],
+    )
+    if log_id and log_id > 0:
+        crear_conversacion(context["user_id"], log_id)
+
+    # Guardar los datos (serializados) para un posible "en pdf" posterior.
+    tema_guardar = {k: v for k, v in ta.items() if not k.startswith("ra_")}
+    tema_guardar["ra_tipo"] = clase
+    claves_pdf = ("titulo", "pregunta", "sucursal", "periodo", "tarjetas",
+                  "puntos", "conclusion", "grafico", "columnas", "filas",
+                  "vencidas", "nota")
+    for k in claves_pdf:
+        if k in datos:
+            tema_guardar["ra_" + k] = _json_global.dumps(datos[k], ensure_ascii=False,
+                                                          default=str)
+    upsert_contexto(
+        user.id,
+        nuevo_turno={"pregunta": texto[:300], "resumen": datos["respuesta"][:300],
+                     "ts": datetime.now().isoformat()},
+        tema_activo=tema_guardar,
+        pregunta_pendiente="resumen_alertas_pdf",
+    )
+
+    _tabla_ra = {"columnas": [], "filas": []}
+    if clase == "alertas" and datos.get("filas"):
+        _tabla_ra = {"columnas": datos["columnas"], "filas": datos["filas"]}
+    respuesta = _resp_vaga(datos["respuesta"], _tabla_ra)
+    respuesta.update({
+        "success": True, "tipo_respuesta": "consulta", "titulo": datos["titulo"],
+        "mostrar": "texto", "mostrar_tabla": bool(_tabla_ra["filas"]),
+        "ofrecer_reporte": False, "puede_generar_reporte": False,
+        "sugerencia": None, "plantilla_disponible": None,
+        "columnas": [], "filas": [], "total_filas": 0, "totales": {},
+        "tiene_grafico": False, "log_id": log_id,
+        "tarjetas": datos["tarjetas"],
+        "pregunta": datos["pregunta_final"],
+        "tiempo_ms": _elapsed, "sucursal": context.get("sucursal_nombre") or "",
+    })
+    return respuesta
 
 
 # ── Python-first: resumen anual y conteo directo de clientes ─────────────────
@@ -3679,6 +3828,10 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
     _pedido_nuevo_detectado = (
         _es_pedido_nuevo_para_pendiente(pregunta)
         and not _es_seguimiento_reporte_datos(pregunta))
+    # «generar reporte en pdf» tras un resumen/alertas NO es un pedido nuevo:
+    # es la continuación del PDF que ya ofrecimos con esos mismos datos.
+    if (contexto_activo or {}).get("pregunta_pendiente") == "resumen_alertas_pdf":
+        _pedido_nuevo_detectado = False
     if ((contexto_activo or {}).get("pregunta_pendiente")
             and _pedido_nuevo_detectado):
         _ta_reinicio = {
@@ -3698,6 +3851,13 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
             user, pregunta, context, contexto_activo, max_rows, start_time)
         if _resp_documentos is not None:
             return _resp_documentos
+
+    # ── Resumen / alertas: Python con datos reales, sin Gemini ni periodo ─────
+    if not accion:
+        _resp_ra = _procesar_resumen_alertas(
+            user, pregunta, context, contexto_activo, max_rows, start_time)
+        if _resp_ra is not None:
+            return _resp_ra
 
     # ── Capacidades / áreas: menú numerado, con saludo solo en el primer turno ─
     if _es_capacidades(pregunta) and not accion:

@@ -507,6 +507,22 @@ SECUENCIAS = [
      ["reporte de inventario"]),
     ("documentos_opcion_2",
      ["que tipo de documentos puedes hacer", "2"]),
+
+    # Resumen y alertas (handler Python, sin Gemini)
+    ("resumen_semana",
+     ["dame un resumen de las ventas de esta semana"]),
+    ("resumen_hoy",
+     ["resumen de hoy"]),
+    ("resumen_mes",
+     ["resumen de este mes"]),
+    ("resumen_pdf",
+     ["dame un resumen de las ventas de esta semana", "generar reporte en pdf"]),
+    ("alertas_stock",
+     ["identifica productos sin stock o con stock bajo"]),
+    ("alertas_acabando",
+     ["que productos se estan acabando"]),
+    ("alertas_sueltas",
+     ["alertas"]),
 ]
 
 

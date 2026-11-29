@@ -140,9 +140,10 @@ def es_pedido_documento(texto: str) -> bool:
 
 def respuesta_menu() -> dict:
     """Menú numerado de los reportes reales, con formato y pregunta final exacta."""
+    # El frontend numera la lista (<ol>): no repetir el número en el texto.
     lista = [
-        f"**{i}. {nombre}** — {detalle} · PDF / Excel"
-        for i, (_, nombre, detalle, _, _) in enumerate(_DOCUMENTOS, 1)
+        f"**{nombre}** — {detalle} · PDF / Excel"
+        for _, nombre, detalle, _, _ in _DOCUMENTOS
     ]
     resp = _resp_vaga(
         "Puedo generar estos documentos con datos reales de tu sucursal. "
