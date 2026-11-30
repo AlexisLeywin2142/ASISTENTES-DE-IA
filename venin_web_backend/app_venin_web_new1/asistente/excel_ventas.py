@@ -118,7 +118,7 @@ def generar_excel_ventas(pregunta: str = "", titulo: str = "Reporte de ventas",
     if filas:
         ws.write_formula(
             fila_total, 3,
-            f"=SUMA(D{header_row + 2}:D{ultima_fila + 1})", fmt_total_money)
+            f"=SUM(D{header_row + 2}:D{ultima_fila + 1})", fmt_total_money)
     else:
         ws.write_number(fila_total, 3, _monto_real(
             (total or [None, None, None, 0])[-1] if isinstance(total, (list, tuple))

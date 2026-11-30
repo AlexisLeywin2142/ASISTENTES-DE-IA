@@ -65,6 +65,22 @@ with patch("app_venin_web_new1.asistente.services.call_gemini",
                         # Verificar descarga HTTP real.
                         r = client.get(f"/api/asistente/descargar_pdf/{archivo.name}/")
                         print("  descarga HTTP:", r.status_code, r.get("Content-Type"))
+                        if nombre == "ventas":
+                            import pdfplumber
+                            pdf_doc = pdfplumber.open(destino)
+                            try:
+                                paginas = len(pdf_doc.pages)
+                                texto = "\n".join(
+                                    pagina.extract_text() or ""
+                                    for pagina in pdf_doc.pages)
+                            finally:
+                                pdf_doc.close()
+                            print("  paginas:", paginas,
+                                  "| Pág. 1 de 1:", "Pág. 1 de 1" in texto,
+                                  "| barra 1,162:", "1,162" in texto)
+                            assert paginas == 1, "el PDF de ventas debe caber en 1 página"
+                            assert "Pág. 1 de 1" in texto
+                            assert "1,162" in texto, "las barras deben usar coma de miles"
 
 # Muestra del Excel de ventas: montos numéricos, fechas reales y hoja Resumen.
 with patch("app_venin_web_new1.asistente.services.call_gemini",
@@ -87,8 +103,11 @@ with patch("app_venin_web_new1.asistente.services.call_gemini",
             r = client.get(f"/api/asistente/descargar/{archivo.name}/")
             print("  descarga HTTP:", r.status_code, r.get("Content-Type"))
             r = client.get(f"/api/asistente/vista_previa_excel/{archivo.name}/")
+            vista = r.json()
+            filas_preview = vista.get("filas") or []
             print("  vista previa HTTP:", r.status_code,
-                  r.json().get("columnas"), len(r.json().get("filas") or []))
+                  vista.get("columnas"), len(filas_preview))
+            assert len(filas_preview) <= 50, "la vista previa muestra máximo 50 filas"
 
             from openpyxl import load_workbook
             wb = load_workbook(destino, data_only=False)
@@ -98,4 +117,13 @@ with patch("app_venin_web_new1.asistente.services.call_gemini",
             print("  fecha real:", type(ws.cell(row=8, column=1).value).__name__)
             print("  hojas:", wb.sheetnames,
                   "gráficos:", len(getattr(wb["Resumen"], "_charts", [])))
+            celda_total = ws.cell(row=ws.max_row, column=4)
+            formula = str(celda_total.value or "")
+            print("  fórmula TOTAL:", formula,
+                  "| negrita:", celda_total.font.bold,
+                  "| formato:", celda_total.number_format)
+            assert formula.startswith("=SUM("), "la fórmula debe usar SUM en inglés"
+            assert "=SUMA(" not in formula
+            assert celda_total.font.bold
+            assert celda_total.number_format == '"S/ "#,##0.00'
             wb.close()

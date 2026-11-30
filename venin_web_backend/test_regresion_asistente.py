@@ -638,6 +638,16 @@ SECUENCIAS = [
      ["dame un pdf de ventas de octubre", "1", "cuanto vendimos hoy"]),
     ("reporte_ventas_mes_pdf",
      ["reporte de ventas de este mes en pdf"]),
+
+    # ── PASO 9: un solo día, Excel sin PDF y panel lateral ────────────────────
+    ("reporte_ventas_ayer_un_dia",
+     ["dame un pdf de ventas de ayer", "1"]),
+    ("reporte_ventas_fecha_un_dia",
+     ["dame un pdf de ventas del 29/11/2026", "1"]),
+    ("reporte_ventas_hoy_un_dia",
+     ["reporte de ventas de hoy en pdf"]),
+    ("excel_ventas_solo_panel",
+     ["puedes hacer un reporte en excel de ventas de este mes", "si"]),
 ]
 
 
@@ -648,6 +658,9 @@ SECUENCIAS = [
 _RE_FECHA_SNAPSHOT = _re.compile(
     r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)"
     r"|(?<!\d)(\d{1,2})/(\d{1,2})/(\d{4})(?!\d)"
+)
+_RE_ARCHIVO_VOLATIL = _re.compile(
+    r"_[0-9a-f]{8,}(?=_[0-9]{8}_[0-9]{6}\.)|_[0-9]{8}_[0-9]{6}(?=\.)"
 )
 
 # Verificaciones automáticas que se aplican a TODOS los casos de la regresión.
@@ -703,9 +716,18 @@ def _snapshot(resp: dict) -> dict:
     tiene_tabla_opciones = bool(
         tabla_opciones.get("filas")) if isinstance(tabla_opciones, dict) else False
     mostrar = str(resp.get("mostrar") or "")
+
+    def _norm_archivo(nombre):
+        n = str(nombre or "")
+        return _RE_ARCHIVO_VOLATIL.sub("", n) if n else ""
+
     return {
         "success":          resp.get("success"),
         "tipo_respuesta":   resp.get("tipo_respuesta"),
+        "excel_nombre":     _norm_archivo(resp.get("excel_nombre")),
+        "pdf_nombre":       _norm_archivo(resp.get("pdf_nombre")),
+        "abre_visor":       bool(resp.get("excel_nombre") or resp.get("excel_url")
+                                or resp.get("pdf_nombre") or resp.get("pdf_url")),
         "mostrar":          resp.get("mostrar"),
         "solo_lectura":     resp.get("solo_lectura"),
         "nro_filas":        len(filas),

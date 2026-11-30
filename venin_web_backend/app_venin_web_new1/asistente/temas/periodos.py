@@ -149,6 +149,25 @@ def _detectar_periodo_simple(pregunta: str):
     t = _re.sub(r"\bestasemana\b", "esta semana", t)
     t = _re.sub(r"\bestemes\b", "este mes", t)
     hoy = _d.today()
+    # Una fecha concreta (29/11/2026 o 2026-11-29) es un periodo de un solo día.
+    _m_fecha = _re.search(r"\b(\d{1,2})/(\d{1,2})/(20\d{2})\b", t)
+    if _m_fecha:
+        try:
+            _dia = _d(int(_m_fecha.group(3)), int(_m_fecha.group(2)),
+                      int(_m_fecha.group(1)))
+        except ValueError:
+            _dia = None
+        if _dia and _dia <= hoy:
+            return _dia, _dia, _dia.strftime("%d/%m/%Y"), "dia"
+    _m_iso = _re.search(r"\b(20\d{2})-(\d{1,2})-(\d{1,2})\b", t)
+    if _m_iso:
+        try:
+            _dia = _d(int(_m_iso.group(1)), int(_m_iso.group(2)),
+                      int(_m_iso.group(3)))
+        except ValueError:
+            _dia = None
+        if _dia and _dia <= hoy:
+            return _dia, _dia, _dia.strftime("%d/%m/%Y"), "dia"
     # Rangos "de enero a marzo" / "de agosto a octubre": todo el rango.
     _m_rango = _re.search(
         r"\b(?:de|desde)\s+([a-z]+)\s+(?:a|hasta|al)\s+([a-z]+)\b", t)

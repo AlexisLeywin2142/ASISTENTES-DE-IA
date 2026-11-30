@@ -1,6 +1,7 @@
 <div class="content-area m-3">
     <div class="container-fluid d-flex justify-content-center">
-        <div class="card asistente-container w-100" translate="no">
+        <div class="card asistente-container w-100"
+             [class.con-visprevia]="visorAbierto" translate="no">
 
             <!-- Input file oculto para verificación de archivos -->
             <input type="file" #inputArchivo style="display:none"

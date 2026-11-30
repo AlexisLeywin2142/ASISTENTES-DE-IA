@@ -190,12 +190,19 @@ def _estilos():
             fontName="Helvetica-Bold", textColor=_principal()),
         "celda": ParagraphStyle(
             "SpCelda", parent=base["Normal"], fontSize=7.5, leading=9.5),
+        "celda_derecha": ParagraphStyle(
+            "SpCeldaDerecha", parent=base["Normal"], fontSize=7.5, leading=9.5,
+            alignment=TA_RIGHT),
         "variacion": ParagraphStyle(
             "SpVariacion", parent=base["Normal"], fontSize=7.5, leading=9.5,
             fontName=_VARIACION_FONT),
         "cabecera_tabla": ParagraphStyle(
             "SpCabeceraTabla", parent=base["Normal"], fontSize=7.5, leading=9,
             fontName="Helvetica-Bold", textColor=colors.white),
+        "cabecera_derecha": ParagraphStyle(
+            "SpCabeceraDerecha", parent=base["Normal"], fontSize=7.5, leading=9,
+            fontName="Helvetica-Bold", textColor=colors.white,
+            alignment=TA_RIGHT),
         "conclusion": ParagraphStyle(
             "SpConclusion", parent=base["Normal"], fontSize=8.5, leading=12,
             textColor=colors.HexColor("#374151")),
@@ -468,7 +475,7 @@ def tarjetas(items: list, ancho: float, ranking: bool = False):
     return [fila, Spacer(1, 0.35 * cm)]
 
 
-def subtitulo(texto: str):
+def subtitulo(texto: str, compact: bool = False):
     """Subtítulo con barrita naranja a la izquierda."""
     estilos = _estilos()
     barra = Table([[""]], colWidths=[3], rowHeights=[0.45 * cm],
@@ -483,6 +490,8 @@ def subtitulo(texto: str):
         ("TOPPADDING", (0, 0), (-1, -1), 0),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
     ]))
+    if compact:
+        return [Spacer(1, 0.08 * cm), tabla, Spacer(1, 0.1 * cm)]
     return [Spacer(1, 0.15 * cm), tabla, Spacer(1, 0.2 * cm)]
 
 
@@ -492,24 +501,29 @@ _NUMEROS = ("total", "monto", "importe", "precio", "stock", "minimo",
 
 
 def tabla(columnas: list, filas: list, ancho: float, total=None,
-          variacion_col=False, colores=None):
+          variacion_col=False, colores=None, compact: bool = False):
     """Tabla azul/blanco con cebra y fila TOTAL crema con borde naranja.
 
     ``total`` es una lista opcional con los valores de la última fila; su
     primera celda se fuerza a 'TOTAL'. Los números se alinean a la derecha.
     Con ``variacion_col=True``, las celdas con ▲/▼ se pintan verdes/rojas.
     ``colores`` permite teñir celdas concretas: {(fila_1_basada, columna): Color}.
+    ``compact=True`` reduce el espaciado para caber en una sola página.
     """
     columnas = [str(c) for c in (columnas or [])]
     if not columnas:
         return []
     estilos = _estilos()
-    datos = [[Paragraph(_esc(c).upper(), estilos["cabecera_tabla"])
-              for c in columnas]]
+    derecha = {i for i, col in enumerate(columnas)
+               if any(k in col.lower() for k in _NUMEROS)}
+    datos = [[Paragraph(
+        _esc(c).upper(),
+        estilos["cabecera_derecha" if i in derecha else "cabecera_tabla"])
+        for i, c in enumerate(columnas)]]
     valores = []
 
-    def _celda_parrafo(valor, negrita=False, color=None):
-        estilo = estilos["celda"]
+    def _celda_parrafo(valor, negrita=False, color=None, alineada=False):
+        estilo = estilos["celda_derecha" if alineada else "celda"]
         if variacion_col and _variacion_color(valor):
             estilo = estilos["variacion"]
         if color is not None:
@@ -524,13 +538,17 @@ def tabla(columnas: list, filas: list, ancho: float, total=None,
     for idx_fila, fila in enumerate(filas or [], start=1):
         fila_txt = [str(v) for v in fila]
         valores.append(fila_txt)
-        datos.append([_celda_parrafo(v, color=colores.get((idx_fila, idx_col)))
-                      for idx_col, v in enumerate(fila_txt)])
+        datos.append([
+            _celda_parrafo(v, color=colores.get((idx_fila, idx_col)),
+                           alineada=(idx_col in derecha))
+            for idx_col, v in enumerate(fila_txt)])
     if total is not None:
         fila_total = ["TOTAL"] + list(total[1:])
         fila_total = [str(v) for v in fila_total]
         valores.append(fila_total)
-        datos.append([_celda_parrafo(v, negrita=True) for v in fila_total])
+        datos.append([
+            _celda_parrafo(v, negrita=True, alineada=(idx_col in derecha))
+            for idx_col, v in enumerate(fila_total)])
 
     pesos = []
     for col in columnas:
@@ -541,19 +559,19 @@ def tabla(columnas: list, filas: list, ancho: float, total=None,
     suma = sum(pesos) or 1
     anchos = [ancho * p / suma for p in pesos]
     t = Table(datos, colWidths=anchos, repeatRows=1)
+    padding = 3 if compact else 4
     cmds = [
         ("BACKGROUND", (0, 0), (-1, 0), _principal()),
         ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
         ("GRID", (0, 0), (-1, -1), 0.4, BORDE),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("TOPPADDING", (0, 0), (-1, -1), 4),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+        ("TOPPADDING", (0, 0), (-1, -1), padding),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), padding),
         ("LEFTPADDING", (0, 0), (-1, -1), 5),
         ("RIGHTPADDING", (0, 0), (-1, -1), 5),
     ]
-    for i, col in enumerate(columnas):
-        if any(k in col.lower() for k in _NUMEROS):
-            cmds.append(("ALIGN", (i, 1), (i, -1), "RIGHT"))
+    for i in derecha:
+        cmds.append(("ALIGN", (i, 0), (i, -1), "RIGHT"))
     for r in range(1, len(datos)):
         bg = colors.white if r % 2 else CEBRA
         cmds.append(("BACKGROUND", (0, r), (-1, r), bg))
@@ -572,7 +590,7 @@ def tabla(columnas: list, filas: list, ancho: float, total=None,
             ("BOX", (0, ultima), (-1, ultima), 1, _principal()),
         ]
     t.setStyle(TableStyle(cmds))
-    return [t, Spacer(1, 0.3 * cm)]
+    return [t, Spacer(1, 0.12 * cm if compact else 0.3 * cm)]
 
 
 def puntos(items: list, ancho: float):
@@ -597,28 +615,30 @@ def _variacion_color(texto: str):
     return None
 
 
-def conclusion(texto: str, ancho: float):
+def conclusion(texto: str, ancho: float, compact: bool = False):
     """Caja 'Conclusión del asistente' con fondo crema y borde izquierdo."""
     if not texto:
         return []
     estilos = _estilos()
     cuerpo = Paragraph(_esc(texto), estilos["conclusion"])
     caja = Table([[cuerpo]], colWidths=[ancho])
+    padding = 5 if compact else 7
     caja.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, -1), CONCLUSION_BG),
         ("LINEBEFORE", (0, 0), (0, -1), 3, _principal()),
         ("BOX", (0, 0), (-1, -1), 0.4, CREMA),
         ("LEFTPADDING", (0, 0), (-1, -1), 10),
         ("RIGHTPADDING", (0, 0), (-1, -1), 8),
-        ("TOPPADDING", (0, 0), (-1, -1), 7),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+        ("TOPPADDING", (0, 0), (-1, -1), padding),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), padding),
     ]))
-    return [KeepTogether(caja), Spacer(1, 0.25 * cm)]
+    return [KeepTogether(caja),
+            Spacer(1, 0.1 * cm if compact else 0.25 * cm)]
 
 
 def _grafico_base(titulo: str, etiquetas: list, valores: list, ancho: float,
                   tipo: str = "barras", valores_encima: bool = False,
-                  etiquetas_eje: list = None):
+                  etiquetas_eje: list = None, compact: bool = False):
     """Dibuja barras o línea; la barra del mejor día va en naranja."""
     estilos = _estilos()
     if not etiquetas or not valores:
@@ -626,10 +646,13 @@ def _grafico_base(titulo: str, etiquetas: list, valores: list, ancho: float,
     valores = [float(v or 0) for v in valores]
     max_val = max(valores)
     max_idx = valores.index(max_val)
-    drawing = Drawing(ancho, 190)
+    alto = 152 if compact else 190
+    eje_y = 28 if compact else 35
+    alto_eje = 100 if compact else 130
+    drawing = Drawing(ancho, alto)
     if tipo == "linea":
         chart = HorizontalLineChart()
-        chart.x, chart.y, chart.width, chart.height = 45, 35, ancho - 70, 130
+        chart.x, chart.y, chart.width, chart.height = 45, eje_y, ancho - 70, alto_eje
         chart.data = [valores]
         chart.categoryAxis.categoryNames = [str(e) for e in (etiquetas_eje or etiquetas)]
         chart.lines[0].strokeColor = _principal()
@@ -637,11 +660,15 @@ def _grafico_base(titulo: str, etiquetas: list, valores: list, ancho: float,
         chart.valueAxis.valueMin = 0
     else:
         chart = VerticalBarChart()
-        chart.x, chart.y, chart.width, chart.height = 45, 35, ancho - 70, 130
+        chart.x, chart.y, chart.width, chart.height = 45, eje_y, ancho - 70, alto_eje
         chart.data = [valores]
         chart.categoryAxis.categoryNames = [str(e) for e in (etiquetas_eje or etiquetas)]
         chart.bars[0].fillColor = _principal()
         chart.valueAxis.valueMin = 0
+        # Sin borde negro: reportlab lo pone por defecto y se duplica sobre
+        # la barra del día con valor máximo.
+        chart.bars.strokeColor = None
+        chart.bars.strokeWidth = 0
         # Acceso directo: recorrer chart.bars bloquea el render en reportlab.
         chart.bars[(0, max_idx)].fillColor = NARANJA
 
@@ -657,23 +684,25 @@ def _grafico_base(titulo: str, etiquetas: list, valores: list, ancho: float,
         for idx, valor in enumerate(valores):
             x = chart.x + idx * paso + paso / 2
             y = chart.y + (valor / max_val) * chart.height + 3
-            texto = f"{valor:,.0f}".replace(",", "_").replace(".", ",").replace("_", ".")
+            texto = f"{valor:,.0f}"
             drawing.add(String(
                 x, y, texto, textAnchor="middle", fontName="Helvetica-Bold",
                 fontSize=6, fillColor=NARANJA if idx == max_idx else AZUL))
-    max_txt = f"{max_val:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
+    max_txt = f"{max_val:,.2f}"
     drawing.add(String(
-        45, 12, f"Máximo: {etiquetas[max_idx]} — {max_txt}",
+        45, 8 if compact else 12,
+        f"Máximo: {etiquetas[max_idx]} — {max_txt}",
         fontName="Helvetica-Bold", fontSize=7, fillColor=NARANJA))
     return [Paragraph(_esc(titulo), estilos["chart_title"]), drawing,
-            Spacer(1, 0.3 * cm)]
+            Spacer(1, 0.12 * cm if compact else 0.3 * cm)]
 
 
 def grafico_barras(titulo: str, etiquetas: list, valores: list, ancho: float,
-                   valores_encima: bool = False, etiquetas_eje: list = None):
+                   valores_encima: bool = False, etiquetas_eje: list = None,
+                   compact: bool = False):
     return _grafico_base(titulo, etiquetas, valores, ancho, "barras",
                          valores_encima=valores_encima,
-                         etiquetas_eje=etiquetas_eje)
+                         etiquetas_eje=etiquetas_eje, compact=compact)
 
 
 def grafico_linea(titulo: str, etiquetas: list, valores: list, ancho: float):

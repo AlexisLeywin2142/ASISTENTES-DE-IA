@@ -16,6 +16,17 @@
     margin-top: 70px;
 }
 
+/* Con el panel abierto, el componente ocupa la altura libre de la ventana. */
+.asistente-container.con-visprevia {
+    box-sizing: border-box;
+    height: calc(100vh - 102px);
+    min-height: 0;
+    overflow: hidden;
+}
+.asistente-container.con-visprevia .asistente-cuerpo {
+    min-height: 0;
+}
+
 /* ── Encabezado ───────────────────────────────────────────────────────────── */
 .asistente-header {
     display: flex;
@@ -2488,7 +2499,7 @@ hr.line {
 .visor-pdf {
     width: 100%;
     flex: 1;
-    min-height: 420px;
+    min-height: 0;
     border: 1px solid #dfe4ec;
     border-radius: 6px;
     background: #ffffff;

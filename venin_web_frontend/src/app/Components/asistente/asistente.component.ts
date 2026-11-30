@@ -1082,8 +1082,9 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       (blob: Blob) => {
         if (this.visorToken !== token || this.visorTipo !== 'pdf') { return; }
         this._visorBlobUrl = window.URL.createObjectURL(blob);
-        this.visorPdfSrc = this._visorBlobUrl;
-        this.visorPdfSrcSeguro = this.sanitizer.bypassSecurityTrustResourceUrl(this._visorBlobUrl);
+        // Chrome/Edge: ajustar al ancho y ocultar miniaturas desde la propia URL.
+        this.visorPdfSrc = this._visorBlobUrl + '#view=FitH&navpanes=0';
+        this.visorPdfSrcSeguro = this.sanitizer.bypassSecurityTrustResourceUrl(this.visorPdfSrc);
         this.visorCargando = false;
       },
       (err: HttpErrorResponse) => {
@@ -1181,7 +1182,8 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!this.visorNombre && !this.visorExcelUrl) { return; }
     if (this.visorTipo === 'pdf' && this.visorPdfSrc) {
       const a = document.createElement('a');
-      a.href = this.visorPdfSrc;
+      // El fragmento #view=... es solo para el visor; la descarga usa el blob limpio.
+      a.href = this._visorBlobUrl || this.visorPdfSrc.split('#')[0];
       a.download = this.visorNombre || 'reporte.pdf';
       document.body.appendChild(a);
       a.click();
@@ -1960,7 +1962,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       }
       // Abrir el panel en cuanto termina la generación ( también tras editar
       // título/color, que vuelve por este mismo mapper ).
-      if (msg.pdfNombre || msg.pdfUrl) {
+      if (msg.pdfNombre || msg.pdfUrl || msg.excelNombre || msg.excelUrl) {
         this.abrirVisorDesdeMensaje(msg);
       }
       return msg;

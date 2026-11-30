@@ -781,6 +781,8 @@ def _etiqueta_humana(inicio: date, fin: date, etiqueta: str = "") -> str:
 
 
 def _rango_humano(inicio: date, fin: date) -> str:
+    if inicio == fin:
+        return f"{inicio.day:02d}/{inicio.month:02d}/{inicio.year}"
     return f"{inicio.day:02d}/{inicio.month:02d} al {fin.day:02d}/{fin.month:02d}/{fin.year}"
 
 
@@ -813,6 +815,7 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
     """Prepara datos REALES para la confirmación y el archivo posterior."""
     nombre_tipo = _nombre_tipo(clave).lower()
     etq = _etiqueta_humana(inicio, fin, etiqueta)
+    un_solo_dia = inicio == fin
     cfg = {
         "clave": clave, "tipo_pdf": "listado",
         "inicio": inicio.isoformat(), "fin": fin.isoformat(),
@@ -820,8 +823,12 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
         "titulo": f"Tu reporte de {nombre_tipo} — {etq}",
         "nombre": f"Reporte de {nombre_tipo.capitalize()} — {_rango_humano(inicio, fin)}",
         "tipo_grafico": tipo_grafico,
-        "incluir_grafico": True,
-        "descripcion_grafico": f"{nombre_tipo} por día (barras)",
+        "incluir_grafico": not un_solo_dia,
+        "un_solo_dia": un_solo_dia,
+        "sin_grafico": un_solo_dia,
+        "descripcion_grafico": (
+            "no aplica para un solo día" if un_solo_dia
+            else f"{nombre_tipo} por día (barras)"),
         "sucursal": str(context.get("sucursal_nombre") or ""),
         "periodo": _rango_humano(inicio, fin),
     }
@@ -871,12 +878,14 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
             "total": ["TOTAL", "", "", total],
             "conclusion": (f"El reporte contiene {len(filas_pdf):,} comprobantes "
                            f"por {_fmt_sol(total)} en el periodo consultado."),
-            "grafico": {
+            "grafico": None if un_solo_dia else {
                 "titulo": "Ventas por día", "tipo": "barras",
                 "etiquetas": [_fecha_ddmmyyyy(d) for d in dias],
                 "valores": [agg["por_dia"][d] for d in dias],
             },
-            "descripcion_grafico": "ventas por día (barras)",
+            "descripcion_grafico": (
+                "no aplica para un solo día" if un_solo_dia
+                else "ventas por día (barras)"),
         })
     elif clave == "comparacion":
         return cfg
@@ -893,7 +902,7 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
             "descripcion_grafico": (f"{nombre_tipo} por día "
                                     f"({'línea' if 'linea' in tipo_grafico else 'barras'})"),
         })
-        if columnas and filas and any(
+        if not un_solo_dia and columnas and filas and any(
                 "total" in str(c).lower() or "monto" in str(c).lower()
                 or "importe" in str(c).lower() for c in columnas):
             idx = next(
@@ -923,6 +932,7 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
         "filas_excel": cfg["filas"], "total_excel": cfg.get("total"),
         "conclusion": cfg["conclusion"],
         "grafico": cfg.get("grafico"),
+        "sin_grafico": cfg.get("sin_grafico", False),
         "tipo_grafico": cfg.get("tipo_grafico", "barras"),
     }
     return cfg
@@ -933,13 +943,17 @@ def _respuesta_confirmacion(cfg: dict, formato: str = "") -> dict:
     grafo = cfg.get("descripcion_grafico") or "gráfico"
     if not cfg.get("incluir_grafico", True):
         grafo = "sin gráfico"
+    if cfg.get("un_solo_dia"):
+        linea_grafico = "3. Gráfico: no aplica para un solo día"
+    else:
+        linea_grafico = f"3. **Gráfico:** {grafo}"
     filas = len(cfg.get("filas") or [])
     cuerpo = (
         "Este reporte tendrá:\n"
         f"1. **Tarjetas:** {', '.join(t['etiqueta'].lower() for t in cfg.get('tarjetas') or [])}\n"
         f"2. **Tabla:** {', '.join(str(c).lower() for c in (cfg.get('columnas') or [])[:6])} "
         f"({filas:,} filas)\n"
-        f"3. **Gráfico:** {grafo}\n\n"
+        f"{linea_grafico}\n\n"
         f"Nombre sugerido: **{cfg['nombre']}**"
     )
     marca = {formato: " (lo que pediste)"} if formato else {}

@@ -3,12 +3,14 @@
 Recibe SOLO datos ya calculados por el orquestador (consulta SELECT con filtro
 de sucursal). No ejecuta SQL ni inventa cifras.
 """
+from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import cm
 
 from . import base
 
 _TIPO = "Ventas"
+_AZUL_FACTURA = colors.HexColor("#2f6fb5")
 
 
 def generar(datos: dict) -> dict:
@@ -35,6 +37,7 @@ def generar(datos: dict) -> dict:
             grafico.get("titulo") or "Ventas por día",
             etiquetas, list(grafico["valores"]), ancho,
             valores_encima=True, etiquetas_eje=etiquetas_eje,
+            compact=True,
         )
 
     columnas = list(datos.get("columnas") or [])
@@ -44,14 +47,14 @@ def generar(datos: dict) -> dict:
         for idx, fila in enumerate(filas, start=1):
             tipo = str(fila[1] if len(fila) > 1 else "").lower()
             if "factura" in tipo:
-                colores[(idx, 1)] = base.AZUL
+                colores[(idx, 1)] = _AZUL_FACTURA
             elif "boleta" in tipo:
                 colores[(idx, 1)] = base.VERDE
-        bloques += base.subtitulo("Detalle de comprobantes")
+        bloques += base.subtitulo("Detalle de comprobantes", compact=True)
         bloques += base.tabla(columnas, filas, ancho, datos.get("total"),
-                              colores=colores)
+                              colores=colores, compact=True)
 
-    bloques += base.conclusion(datos.get("conclusion", ""), ancho)
+    bloques += base.conclusion(datos.get("conclusion", ""), ancho, compact=True)
 
     return base.construir(
         _TIPO, datos.get("titulo") or "Reporte de ventas",
