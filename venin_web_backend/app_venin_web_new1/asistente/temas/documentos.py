@@ -4,21 +4,27 @@ Menú numerado y pedidos directos (tipo + periodo + formato) resueltos en Python
 sin pasar por Gemini. Solo SELECT sobre datos reales y siempre con el alcance de
 la sucursal del usuario (suma de saldos para administradores).
 """
+import json
+import calendar
 import logging
 import re
 import time
-from datetime import date
+from datetime import date, datetime, timedelta
 
 from django.db import connection
 
-from ..audit_logger import get_log_by_id, log_query, upsert_contexto
+from ..audit_logger import (
+    crear_conversacion, get_log_by_id, log_query, upsert_contexto,
+)
 from ..sql_guard import validate_and_sanitize_sql
 from .marcas import _saldo_expr
-from .periodos import _detectar_periodo_simple, _qt
+from .periodos import _MESES_NOMBRE, _detectar_periodo_simple, _qt
 from .reportes import _generar_archivos_reporte
 from .vagos import _resp_vaga
+from .ventas import _agg_ventas, _filas_ventas, _fmt_sol
 
 logger = logging.getLogger(__name__)
+_re = re  # alias usado por las expresiones del flujo de confirmación
 
 # Orden del menú: la opción 1 es Ventas y la opción 2 es Compras.
 _DOCUMENTOS = [
@@ -98,7 +104,7 @@ def formato_no_soportado(texto: str) -> str:
 
 def detectar_periodo(texto: str):
     """(inicio, fin, etiqueta) o None. Nunca deja fechas posteriores a hoy."""
-    per = _detectar_periodo_simple(texto or "")
+    per = _detectar_periodo_simple(texto or "") or _periodo_anio_texto(texto)
     if not per:
         return None
     inicio, fin, etiqueta = per[0], per[1], str(per[2])
@@ -482,6 +488,105 @@ def generar_documento(context: dict, user, clave: str, inicio, fin, etiqueta: st
     return resp
 
 
+def _es_respuesta_corta_documento(texto: str) -> bool:
+    """¿Es una respuesta al menú, o una pregunta nueva que debe descartarlo?"""
+    t = _normalizar(texto)
+    if not t:
+        return False
+    if any(k in t for k in (
+            "cuanto", "cómo", "como nos", "como fue", "que tal", "cuál",
+            "cual ", "quien", "quién", "muestrame", "muestame", "dame",
+            "hazme", "genera", "reporte de ventas", "reporte de compras")):
+        return False
+    return len(t.split()) <= 6
+
+
+def _periodo_acumulado(texto: str, ta: dict):
+    periodo = detectar_periodo(texto)
+    if periodo:
+        return periodo
+    ini, fin = str(ta.get("doc_inicio") or ""), str(ta.get("doc_fin") or "")
+    if ini and fin:
+        try:
+            return (date.fromisoformat(ini), date.fromisoformat(fin),
+                    str(ta.get("doc_etiqueta") or ini))
+        except ValueError:
+            pass
+    return None
+
+
+def _acumular_y_confirmar(user, texto: str, context: dict, ta: dict,
+                          clave: str, formato: str, periodo,
+                          max_rows: int, estrategia: str):
+    """Guarda tipo + periodo + formato + nombre y pasa a la confirmación."""
+    nombre = str(ta.get("doc_nombre") or "")
+    m = _re.search(r"(?:ponle\s+de\s+nombre|de\s+nombre|nombre)\s+(.+)",
+                   _normalizar(texto))
+    if m:
+        nombre = m.group(1).strip().strip('"').strip("'")[:120]
+    if not nombre:
+        cfg_prev = _leer_confirmacion(ta)
+        if cfg_prev:
+            nombre = str(cfg_prev.get("nombre") or "")
+    grafico = str(ta.get("doc_grafico") or "auto")
+    if "sin grafico" in _normalizar(texto) or "sin gr[aá]fico" in _normalizar(texto):
+        grafico = "no"
+    elif "con grafico" in _normalizar(texto) or "con gr[aá]fico" in _normalizar(texto):
+        grafico = "si"
+    # Se acumula en cada turno: tipo + periodo + formato + nombre + gráfico.
+    upsert_contexto(
+        user.id,
+        nuevo_turno={"pregunta": texto[:300],
+                     "resumen": f"documento: {clave}",
+                     "ts": datetime.now().isoformat()},
+        tema_activo={**ta, "doc_tipo": clave, "doc_formato": formato,
+                     "doc_inicio": periodo[0].isoformat() if periodo else "",
+                     "doc_fin": periodo[1].isoformat() if periodo else "",
+                     "doc_etiqueta": periodo[2] if periodo else "",
+                     "doc_nombre": nombre, "doc_grafico": grafico},
+        pregunta_pendiente="doc_datos",
+    )
+    if not (formato and periodo):
+        return _pregunta_faltantes(clave, formato, periodo)
+    if clave == "comparacion":
+        # Un solo periodo no basta: se pide el segundo con datos reales.
+        cuerpo = (
+            "La comparación necesita dos periodos. Escríbeme, por ejemplo, "
+            "«compara septiembre con octubre en PDF con gráfico»."
+        )
+        resp = _resp_vaga(cuerpo)
+        resp.update({
+            "success": True, "tipo_respuesta": "confirmacion_reporte",
+            "respuesta": cuerpo, "titulo": "Comparación de periodos",
+            "pregunta": "¿Qué dos periodos quieres comparar?",
+            "mostrar": "texto", "_texto_literal": True,
+            "columnas": [], "filas": [], "total_filas": 0, "totales": {},
+            "puede_generar_reporte": False,
+        })
+        upsert_contexto(
+            user.id,
+            nuevo_turno={"pregunta": texto[:300], "resumen": "comparación: falta segundo periodo",
+                         "ts": datetime.now().isoformat()},
+            tema_activo={**ta, "doc_tipo": clave, "doc_formato": formato,
+                         "doc_inicio": periodo[0].isoformat(),
+                         "doc_fin": periodo[1].isoformat(),
+                         "doc_etiqueta": periodo[2]},
+            pregunta_pendiente="doc_datos",
+        )
+        return resp
+    cfg = _cfg_reporte(
+        clave, context, periodo[0], periodo[1], periodo[2], max_rows,
+        _tipo_grafico_texto(texto))
+    if nombre:
+        cfg["nombre"] = nombre
+        cfg["datos_pdf"]["titulo"] = nombre
+    if grafico == "no":
+        cfg["incluir_grafico"] = False
+        cfg["datos_pdf"]["sin_grafico"] = True
+    _guardar_confirmacion(user, cfg, formato, texto, ta)
+    return _respuesta_confirmacion(cfg, formato)
+
+
 def procesar_documentos(user, pregunta: str, context: dict, contexto_activo: dict,
                         max_rows: int, start_time: float):
     """Maneja el tema documentos. Retorna una respuesta o None si no corresponde."""
@@ -491,54 +596,57 @@ def procesar_documentos(user, pregunta: str, context: dict, contexto_activo: dic
     pendiente = (contexto_activo or {}).get("pregunta_pendiente")
     texto = str(pregunta or "")
 
+    if pendiente in (_PENDIENTE_CONFIRMAR, _PENDIENTE_NOMBRE,
+                     _PENDIENTE_FORMATO):
+        _t = _normalizar(texto)
+        if _re.search(
+                r"\b(?:cuanto|cu[aá]nto|como nos|como fue|que tal|cu[aá]l|"
+                r"cual|quien|qui[eé]n|resumen|muestrame|muestame|"
+                r"analiza|expl[ií]came)\b", _t):
+            _limpiar_estados_reporte(user.id, ta)
+            return None
+        return _responder_confirmacion_documento(
+            user, texto, context, ta, pendiente, max_rows, start_time)
+
+    cfg_avanzado = _solicitud_avanzada(user, texto, context, max_rows)
+    if cfg_avanzado:
+        formato = detectar_formato(texto)
+        _guardar_confirmacion(user, cfg_avanzado, formato, texto, ta)
+        return _respuesta_confirmacion(cfg_avanzado, formato)
+
+    if pendiente in ("doc_elegir_tipo", "doc_datos") and (
+            not _es_respuesta_corta_documento(texto)):
+        # Pregunta nueva y completa: se descarta el menú pendiente.
+        for clave_limpia in _CLAVES_ESTADO_DOC + _CLAVES_ESTADO_PDF:
+            ta.pop(clave_limpia, None)
+        upsert_contexto(user.id, None, ta, None)
+        return None
+
     if pendiente == "doc_elegir_tipo":
         clave = tipo_desde_opcion(texto)
         if not clave:
             return respuesta_opcion_no_reconocida()
-        formato = detectar_formato(texto)
-        periodo = detectar_periodo(texto)
-        upsert_contexto(
-            user.id,
-            nuevo_turno={"pregunta": texto[:300], "resumen": f"documento: {clave}", "ts": date.today().isoformat()},
-            tema_activo={**ta, "doc_tipo": clave, "doc_formato": formato,
-                         "doc_inicio": periodo[0].isoformat() if periodo else "",
-                         "doc_fin": periodo[1].isoformat() if periodo else "",
-                         "doc_etiqueta": periodo[2] if periodo else ""},
-            pregunta_pendiente="doc_datos",
-        )
-        if formato and periodo:
-            return generar_documento(
-                context, user, clave, periodo[0], periodo[1], periodo[2],
-                formato, max_rows, texto, start_time)
-        return _pregunta_faltantes(clave, formato, periodo)
+        formato = detectar_formato(texto) or str(ta.get("doc_formato") or "")
+        periodo = _periodo_acumulado(texto, ta)
+        return _acumular_y_confirmar(
+            user, texto, context, ta, clave, formato, periodo,
+            max_rows, "nuevo")
 
     if pendiente == "doc_datos":
         clave = str(ta.get("doc_tipo") or "")
         if not clave:
             return None
         formato = detectar_formato(texto) or str(ta.get("doc_formato") or "")
-        periodo = detectar_periodo(texto)
-        if not periodo:
-            ini, fin = str(ta.get("doc_inicio") or ""), str(ta.get("doc_fin") or "")
-            try:
-                if ini and fin:
-                    periodo = (date.fromisoformat(ini), date.fromisoformat(fin),
-                               str(ta.get("doc_etiqueta") or ini))
-            except ValueError:
-                periodo = None
-        if formato and periodo:
-            resp = generar_documento(
-                context, user, clave, periodo[0], periodo[1], periodo[2],
-                formato, max_rows, texto, start_time)
-            upsert_contexto(user.id, None, {**ta, "doc_tipo": ""}, None)
-            return resp
-        return _pregunta_faltantes(clave, formato, periodo)
+        periodo = _periodo_acumulado(texto, ta)
+        return _acumular_y_confirmar(
+            user, texto, context, ta, clave, formato, periodo,
+            max_rows, "actualizar")
 
     if es_menu_documentos(texto) and not es_pedido_documento(texto):
         resp = respuesta_menu()
         upsert_contexto(
             user.id,
-            nuevo_turno={"pregunta": texto[:300], "resumen": "menú de documentos", "ts": date.today().isoformat()},
+            nuevo_turno={"pregunta": texto[:300], "resumen": "menú de documentos", "ts": datetime.now().isoformat()},
             tema_activo={**ta, "doc_menu": True},
             pregunta_pendiente="doc_elegir_tipo",
         )
@@ -555,18 +663,935 @@ def procesar_documentos(user, pregunta: str, context: dict, contexto_activo: dic
     clave = detectar_tipo(texto)
     formato = detectar_formato(texto)
     periodo = detectar_periodo(texto)
-    if formato and periodo:
-        return generar_documento(
-            context, user, clave, periodo[0], periodo[1], periodo[2],
-            formato, max_rows, texto, start_time)
+    return _acumular_y_confirmar(
+        user, texto, context, ta, clave, formato, periodo, max_rows, "nuevo")
 
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Flujo guiado: acumular datos, confirmar y recién entonces generar
+# ═══════════════════════════════════════════════════════════════════════════════
+
+_PENDIENTE_CONFIRMAR = "doc_confirmar"
+_PENDIENTE_NOMBRE = "doc_nombre"
+_PENDIENTE_FORMATO = "doc_formato"
+_CLAVES_ESTADO_DOC = (
+    "doc_tipo", "doc_formato", "doc_inicio", "doc_fin", "doc_etiqueta",
+    "doc_nombre", "doc_grafico", "doc_conf", "doc_menu",
+)
+_CLAVES_ESTADO_PDF = (
+    "pdf_tipo", "pdf_datos", "pdf_edit", "reporte_conv", "modelo_reporte",
+    "guardar_plantilla_pendiente",
+)
+_AFIRMATIVAS_DOC = frozenset({
+    "si", "sí", "sip", "dale", "ok", "okay", "claro", "va", "vale",
+    "adelante", "confirmo", "listo", "genera", "generar", "por favor",
+    "pf", "sisi", "si dale", "dale ok", "hazlo", "acepto",
+})
+_RE_SI_NO = _re.compile(r"^\s*(?:s[ií]?|dale|ok|claro|va|vale|adelante)\b[\s.!]*$",
+                        _re.IGNORECASE)
+
+
+def _limpiar_estados_reporte(user_id: int, tema: dict | None = None) -> dict:
+    """Deja el tema sin pendientes de reporte/documento/edición."""
+    actual = dict(tema or {})
+    limpio = {
+        k: v for k, v in actual.items()
+        if k not in _CLAVES_ESTADO_DOC + _CLAVES_ESTADO_PDF
+    }
+    upsert_contexto(user_id, None, limpio, None)
+    return limpio
+
+
+def _es_cancelar(texto: str) -> bool:
+    t = _normalizar(texto)
+    return bool(_re.match(
+        r"^(?:cancelar|cancela|cancelo|descartar|olvida eso|no gracias)\b.*$", t))
+
+
+def _respuesta_cancelar() -> dict:
+    resp = _resp_vaga("Listo, cancelé ese pedido.")
+    resp.update({
+        "success": True, "tipo_respuesta": "conversacion",
+        "respuesta": "Listo, cancelé ese pedido.",
+        "titulo": "Pedido cancelado",
+        "pregunta": "¿Qué quieres consultar ahora?",
+        "mostrar": "texto", "_texto_literal": True,
+        "columnas": [], "filas": [], "total_filas": 0, "totales": {},
+    })
+    return resp
+
+
+def _leer_confirmacion(tema: dict | None) -> dict | None:
+    raw = (tema or {}).get("doc_conf")
+    if not raw:
+        return None
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except (TypeError, ValueError):
+            return None
+    return dict(raw) if isinstance(raw, dict) else None
+
+
+def _periodo_de_tema(tema: dict | None, pendiente: dict | None = None):
+    tema = tema or {}
+    ini, fin = str(tema.get("fecha_inicio") or ""), str(tema.get("fecha_fin") or "")
+    if pendiente:
+        ini = ini or str(pendiente.get("fecha_inicio") or "")
+        fin = fin or str(pendiente.get("fecha_fin") or "")
+    if not ini or not fin:
+        return None
+    try:
+        d_ini, d_fin = date.fromisoformat(ini[:10]), date.fromisoformat(fin[:10])
+    except ValueError:
+        return None
+    if d_fin > date.today():
+        d_fin = date.today()
+    if d_ini > d_fin:
+        return None
+    etiqueta = str(tema.get("periodo_etiqueta")
+                   or (pendiente or {}).get("periodo_etiqueta") or "")
+    return d_ini, d_fin, etiqueta
+
+
+def _pendiente_json(contexto: dict | None) -> dict:
+    if isinstance(contexto, str):
+        raw = contexto
+    else:
+        raw = (contexto or {}).get("pregunta_pendiente")
+    if not raw:
+        return {}
+    if isinstance(raw, dict):
+        return raw
+    try:
+        valor = json.loads(raw)
+        return valor if isinstance(valor, dict) else {}
+    except (TypeError, ValueError):
+        return {}
+
+
+def _etiqueta_humana(inicio: date, fin: date, etiqueta: str = "") -> str:
+    t = _re.sub(r"\bano\b", "año", _qt(str(etiqueta or "")).lower())
+    if inicio.day == 1 and inicio.month == fin.month:
+        return f"{_MESES_NOMBRE[inicio.month - 1]} {inicio.year}"
+    if "semana" in t:
+        return (f"semana del {inicio.day:02d}/{inicio.month:02d} al "
+                f"{fin.day:02d}/{fin.month:02d}/{fin.year}")
+    if t:
+        return t
+    return f"{inicio.day:02d}/{inicio.month:02d} al {fin.day:02d}/{fin.month:02d}/{fin.year}"
+
+
+def _rango_humano(inicio: date, fin: date) -> str:
+    return f"{inicio.day:02d}/{inicio.month:02d} al {fin.day:02d}/{fin.month:02d}/{fin.year}"
+
+
+def _fecha_ddmmyyyy(valor) -> str:
+    s = str(valor or "")[:10]
+    try:
+        d = date.fromisoformat(s)
+        return f"{d.day:02d}/{d.month:02d}/{d.year}"
+    except ValueError:
+        return s
+
+
+def _filas_tabla_desde_contexto(context: dict, clave: str, inicio: date,
+                                fin: date, max_rows: int):
+    sql, _, _ = _sql_documento(clave, context, inicio, fin, max_rows)
+    if not sql:
+        return [], []
+    try:
+        columnas, filas, _sql = _ejecutar_sql(
+            sql, context, max_rows, incluye_cobranzas=(clave == "cobranzas"))
+        return columnas, filas
+    except Exception:
+        logger.exception("confirmación: falló la consulta de %s", clave)
+        return [], []
+
+
+def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
+                 etiqueta: str, max_rows: int, tipo_grafico: str = "barras") -> dict:
+    """Prepara datos REALES para la confirmación y el archivo posterior."""
+    nombre_tipo = _nombre_tipo(clave).lower()
+    etq = _etiqueta_humana(inicio, fin, etiqueta)
+    cfg = {
+        "clave": clave, "tipo_pdf": "listado",
+        "inicio": inicio.isoformat(), "fin": fin.isoformat(),
+        "etiqueta": etq,
+        "titulo": f"Tu reporte de {nombre_tipo} — {etq}",
+        "nombre": f"Reporte de {nombre_tipo.capitalize()} — {_rango_humano(inicio, fin)}",
+        "tipo_grafico": tipo_grafico,
+        "incluir_grafico": True,
+        "descripcion_grafico": f"{nombre_tipo} por día (barras)",
+        "sucursal": str(context.get("sucursal_nombre") or ""),
+        "periodo": _rango_humano(inicio, fin),
+    }
+    if clave == "ventas":
+        filas = _filas_ventas(context, inicio, fin, max_rows)
+        agg = _agg_ventas(filas)
+        filas_pdf = []
+        for fila in filas:
+            serie = str(fila[2] or "").strip()
+            numero = str(fila[3] or "").strip()
+            comp = "-".join(p for p in (serie, numero) if p) or "—"
+            filas_pdf.append([
+                _fecha_ddmmyyyy(fila[0]), str(fila[1] or "").upper(), comp,
+                _fmt_sol(fila[4]),
+            ])
+        total_pdf = ["TOTAL", "", "", _fmt_sol(agg["total"])]
+        cfg.update({
+            "tarjetas": [
+                {"etiqueta": "Total vendido", "valor": _fmt_sol(agg["total"]),
+                 "principal": True},
+                {"etiqueta": "Facturas",
+                 "valor": f"{agg['facturas']:,} · {_fmt_sol(agg['facturas_total'])}",
+                 "tono": "azul"},
+                {"etiqueta": "Boletas",
+                 "valor": f"{agg['boletas']:,} · {_fmt_sol(agg['boletas_total'])}",
+                 "tono": "verde"},
+            ],
+            "columnas": ["Fecha", "Tipo", "Comprobante", "Total"],
+            "filas": filas_pdf, "total": total_pdf,
+            "conclusion": (f"El reporte contiene {len(filas_pdf):,} comprobantes "
+                           f"por {_fmt_sol(agg['total'])} en el periodo consultado."),
+            "grafico": {
+                "titulo": "Ventas por día", "tipo": "barras",
+                "etiquetas": sorted(agg["por_dia"]),
+                "valores": [agg["por_dia"][k] for k in sorted(agg["por_dia"])],
+            },
+            "descripcion_grafico": "ventas por día (barras)",
+        })
+    elif clave == "comparacion":
+        return cfg
+    else:
+        columnas, filas = _filas_tabla_desde_contexto(
+            context, clave, inicio, fin, max_rows)
+        cfg.update({
+            "columnas": columnas, "filas": filas,
+            "tarjetas": [
+                {"etiqueta": "Registros", "valor": f"{len(filas):,}",
+                 "principal": True, "tono": "azul"},
+            ],
+            "conclusion": f"El reporte contiene {len(filas):,} registros reales.",
+            "descripcion_grafico": (f"{nombre_tipo} por día "
+                                    f"({'línea' if 'linea' in tipo_grafico else 'barras'})"),
+        })
+        if columnas and filas and any(
+                "total" in str(c).lower() or "monto" in str(c).lower()
+                or "importe" in str(c).lower() for c in columnas):
+            idx = next(
+                i for i, c in enumerate(columnas)
+                if "total" in str(c).lower() or "monto" in str(c).lower()
+                or "importe" in str(c).lower())
+            def _num(v):
+                try:
+                    return float(v or 0)
+                except (TypeError, ValueError):
+                    return 0.0
+            cfg["grafico"] = {
+                "titulo": f"{_nombre_tipo(clave)} por día",
+                "tipo": "linea" if "linea" in tipo_grafico else "barras",
+                "etiquetas": [str(f[0])[:10] for f in filas],
+                "valores": [_num(f[idx]) for f in filas],
+            }
+    cfg["datos_pdf"] = {
+        "titulo": cfg["nombre"], "pregunta": cfg["titulo"],
+        "sucursal": cfg["sucursal"], "periodo": cfg["periodo"],
+        "tarjetas": cfg["tarjetas"], "columnas": cfg["columnas"],
+        "filas": cfg["filas"], "total": cfg.get("total"),
+        "conclusion": cfg["conclusion"],
+        "grafico": cfg.get("grafico"),
+        "tipo_grafico": cfg.get("tipo_grafico", "barras"),
+    }
+    return cfg
+
+
+def _respuesta_confirmacion(cfg: dict, formato: str = "") -> dict:
+    """Muestra QUÉ se va a generar, con nombre sugerido, antes de crear archivos."""
+    grafo = cfg.get("descripcion_grafico") or "gráfico"
+    if not cfg.get("incluir_grafico", True):
+        grafo = "sin gráfico"
+    filas = len(cfg.get("filas") or [])
+    cuerpo = (
+        f"Título: **{cfg['titulo']}**\n\n"
+        "Este reporte tendrá:\n"
+        f"1. **Tarjetas:** {', '.join(t['etiqueta'].lower() for t in cfg.get('tarjetas') or [])}\n"
+        f"2. **Tabla:** {', '.join(str(c).lower() for c in (cfg.get('columnas') or [])[:6])} "
+        f"({filas:,} filas)\n"
+        f"3. **Gráfico:** {grafo}\n\n"
+        f"Nombre sugerido: **{cfg['nombre']}**"
+    )
+    if formato:
+        pregunta = (
+            "¿Lo genero así?\n"
+            f"1. Sí, generar en {formato.upper()}\n"
+            "2. Cambiar nombre\n3. Agregar/quitar gráfico\n"
+            "4. Cambiar formato\n5. Generar en PDF y Excel"
+        )
+    else:
+        pregunta = (
+            "¿Lo genero así?\n"
+            "1. Sí, generar en PDF\n2. Sí, generar en Excel\n3. Ambos\n"
+            "4. Cambiar el nombre\n5. Agregar/quitar el gráfico"
+        )
+    resp = _resp_vaga(cuerpo)
+    resp.update({
+        "success": True, "tipo_respuesta": "confirmacion_reporte",
+        "respuesta": cuerpo, "titulo": cfg["titulo"],
+        "pregunta": pregunta, "mostrar": "texto", "_texto_literal": True,
+        "columnas": [], "filas": [], "total_filas": 0, "totales": {},
+        "tarjetas": [], "lista": [], "conclusion": "",
+        "puede_generar_reporte": False,
+    })
+    return resp
+
+
+def _guardar_confirmacion(user, cfg: dict, formato: str, pregunta: str,
+                          tema_base: dict | None = None):
+    tema = dict(tema_base or {})
+    for clave in _CLAVES_ESTADO_DOC + _CLAVES_ESTADO_PDF:
+        tema.pop(clave, None)
+    tema["doc_conf"] = json.dumps(cfg, ensure_ascii=False, default=str)
+    tema["doc_formato"] = formato or ""
     upsert_contexto(
         user.id,
-        nuevo_turno={"pregunta": texto[:300], "resumen": f"documento: {clave}", "ts": date.today().isoformat()},
-        tema_activo={**ta, "doc_tipo": clave, "doc_formato": formato,
-                     "doc_inicio": periodo[0].isoformat() if periodo else "",
-                     "doc_fin": periodo[1].isoformat() if periodo else "",
-                     "doc_etiqueta": periodo[2] if periodo else ""},
-        pregunta_pendiente="doc_datos",
+        nuevo_turno={"pregunta": str(pregunta)[:300],
+                     "resumen": f"confirmación de reporte: {cfg.get('clave')}",
+                     "ts": datetime.now().isoformat()},
+        tema_activo=tema,
+        pregunta_pendiente=_PENDIENTE_CONFIRMAR,
     )
-    return _pregunta_faltantes(clave, formato, periodo)
+
+
+def _actualizar_confirmacion(user, cfg: dict, formato: str,
+                             tema_base: dict | None = None) -> None:
+    tema = dict(tema_base or {})
+    tema["doc_conf"] = json.dumps(cfg, ensure_ascii=False, default=str)
+    tema["doc_formato"] = formato or ""
+    upsert_contexto(user.id, None, tema, _PENDIENTE_CONFIRMAR)
+
+
+def _respuesta_nombre() -> dict:
+    resp = _resp_vaga("¿Qué nombre quieres para el reporte?")
+    resp.update({
+        "success": True, "tipo_respuesta": "confirmacion_reporte",
+        "respuesta": "¿Qué nombre quieres para el reporte?",
+        "titulo": "Nombre del reporte", "pregunta": "Escríbeme el nombre.",
+        "mostrar": "texto", "_texto_literal": True,
+        "columnas": [], "filas": [], "total_filas": 0, "totales": {},
+    })
+    return resp
+
+
+def _respuesta_formato() -> dict:
+    resp = _resp_vaga("¿En qué formato lo genero?")
+    resp.update({
+        "success": True, "tipo_respuesta": "confirmacion_reporte",
+        "respuesta": "¿En qué formato lo genero?",
+        "titulo": "Formato del reporte",
+        "pregunta": "1. PDF\n2. Excel\n3. PDF y Excel\n4. Volver",
+        "mostrar": "texto", "_texto_literal": True,
+        "columnas": [], "filas": [], "total_filas": 0, "totales": {},
+    })
+    return resp
+
+
+def _resolver_formato(texto: str, permitidos=("pdf", "excel", "ambos")) -> str:
+    t = _normalizar(texto)
+    if any(k in t for k in ("ambos", "los dos", "pdf y excel", "excel y pdf")):
+        return "ambos" if "ambos" in permitidos or "ambos" == "ambos" else ""
+    formato = detectar_formato(t)
+    if formato in permitidos:
+        return formato
+    return ""
+
+
+def _resolver_opcion(texto: str, cfg: dict, formato: str) -> dict:
+    """Traduce número, texto o typo a una acción de la confirmación."""
+    t = _normalizar(texto)
+    t = _re.sub(r"^(?:opcion|numero|el|la|d|#)\s*", "", t).strip()
+    m = _re.match(r"^([1-5])\b", t)
+    n = int(m.group(1)) if m else 0
+    tiene_formato = bool(formato)
+    # Texto libre con significado claro.
+    if (("cambiar" in t or "cambia" in t or "ponle" in t)
+            and "nombre" in t) or "poner nombre" in t:
+        return {"accion": "nombre"}
+    if "grafico" in t or "gr[aá]fico" in t:
+        return {"accion": "grafico", "valor": (
+            False if any(k in t for k in ("sin", "quita", "quitar", "no "))
+            else True)}
+    if (("cambiar" in t or "cambia" in t or "ponle" in t)
+            and "formato" in t) or t in ("formato", "cambiar formato"):
+        return {"accion": "formato"}
+    _formato_texto = _resolver_formato(t)
+    if _formato_texto:
+        return {"accion": "generar", "formatos": _formato_texto}
+    if _RE_SI_NO.match(t) or t in _AFIRMATIVAS_DOC:
+        return {"accion": "generar", "formatos": formato or "pdf"}
+    if not n:
+        return {"accion": "repetir"}
+
+    if tiene_formato:
+        if n == 1:
+            return {"accion": "generar", "formatos": formato}
+        if n == 2:
+            return {"accion": "nombre"}
+        if n == 3:
+            return {"accion": "grafico", "valor": not cfg.get("incluir_grafico", True)}
+        if n == 4:
+            return {"accion": "formato"}
+        if n == 5:
+            return {"accion": "generar", "formatos": "ambos"}
+        return {"accion": "repetir"}
+
+    if n == 1:
+        return {"accion": "generar", "formatos": "pdf"}
+    if n == 2:
+        return {"accion": "generar", "formatos": "excel"}
+    if n == 3:
+        return {"accion": "generar", "formatos": "ambos"}
+    if n == 4:
+        return {"accion": "nombre"}
+    if n == 5:
+        return {"accion": "grafico", "valor": not cfg.get("incluir_grafico", True)}
+    return {"accion": "repetir"}
+
+
+def _generar_archivos_confirmados(user, context: dict, cfg: dict,
+                                  formatos: str):
+    """Genera PDF/Excel con los MISMOS datos ya confirmados (sin Gemini)."""
+    from ..excel_generator import generar_excel_reporte
+    from ..reportes_pdf import generar_pdf
+
+    datos = dict(cfg.get("datos_pdf") or {})
+    grafico = dict(datos.get("grafico") or {})
+    if not cfg.get("incluir_grafico", True):
+        datos["sin_grafico"] = True
+    elif grafico:
+        datos["grafico"] = grafico
+    tipo = str(cfg.get("tipo_pdf") or "listado")
+    salida = {}
+    columnas = cfg.get("columnas") or []
+    filas = cfg.get("filas") or []
+    ahora = datetime.now()
+    try:
+        if formatos in ("pdf", "ambos"):
+            datos_pdf = dict(datos)
+            datos_pdf["nombre_archivo"] = (
+                f"reporte_{tipo}_{ahora:%Y%m%d_%H%M%S}.pdf")
+            salida["pdf"] = generar_pdf(tipo, datos_pdf)
+        if formatos in ("excel", "ambos"):
+            salida["excel"] = generar_excel_reporte(
+                pregunta=str(cfg.get("titulo") or ""),
+                explicacion=str(cfg.get("nombre") or "Reporte"),
+                columnas=columnas, filas=filas,
+                username=str(context.get("username") or ""),
+                sucursal=str(cfg.get("sucursal") or ""),
+                incluir_grafico=bool(grafico and cfg.get("incluir_grafico", True)),
+            )
+    except Exception as exc:
+        logger.exception("generación confirmada falló: %s", exc)
+        return None
+    try:
+        log_id = log_query(
+            user_id=context["user_id"], username=context.get("username") or "",
+            sucursal_id=context.get("sucursal_id"),
+            pregunta=str(cfg.get("titulo") or "")[:500],
+            sql_generado="", estado="OK", categoria=str(cfg.get("clave") or ""),
+            filas_devueltas=len(filas), tiempo_ejecucion_ms=0.0,
+            pdf_filename=(salida.get("pdf") or {}).get("filename"),
+            excel_filename=(salida.get("excel") or {}).get("filename"),
+            explicacion=str(cfg.get("nombre") or "")[:200],
+            resumen=f"Reporte generado tras confirmación: {cfg.get('nombre')}"[:300],
+        )
+        if log_id and log_id > 0:
+            crear_conversacion(context["user_id"], log_id)
+        salida["log_id"] = log_id
+    except Exception:
+        logger.exception("no se pudo auditar el reporte confirmado")
+    return salida
+
+
+def _respuesta_generado(user, cfg: dict, formatos: str, archivos: dict,
+                        tema_base: dict | None = None) -> dict:
+    nombre = str(cfg.get("nombre") or "tu reporte")
+    etiqueta_formatos = ("PDF y Excel" if formatos == "ambos"
+                         else formatos.upper())
+    texto = f"Listo. Generé **{nombre}** ({etiqueta_formatos})."
+    pregunta = (
+        "Si quieres cambiar algo, escríbeme por ejemplo:\n"
+        " • «cambia el título a Ventas de noviembre»\n"
+        " • «cambia el color a verde»\n"
+        "¿Quieres cambiar algo o generar otro reporte?"
+    )
+    tema = dict(tema_base or {})
+    for clave in _CLAVES_ESTADO_DOC:
+        tema.pop(clave, None)
+    tema["pdf_edit"] = json.dumps({
+        "tipo": str(cfg.get("tipo_pdf") or "listado"),
+        "datos": dict(cfg.get("datos_pdf") or {}),
+        "titulo": nombre, "color": "azul", "esperando": "",
+        "nombre": nombre,
+    }, ensure_ascii=False, default=str)
+    upsert_contexto(
+        user.id,
+        nuevo_turno={"pregunta": f"generar {formatos}", "resumen": texto,
+                     "ts": datetime.now().isoformat()},
+        tema_activo=tema, pregunta_pendiente="pdf_editar",
+    )
+    resp = _resp_vaga(texto)
+    resp.update({
+        "success": True, "tipo_respuesta": "reporte_generado",
+        "respuesta": texto, "titulo": nombre, "pregunta": pregunta,
+        "mostrar": "texto", "mostrar_tabla": False, "_texto_literal": True,
+        "columnas": [], "filas": [], "total_filas": 0, "totales": {},
+        "puede_generar_reporte": False,
+        "pdf_url": (archivos.get("pdf") or {}).get("url") or "",
+        "pdf_nombre": (archivos.get("pdf") or {}).get("filename") or "",
+        "excel_url": (archivos.get("excel") or {}).get("url") or "",
+        "excel_nombre": (archivos.get("excel") or {}).get("filename") or "",
+    })
+    return resp
+
+
+def _responder_confirmacion_documento(user, pregunta: str, context: dict,
+                                       tema: dict, pendiente: str,
+                                       max_rows: int, start_time: float):
+    cfg = _leer_confirmacion(tema)
+    if not cfg:
+        return None
+    formato = str(tema.get("doc_formato") or "")
+
+    if pendiente == _PENDIENTE_FORMATO:
+        t = _normalizar(pregunta)
+        t = _re.sub(r"^(?:opcion|numero|el|la|d|#)\s*", "", t).strip()
+        if _re.match(r"^4\b", t) or "volver" in t or "atras" in t:
+            upsert_contexto(user.id, None, tema, _PENDIENTE_CONFIRMAR)
+            return _respuesta_confirmacion(cfg, formato)
+        numeros = {"1": "pdf", "2": "excel", "3": "ambos"}
+        m = _re.match(r"^([1-3])\b", t)
+        nuevo = numeros.get(m.group(1)) if m else _resolver_formato(t)
+        if not nuevo:
+            return _respuesta_formato()
+        _actualizar_confirmacion(user, cfg, nuevo, tema)
+        return _respuesta_confirmacion(cfg, nuevo)
+
+    if pendiente == _PENDIENTE_NOMBRE:
+        nombre = str(pregunta or "").strip().strip('"').strip("'")
+        if len(nombre) < 3 or _re.match(r"^\d{1,2}$", nombre):
+            return _respuesta_nombre()
+        cfg["nombre"] = nombre[:120]
+        datos = dict(cfg.get("datos_pdf") or {})
+        datos["titulo"] = nombre[:120]
+        cfg["datos_pdf"] = datos
+        _actualizar_confirmacion(user, cfg, formato, tema)
+        return _respuesta_confirmacion(cfg, formato)
+
+    decision = _resolver_opcion(pregunta, cfg, formato)
+    accion = decision.get("accion")
+    if accion == "nombre":
+        upsert_contexto(user.id, None, tema, _PENDIENTE_NOMBRE)
+        return _respuesta_nombre()
+    if accion == "formato":
+        upsert_contexto(user.id, None, tema, _PENDIENTE_FORMATO)
+        return _respuesta_formato()
+    if accion == "grafico":
+        cfg["incluir_grafico"] = bool(decision.get("valor"))
+        datos = dict(cfg.get("datos_pdf") or {})
+        if cfg["incluir_grafico"]:
+            datos.pop("sin_grafico", None)
+        else:
+            datos["sin_grafico"] = True
+        cfg["datos_pdf"] = datos
+        _actualizar_confirmacion(user, cfg, formato, tema)
+        return _respuesta_confirmacion(cfg, formato)
+    if accion == "generar":
+        formatos = str(decision.get("formatos") or "")
+        if formatos not in ("pdf", "excel", "ambos"):
+            return _respuesta_confirmacion(cfg, formato)
+        archivos = _generar_archivos_confirmados(user, context, cfg, formatos)
+        if archivos is None:
+            resp = _resp_vaga("No pude generar los archivos en este momento. ¿Lo intentamos de nuevo?")
+            resp.update({
+                "success": True, "tipo_respuesta": "error_generacion",
+                "respuesta": "No pude generar los archivos en este momento.",
+                "pregunta": "¿Lo intentamos de nuevo?", "mostrar": "texto",
+                "columnas": [], "filas": [], "total_filas": 0, "totales": {},
+            })
+            return resp
+        return _respuesta_generado(user, cfg, formatos, archivos, tema)
+    return _respuesta_confirmacion(cfg, formato)
+
+
+# ── Pedidos avanzados en una sola frase ──────────────────────────────────────
+
+_RE_COMPARAR_AVANZADO = _re.compile(
+    r"\b(?:compar\w*|conpara\w*|vs|versus|contra)\b", _re.IGNORECASE)
+_RE_GRAFICO_AVANZADO = _re.compile(r"\bgr[aá]fic\w*\b|\bglafic\w*\b",
+                                   _re.IGNORECASE)
+_RE_PEDIDO_AVANZADO = _re.compile(
+    r"\b(?:reporte|report|documento|pdf|excel|genera|generar|hazme|quiero|dame)\b",
+    _re.IGNORECASE)
+
+
+def _tipo_avanzado(texto: str) -> str:
+    t = _normalizar(texto)
+    for clave in ("ventas", "compras", "clientes"):
+        if _RE_TIPO.get(clave) and _RE_TIPO[clave].search(t):
+            return clave
+    return ""
+
+
+def _periodo_anio_texto(texto: str):
+    t = _qt(str(texto or "")).lower()
+    if "este año" in t or "este ano" in t or "todo el año" in t or "todo el ano" in t:
+        hoy = date.today()
+        return date(hoy.year, 1, 1), hoy, f"año {hoy.year}"
+    return None
+
+
+def _partes_comparacion(texto: str):
+    t = _normalizar(texto)
+    m = _RE_COMPARAR_AVANZADO.search(t)
+    if not m:
+        return t, ""
+    return t[:m.start()], t[m.end():]
+
+
+def _ultimo_periodo(texto: str):
+    """«septiembre con octubre en pdf» → octubre, no septiembre."""
+    t = str(texto or "")
+    partes = _re.split(r"\s+(?:con|vs|versus|contra|y)\s+", t, flags=_re.IGNORECASE)
+    for parte in reversed(partes):
+        per = detectar_periodo(parte) or _periodo_anio_texto(parte)
+        if per:
+            return per
+    return None
+
+
+def _periodos_avanzados(texto: str):
+    parte_a, parte_b = _partes_comparacion(texto)
+    ini_a = (detectar_periodo(parte_a) or _periodo_anio_texto(parte_a)
+             or detectar_periodo(texto) or _periodo_anio_texto(texto))
+    ini_b = (_ultimo_periodo(parte_b) or detectar_periodo(parte_b)
+             or _periodo_anio_texto(parte_b))
+    return ini_a, ini_b
+
+
+def _tipo_grafico_texto(texto: str) -> str:
+    t = _normalizar(texto)
+    if "linea" in t or "l[ií]nea" in t:
+        return "linea"
+    return "barras"
+
+
+def _series_desde_filas(filas_a: list, filas_b: list):
+    etiquetas, mapa_a, mapa_b = [], {}, {}
+    def _num(v):
+        try:
+            return float(v or 0)
+        except (TypeError, ValueError):
+            return 0.0
+    for fila in filas_a or []:
+        if len(fila) < 2:
+            continue
+        clave = str(fila[0])
+        if clave not in etiquetas:
+            etiquetas.append(clave)
+        mapa_a[clave] = _num(fila[1])
+    for fila in filas_b or []:
+        if len(fila) < 2:
+            continue
+        clave = str(fila[0])
+        if clave not in etiquetas:
+            etiquetas.append(clave)
+        mapa_b[clave] = _num(fila[1])
+    valores_a = [round(mapa_a.get(k, 0.0), 2) for k in etiquetas]
+    valores_b = [round(mapa_b.get(k, 0.0), 2) for k in etiquetas]
+    filas_tabla = []
+    for idx, clave in enumerate(etiquetas):
+        diferencia = round(valores_a[idx] - valores_b[idx], 2)
+        filas_tabla.append([
+            clave, _fmt_sol(valores_a[idx]), _fmt_sol(valores_b[idx]),
+            _fmt_sol(diferencia),
+        ])
+    return etiquetas, valores_a, valores_b, filas_tabla
+
+
+def _cfg_comparacion_ventas(user, context: dict, per_a, per_b,
+                            tipo_grafico: str) -> dict | None:
+    from ..services import _procesar_consulta_asistente_raw
+    inicio_a, fin_a, etiqueta_a = per_a
+    inicio_b, fin_b, etiqueta_b = per_b
+    if inicio_a < inicio_b:
+        fin_b_comparado = str(fin_b)
+    else:
+        fin_b_comparado = str(min(fin_b, fin_a))
+    params = {
+        "inicio_a": inicio_a.isoformat(), "fin_a": fin_a.isoformat(),
+        "inicio_b": inicio_b.isoformat(), "fin_b": fin_b.isoformat(),
+        "granularidad": "semana" if "semana" in etiqueta_a.lower() else "mes",
+        "label_a": _etiqueta_humana(inicio_a, fin_a, etiqueta_a).capitalize(),
+        "label_b": _etiqueta_humana(inicio_b, fin_b, etiqueta_b).capitalize(),
+        "fin_b_comparado": fin_b_comparado,
+    }
+    try:
+        resp = _procesar_consulta_asistente_raw(
+            user, json.dumps(params, ensure_ascii=False), accion="comparar_libre")
+    except Exception:
+        logger.exception("comparación avanzada: falló comparar_libre")
+        return None
+    if not resp.get("success") or resp.get("periodo_vacio"):
+        return None
+    filas_a = ((resp.get("periodo_a") or {}).get("filas") or [])
+    filas_b = ((resp.get("periodo_b") or {}).get("filas") or [])
+    etiquetas, valores_a, valores_b, filas_tabla = _series_desde_filas(
+        filas_a, filas_b)
+    lb_a = str(params["label_a"])
+    lb_b = str(params["label_b"])
+    etq = f"{lb_a} vs {lb_b}"
+    cfg = {
+        "clave": "ventas", "tipo_pdf": "comparativo",
+        "inicio": inicio_a.isoformat(), "fin": fin_a.isoformat(),
+        "etiqueta": etq,
+        "titulo": f"Tu reporte de ventas — {etq}",
+        "nombre": (f"Reporte de ventas comparativo — "
+                   f"{_rango_humano(inicio_a, fin_a)} vs "
+                   f"{_rango_humano(inicio_b, fin_b)}"),
+        "tipo_grafico": tipo_grafico, "incluir_grafico": True,
+        "descripcion_grafico": (
+            "comparación en línea" if tipo_grafico == "linea"
+            else "comparación en barras agrupadas"),
+        "sucursal": str(context.get("sucursal_nombre") or ""),
+        "periodo": _rango_humano(inicio_a, fin_a),
+        "tarjetas": resp.get("tarjetas") or [],
+        "columnas": ["Día", lb_a, lb_b, "Diferencia"],
+        "filas": filas_tabla,
+        "conclusion": str(resp.get("respuesta_texto") or "").strip()[:400],
+    }
+    cfg["datos_pdf"] = {
+        "titulo": cfg["nombre"], "pregunta": str(resp.get("respuesta_texto") or ""),
+        "sucursal": cfg["sucursal"], "periodo": cfg["periodo"],
+        "tarjetas": cfg["tarjetas"], "etiquetas": etiquetas,
+        "series": [{"nombre": lb_a, "valores": valores_a},
+                   {"nombre": lb_b, "valores": valores_b}],
+        "columnas": cfg["columnas"], "filas": cfg["filas"],
+        "total": None, "conclusion": cfg["conclusion"],
+        "tipo_grafico": tipo_grafico,
+    }
+    return cfg
+
+
+def _cfg_comparacion_compras(context: dict, per_a, per_b,
+                             tipo_grafico: str) -> dict | None:
+    inicio_a, fin_a, etiqueta_a = per_a
+    inicio_b, fin_b, etiqueta_b = per_b
+    suc = ""
+    if not context.get("is_admin") and context.get("sucursal_id"):
+        suc = f" AND c.idsucursal = {int(context['sucursal_id'])}"
+
+    def _totales(ini, fin):
+        sql = "\n".join([
+            "SELECT DATE_FORMAT(c.fecemi, '%m/%Y') AS mes,",
+            "       ROUND(SUM(COALESCE(c.total, 0)), 2) AS total",
+            "FROM compras c",
+            "WHERE c.fecemi BETWEEN %s AND %s",
+            "  AND DATE(c.fecemi) <= CURDATE()" + suc,
+            "GROUP BY DATE_FORMAT(c.fecemi, '%m/%Y')",
+            "ORDER BY MIN(c.fecemi)",
+        ])
+        with connection.cursor() as cur:
+            cur.execute(sql, [ini.isoformat(), fin.isoformat()])
+            return [list(r) for r in cur.fetchall()]
+
+    try:
+        filas_a = _totales(inicio_a, fin_a)
+        filas_b = _totales(inicio_b, fin_b)
+    except Exception:
+        logger.exception("comparación avanzada: falló la consulta de compras")
+        return None
+    etiquetas, valores_a, valores_b, filas_tabla = _series_desde_filas(
+        filas_a, filas_b)
+    lb_a = _etiqueta_humana(inicio_a, fin_a, etiqueta_a).capitalize()
+    lb_b = _etiqueta_humana(inicio_b, fin_b, etiqueta_b).capitalize()
+    total_a = round(sum(valores_a), 2)
+    total_b = round(sum(valores_b), 2)
+    etq = f"{lb_a} vs {lb_b}"
+    cfg = {
+        "clave": "compras", "tipo_pdf": "comparativo",
+        "inicio": inicio_a.isoformat(), "fin": fin_a.isoformat(),
+        "etiqueta": etq, "titulo": f"Tu reporte de compras — {etq}",
+        "nombre": (f"Reporte de compras comparativo — "
+                   f"{_rango_humano(inicio_a, fin_a)} vs "
+                   f"{_rango_humano(inicio_b, fin_b)}"),
+        "tipo_grafico": tipo_grafico, "incluir_grafico": True,
+        "descripcion_grafico": (
+            "comparación en línea" if tipo_grafico == "linea"
+            else "comparación en barras agrupadas"),
+        "sucursal": str(context.get("sucursal_nombre") or ""),
+        "periodo": _rango_humano(inicio_a, fin_a),
+        "tarjetas": [
+            {"etiqueta": lb_a, "valor": _fmt_sol(total_a), "principal": True},
+            {"etiqueta": lb_b, "valor": _fmt_sol(total_b), "tono": "naranja"},
+        ],
+        "columnas": ["Mes", lb_a, lb_b, "Diferencia"],
+        "filas": filas_tabla,
+        "conclusion": "Comparación de compras con datos reales de tu sucursal.",
+    }
+    cfg["datos_pdf"] = {
+        "titulo": cfg["nombre"], "pregunta": cfg["titulo"],
+        "sucursal": cfg["sucursal"], "periodo": cfg["periodo"],
+        "tarjetas": cfg["tarjetas"], "etiquetas": etiquetas,
+        "series": [{"nombre": lb_a, "valores": valores_a},
+                   {"nombre": lb_b, "valores": valores_b}],
+        "columnas": cfg["columnas"], "filas": cfg["filas"],
+        "total": None, "conclusion": cfg["conclusion"],
+        "tipo_grafico": tipo_grafico,
+    }
+    return cfg
+
+
+def _cfg_ranking_clientes(context: dict, per, tipo_grafico: str) -> dict | None:
+    inicio, fin, etiqueta = per
+    suc = ""
+    if not context.get("is_admin") and context.get("sucursal_id"):
+        suc = f" AND f.idsucursal = {int(context['sucursal_id'])}"
+    sql = "\n".join([
+        "SELECT cl.nombre, COUNT(*) AS comprobantes,",
+        "       ROUND(SUM(f.total), 2) AS total",
+        "FROM factura f JOIN clientes cl ON f.idcliente = cl.idcliente",
+        "WHERE f.estado != 'ANU' AND f.documen IN ('FAC', 'BOL')",
+        "  AND f.fecha BETWEEN %s AND %s",
+        "  AND DATE(f.fecha) <= CURDATE()" + suc,
+        "GROUP BY cl.idcliente, cl.nombre",
+        "ORDER BY total DESC LIMIT 10",
+    ])
+    try:
+        with connection.cursor() as cur:
+            cur.execute(sql, [inicio.isoformat(), fin.isoformat()])
+            filas_sql = [list(r) for r in cur.fetchall()]
+    except Exception:
+        logger.exception("ranking avanzado: falló la consulta de clientes")
+        return None
+    filas = [
+        [str(r[0] or "—"), str(int(r[1] or 0)), _fmt_sol(r[2])]
+        for r in filas_sql
+    ]
+    etq = _etiqueta_humana(inicio, fin, etiqueta)
+    cfg = {
+        "clave": "clientes", "tipo_pdf": "ranking",
+        "inicio": inicio.isoformat(), "fin": fin.isoformat(), "etiqueta": etq,
+        "titulo": f"Tu reporte de clientes — {etq}",
+        "nombre": f"Reporte de clientes — {_rango_humano(inicio, fin)}",
+        "tipo_grafico": tipo_grafico, "incluir_grafico": True,
+        "descripcion_grafico": "clientes con más compras (barras)",
+        "sucursal": str(context.get("sucursal_nombre") or ""),
+        "periodo": _rango_humano(inicio, fin),
+        "tarjetas": [
+            {"etiqueta": "Clientes", "valor": f"{len(filas):,}",
+             "principal": True, "tono": "azul"},
+        ],
+        "columnas": ["Cliente", "Comprobantes", "Total"], "filas": filas,
+        "conclusion": f"Ranking de {len(filas):,} clientes por monto real.",
+    }
+    cfg["datos_pdf"] = {
+        "titulo": cfg["nombre"], "pregunta": cfg["titulo"],
+        "sucursal": cfg["sucursal"], "periodo": cfg["periodo"],
+        "tarjetas": cfg["tarjetas"], "columnas": cfg["columnas"],
+        "filas": cfg["filas"], "total": None,
+        "conclusion": cfg["conclusion"],
+        "grafico": {
+            "titulo": "Clientes con más compras", "tipo": tipo_grafico,
+            "etiquetas": [f[0] for f in filas],
+            "valores": [_quitar_moneda(f[2]) for f in filas],
+        },
+        "tipo_grafico": tipo_grafico,
+    }
+    return cfg
+
+
+def _quitar_moneda(texto) -> float:
+    try:
+        return float(str(texto or "").replace("S/", "").replace(",", "").strip())
+    except ValueError:
+        return 0.0
+
+
+def _solicitud_avanzada(user, texto: str, context: dict, max_rows: int):
+    """Frase con tipo + periodo + (comparación|gráfico) propios, sin memoria."""
+    t = _normalizar(texto)
+    if not _RE_PEDIDO_AVANZADO.search(t):
+        return None
+    clave = _tipo_avanzado(t)
+    if not clave:
+        return None
+    compara = bool(_RE_COMPARAR_AVANZADO.search(t))
+    grafico = bool(_RE_GRAFICO_AVANZADO.search(t))
+    if not (compara and grafico) and not (clave == "clientes" and grafico):
+        return None
+    tipo_grafico = _tipo_grafico_texto(t)
+    per_a, per_b = _periodos_avanzados(t)
+    if not per_a:
+        return None
+    if compara and not per_b:
+        if "semana" in per_a[2].lower():
+            per_b = (per_a[0] - timedelta(days=7), per_a[1] - timedelta(days=7),
+                     "semana pasada")
+        else:
+            anio = per_a[0].year if per_a[0].month > 1 else per_a[0].year - 1
+            mes = per_a[0].month - 1 or 12
+            ultimo = calendar.monthrange(anio, mes)[1]
+            per_b = (date(anio, mes, 1),
+                     date(anio, mes, min(per_a[1].day, ultimo)),
+                     f"{_MESES_NOMBRE[mes-1]} {anio}")
+    if compara and clave == "ventas":
+        cfg = _cfg_comparacion_ventas(user, context, per_a, per_b, tipo_grafico)
+    elif compara and clave == "compras":
+        cfg = _cfg_comparacion_compras(context, per_a, per_b, tipo_grafico)
+    elif clave == "clientes":
+        cfg = _cfg_ranking_clientes(context, per_a, tipo_grafico)
+    else:
+        cfg = _cfg_reporte(clave, context, per_a[0], per_a[1], per_a[2],
+                           max_rows, tipo_grafico)
+    if not cfg:
+        return None
+    m = _re.search(r"(?:ponle\s+de\s+nombre|de\s+nombre|nombre)\s+(.+)", t)
+    if m:
+        cfg["nombre"] = m.group(1).strip().strip('"').strip("'")[:120]
+        cfg["datos_pdf"]["titulo"] = cfg["nombre"]
+    return cfg
+
+
+def confirmar_desde_contexto(user, texto: str, contexto: dict | None):
+    """«en pdf» / «genera un reporte» tras una consulta general de ventas."""
+    t = _normalizar(texto)
+    if not any(k in t for k in ("pdf", "excel", "reporte", "genera", "hazme")):
+        return None
+    pendiente = str((contexto or {}).get("pregunta_pendiente") or "")
+    if pendiente in (_PENDIENTE_CONFIRMAR, _PENDIENTE_NOMBRE,
+                     _PENDIENTE_FORMATO, "pdf_editar"):
+        return None
+    if pendiente in ("resumen_alertas_pdf", "pdf_editar", "doc_elegir_tipo",
+                     "doc_datos"):
+        return None
+    tema = dict((contexto or {}).get("tema_activo") or {})
+    if (str(tema.get("categoria") or "") != "ventas"
+            or not tema.get("ventas_confirmable")):
+        return None
+    if any(k in t for k in ("factura", "boleta", "nota de credito", "listado")):
+        return None
+    turnos = (contexto or {}).get("turnos") or []
+    ultima = str((turnos[-1] or {}).get("pregunta") or "") if turnos else ""
+    if any(k in _normalizar(ultima) for k in (
+            "muestrame", "muestame", "lista", "detalle", "factura", "boleta")):
+        return None
+    per = _periodo_de_tema(tema, _pendiente_json(contexto))
+    if not per:
+        return None
+    from ..services import get_user_context
+    context = get_user_context(user)
+    cfg = _cfg_reporte("ventas", context, per[0], per[1], per[2], 500)
+    formato = detectar_formato(t)
+    _guardar_confirmacion(user, cfg, formato, texto, tema)
+    return _respuesta_confirmacion(cfg, formato)

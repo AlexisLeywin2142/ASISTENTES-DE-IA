@@ -104,7 +104,11 @@ from .temas.reportes import (
 from .temas.cobranzas import (
     _es_cobranza, _respuesta_cobranza_vago,
 )
-from .temas.ventas import (_texto_ventas_por_vendedor, _texto_conteo_ventas)
+from .temas.ventas import (
+    _texto_ventas_por_vendedor, _texto_conteo_ventas,
+    _respuesta_ventas_por_mes, _respuesta_conteo_comprobantes,
+)
+from .temas import documentos as _temas_documentos
 from .temas.helpers import (
     serialize_cell_value, _ids_y_rucs_desde_pendiente, _periodo_del_pendiente,
     _detectar_limite_pedido, _construir_lista_ranking, _construir_tarjetas,
@@ -1852,6 +1856,29 @@ _RE_POR_DIA_SEGUIMIENTO = _re.compile(
     r"\b(?:por\s+d[ií]as?|d[ií]a\s+a\s+d[ií]a|diario)\b", _re.IGNORECASE)
 _RE_INICIO_SEGUIMIENTO = _re.compile(
     r"^\s*(?:pero|mas|ahora|entonces|sino|y|ademas)\b", _re.IGNORECASE)
+# Continuaciones conversacionales: «y comparado con el mes pasado», «y vs octubre».
+_RE_COMPARACION_CONTINUACION = _re.compile(
+    r"^\s*(?:y\s+|ahora\s+)?(?:comparad[oa]\s+(?:con|vs|contra)\b|"
+    r"compar[ae]\s+(?:con|vs|contra)\b|vs\b|versus\b|contra\b)",
+    _re.IGNORECASE,
+)
+_RE_CONSULTA_VENTAS_MES = _re.compile(
+    r"\b(?:vend\w*|ventas?)\b.*\bpor\s+mes\b|\bpor\s+mes\b.*\b(?:vend\w*|ventas?)\b",
+    _re.IGNORECASE,
+)
+_RE_CONTEO_COMPROBANTES = _re.compile(
+    r"\b(?:cuantas?|cu[Aa]ntos?)\b.*\b(?:facturas?|boletas?)\b|"
+    r"\b(?:facturas?|boletas?)\b.*\bemitimos\b",
+    _re.IGNORECASE,
+)
+
+
+def _label_mes_anio(fecha) -> str:
+    from .temas.periodos import _MESES_NOMBRE
+    try:
+        return f"{_MESES_NOMBRE[fecha.month - 1].capitalize()} {fecha.year}"
+    except Exception:
+        return str(fecha)
 
 
 def _resp_comparacion_chat(context: dict, pregunta: str, ini_a, fin_a,
@@ -3444,6 +3471,8 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
 
         def _en_frase_label_cl(valor):
             _txt = str(valor or "").strip()
+            # Evita «a favor de del 01/11…»: los rangos se nombran sin el "del".
+            _txt = _re.sub(r"^del\s+", "", _txt, flags=_re.IGNORECASE)
             return (_txt[:1].lower() + _txt[1:]) if _txt else _txt
 
         def _con_articulo_label_cl(valor, mayuscula=False):
@@ -3914,6 +3943,100 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
     # El saludo solo corresponde al primer turno (o a un saludo explícito).
     _turnos_previos = len((contexto_activo or {}).get("turnos") or [])
 
+    # ── Ventas del principiante: resueltas en Python, sin Gemini ──────────────
+    if not accion:
+        _pv = _qt(str(pregunta or "")).lower()
+        _es_por_mes = bool(_RE_CONSULTA_VENTAS_MES.search(_pv)) and bool(
+            _re.search(r"\b(?:este|a[oó]s?|ano|20\d{2})\b", _pv))
+        if _es_por_mes and not any(k in _pv for k in ("reporte", "pdf", "excel")):
+            return _respuesta_ventas_por_mes(
+                context, context["user_id"], pregunta, max_rows, start_time)
+        if (_RE_CONTEO_COMPROBANTES.search(_pv)
+                and not any(k in _pv for k in ("reporte", "pdf", "excel"))):
+            _per_comp = _detectar_periodo_simple(_pv)
+            if _per_comp:
+                return _respuesta_conteo_comprobantes(
+                    context, context["user_id"], pregunta,
+                    _per_comp[0], _per_comp[1], _per_comp[2],
+                    max_rows, start_time)
+
+        # «y comparado con el mes pasado» / «y vs octubre» sobre la ÚLTIMA
+        # consulta de ventas: comparar_libre en Python, nunca Gemini.
+        if _RE_COMPARACION_CONTINUACION.match(_pv):
+            _ta_comp = dict((contexto_activo or {}).get("tema_activo") or {})
+            _pend_raw = (contexto_activo or {}).get("pregunta_pendiente")
+            _pend_comp = {}
+            if _pend_raw:
+                try:
+                    _cand = _json_global.loads(_pend_raw)
+                    if isinstance(_cand, dict):
+                        _pend_comp = _cand
+                except (TypeError, ValueError):
+                    pass
+            _fi_s = str(_ta_comp.get("fecha_inicio")
+                        or _pend_comp.get("fecha_inicio") or "")
+            _ff_s = str(_ta_comp.get("fecha_fin")
+                        or _pend_comp.get("fecha_fin") or "")
+            _categoria_comp = str(_ta_comp.get("categoria")
+                                  or _pend_comp.get("categoria") or "")
+            _reciente_comp = _tema_reciente(
+                _ta_comp.get("temas_recientes"), ()) or {}
+            _es_ventas_comp = (
+                _categoria_comp == "ventas"
+                or (_categoria_comp == "financiero" and (
+                    "factura" in str(_ta_comp.get("sql") or "").lower()
+                    or str(_reciente_comp.get("categoria") or "") == "ventas"))
+            )
+            if _fi_s and _ff_s and _es_ventas_comp and not _ta_comp.get("pdf_edit"):
+                try:
+                    from datetime import date as _d_cc, timedelta as _td_cc
+                    import calendar as _cal_cc
+                    _fi_comp = _d_cc.fromisoformat(_fi_s[:10])
+                    _ff_comp = _d_cc.fromisoformat(_ff_s[:10])
+                    if _ff_comp > _d_cc.today():
+                        _ff_comp = _d_cc.today()
+                    _per_b = _detectar_periodo_simple(_pv)
+                    _es_anio_comp = (str(_ta_comp.get("granularidad") or "")
+                                     == "anio"
+                                     or str(_ta_comp.get("periodo_etiqueta") or "")
+                                     .lower().startswith(("año", "ano")))
+                    if (_per_b and "pasado" not in _pv
+                            and "anterior" not in _pv and not _es_anio_comp):
+                        _ib_comp, _bf_comp = _per_b[0], _per_b[1]
+                    elif _es_anio_comp:
+                        _ib_comp = _fi_comp.replace(year=_fi_comp.year - 1)
+                        _bf_comp = _ff_comp.replace(year=_ff_comp.year - 1)
+                    elif "semana" in (_ta_comp.get("periodo_etiqueta") or "").lower():
+                        _ib_comp, _bf_comp = (
+                            _fi_comp - _td_cc(days=7), _ff_comp - _td_cc(days=7))
+                    else:
+                        _anio_b = (_fi_comp.year - 1 if _fi_comp.month == 1
+                                   else _fi_comp.year)
+                        _mes_b = 12 if _fi_comp.month == 1 else _fi_comp.month - 1
+                        _ult_b = _cal_cc.monthrange(_anio_b, _mes_b)[1]
+                        _ib_comp = _fi_comp.replace(
+                            year=_anio_b, month=_mes_b, day=1)
+                        _bf_comp = _ff_comp.replace(
+                            year=_anio_b, month=_mes_b,
+                            day=min(_ff_comp.day, _ult_b))
+                    _gran_comp = ("semana" if "semana" in (
+                        _ta_comp.get("periodo_etiqueta") or "").lower() else "mes")
+                    if _es_anio_comp:
+                        _lbl_a = f"Año {_fi_comp.year}"
+                        _lbl_b = f"Año {_ib_comp.year}"
+                    elif _gran_comp == "mes":
+                        _lbl_a = _label_mes_anio(_fi_comp)
+                        _lbl_b = _label_mes_anio(_ib_comp)
+                    else:
+                        _lbl_a = "Esta semana"
+                        _lbl_b = "Semana pasada"
+                    return _resp_comparacion_chat(
+                        context, pregunta, _fi_comp, _ff_comp,
+                        _ib_comp, _bf_comp, _lbl_a, _lbl_b,
+                        _gran_comp, start_time)
+                except Exception:
+                    logger.exception("comparación de continuación falló")
+
     # ── Un pedido nuevo cancela lo pendiente y empieza de cero ────────────────
     # Solo una respuesta corta acorde con lo preguntado (número, periodo,
     # opción del menú, sí/no) conserva el pendiente. «Quiero hacer un gráfico»
@@ -3923,7 +4046,9 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
         and not _es_seguimiento_reporte_datos(pregunta))
     # «generar reporte en pdf» tras un resumen/alertas NO es un pedido nuevo:
     # es la continuación del PDF que ya ofrecimos con esos mismos datos.
-    if (contexto_activo or {}).get("pregunta_pendiente") == "resumen_alertas_pdf":
+    if (contexto_activo or {}).get("pregunta_pendiente") in (
+            "resumen_alertas_pdf", "doc_elegir_tipo", "doc_datos",
+            "doc_confirmar", "doc_nombre", "doc_formato"):
         _pedido_nuevo_detectado = False
     _tiene_reporte_conv = isinstance(
         ((contexto_activo or {}).get("tema_activo") or {}).get("reporte_conv"),
@@ -8719,6 +8844,14 @@ def _formatear_respuesta_estandar(r: dict, pregunta: str = "") -> dict:
     r["tarjetas"] = r.get("tarjetas") or []
     r["lista"] = r.get("lista") or _fmt_lista_respuesta(r)
 
+    # Confirmaciones guiadas y mensajes de ayuda: el texto ya viene armado en
+    # varias líneas y con su propia pregunta final; no debe aplanarse.
+    if r.get("_texto_literal"):
+        r["texto"] = _fmt_negritas(str(r.get("respuesta") or ""))
+        r["conclusion"] = str(r.get("conclusion") or "").strip()
+        r["pregunta"] = _fmt_sin_markdown(r.get("pregunta") or "")
+        return r
+
     # La edición del PDF trae su propia pregunta (con texto después del «?»).
     # El separador genérico cortaría en el primer signo, así que se conserva.
     if r.get("_pdf_edit_respuesta"):
@@ -9759,10 +9892,13 @@ def _pdf_edit_guardar_estado(user: User, estado: dict) -> None:
 def _pdf_edit_iniciar_estado(tema: dict, tipo: str, datos: dict) -> dict:
     """Prepara el estado para poder editar el PDF recién generado por chat."""
     salida = dict(tema or {})
+    _titulo = str((datos or {}).get("titulo") or "")
+    _nombre = str((datos or {}).get("nombre") or _titulo or "tu reporte")
     salida["pdf_edit"] = _json_global.dumps({
         "tipo": str(tipo or ""),
         "datos": dict(datos or {}),
-        "titulo": str((datos or {}).get("titulo") or ""),
+        "titulo": _titulo or _nombre,
+        "nombre": _nombre,
         "color": "azul",
         "esperando": "",
     }, ensure_ascii=False, default=str)
@@ -10015,6 +10151,15 @@ def _procesar_edicion_pdf_chat(user: User, pregunta: str,
 
 def _responder_edicion_pdf(user: User, estado: dict, mensaje: str,
                            titulo: str = None, color: str = None) -> dict:
+    # El nombre del documento es el que vio el usuario al generarlo; se usa
+    # también en los PDF creados por los flujos anteriores.
+    _nombre = str(estado.get("nombre") or estado.get("titulo") or "").strip()
+    if _nombre and "**" not in mensaje:
+        if mensaje.startswith("Listo, cambié el color a"):
+            _valor = mensaje.rsplit(" a ", 1)[-1]
+            mensaje = f"Listo, cambié el color de **{_nombre}** a {_valor}"
+        elif mensaje.startswith("Listo, cambié el título."):
+            mensaje = f"Listo, cambié el título de **{_nombre}**."
     try:
         generado = _pdf_edit_regenerar(user, estado, titulo, color)
     except Exception:
@@ -10042,14 +10187,76 @@ def _responder_edicion_pdf(user: User, estado: dict, mensaje: str,
     }
 
 
+_RE_COMO_EDITAR_DOC = _re.compile(
+    r"\b(?:como|c[oó]mo)\s+(?:puedo|podr[ií]a|podria)\s+editar\b|"
+    r"\beditar\s+(?:el\s+)?(?:documento|reporte|pdf)\b",
+    _re.IGNORECASE,
+)
+
+
+def _respuesta_como_editar_documento(contexto: dict) -> dict:
+    """Guía al usuario para editar; distingue si ya generó un documento."""
+    estado = _pdf_edit_leer_estado(contexto)
+    nombre = str((estado or {}).get("nombre")
+                 or (estado or {}).get("titulo") or "").strip()
+    if nombre:
+        cuerpo = (
+            f"Puedes editar **{nombre}** escribiendo, por ejemplo:\n"
+            " • «cambia el título a Ventas de noviembre»\n"
+            " • «cambia el color a verde»\n"
+            "También puedo agregar o quitar el gráfico si me lo pides.\n"
+            "¿Qué quieres cambiar?"
+        )
+    else:
+        cuerpo = (
+            "Todavía no has generado ningún documento. Cuando me pidas uno, "
+            "por ejemplo «un reporte de ventas de octubre en PDF», podré "
+            "cambiarle el título y el color.\n"
+            "¿Quieres que generemos uno?"
+        )
+    resp = _resp_vaga(cuerpo)
+    resp.update({
+        "success": True, "tipo_respuesta": "ayuda_edicion",
+        "respuesta": cuerpo, "titulo": "Cómo editar el documento",
+        "pregunta": ("¿Qué quieres cambiar?" if nombre
+                     else "¿Quieres que generemos uno?"),
+        "mostrar": "texto", "_texto_literal": True,
+        "columnas": [], "filas": [], "total_filas": 0, "totales": {},
+        "puede_generar_reporte": False,
+    })
+    return resp
+
+
 def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None, diseno_config=None, guardar_plantilla=True, accion=None) -> dict:
     """Entrada pública: ejecuta la consulta y aplica el formato estándar."""
     if not accion:
         _ctx_edicion = get_contexto_activo(user.id) or {}
+        _pend_inicial = str(_ctx_edicion.get("pregunta_pendiente") or "")
+        _pend_doc = _pend_inicial in (
+            "doc_elegir_tipo", "doc_datos", "doc_confirmar", "doc_nombre",
+            "doc_formato", _PDF_EDIT_PENDIENTE,
+        )
+        if _pend_doc and _temas_documentos._es_cancelar(pregunta):
+            _temas_documentos._limpiar_estados_reporte(
+                user.id, _ctx_edicion.get("tema_activo"))
+            _resp_cancelar = _temas_documentos._respuesta_cancelar()
+            _registrar_tema_reciente(user, pregunta, _resp_cancelar)
+            return _formatear_respuesta_estandar(_resp_cancelar, pregunta)
+        if _RE_COMO_EDITAR_DOC.search(str(pregunta or "")):
+            _resp_ayuda = _respuesta_como_editar_documento(_ctx_edicion)
+            _registrar_tema_reciente(user, pregunta, _resp_ayuda)
+            return _formatear_respuesta_estandar(_resp_ayuda, pregunta)
         _resp_edicion = _procesar_edicion_pdf_chat(user, pregunta, _ctx_edicion)
         if _resp_edicion is not None:
             _registrar_tema_reciente(user, pregunta, _resp_edicion)
             return _formatear_respuesta_estandar(_resp_edicion, pregunta)
+        # Tras una consulta general de ventas, «en pdf» confirma antes de crear
+        # el archivo; los flujos tipados anteriores siguen generando directo.
+        _resp_conf = _temas_documentos.confirmar_desde_contexto(
+            user, pregunta, _ctx_edicion)
+        if _resp_conf is not None:
+            _registrar_tema_reciente(user, pregunta, _resp_conf)
+            return _formatear_respuesta_estandar(_resp_conf, pregunta)
         _ctx_antes_pdf = _ctx_edicion
         _resp_pdf_tipado = _generar_pdf_tipado_desde_contexto(
             user, pregunta, _ctx_antes_pdf)

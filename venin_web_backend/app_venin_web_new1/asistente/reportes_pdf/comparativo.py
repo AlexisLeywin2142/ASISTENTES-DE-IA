@@ -28,11 +28,16 @@ def generar(datos: dict) -> dict:
         (str(s.get("nombre") or ""), list(s.get("valores") or []))
         for s in (datos.get("series") or []) if isinstance(s, dict)
     ]
-    if etiquetas and series:
+    if etiquetas and series and not datos.get("sin_grafico"):
         bloques += base.subtitulo("Comparación por periodo")
-        bloques += base.grafico_barras_agrupadas(
-            datos.get("grafico_titulo", "Ventas: periodo A vs periodo B"),
-            etiquetas, series, ancho)
+        if "linea" in str(datos.get("tipo_grafico") or ""):
+            for nombre, valores in series:
+                bloques += base.grafico_linea(
+                    nombre, etiquetas, valores, ancho)
+        else:
+            bloques += base.grafico_barras_agrupadas(
+                datos.get("grafico_titulo", "Ventas: periodo A vs periodo B"),
+                etiquetas, series, ancho)
 
     columnas = datos.get("columnas") or []
     filas = datos.get("filas") or []

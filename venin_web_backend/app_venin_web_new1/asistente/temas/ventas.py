@@ -1,7 +1,19 @@
 """Funciones de texto y respuesta para ventas por vendedor y por periodo."""
-from datetime import date
+import json
+import logging
+import time
+from datetime import date, datetime
 
-from .periodos import _detectar_periodo_en_curso, _detectar_periodo_simple, _MESES_NOMBRE
+from django.db import connection
+
+from ..audit_logger import crear_conversacion, log_query, upsert_contexto
+from .periodos import (
+    _MESES_NOMBRE, _anio_solicitado, _detectar_periodo_en_curso,
+    _detectar_periodo_simple,
+)
+from .vagos import _resp_vaga
+
+logger = logging.getLogger(__name__)
 
 
 def _texto_conteo_ventas(columns: list, rows: list, inicio, fin, etiqueta: str) -> str:
@@ -136,3 +148,257 @@ def _texto_ventas_por_vendedor(pregunta: str, columns: list, rows: list) -> str:
         f"{_pref}, se registraron {_n_comp} {_comp_txt} por {_fmt(_total)}. "
         f"{_enc}: " + ", ".join(_partes) + "." + _pag
     )
+
+
+# ── Consultas de ventas resueltas en Python (sin Gemini) ──────────────────────
+
+def _fmt_sol(valor) -> str:
+    """Formato peruano de moneda: S/ 44,770.60 (nunca 44.770,60)."""
+    try:
+        numero = float(valor or 0)
+    except (TypeError, ValueError):
+        numero = 0.0
+    return f"S/ {numero:,.2f}"
+
+
+def _filtro_sucursal_ventas(context: dict, alias: str = "f") -> str:
+    if context.get("is_admin") or not context.get("sucursal_id"):
+        return ""
+    return f" AND {alias}.idsucursal = {int(context['sucursal_id'])}"
+
+
+def _filas_ventas(context: dict, inicio: date, fin: date, max_rows: int = 500) -> list:
+    """Comprobantes reales FAC/BOL del periodo, siempre con filtro de sucursal."""
+    sql = "\n".join([
+        "SELECT f.fecha, f.documen, f.serie, f.numero, f.total",
+        "FROM factura f",
+        "WHERE f.estado != 'ANU'",
+        "  AND f.documen IN ('FAC', 'BOL')",
+        "  AND f.fecha BETWEEN %s AND %s",
+        "  AND DATE(f.fecha) <= CURDATE()" + _filtro_sucursal_ventas(context),
+        "ORDER BY f.fecha, f.idfactura",
+        f"LIMIT {int(max_rows)}",
+    ])
+    with connection.cursor() as cur:
+        cur.execute(sql, [inicio.isoformat(), fin.isoformat()])
+        return [list(r) for r in cur.fetchall()]
+
+
+def _agg_ventas(filas: list) -> dict:
+    """Totales por tipo de comprobante y por día a partir de filas reales."""
+    def _num(v):
+        try:
+            return float(v or 0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    resumen = {
+        "comprobantes": len(filas), "total": 0.0,
+        "facturas": 0, "facturas_total": 0.0,
+        "boletas": 0, "boletas_total": 0.0, "por_dia": {},
+    }
+    for fila in filas:
+        monto = _num(fila[4] if len(fila) > 4 else 0)
+        resumen["total"] += monto
+        doc = str(fila[1] if len(fila) > 1 else "").upper()
+        if doc == "FAC":
+            resumen["facturas"] += 1
+            resumen["facturas_total"] += monto
+        elif doc == "BOL":
+            resumen["boletas"] += 1
+            resumen["boletas_total"] += monto
+        try:
+            dia = str(fila[0])[:10]
+            resumen["por_dia"][dia] = resumen["por_dia"].get(dia, 0.0) + monto
+        except Exception:
+            continue
+    for clave in ("total", "facturas_total", "boletas_total"):
+        resumen[clave] = round(resumen[clave], 2)
+    resumen["por_dia"] = {k: round(v, 2) for k, v in resumen["por_dia"].items()}
+    return resumen
+
+
+def _base_respuesta_ventas(context: dict, texto: str, pregunta: str,
+                           inicio: date, fin: date, etiqueta: str,
+                           categoria: str = "ventas") -> dict:
+    resp = _resp_vaga(texto)
+    resp.update({
+        "success": True,
+        "tipo_respuesta": "consulta",
+        "respuesta": texto,
+        "explicacion": texto,
+        "mostrar": "texto",
+        "mostrar_tabla": False,
+        "columnas": [], "filas": [], "total_filas": 0, "totales": {},
+        "tiene_grafico": False,
+        "sucursal": context.get("sucursal_nombre") or "",
+        "fecha_inicio": inicio.isoformat(), "fecha_fin": fin.isoformat(),
+        "periodo_etiqueta": etiqueta, "categoria": categoria,
+        "puede_generar_reporte": False,
+        "pregunta": ("¿Lo quieres en tabla, en gráfico o comparado "
+                     "con el periodo anterior?"),
+    })
+    return resp
+
+
+def _guardar_contexto_ventas(context: dict, user_id: int, pregunta: str,
+                             respuesta: dict, inicio: date, fin: date,
+                             etiqueta: str, filas_tabla: list) -> None:
+    try:
+        upsert_contexto(
+            user_id,
+            nuevo_turno={"pregunta": str(pregunta)[:300],
+                         "resumen": str(respuesta.get("respuesta") or "")[:300],
+                         "ts": datetime.now().isoformat()},
+            tema_activo={
+                "categoria": "ventas", "granularidad": "anio"
+                if str(etiqueta).startswith("año") else "mes",
+                "fecha_inicio": inicio.isoformat(), "fecha_fin": fin.isoformat(),
+                "periodo_etiqueta": etiqueta,
+                "columnas": ["Mes", "Total"], "filas_devueltas": len(filas_tabla),
+                "ventas_confirmable": True,
+            },
+            pregunta_pendiente=json.dumps({
+                "handler": "resultado_ofrecido",
+                "ofrecido": ["tabla", "grafico", "comparacion"],
+                "sujeto": "ventas",
+                "columnas": ["Mes", "Total"],
+                "filas": filas_tabla,
+                "fecha_inicio": inicio.isoformat(),
+                "fecha_fin": fin.isoformat(),
+                "periodo_etiqueta": etiqueta,
+                "categoria": "ventas",
+            }, ensure_ascii=False),
+        )
+    except Exception:
+        logger.exception("ventas: no se pudo guardar el contexto")
+
+
+def _respuesta_ventas_por_mes(context: dict, user_id: int, pregunta: str,
+                              max_rows: int, start_time: float) -> dict:
+    """«Cuánto vendimos por mes este año»: lista compacta, sin tabla ni futuros."""
+    hoy = date.today()
+    anio = _anio_solicitado(pregunta)
+    fin = hoy if anio == hoy.year else date(anio, 12, 31)
+    inicio = date(anio, 1, 1)
+
+    sql = "\n".join([
+        "SELECT DATE_FORMAT(f.fecha, '%m') AS mes_num,",
+        "       COUNT(*) AS comprobantes,",
+        "       ROUND(SUM(COALESCE(f.total, 0)), 2) AS total",
+        "FROM factura f",
+        "WHERE f.estado != 'ANU'",
+        "  AND f.documen IN ('FAC', 'BOL')",
+        f"  AND f.fecha BETWEEN '{inicio}' AND '{fin}'",
+        "  AND DATE(f.fecha) <= CURDATE()" + _filtro_sucursal_ventas(context),
+        "GROUP BY DATE_FORMAT(f.fecha, '%m')",
+        "ORDER BY mes_num ASC",
+        f"LIMIT {int(max_rows)}",
+    ])
+    with connection.cursor() as cur:
+        cur.execute(sql)
+        filas_sql = [list(r) for r in cur.fetchall()]
+
+    por_mes = {}
+    for fila in filas_sql:
+        try:
+            mes = int(fila[0])
+        except (TypeError, ValueError):
+            continue
+        por_mes[mes] = (int(fila[1] or 0), round(float(fila[2] or 0), 2))
+
+    meses = [(m, por_mes[m]) for m in sorted(por_mes) if por_mes[m][1] > 0]
+    total = round(sum(v[1] for _, v in meses), 2)
+    comprobantes = sum(v[0] for _, v in meses)
+    if meses:
+        mejor = max(meses, key=lambda x: x[1][1])
+        peor = min(meses, key=lambda x: x[1][1])
+        mejor_txt = f"{_MESES_NOMBRE[mejor[0]-1].capitalize()} — {_fmt_sol(mejor[1][1])}"
+        peor_txt = f"{_MESES_NOMBRE[peor[0]-1].capitalize()} — {_fmt_sol(peor[1][1])}"
+    else:
+        mejor_txt = peor_txt = "—"
+
+    titulo = f"Ventas por mes — {anio}"
+    texto = (
+        f"Ventas de {anio} del 01/01 al {fin.day:02d}/{fin.month:02d}/{fin.year}: "
+        f"total {_fmt_sol(total)} en {comprobantes:,} comprobantes."
+    )
+    lista = [
+        f"{_MESES_NOMBRE[m-1].capitalize()} {anio} — {_fmt_sol(v[1])} "
+        f"({v[0]:,} comprobantes)"
+        for m, v in meses
+    ]
+    if not lista:
+        lista = ["No hay ventas registradas en ese periodo para tu sucursal."]
+
+    tabla = [
+        [_MESES_NOMBRE[m-1].capitalize(), _fmt_sol(v[1])] for m, v in meses
+    ]
+    respuesta = _base_respuesta_ventas(
+        context, texto, pregunta, inicio, fin, f"año {anio}")
+    respuesta.update({
+        "titulo": titulo,
+        "lista": lista,
+        "tarjetas": [
+            {"etiqueta": "Total del año", "valor": _fmt_sol(total),
+             "tono": "azul", "principal": True},
+            {"etiqueta": "Mejor mes", "valor": mejor_txt, "tono": "verde"},
+            {"etiqueta": "Peor mes", "valor": peor_txt, "tono": "naranja"},
+        ],
+        "tiempo_ms": round((time.time() - start_time) * 1000, 2),
+    })
+    _elapsed = respuesta["tiempo_ms"]
+    try:
+        log_id = log_query(
+            user_id=user_id, username=context.get("username") or "",
+            sucursal_id=context.get("sucursal_id"), pregunta=str(pregunta)[:500],
+            sql_generado=sql, estado="OK", categoria="ventas",
+            filas_devueltas=len(meses), tiempo_ejecucion_ms=_elapsed,
+            explicacion=titulo, resumen=texto[:300],
+        )
+        if log_id and log_id > 0:
+            crear_conversacion(user_id, log_id)
+        respuesta["log_id"] = log_id
+    except Exception:
+        logger.exception("ventas: no se pudo auditar la consulta mensual")
+    _guardar_contexto_ventas(
+        context, user_id, pregunta, respuesta, inicio, fin, f"año {anio}", tabla)
+    return respuesta
+
+
+def _respuesta_conteo_comprobantes(context: dict, user_id: int, pregunta: str,
+                                   inicio: date, fin: date, etiqueta: str,
+                                   max_rows: int, start_time: float) -> dict:
+    """Facturas y boletas emitidas, con montos en formato peruano."""
+    filas = _filas_ventas(context, inicio, fin, max_rows)
+    agg = _agg_ventas(filas)
+    texto = (
+        f"En {etiqueta.lower()} emitimos **{agg['facturas']} facturas** por "
+        f"{_fmt_sol(agg['facturas_total'])} y **{agg['boletas']} boletas** por "
+        f"{_fmt_sol(agg['boletas_total'])}."
+    )
+    respuesta = _base_respuesta_ventas(
+        context, texto, pregunta, inicio, fin, etiqueta)
+    respuesta.update({
+        "titulo": f"Comprobantes emitidos — {etiqueta}",
+        "tarjetas": [
+            {"etiqueta": "Facturas", "valor": str(agg["facturas"]),
+             "tono": "azul", "principal": True},
+            {"etiqueta": "Boletas", "valor": str(agg["boletas"]), "tono": "verde"},
+            {"etiqueta": "Total", "valor": _fmt_sol(agg["total"]), "tono": "naranja"},
+        ],
+        "tiempo_ms": round((time.time() - start_time) * 1000, 2),
+    })
+    try:
+        log_query(
+            user_id=user_id, username=context.get("username") or "",
+            sucursal_id=context.get("sucursal_id"), pregunta=str(pregunta)[:500],
+            sql_generado="", estado="OK", categoria="ventas",
+            filas_devueltas=len(filas), tiempo_ejecucion_ms=respuesta["tiempo_ms"],
+            explicacion="Conteo de facturas y boletas", resumen=texto[:300],
+        )
+    except Exception:
+        logger.exception("ventas: no se pudo auditar el conteo de comprobantes")
+    _guardar_contexto_ventas(
+        context, user_id, pregunta, respuesta, inicio, fin, etiqueta, [])
+    return respuesta

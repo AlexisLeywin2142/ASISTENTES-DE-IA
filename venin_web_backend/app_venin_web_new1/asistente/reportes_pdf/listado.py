@@ -30,6 +30,18 @@ def generar(datos: dict) -> dict:
     elif datos.get("sin_datos"):
         bloques += base.conclusion(datos["sin_datos"], ancho)
 
+    grafico = datos.get("grafico") or {}
+    if grafico and not datos.get("sin_grafico"):
+        etiquetas = list(grafico.get("etiquetas") or [])
+        valores = list(grafico.get("valores") or [])
+        if etiquetas and valores:
+            fn = (base.grafico_linea if "linea" in str(
+                grafico.get("tipo") or datos.get("tipo_grafico") or "")
+                else base.grafico_barras)
+            bloques += base.subtitulo(str(grafico.get("titulo") or "Evolución"))
+            bloques += fn(str(grafico.get("titulo") or "Evolución"),
+                          etiquetas, valores, ancho)
+
     bloques += base.conclusion(datos.get("conclusion", ""), ancho)
 
     return base.construir(

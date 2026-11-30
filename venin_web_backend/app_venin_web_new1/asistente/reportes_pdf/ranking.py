@@ -24,7 +24,7 @@ def generar(datos: dict) -> dict:
 
     etiquetas = datos.get("etiquetas") or []
     valores = datos.get("valores") or []
-    if etiquetas and valores:
+    if etiquetas and valores and not datos.get("sin_grafico"):
         bloques += base.subtitulo("Ranking")
         bloques += base.grafico_barras_horizontales(
             datos.get("grafico_titulo", "Participación por posición"),
