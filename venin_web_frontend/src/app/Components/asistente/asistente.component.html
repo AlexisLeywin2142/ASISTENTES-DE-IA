@@ -34,7 +34,7 @@
             <hr class="line w-100 m-0">
 
             <!-- ── Alertas proactivas ────────────────────────────────────────── -->
-            <div *ngFor="let alerta of alertas" class="alerta" [ngClass]="alerta.tipo">
+            <div *ngFor="let alerta of alertas; trackBy: trackByIndice" class="alerta" [ngClass]="alerta.tipo">
                 {{ alerta.mensaje }}
             </div>
 
@@ -97,10 +97,10 @@
                 </div>
 
                 <!-- Lista agrupada por fecha -->
-                <div *ngFor="let grupo of gruposReportes" class="reportes-grupo">
+                <div *ngFor="let grupo of gruposReportes; trackBy: trackByIndice" class="reportes-grupo">
                     <div class="reportes-fecha-label">{{ grupo.label }}</div>
 
-                    <div *ngFor="let r of grupo.items" class="reporte-fila">
+                    <div *ngFor="let r of grupo.items; trackBy: trackByIndice" class="reporte-fila">
 
                         <!-- Iconos CSS (uno por formato disponible) -->
                         <div class="reporte-iconos">
@@ -288,7 +288,7 @@
 
                 <div #chatBox class="chat-box">
 
-                    <div *ngFor="let msg of mensajes"
+                    <div *ngFor="let msg of mensajes; trackBy: trackByMensaje"
                          class="msg-row"
                          [ngClass]="{'msg-row-user': msg.tipo === 'user', 'msg-row-separator': msg.tipo === 'separator'}">
 
@@ -303,25 +303,21 @@
 
                             <div *ngIf="!msg.wizardOculto && msg.tipoRespuesta !== 'vista_previa' && !(msg.modoEleccionTipo || (msg.wizardPaso >= 10 && (msg.wizardGrupoActivo || (msg.wizardPaso === 25 && msg.wizardGraficoActivo) || (msg.wizardPaso === 27 && msg.wizardDudaActiva) || msg.wizardPaso === 28 || msg.wizardPaso === 30)))" class="msg-texto">
                                 <!-- Formato estándar: título + 1-2 frases + tarjetas/lista + conclusión + UNA pregunta. -->
-                                <div *ngIf="msg.titulo" class="respuesta-titulo"><ng-container *ngFor="let seg of textoSegmentos(msg.titulo)"><strong *ngIf="seg.negrita">{{ seg.texto }}</strong><ng-container *ngIf="!seg.negrita">{{ seg.texto }}</ng-container></ng-container></div>
+                                <div *ngIf="msg.titulo" class="respuesta-titulo" [innerHTML]="msg._htmlTitulo"></div>
                                 <ng-container *ngIf="msg.textoEstructurado; else textoPlanoBubble">
-                                    <ng-container *ngFor="let seg of textoSegmentos(msg.textoEstructurado)"><strong *ngIf="seg.negrita">{{ seg.texto }}</strong><ng-container *ngIf="!seg.negrita">{{ seg.texto }}</ng-container></ng-container>
+                                    <span [innerHTML]="msg._htmlTextoEstructurado"></span>
                                 </ng-container>
                                 <ng-template #textoPlanoBubble>
-                                    <ng-container *ngFor="let seg of textoSegmentos(msg.texto)"><strong *ngIf="seg.negrita">{{ seg.texto }}</strong><ng-container *ngIf="!seg.negrita">{{ seg.texto }}</ng-container></ng-container>
+                                    <span [innerHTML]="msg._htmlTexto"></span>
                                 </ng-template>
                                 <ol *ngIf="msg.lista && msg.lista.length > 0 && !msg.listaRanking" class="respuesta-lista">
-                                    <li *ngFor="let item of msg.lista">
-                                        <ng-container *ngFor="let seg of textoSegmentos(item)"><strong *ngIf="seg.negrita">{{ seg.texto }}</strong><ng-container *ngIf="!seg.negrita">{{ seg.texto }}</ng-container></ng-container>
-                                    </li>
+                                    <li *ngFor="let item of msg._htmlLista; trackBy: trackByIndice" [innerHTML]="item"></li>
                                 </ol>
-                                <div *ngIf="msg.conclusion" class="respuesta-conclusion">
-                                    <ng-container *ngFor="let seg of textoSegmentos(msg.conclusion)"><strong *ngIf="seg.negrita">{{ seg.texto }}</strong><ng-container *ngIf="!seg.negrita">{{ seg.texto }}</ng-container></ng-container>
-                                </div>
+                                <div *ngIf="msg.conclusion" class="respuesta-conclusion" [innerHTML]="msg._htmlConclusion"></div>
                                 <ol *ngIf="msg.ejemplos && msg.ejemplos.length > 0" class="respuesta-ejemplos">
-                                    <li *ngFor="let ej of msg.ejemplos">{{ ej }}</li>
+                                    <li *ngFor="let ej of msg.ejemplos; trackBy: trackByIndice">{{ ej }}</li>
                                 </ol>
-                                <div *ngIf="msg.preguntaFinal" class="respuesta-pregunta"><ng-container *ngFor="let seg of textoSegmentos(msg.preguntaFinal)"><strong *ngIf="seg.negrita">{{ seg.texto }}</strong><ng-container *ngIf="!seg.negrita">{{ seg.texto }}</ng-container></ng-container></div>
+                                <div *ngIf="msg.preguntaFinal" class="respuesta-pregunta" [innerHTML]="msg._htmlPreguntaFinal"></div>
                                 <div *ngIf="msg.tablaOpciones" class="lista-opciones-conv">
                                     <div *ngIf="msg.tablaOpciones.intro" class="lista-opciones-intro">
                                         {{ msg.tablaOpciones.intro }}
@@ -357,7 +353,7 @@
 
                             <!-- Punto 5: tarjetas arriba; la lista compacta va debajo -->
                             <div *ngIf="msg.tarjetas && msg.tarjetas.length > 0" class="tarjetas-grid">
-                                <div *ngFor="let t of msg.tarjetas"
+                                <div *ngFor="let t of msg.tarjetas; trackBy: trackByIndice"
                                      class="tarjeta-item"
                                      [ngClass]="'tarjeta-' + t.tono">
                                     <span class="tarjeta-etiqueta">{{ t.etiqueta }}</span>
@@ -371,12 +367,12 @@
                                 <table class="lista-ranking-table">
                                     <thead>
                                         <tr>
-                                            <th *ngFor="let col of msg.listaRanking.cabecera">{{ col }}</th>
+                                            <th *ngFor="let col of msg.listaRanking.cabecera; trackBy: trackByIndice">{{ col }}</th>
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <tr *ngFor="let fila of msg.listaRanking.filas">
-                                            <td *ngFor="let cel of fila">{{ cel }}</td>
+                                        <tr *ngFor="let fila of msg.listaRanking.filas; trackBy: trackByIndice">
+                                            <td *ngFor="let cel of fila; trackBy: trackByIndice">{{ cel }}</td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -425,7 +421,7 @@
                                 <table class="table table-sm table-bordered mb-2">
                                     <thead>
                                         <tr>
-                                            <ng-container *ngFor="let col of colsVisibles(msg)">
+                                            <ng-container *ngFor="let col of colsVisibles(msg); trackBy: trackByCol">
                                                 <th *ngIf="col.toUpperCase() !== 'PORCENTAJE_TOTAL'"
                                                     class="th-sticky"
                                                     [ngClass]="colClass(col)">{{ labelCol(msg, col) }}</th>
@@ -433,8 +429,8 @@
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <tr *ngFor="let fila of filasPreview(msg)">
-                                            <ng-container *ngFor="let col of colsVisibles(msg)">
+                                        <tr *ngFor="let fila of filasPreview(msg); trackBy: trackByIndice">
+                                            <ng-container *ngFor="let col of colsVisibles(msg); trackBy: trackByCol">
                                                 <td *ngIf="col.toUpperCase() !== 'PORCENTAJE_TOTAL'"
                                                     [ngClass]="colClass(col)">{{ formatCelda(col, fila[msg.columnas.indexOf(col)]) }}</td>
                                             </ng-container>
@@ -652,7 +648,7 @@
 
                                     <!-- Chips de columnas -->
                                     <div class="wizard-conf-cols">
-                                        <span *ngFor="let col of colsVisibles(msg)"
+                                        <span *ngFor="let col of colsVisibles(msg); trackBy: trackByCol"
                                               class="wizard-col-chip" [ngClass]="colChipClass(msg, col)">
                                             {{ etiquetaCol(msg, col) }}
                                         </span>
@@ -715,7 +711,7 @@
                                             <!-- Columnas del reporte -->
                                             <ng-container *ngIf="colsFiltradas(msg, false).length > 0">
                                                 <div class="col-menu-section-header">Columnas del reporte</div>
-                                                <div *ngFor="let col of colsFiltradas(msg, false)" class="col-menu-row">
+                                                <div *ngFor="let col of colsFiltradas(msg, false); trackBy: trackByCol" class="col-menu-row">
                                                     <div *ngIf="msg.colEditando === col.key" class="col-rename-row" (click)="$event.stopPropagation()">
                                                         <input type="text" class="col-rename-input" autofocus
                                                                [value]="msg.colEditandoTexto"
@@ -743,7 +739,7 @@
                                             <ng-container *ngIf="colsFiltradas(msg, true).length > 0">
                                                 <div class="col-menu-divider"></div>
                                                 <div class="col-menu-section-header">Más columnas</div>
-                                                <div *ngFor="let col of colsFiltradas(msg, true)" class="col-menu-row">
+                                                <div *ngFor="let col of colsFiltradas(msg, true); trackBy: trackByCol" class="col-menu-row">
                                                     <div *ngIf="msg.colEditando === col.key" class="col-rename-row" (click)="$event.stopPropagation()">
                                                         <input type="text" class="col-rename-input" autofocus
                                                                [value]="msg.colEditandoTexto"
@@ -801,7 +797,7 @@
                                                 <table class="wizard-conf-preview-table">
                                                     <thead>
                                                         <tr>
-                                                            <th *ngFor="let col of colsVisibles(msg)"
+                                                            <th *ngFor="let col of colsVisibles(msg); trackBy: trackByCol"
                                                                 [ngClass]="colChipClass(msg, col)">
                                                                 {{ etiquetaCol(msg, col) }}
                                                             </th>
@@ -809,7 +805,7 @@
                                                     </thead>
                                                     <tbody>
                                                         <tr *ngFor="let fila of msg.vistaPreviaDatos.primeras_filas.slice(0, 5)">
-                                                            <td *ngFor="let col of colsVisibles(msg)">
+                                                            <td *ngFor="let col of colsVisibles(msg); trackBy: trackByCol">
                                                                 {{ formatCelda(col, fila[msg.vistaPreviaDatos.columnas_visibles.indexOf(col)]) }}
                                                             </td>
                                                         </tr>
@@ -909,7 +905,7 @@
                                 <div class="vista-previa-resumen-wrap">
                                     <div *ngIf="msg.vistaPreviaDatos.secciones?.resumen !== false && msg.vistaPreviaDatos.resumen"
                                          class="vista-previa-resumen">
-                                        <ng-container *ngFor="let seg of textoSegmentos(msg.vistaPreviaDatos.resumen)"><strong *ngIf="seg.negrita">{{ seg.texto }}</strong><ng-container *ngIf="!seg.negrita">{{ seg.texto }}</ng-container></ng-container>
+                                        <span [innerHTML]="htmlDesdeTexto(msg.vistaPreviaDatos?.resumen)"></span>
                                     </div>
                                     <div *ngIf="msg.comparacionDatos" class="comparacion-resumen" [ngClass]="_comparacionClase(msg)">
                                         <span>{{ _comparacionTexto(msg) }}</span>
@@ -943,7 +939,7 @@
                                             [Nota original: Columnas del reporte]
                                             <ng-container *ngIf="colsFiltradas(msg, false).length > 0">
                                                 <div class="col-menu-section-header">Columnas del reporte</div>
-                                                <div *ngFor="let col of colsFiltradas(msg, false)" class="col-menu-row">
+                                                <div *ngFor="let col of colsFiltradas(msg, false); trackBy: trackByCol" class="col-menu-row">
                                                     <div *ngIf="msg.colEditando === col.key" class="col-rename-row" (click)="$event.stopPropagation()">
                                                         <input type="text" class="col-rename-input" autofocus
                                                                [value]="msg.colEditandoTexto"
@@ -971,7 +967,7 @@
                                             <ng-container *ngIf="colsFiltradas(msg, true).length > 0">
                                                 <div class="col-menu-divider"></div>
                                                 <div class="col-menu-section-header">Más columnas</div>
-                                                <div *ngFor="let col of colsFiltradas(msg, true)" class="col-menu-row">
+                                                <div *ngFor="let col of colsFiltradas(msg, true); trackBy: trackByCol" class="col-menu-row">
                                                     <div *ngIf="msg.colEditando === col.key" class="col-rename-row" (click)="$event.stopPropagation()">
                                                         <input type="text" class="col-rename-input" autofocus
                                                                [value]="msg.colEditandoTexto"
@@ -1038,7 +1034,7 @@
                                     <table class="table table-sm table-bordered mb-2">
                                         <thead>
                                             <tr>
-                                                <th *ngFor="let col of colsVisibles(msg)"
+                                                <th *ngFor="let col of colsVisibles(msg); trackBy: trackByCol"
                                                     class="th-sticky" [ngClass]="colClass(col)"
                                                     [class.th-renamed]="msg.colsRenombradas && msg.colsRenombradas.includes(col)">
                                                     {{ etiquetaCol(msg, col) }}
@@ -1047,7 +1043,7 @@
                                         </thead>
                                         <tbody>
                                             <tr *ngFor="let fila of msg.vistaPreviaDatos.primeras_filas">
-                                                <td *ngFor="let col of colsVisibles(msg)"
+                                                <td *ngFor="let col of colsVisibles(msg); trackBy: trackByCol"
                                                     [ngClass]="colClass(col)">
                                                     {{ formatCelda(col, fila[msg.vistaPreviaDatos.columnas_visibles.indexOf(col)]) }}
                                                 </td>
@@ -1112,13 +1108,13 @@
                                     <table class="table table-sm table-bordered mb-2">
                                         <thead>
                                             <tr>
-                                                <th *ngFor="let col of colsVisibles(msg)"
+                                                <th *ngFor="let col of colsVisibles(msg); trackBy: trackByCol"
                                                     class="th-sticky" [ngClass]="colClass(col)">{{ etiquetaCol(msg, col) }}</th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             <tr *ngFor="let fila of msg.vistaPreviaDatos.primeras_filas">
-                                                <td *ngFor="let col of colsVisibles(msg)" [ngClass]="colClass(col)">{{ formatCelda(col, fila[msg.vistaPreviaDatos.columnas_visibles.indexOf(col)]) }}</td>
+                                                <td *ngFor="let col of colsVisibles(msg); trackBy: trackByCol" [ngClass]="colClass(col)">{{ formatCelda(col, fila[msg.vistaPreviaDatos.columnas_visibles.indexOf(col)]) }}</td>
                                             </tr>
                                         </tbody>
                                         <tfoot *ngIf="msg.vistaPreviaDatos.secciones?.totales !== false && hasTotalesVista(msg)">

@@ -1,12 +1,31 @@
-def get_formatos(workbook) -> dict:
+_COLORES_EXCEL = {
+    "azul": "#1F4E78",
+    "verde": "#276749",
+    "rojo": "#C53030",
+    "naranja": "#F39C12",
+    "gris": "#718096",
+}
+
+
+def color_excel(color: str, defecto: str) -> str:
+    """Convierte el color conversado en un hex válido para xlsxwriter."""
+    valor = str(color or "").strip()
+    if not valor:
+        return defecto
+    return _COLORES_EXCEL.get(
+        valor.lower(), valor if valor.startswith("#") else defecto)
+
+
+def get_formatos(workbook, color: str = "") -> dict:
     """
     Retorna todos los formatos xlsxwriter del reporte Excel.
     Todos los formatos son creados en el workbook recibido.
     """
+    acento = color_excel(color, "#1F4E78")
     return {
         "title": workbook.add_format({
             "bold": True, "font_size": 15,
-            "font_color": "#1B365D", "align": "left", "valign": "vcenter",
+            "font_color": acento, "align": "left", "valign": "vcenter",
         }),
         "meta_label": workbook.add_format({
             "bold": True, "font_size": 9,
@@ -17,7 +36,7 @@ def get_formatos(workbook) -> dict:
         }),
         "header": workbook.add_format({
             "bold": True, "font_size": 10, "font_color": "#FFFFFF",
-            "bg_color": "#1F4E78", "align": "center", "valign": "vcenter",
+            "bg_color": acento, "align": "center", "valign": "vcenter",
             "border": 1, "border_color": "#D2D6DC",
         }),
         "cell": workbook.add_format({
@@ -51,7 +70,7 @@ def get_formatos(workbook) -> dict:
             "align": "left", "valign": "vcenter",
         }),
         "total_num": workbook.add_format({
-            "bold": True, "font_size": 9, "font_color": "#1B365D",
+            "bold": True, "font_size": 9, "font_color": acento,
             "bg_color": "#E2E8F0", "border": 1, "border_color": "#CBD5E0",
             "align": "right", "valign": "vcenter", "num_format": "#,##0.00",
         }),

@@ -11,6 +11,7 @@ import xlsxwriter
 from xlsxwriter.utility import xl_col_to_name
 
 from .comun.archivos import get_exports_dir, limpiar_archivos_antiguos, RETENCION_HORAS
+from .excel.estilos import color_excel
 
 _AZUL = "#1F3B57"
 _NARANJA = "#F39C12"
@@ -44,7 +45,7 @@ def generar_excel_ventas(pregunta: str = "", titulo: str = "Reporte de ventas",
                          sucursal: str = "", periodo: str = "", filas: list = None,
                          total=None, tarjetas: list = None, grafico: dict = None,
                          username: str = "", nombre_archivo: str = "",
-                         columnas: list = None) -> dict:
+                         columnas: list = None, color: str = "") -> dict:
     """Genera el .xlsx de ventas con hoja de datos y hoja Resumen."""
     limpiar_archivos_antiguos(horas=RETENCION_HORAS)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -55,24 +56,25 @@ def generar_excel_ventas(pregunta: str = "", titulo: str = "Reporte de ventas",
     filepath = Path(get_exports_dir()) / filename
 
     wb = xlsxwriter.Workbook(str(filepath))
+    acento = color_excel(color, _CABECERA)
     fmt_titulo = wb.add_format({
-        "bold": True, "font_size": 16, "font_color": _AZUL, "valign": "vcenter"})
+        "bold": True, "font_size": 16, "font_color": acento, "valign": "vcenter"})
     fmt_meta = wb.add_format({"font_size": 9, "font_color": "#5C6B78"})
     fmt_header = wb.add_format({
-        "bold": True, "font_color": "white", "bg_color": _CABECERA,
+        "bold": True, "font_color": "white", "bg_color": acento,
         "align": "center", "valign": "vcenter", "border": 1,
-        "border_color": _CABECERA, "text_wrap": True})
+        "border_color": acento, "text_wrap": True})
     fmt_texto = wb.add_format({"font_size": 10, "valign": "vcenter"})
     fmt_fecha = wb.add_format({
         "font_size": 10, "num_format": _DATE, "valign": "vcenter"})
     fmt_money = wb.add_format({
         "font_size": 10, "num_format": _MONEY, "align": "right", "valign": "vcenter"})
     fmt_total_label = wb.add_format({
-        "bold": True, "bg_color": _CREMA, "font_color": _AZUL,
-        "top": 1, "top_color": _AZUL})
+        "bold": True, "bg_color": _CREMA, "font_color": acento,
+        "top": 1, "top_color": acento})
     fmt_total_money = wb.add_format({
-        "bold": True, "bg_color": _CREMA, "font_color": _AZUL,
-        "num_format": _MONEY, "align": "right", "top": 1, "top_color": _AZUL})
+        "bold": True, "bg_color": _CREMA, "font_color": acento,
+        "num_format": _MONEY, "align": "right", "top": 1, "top_color": acento})
 
     ws = wb.add_worksheet("Ventas")
     ws.hide_gridlines(2)

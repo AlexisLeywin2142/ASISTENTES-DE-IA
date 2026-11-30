@@ -16,6 +16,18 @@ type GraficoDatos = {
   horizontal?: boolean;
 };
 
+type TextoSegmento = { texto: string; negrita: boolean };
+
+/** Parte el texto en segmentos para pintar **cifras** sin innerHTML. */
+function segmentarTexto(valor: string | null | undefined): TextoSegmento[] {
+  const texto = String(valor || '');
+  return texto.split(/(\*\*[^*]+\*\*)/g)
+    .filter(p => p.length > 0)
+    .map(p => p.startsWith('**') && p.endsWith('**')
+      ? { texto: p.slice(2, -2), negrita: true }
+      : { texto: p, negrita: false });
+}
+
 class MensajeChat {
   tipo: string;
   texto: string;
@@ -175,6 +187,13 @@ class MensajeChat {
   conclusion: string;
   preguntaFinal: string;
   ejemplos: string[];
+  // HTML cacheado para evitar recalcular en cada tecla
+  _htmlTitulo: string;
+  _htmlTextoEstructurado: string;
+  _htmlTexto: string;
+  _htmlLista: string[];
+  _htmlConclusion: string;
+  _htmlPreguntaFinal: string;
 
   constructor() {
     this.tipo = 'assistant';
@@ -311,6 +330,12 @@ class MensajeChat {
     this.conclusion = '';
     this.preguntaFinal = '';
     this.ejemplos = [];
+    this._htmlTitulo = '';
+    this._htmlTextoEstructurado = '';
+    this._htmlTexto = '';
+    this._htmlLista = [];
+    this._htmlConclusion = '';
+    this._htmlPreguntaFinal = '';
   }
 }
 
@@ -328,6 +353,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChildren('chartCanvas') private chartCanvases: QueryList<ElementRef<HTMLCanvasElement>>;
   private _chartsPendientes: number[] = [];
   private _chartsSubscription: Subscription = null;
+  private _resizeTextareaRaf = 0;
 
   public pregunta: string = '';
   public mensajes: MensajeChat[] = [];
@@ -666,7 +692,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     const msgUser = new MensajeChat();
     msgUser.tipo = 'user';
     msgUser.texto = 'Verificar reporte: ' + label;
-    this.mensajes.push(msgUser);
+    this._registrarMensaje(msgUser);
     this.scrollAlFinal();
     this.consultando = true;
 
@@ -683,12 +709,12 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     ).subscribe(
       (r) => {
         this.consultando = false;
-        this.mensajes.push(this.mapearRespuesta(r, label));
+        this._registrarMensaje(this.mapearRespuesta(r, label));
         this.scrollAlFinal();
       },
       (err: HttpErrorResponse) => {
         this.consultando = false;
-        this.mensajes.push(this.mapearError(err));
+        this._registrarMensaje(this.mapearError(err));
         this.scrollAlFinal();
       }
     );
@@ -758,7 +784,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       );
       if (_vpMsg) {
         const _mu = new MensajeChat(); _mu.tipo = 'user'; _mu.texto = texto;
-        this.mensajes.push(_mu);
+        this._registrarMensaje(_mu);
         if (_esEditar) {
           _vpMsg.modoEditor             = true;
           _vpMsg.wizardTituloSugerido   = (_vpMsg.vistaPreviaDatos && _vpMsg.vistaPreviaDatos.titulo) || '';
@@ -788,7 +814,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
           const _ma = new MensajeChat();
           _ma.tipo = 'assistant'; _ma.tipoRespuesta = 'conversacion';
           _ma.texto = 'Listo, aquí puedes editar tu reporte. Cuando termines escribe «listo».';
-          this.mensajes.push(_ma);
+          this._registrarMensaje(_ma);
         } else {
           _vpMsg.modoEditor = false;
           _vpMsg.wizardPaso = 0;
@@ -797,7 +823,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
           const _ma = new MensajeChat();
           _ma.tipo = 'assistant'; _ma.tipoRespuesta = 'conversacion';
           _ma.texto = 'Perfecto, así quedó tu reporte. ¿Lo descargo en PDF o Excel?';
-          this.mensajes.push(_ma);
+          this._registrarMensaje(_ma);
         }
         this.pregunta = '';
         this.scrollAlFinal();
@@ -815,7 +841,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     const msgUser = new MensajeChat();
     msgUser.tipo = 'user';
     msgUser.texto = texto;
-    this.mensajes.push(msgUser);
+    this._registrarMensaje(msgUser);
     this.pregunta = '';
     this.resetTextarea();
     this.scrollAlFinal();
@@ -857,7 +883,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
           const _convResp = new MensajeChat();
           _convResp.tipo = 'assistant'; _convResp.tipoRespuesta = 'conversacion';
           _convResp.texto = _nm.texto || 'Listo, actualicé el reporte. Cuando termines escribe «listo».';
-          this.mensajes.push(_convResp);
+          this._registrarMensaje(_convResp);
           this.scrollAlFinal();
           return;
         }
@@ -875,7 +901,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
             _respCambio.tipo = 'assistant';
             _respCambio.tipoRespuesta = 'conversacion';
             _respCambio.texto = _nm.texto || 'Listo, actualicé el gráfico del reporte.';
-            this.mensajes.push(_respCambio);
+            this._registrarMensaje(_respCambio);
             this.scrollAlFinal();
             return;
           }
@@ -883,7 +909,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
         if (_nm.tipoRespuesta === 'vista_previa') {
           this.mensajes.forEach(m => { if (m.tipoRespuesta === 'vista_previa') { m.vistaPreviaAnterior = true; } });
         }
-        this.mensajes.push(_nm);
+        this._registrarMensaje(_nm);
         this.scrollAlFinal();
         if (_nm.colsRenombradas && _nm.colsRenombradas.length > 0) {
           setTimeout(() => { _nm.colsRenombradas = []; }, 2000);
@@ -893,7 +919,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
         this.consultando = false;
         const errMsg = this.mapearError(err);
         errMsg.preguntaOriginal = texto;
-        this.mensajes.push(errMsg);
+        this._registrarMensaje(errMsg);
         this.scrollAlFinal();
       }
     );
@@ -905,7 +931,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     const msgUser = new MensajeChat();
     msgUser.tipo = 'user';
     msgUser.texto = (contexto ? contexto + ' — ' : '') + 'Verificar: ' + label;
-    this.mensajes.push(msgUser);
+    this._registrarMensaje(msgUser);
     this.pregunta = '';
     this.archivoParaVerificar = null;
     this.scrollAlFinal();
@@ -921,12 +947,12 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     ).subscribe(
       (r) => {
         this.consultando = false;
-        this.mensajes.push(this.mapearRespuesta(r, label));
+        this._registrarMensaje(this.mapearRespuesta(r, label));
         this.scrollAlFinal();
       },
       (err: HttpErrorResponse) => {
         this.consultando = false;
-        this.mensajes.push(this.mapearError(err));
+        this._registrarMensaje(this.mapearError(err));
         this.scrollAlFinal();
       }
     );
@@ -945,10 +971,16 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       ? event.target as HTMLTextAreaElement
       : (this.chatTextarea ? this.chatTextarea.nativeElement : null);
     if (!el) { return; }
-    el.style.height = 'auto';
-    const max = Math.max(96, window.innerHeight * 0.4);
-    el.style.height = Math.min(el.scrollHeight, max) + 'px';
-    el.style.overflowY = el.scrollHeight > max ? 'auto' : 'hidden';
+    if (this._resizeTextareaRaf) { cancelAnimationFrame(this._resizeTextareaRaf); }
+    this.ngZone.runOutsideAngular(() => {
+      this._resizeTextareaRaf = requestAnimationFrame(() => {
+        this._resizeTextareaRaf = 0;
+        el.style.height = 'auto';
+        const max = Math.max(96, window.innerHeight * 0.4);
+        el.style.height = Math.min(el.scrollHeight, max) + 'px';
+        el.style.overflowY = el.scrollHeight > max ? 'auto' : 'hidden';
+      });
+    });
   }
 
   resetTextarea(): void {
@@ -1508,7 +1540,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     const msgUser = new MensajeChat();
     msgUser.tipo = 'user';
     msgUser.texto = texto;
-    this.mensajes.push(msgUser);
+    this._registrarMensaje(msgUser);
     this.scrollAlFinal();
 
     this.consultando = true;
@@ -1547,7 +1579,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
         if (_nm.tipoRespuesta === 'vista_previa') {
           this.mensajes.forEach(m => { if (m.tipoRespuesta === 'vista_previa') { m.vistaPreviaAnterior = true; } });
         }
-        this.mensajes.push(_nm);
+        this._registrarMensaje(_nm);
         this.scrollAlFinal();
         if (_nm.colsRenombradas && _nm.colsRenombradas.length > 0) {
           setTimeout(() => { _nm.colsRenombradas = []; }, 2000);
@@ -1557,7 +1589,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
         this.consultando = false;
         const errMsg = this.mapearError(err);
         errMsg.preguntaOriginal = texto;
-        this.mensajes.push(errMsg);
+        this._registrarMensaje(errMsg);
         this.scrollAlFinal();
       }
     );
@@ -1753,6 +1785,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
         separador.tipo = 'separator';
         separador.texto = '— Sesión actual —';
         historialMsgs.push(separador);
+        historialMsgs.forEach(m => this._prepararMensaje(m));
         this.historialCount = historialMsgs.length;
         this.mensajes = [...historialMsgs, ...this.mensajes];
         this.scrollAlFinal();
@@ -2054,6 +2087,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       msg.periodoInicio = _per ? _per.inicio : null;
       msg.periodoFin    = _per ? _per.fin    : null;
     }
+    this._prepararMensaje(msg);
     return msg;
   }
 
@@ -2061,6 +2095,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     const msg = new MensajeChat();
     msg.tipo = 'error';
     msg.texto = this.textoErrorHttp(err, 'No pude completar la consulta. Intenta de nuevo.');
+    this._prepararMensaje(msg);
     return msg;
   }
 
@@ -2081,7 +2116,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     const msg = new MensajeChat();
     msg.tipo = 'error';
     msg.texto = texto;
-    this.mensajes.push(msg);
+    this._registrarMensaje(msg);
   }
 
   // ── Selector de columnas ───────────────────────────────────────────────────
@@ -2312,7 +2347,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     const userBubble = new MensajeChat();
     userBubble.tipo = 'user';
     userBubble.texto = texto;
-    this.mensajes.push(userBubble);
+    this._registrarMensaje(userBubble);
 
     const matches = this._matchColInfos(vpMsg.colInfos, colRef);
 
@@ -2321,7 +2356,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       const rm = new MensajeChat();
       rm.tipo = 'assistant'; rm.esRespuestaLocalCol = true;
       rm.texto = `No encontré la columna "${colRef}". Las disponibles son: ${labels}.`;
-      this.mensajes.push(rm);
+      this._registrarMensaje(rm);
       this.scrollAlFinal();
       return true;
     }
@@ -2341,7 +2376,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
         sm.suggestCol = { label: matches[0].etiqueta, colKey: matches[0].key };
         sm.suggestAccion = accion;
         sm.suggestVistaIdx = this.mensajes.indexOf(vpMsg);
-        this.mensajes.push(sm);
+        this._registrarMensaje(sm);
         this.scrollAlFinal();
         return true;
       }
@@ -2355,7 +2390,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       const rm = new MensajeChat();
       rm.tipo = 'assistant'; rm.esRespuestaLocalCol = true;
       rm.texto = `Listo, ${verb} ${matches[0].etiqueta}. Quedan ${vis} de ${total} columnas.`;
-      this.mensajes.push(rm);
+      this._registrarMensaje(rm);
       if (vpMsg.wizardPaso === 30) { vpMsg.colInfos = newColInfos; }
       else { this._clonarVistaPreviaMsg(vpMsg, newColInfos); }
       this.scrollAlFinal();
@@ -2368,7 +2403,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     dm.disambigOpciones = matches.slice(0, 2).map(m => ({ label: m.etiqueta, colKey: m.key }));
     dm.disambigAccion = accion;
     dm.disambigVistaIdx = this.mensajes.indexOf(vpMsg);
-    this.mensajes.push(dm);
+    this._registrarMensaje(dm);
     this.scrollAlFinal();
     return true;
   }
@@ -2590,15 +2625,44 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     return !!msg && (msg.modoEditor || !msg.desdeReporteConv || msg.wizardPaso === 30);
   }
 
-  /** Divide el texto en segmentos para pintar **cifras** sininnerHTML. */
-  textoSegmentos(texto: string | null | undefined): Array<{ texto: string; negrita: boolean }> {
-    const valor = String(texto || '');
-    const partes = valor.split(/(\*\*[^*]+\*\*)/g);
-    return partes
-      .filter(p => p.length > 0)
-      .map(p => p.startsWith('**') && p.endsWith('**')
-        ? { texto: p.slice(2, -2), negrita: true }
-        : { texto: p, negrita: false });
+  private _escHtml(texto: string): string {
+    return String(texto || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  htmlDesdeTexto(texto: string | null | undefined): string {
+    return segmentarTexto(texto).map(s =>
+      s.negrita ? `<strong>${this._escHtml(s.texto)}</strong>` : this._escHtml(s.texto)
+    ).join('');
+  }
+
+  private _prepararMensaje(msg: MensajeChat): void {
+    if (!msg) { return; }
+    msg._htmlTitulo = this.htmlDesdeTexto(msg.titulo);
+    msg._htmlTextoEstructurado = this.htmlDesdeTexto(msg.textoEstructurado);
+    msg._htmlTexto = this.htmlDesdeTexto(msg.texto);
+    msg._htmlConclusion = this.htmlDesdeTexto(msg.conclusion);
+    msg._htmlPreguntaFinal = this.htmlDesdeTexto(msg.preguntaFinal);
+    msg._htmlLista = Array.isArray(msg.lista) ? msg.lista.map(it => this.htmlDesdeTexto(it)) : [];
+  }
+
+  private _registrarMensaje(msg: MensajeChat): void {
+    this._prepararMensaje(msg);
+    this.mensajes.push(msg);
+  }
+
+  trackByMensaje(_i: number, msg: MensajeChat): any {
+    return msg ? msg.chartId : _i;
+  }
+
+  trackByIndice(i: number): number { return i; }
+
+  trackByCol(_i: number, col: any): string {
+    return String(col && col.key ? col.key : col);
   }
 
   private _opcionesGrafico(tieneComparacion: boolean): Array<{ key: string; label: string }> {
@@ -3342,7 +3406,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     clone.vistaPreviaAnterior = false;
     clone.modoEditor = vpMsg.modoEditor;
     // Push at end so it appears after the confirmation message
-    this.mensajes.push(clone);
+    this._registrarMensaje(clone);
   }
 
   // ── Wizard: elección de tipo ───────────────────────────────────────────────
@@ -3377,7 +3441,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     choiceMsg.sucursal = msg.sucursal || '';
     choiceMsg.vistaPreviaDatos = msg.vistaPreviaDatos;
 
-    this.mensajes.push(choiceMsg);
+    this._registrarMensaje(choiceMsg);
     this.scrollAlFinal();
   }
 
@@ -3526,14 +3590,14 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
         if (_nm.tipoRespuesta === 'vista_previa') {
           this.mensajes.forEach(m => { if (m.tipoRespuesta === 'vista_previa') { m.vistaPreviaAnterior = true; } });
         }
-        this.mensajes.push(_nm);
+        this._registrarMensaje(_nm);
         this.scrollAlFinal();
       },
       (err: HttpErrorResponse) => {
         this.consultando = false;
         const errMsg = this.mapearError(err);
         errMsg.preguntaOriginal = textoOrig;
-        this.mensajes.push(errMsg);
+        this._registrarMensaje(errMsg);
         this.scrollAlFinal();
       }
     );
@@ -3762,7 +3826,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     qMsg.wizardGrupoOpcionSeleccionada = sug ? sug.key : (pq.opciones[0] || {key: ''}).key;
     qMsg.wizardGrupoActivo = true;
     this._wiz.msgIndices[idx] = this.mensajes.length;
-    this.mensajes.push(qMsg);
+    this._registrarMensaje(qMsg);
     this.scrollAlFinal();
   }
 
@@ -3786,11 +3850,11 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
         ningunaMsg.tipo = 'user';
         ningunaMsg.texto = 'Ninguna';
         ningunaMsg.esRespuestaWizard = true;
-        this.mensajes.push(ningunaMsg);
+        this._registrarMensaje(ningunaMsg);
         const errMsg = new MensajeChat();
         errMsg.tipo = 'assistant';
         errMsg.texto = 'El reporte necesita al menos una columna. Por favor elige al menos una opción.';
-        this.mensajes.push(errMsg);
+        this._registrarMensaje(errMsg);
         this._wizCrearPregunta(paso);
         return;
       }
@@ -3804,7 +3868,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     userMsg.texto = opt ? opt.label : opcionKey;
     userMsg.esRespuestaWizard = true;
     userMsg.wizardRespuestaPasoIdx = paso;
-    this.mensajes.push(userMsg);
+    this._registrarMensaje(userMsg);
     this._wiz.pregActual = paso + 1;
     this._wizCrearPregunta(paso + 1);
   }
@@ -3842,7 +3906,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     ordMsg.wizardOrdenSeleccionado = rec ? rec.key : opts[0].key;
     ordMsg.wizardGrupoActivo = true;
     this._wiz.msgIndices[this._wiz.preguntas.length] = this.mensajes.length;
-    this.mensajes.push(ordMsg);
+    this._registrarMensaje(ordMsg);
     this.scrollAlFinal();
   }
 
@@ -3858,7 +3922,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     userMsg.texto = opt ? opt.label + ' — ' + opt.detail : key;
     userMsg.esRespuestaWizard = true;
     userMsg.wizardRespuestaPasoIdx = this._wiz.preguntas.length;
-    this.mensajes.push(userMsg);
+    this._registrarMensaje(userMsg);
     this._wizCrearPreguntaGrafico();
   }
 
@@ -3963,7 +4027,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       const aviso = new MensajeChat();
       aviso.tipo = 'assistant';
       aviso.texto = 'No hay datos para previsualizar este reporte.';
-      this.mensajes.push(aviso);
+      this._registrarMensaje(aviso);
       this.scrollAlFinal();
       return;
     }
@@ -4061,7 +4125,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     confMsg.vistaPreviaTipoGrafico = confMsg.wizardTipoGrafico || 'ninguno';
     confMsg.vistaPreviaGraficoOpciones = this._opcionesGrafico(tieneComparacion);
     if (!tieneComparacion) { confMsg.comparacionDatos = null; }
-    this.mensajes.push(confMsg);
+    this._registrarMensaje(confMsg);
     this.scrollAlFinal();
     if (confMsg.graficVisible) { this._scheduleChart(confMsg); }
     if (confMsg.wizardTipoGrafico === 'comparacion' && tieneComparacion) {
@@ -4221,7 +4285,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
         confMsg.mostrarMenuColumnas = false;
         confMsg.vistaPreviaGraficoDropdown = false;
         const nm = this.mapearRespuesta(r, 'genéralo');
-        this.mensajes.push(nm);
+        this._registrarMensaje(nm);
         this.scrollAlFinal();
       },
       (err: HttpErrorResponse) => {
@@ -4265,7 +4329,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     grafMsg.wizardGraficoOpciones = opciones;
     grafMsg.wizardTipoGrafico = opciones[0].key;
     grafMsg.wizardGraficoActivo = true;
-    this.mensajes.push(grafMsg);
+    this._registrarMensaje(grafMsg);
     this.scrollAlFinal();
   }
 
@@ -4279,7 +4343,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     userMsg.tipo = 'user';
     userMsg.texto = opt ? opt.label : key;
     userMsg.esRespuestaWizard = true;
-    this.mensajes.push(userMsg);
+    this._registrarMensaje(userMsg);
     this._wizCrearPreguntaDuda();
   }
 
@@ -4290,7 +4354,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     dudaMsg.wizardPaso = 27;
     dudaMsg.texto = texto;
     dudaMsg.wizardDudaActiva = true;
-    this.mensajes.push(dudaMsg);
+    this._registrarMensaje(dudaMsg);
     this.scrollAlFinal();
   }
 
@@ -4301,13 +4365,13 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     userMsg.tipo = 'user';
     userMsg.texto = si ? 'Sí' : 'No';
     userMsg.esRespuestaWizard = true;
-    this.mensajes.push(userMsg);
+    this._registrarMensaje(userMsg);
     if (si) {
       const inputMsg = new MensajeChat();
       inputMsg.tipo = 'assistant';
       inputMsg.wizardPaso = 28;
       inputMsg.texto = 'Escribe tu duda abajo y pulsa Enviar.';
-      this.mensajes.push(inputMsg);
+      this._registrarMensaje(inputMsg);
       this.wizEsperaDuda = true;
       this.scrollAlFinal();
     } else {
@@ -4333,14 +4397,14 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     userMsg.tipo = 'user';
     userMsg.texto = duda;
     userMsg.esRespuestaWizard = true;
-    this.mensajes.push(userMsg);
+    this._registrarMensaje(userMsg);
     const cambioResp = this._wizAplicarCambio(duda);
     const cols = this._wizColsElegidas();
     const respuesta = cambioResp || this._wizResponderContexto(duda, cols);
     const respMsg = new MensajeChat();
     respMsg.tipo = 'assistant';
     respMsg.texto = respuesta;
-    this.mensajes.push(respMsg);
+    this._registrarMensaje(respMsg);
     this._wizCrearPreguntaDuda('¿Tienes otra duda?');
   }
 

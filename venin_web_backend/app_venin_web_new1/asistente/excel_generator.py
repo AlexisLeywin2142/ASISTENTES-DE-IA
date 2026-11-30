@@ -26,7 +26,9 @@ def generar_excel_reporte(pregunta: str, explicacion: str, columnas: list, filas
                           incluir_totales: bool = True,
                           encabezados: dict = None,
                            tipo_grafico: str = "",
-                           comparacion: dict = None) -> dict:
+                           comparacion: dict = None,
+                           nombre_archivo: str = "",
+                           color: str = "") -> dict:
     """
     Genera un archivo Excel profesional (.xlsx) con los resultados de la consulta.
     Retorna un diccionario con el nombre del archivo y la URL de descarga.
@@ -36,14 +38,17 @@ def generar_excel_reporte(pregunta: str, explicacion: str, columnas: list, filas
     exports_dir = get_exports_dir()
     timestamp_str = datetime.now().strftime("%Y%m%d_%H%M%S")
     random_id = uuid.uuid4().hex[:8]
-    filename = f"reporte_asistente_{random_id}_{timestamp_str}.xlsx"
+    filename = str(nombre_archivo or
+                   f"reporte_asistente_{random_id}_{timestamp_str}.xlsx")
+    if not filename.endswith(".xlsx"):
+        filename += ".xlsx"
     filepath = exports_dir / filename
 
     workbook  = xlsxwriter.Workbook(str(filepath))
     worksheet = workbook.add_worksheet("Resultados")
     worksheet.hide_gridlines(0)
 
-    formatos  = get_formatos(workbook)
+    formatos  = get_formatos(workbook, color)
     _resumen_excel = resumen_ejecutivo if incluir_resumen else ""
     start_row = escribir_cabecera(
         worksheet, workbook, explicacion, username, sucursal,

@@ -26,6 +26,13 @@ from .ventas import _agg_ventas, _filas_ventas, _fmt_sol
 logger = logging.getLogger(__name__)
 _re = re  # alias usado por las expresiones del flujo de confirmación
 
+# Cierre único tras generar o editar cualquier documento (PDF, Excel o ambos).
+PREGUNTA_FINAL_DOCUMENTO = (
+    "Puedes pedirme, por ejemplo: «cambia el título…», «cambia el color a verde»,\n"
+    " «agrega la columna cliente», «quita la columna serie» u «ordena por total».\n"
+    "¿Quieres cambiar algo o generar otro documento?"
+)
+
 # Orden del menú: la opción 1 es Ventas y la opción 2 es Compras.
 _DOCUMENTOS = [
     ("ventas",      "Ventas",                  "facturas y boletas",             "financiero", "Ventas"),
@@ -915,7 +922,8 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
             "total_todas_excel": ["TOTAL", "", "", "", total, "", "", "", "",
                                   round(sum(f[9] for f in filas_excel), 2),
                                   round(sum(f[10] for f in filas_excel), 2)],
-            "columnas_confirmacion": ["Fecha", "Tipo", "Comprobante", "Total"],
+            "columnas_confirmacion": [
+                "Fecha", "Comprobante", "Serie", "Número", "Total"],
             "conclusion": (f"El reporte contiene {len(filas_pdf):,} comprobantes "
                            f"por {_fmt_sol(total)} en el periodo consultado."),
             "grafico": None if un_solo_dia else {
@@ -1268,12 +1276,7 @@ def _respuesta_generado(user, cfg: dict, formatos: str, archivos: dict,
     etiqueta_formatos = ("PDF y Excel" if formatos == "ambos"
                          else formatos.upper())
     texto = f"Listo. Generé **{nombre}** ({etiqueta_formatos})."
-    pregunta = (
-        "Si quieres cambiar algo, escríbeme por ejemplo:\n"
-        " • «cambia el título a Ventas de noviembre»\n"
-        " • «cambia el color a verde»\n"
-        "¿Quieres cambiar algo o generar otro reporte?"
-    )
+    pregunta = PREGUNTA_FINAL_DOCUMENTO
     tema = dict(tema_base or {})
     for clave in _CLAVES_ESTADO_DOC:
         tema.pop(clave, None)
@@ -1281,7 +1284,7 @@ def _respuesta_generado(user, cfg: dict, formatos: str, archivos: dict,
         "tipo": str(cfg.get("tipo_pdf") or "listado"),
         "datos": dict(cfg.get("datos_pdf") or {}),
         "titulo": nombre, "color": "azul", "esperando": "",
-        "nombre": nombre,
+        "nombre": nombre, "formatos": str(formatos or "ambos"),
     }, ensure_ascii=False, default=str)
     upsert_contexto(
         user.id,

@@ -86,7 +86,9 @@ from .temas.productos import (
     _build_stock_bajo_sql, _texto_stock_bajo_natural, _respuesta_top_productos_vago,
 )
 from .temas import marcas as _temas_marcas
-from .temas.documentos import procesar_documentos
+from .temas.documentos import (
+    PREGUNTA_FINAL_DOCUMENTO, procesar_documentos,
+)
 from .temas.resumen import calcular as _calcular_resumen, es_resumen as _es_resumen
 from .temas.alertas import calcular as _calcular_alertas
 from .temas.notas_credito import (
@@ -8948,8 +8950,9 @@ _PDF_NOMBRES_TIPO = {
 }
 # Edición del PDF ya generado (por chat): solo título y color principal.
 _PDF_EDIT_PENDIENTE = "pdf_editar"
-_PDF_PREGUNTA_EDITAR = (
-    "¿Quieres cambiar algo del PDF? Puedo cambiar el título o el color.")
+# Alias para no tocar los llamados existentes: la pregunta final es la misma
+# tanto al generar como al editar, y siempre habla de «documento».
+_PDF_PREGUNTA_EDITAR = PREGUNTA_FINAL_DOCUMENTO
 _PDF_MENU_GENERAL = (
     "¿Qué quieres cambiar del documento? 1. Título 2. Color 3. Columnas 4. Orden")
 _PDF_SOLO_TITULO_COLOR = (
@@ -9924,8 +9927,13 @@ def _pdf_edit_guardar_estado(user: User, estado: dict) -> None:
     upsert_contexto(user.id, None, tema, _PDF_EDIT_PENDIENTE)
 
 
-def _pdf_edit_iniciar_estado(tema: dict, tipo: str, datos: dict) -> dict:
-    """Prepara el estado para poder editar el PDF recién generado por chat."""
+def _pdf_edit_iniciar_estado(tema: dict, tipo: str, datos: dict,
+                             formatos: str = "ambos") -> dict:
+    """Prepara el estado para editar el documento recién generado por chat.
+
+    Los flujos históricos que no informan el formato siguen regenerando
+    PDF y Excel; el flujo de documentos guarda el formato elegido.
+    """
     salida = dict(tema or {})
     _titulo = str((datos or {}).get("titulo") or "")
     _nombre = str((datos or {}).get("nombre") or _titulo or "tu reporte")
@@ -9936,6 +9944,7 @@ def _pdf_edit_iniciar_estado(tema: dict, tipo: str, datos: dict) -> dict:
         "nombre": _nombre,
         "color": "azul",
         "esperando": "",
+        "formatos": str(formatos or "ambos"),
     }, ensure_ascii=False, default=str)
     return salida
 
@@ -10000,13 +10009,28 @@ def _pdf_edit_menu_color(estado: dict) -> str:
     return "\n".join(lineas) + " (acepta número, texto o typo)"
 
 
+def _slug_documento(nombre: str) -> str:
+    """Nombre de archivo seguro a partir del título elegido por el usuario."""
+    base = _unicodedata.normalize("NFKD", str(nombre or ""))
+    base = "".join(c for c in base if not _unicodedata.combining(c))
+    base = _re.sub(r"[^A-Za-z0-9]+", "_", base).strip("_").lower()
+    return base[:60] or "reporte"
+
+
 def _pdf_edit_regenerar(user: User, estado: dict, titulo: str = None,
                         color: str = None) -> dict:
-    """Regenera el MISMO PDF con los mismos datos; solo cambia título/color."""
+    """Regenera solo los formatos con los que se generó el documento.
+
+    Los estados históricos sin «formatos» siguen generando PDF y Excel.
+    """
     from . import reportes_pdf as _reportes_pdf
     from .reportes_pdf import base as _base
     from .excel_generator import generar_excel_reporte
     from .excel_ventas import generar_excel_ventas
+
+    formatos = str(estado.get("formatos") or "ambos")
+    if formatos not in ("pdf", "excel", "ambos"):
+        formatos = "ambos"
 
     datos = dict(estado.get("datos") or {})
     tipo = str(estado.get("tipo") or "")
@@ -10015,20 +10039,26 @@ def _pdf_edit_regenerar(user: User, estado: dict, titulo: str = None,
     titulo_final = str(titulo or estado.get("titulo") or datos.get("titulo") or "Reporte")
     color_final = str(color or estado.get("color") or "azul")
     datos["titulo"] = titulo_final
-    datos["nombre_archivo"] = (
-        f"reporte_{tipo}_{datetime.now():%Y%m%d_%H%M%S}.pdf")
+    slug = _slug_documento(titulo_final)
+    stamp = f"{datetime.now():%Y%m%d_%H%M%S}"
 
-    with _base.color_tema(color_final):
-        archivo = _reportes_pdf.generar_pdf(tipo, datos)
+    archivo = None
+    if formatos in ("pdf", "ambos"):
+        datos["nombre_archivo"] = f"reporte_{slug}_{stamp}.pdf"
+        with _base.color_tema(color_final):
+            archivo = _reportes_pdf.generar_pdf(tipo, datos)
+    else:
+        datos.pop("nombre_archivo", None)
 
-    # El Excel se guarda con el MISMO título que el PDF.
+    # El Excel se guarda con el MISMO título y color, solo si se pidió Excel.
     tabla = datos.get("tabla") or {}
     columnas = datos.get("columnas") or tabla.get("columnas") or []
     filas = datos.get("filas") or tabla.get("filas") or []
     excel = None
-    if columnas and filas:
+    if formatos in ("excel", "ambos") and columnas and filas:
         try:
             ctx_user = get_user_context(user) or {}
+            nombre_excel = f"reporte_{slug}_{stamp}.xlsx"
             if tipo == "ventas":
                 # Mismo generador que en la creación, ahora con las columnas
                 # resultantes de la edición (Número sigue siendo texto).
@@ -10044,6 +10074,8 @@ def _pdf_edit_regenerar(user: User, estado: dict, titulo: str = None,
                     grafico=datos.get("grafico") or {},
                     username=str(ctx_user.get("username") or ""),
                     columnas=[str(c) for c in columnas],
+                    nombre_archivo=nombre_excel,
+                    color=color_final,
                 )
             else:
                 excel = generar_excel_reporte(
@@ -10054,9 +10086,11 @@ def _pdf_edit_regenerar(user: User, estado: dict, titulo: str = None,
                     username=str(ctx_user.get("username") or ""),
                     sucursal=str(datos.get("sucursal")
                                  or ctx_user.get("sucursal_nombre") or ""),
+                    nombre_archivo=nombre_excel,
+                    color=color_final,
                 )
         except Exception:
-            logger.exception("edición PDF: falló el Excel con el mismo título")
+            logger.exception("edición: falló el Excel con el mismo título")
 
     # Versión persistente en «Mis reportes» (auditoría, sin tocar datos de negocio).
     log_id = None
@@ -10072,27 +10106,29 @@ def _pdf_edit_regenerar(user: User, estado: dict, titulo: str = None,
             filas_devueltas=len(filas),
             tiempo_ejecucion_ms=0.0,
             excel_filename=(excel or {}).get("filename"),
-            pdf_filename=archivo["filename"],
+            pdf_filename=(archivo or {}).get("filename"),
             categoria=tipo,
             explicacion=titulo_final[:200],
-            resumen=f"PDF editado por chat: {titulo_final}"[:300],
+            resumen=f"Documento editado por chat: {titulo_final}"[:300],
         )
         if log_id and log_id > 0:
             crear_conversacion(user.id, log_id)
     except Exception:
-        logger.exception("edición PDF: no se pudo guardar en Mis reportes")
+        logger.exception("edición: no se pudo guardar en Mis reportes")
 
     estado["datos"] = datos
     estado["titulo"] = titulo_final
+    estado["nombre"] = titulo_final
     estado["color"] = color_final
     estado["esperando"] = ""
     _pdf_edit_guardar_estado(user, estado)
     return {
-        "archivo": archivo,
+        "archivo": archivo or {},
         "excel": excel or {},
         "log_id": log_id,
         "titulo": titulo_final,
         "color": color_final,
+        "formatos": formatos,
     }
 
 
@@ -10629,18 +10665,19 @@ def _responder_edicion_pdf(user: User, estado: dict, mensaje: str,
     # El nombre del documento es el que vio el usuario al generarlo; se usa
     # también en los PDF creados por los flujos anteriores.
     _nombre = str(estado.get("nombre") or estado.get("titulo") or "").strip()
-    if _nombre and "**" not in mensaje:
+    _nombre_final = str(titulo or _nombre).strip()
+    if _nombre_final and "**" not in mensaje:
         if mensaje.startswith("Listo, cambié el color a"):
             _valor = mensaje.rsplit(" a ", 1)[-1]
-            mensaje = f"Listo, cambié el color de **{_nombre}** a {_valor}"
+            mensaje = f"Listo, cambié el color de **{_nombre_final}** a {_valor}"
         elif mensaje.startswith("Listo, cambié el título."):
-            mensaje = f"Listo, cambié el título de **{_nombre}**."
+            mensaje = f"Listo, cambié el título de **{_nombre_final}**."
     try:
         generado = _pdf_edit_regenerar(user, estado, titulo, color)
     except Exception:
-        logger.exception("edición PDF: falló la regeneración")
+        logger.exception("edición: falló la regeneración")
         return _resp_edicion_texto(
-            "No pude regenerar el PDF con ese cambio. ¿Lo intentamos de nuevo?",
+            "No pude regenerar el documento con ese cambio. ¿Lo intentamos de nuevo?",
             "¿Lo intentamos de nuevo?")
     return {
         "success": True,
@@ -10654,8 +10691,8 @@ def _responder_edicion_pdf(user: User, estado: dict, mensaje: str,
         "columnas": [], "filas": [], "total_filas": 0,
         "totales": {}, "tiene_grafico": False,
         "titulo": generado["titulo"],
-        "pdf_url": generado["archivo"]["url"],
-        "pdf_nombre": generado["archivo"]["filename"],
+        "pdf_url": (generado["archivo"] or {}).get("url") or "",
+        "pdf_nombre": (generado["archivo"] or {}).get("filename") or "",
         "excel_url": (generado["excel"] or {}).get("url") or "",
         "excel_nombre": (generado["excel"] or {}).get("filename") or "",
         "log_id": generado.get("log_id"),
