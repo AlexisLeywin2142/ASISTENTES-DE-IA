@@ -8818,8 +8818,10 @@ _PDF_EDIT_PENDIENTE = "pdf_editar"
 _PDF_PREGUNTA_EDITAR = (
     "¿Quieres cambiar algo del PDF? Puedo cambiar el título o el color.")
 _PDF_SOLO_TITULO_COLOR = (
-    "Por ahora solo puedo cambiar el título y el color principal del PDF. "
-    + _PDF_PREGUNTA_EDITAR)
+    "Por ahora solo puedo cambiar el título y el color principal del PDF.")
+_PDF_MENU_EDITAR = (
+    "¿Qué quieres cambiar del PDF? 1. Título  2. Color "
+    "(acepta número, texto o typo)")
 _PDF_OPCIONES_COLOR = (
     ("azul", "Azul"), ("verde", "Verde"), ("rojo", "Rojo"),
     ("naranja", "Naranja"), ("gris", "Gris"))
@@ -9909,7 +9911,7 @@ def _resp_edicion_texto(texto: str, pregunta: str = None) -> dict:
     """Respuesta conversacional de la edición con su pregunta final explícita."""
     r = _resp_vaga(texto)
     r["_pdf_edit_respuesta"] = True
-    r["pregunta"] = pregunta or _PDF_PREGUNTA_EDITAR
+    r["pregunta"] = _PDF_PREGUNTA_EDITAR if pregunta is None else pregunta
     return r
 
 
@@ -9923,14 +9925,40 @@ def _procesar_edicion_pdf_chat(user: User, pregunta: str,
         return None
     texto = str(pregunta or "").strip()
     normal = _qt(texto).lower()
-    if normal in ("editar", "quiero editar"):
-        # Es el editor del asistente (wizard-conf), no la edición del PDF.
-        upsert_contexto(user.id, None,
-                        {k: v for k, v in ((contexto or {}).get("tema_activo") or {}).items()
-                         if k != "pdf_edit"}, None)
-        return None
-
     esperando = str(estado.get("esperando") or "")
+
+    # Justo después de generar el PDF, «editar» es la edición del PDF (sin
+    # Gemini). Fuera de ese estado sigue abriendo el wizard como antes.
+    if normal in ("editar", "quiero editar"):
+        estado["esperando"] = "opcion"
+        _pdf_edit_guardar_estado(user, estado)
+        return _resp_edicion_texto(_PDF_MENU_EDITAR, pregunta="")
+
+    if esperando == "opcion":
+        elegida = _re.fullmatch(
+            r"\s*(?:el\s+|la\s+|opcion\s+|numero\s+|d\s*|#\s*)?([12])\s*\)?\s*[.]?\s*",
+            normal)
+        if elegida:
+            cual = elegida.group(1)
+        elif "titulo" in normal:
+            cual = "1"
+        elif "color" in normal:
+            cual = "2"
+        elif normal in _AFIRMATIVAS_RESULTADO or _re.fullmatch(
+                r"\s*(?:d\s*|#\s*)?[3-9]\s*\)?\s*[.]?\s*", normal):
+            return _resp_edicion_texto(_PDF_MENU_EDITAR, pregunta="")
+        else:
+            cual = ""
+        if cual == "1":
+            estado["esperando"] = "titulo"
+            _pdf_edit_guardar_estado(user, estado)
+            return _resp_edicion_texto("¿Qué título quieres?")
+        if cual == "2":
+            estado["esperando"] = "color"
+            _pdf_edit_guardar_estado(user, estado)
+            return _resp_edicion_texto(_pdf_edit_menu_color(estado),
+                                       "¿Cuál quieres?")
+
     if esperando == "titulo":
         return _responder_edicion_pdf(
             user, estado, titulo=texto,
@@ -9940,7 +9968,7 @@ def _procesar_edicion_pdf_chat(user: User, pregunta: str,
     if _re.search(
             r"\b(numeros?|cifras?|valores?|montos?|columnas?|filas?|"
             r"fechas?|totales?|grafic\w*|datos?)\b", normal):
-        return _resp_edicion_texto(_PDF_SOLO_TITULO_COLOR)
+        return _resp_edicion_texto(_PDF_SOLO_TITULO_COLOR, _PDF_PREGUNTA_EDITAR)
 
     if esperando == "color":
         valor, nombre = _pdf_edit_resolver_color(texto, estado.get("color"))
@@ -9974,7 +10002,7 @@ def _procesar_edicion_pdf_chat(user: User, pregunta: str,
         return _resp_edicion_texto(_pdf_edit_menu_color(estado), "¿Cuál quieres?")
 
     if _re.search(r"\b(cambia|cambiar|pon|ponle|agrega|quita|modifica)\b", normal):
-        return _resp_edicion_texto(_PDF_SOLO_TITULO_COLOR)
+        return _resp_edicion_texto(_PDF_SOLO_TITULO_COLOR, _PDF_PREGUNTA_EDITAR)
     if normal in _AFIRMATIVAS_RESULTADO:
         return _resp_edicion_texto(_PDF_PREGUNTA_EDITAR)
 

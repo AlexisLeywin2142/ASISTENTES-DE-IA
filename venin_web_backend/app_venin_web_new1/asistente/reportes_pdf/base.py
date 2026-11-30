@@ -59,7 +59,7 @@ _COLORES = {
     "naranja": NARANJA,
     "gris": GRIS,
 }
-_LOGO = Path(__file__).resolve().parent / "assets" / "logo_serpico.png"
+_LOGO = Path(__file__).resolve().parent / "assets" / "logo_serpico_pdf.png"
 
 
 def _principal():
@@ -92,12 +92,12 @@ def color_tema(nombre: str):
 
 
 def _logo_flowable():
-    """Imagen real del logotipo, sin estirar, con altura de 1.2 cm."""
+    """Logotipo optimizado (recortado), sin estirar, con altura de 1.6 cm."""
     if not _LOGO.is_file():
         return None
     try:
         ancho_px, alto_px = ImageReader(str(_LOGO)).getSize()
-        alto = 1.2 * cm
+        alto = 1.6 * cm
         ancho = alto * ancho_px / alto_px
         return Image(str(_LOGO), width=ancho, height=alto)
     except Exception:
@@ -213,9 +213,10 @@ def _esc(texto) -> str:
 def cabecera(sucursal: str = "", periodo: str = "",
              generado: date | None = None, nombre_tipo: str = "",
              titulo: str = "", pregunta: str = "", ancho: float = 0):
-    """Bloque superior: logo S, empresa, datos de contexto, línea naranja y título.
+    """Bloque superior: logo real, empresa, contexto, píldora y título.
 
-    Devuelve una lista de flowables, lista para extender el ``story``.
+    El logotipo va a la izquierda y «Asistente Conversacional» al lado,
+    alineados verticalmente. Devuelve flowables listos para el ``story``.
     """
     estilos = _estilos()
     generado = generado or date.today()
@@ -236,10 +237,10 @@ def cabecera(sucursal: str = "", periodo: str = "",
             ("ALIGN", (0, 0), (-1, -1), "CENTER"),
             ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ]))
-    # El logotipo ya incluye el nombre SERPICO: no repetir "SERPICO S.R.L.".
+    # El logotipo ya incluye "SERPICO S.R.L.": no repetirlo como texto.
     datos = Table([
         [Paragraph("Asistente Conversacional", estilos["empresa"])],
-    ], colWidths=[ancho - 1.35 * cm] if ancho else None)
+    ], colWidths=[ancho - getattr(logo, "drawWidth", 1.05 * cm)] if ancho else None)
     datos.setStyle(TableStyle([
         ("VALIGN", (0, 0), (-1, -1), "BOTTOM"),
         ("LEFTPADDING", (0, 0), (-1, -1), 0),
@@ -252,12 +253,17 @@ def cabecera(sucursal: str = "", periodo: str = "",
         f"Generado: {generado.strftime('%d/%m/%Y')}",
         estilos["meta"],
     )
+    ancho_logo = getattr(logo, "drawWidth", 1.05 * cm)
+    ancho_restante = max((ancho or 18 * cm) - ancho_logo, 6 * cm)
     fila = Table([[logo, datos, contexto]],
-                 colWidths=[1.2 * cm, (ancho - 1.2 * cm) * 0.55,
-                            (ancho - 1.2 * cm) * 0.45] if ancho else None)
+                 colWidths=[ancho_logo, ancho_restante * 0.55,
+                            ancho_restante * 0.45] if ancho else None)
     fila.setStyle(TableStyle([
-        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("LEFTPADDING", (0, 0), (-1, -1), 0),
+        ("VALIGN", (0, 0), (1, 0), "MIDDLE"),
+        ("VALIGN", (2, 0), (2, 0), "TOP"),
+        ("LEFTPADDING", (1, 0), (1, 0), 8),
+        ("LEFTPADDING", (0, 0), (0, 0), 0),
+        ("LEFTPADDING", (2, 0), (2, 0), 0),
         ("RIGHTPADDING", (0, 0), (-1, -1), 0),
         ("TOPPADDING", (0, 0), (-1, -1), 0),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 0),

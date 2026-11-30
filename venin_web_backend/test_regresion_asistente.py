@@ -590,6 +590,9 @@ SECUENCIAS = [
       "cambia el titulo a Top productos de noviembre",
       "cambia el color a verde",
       "quiero cambiar el color", "3", "cambia los numeros"]),
+    ("pdf_editar_menu",
+     ["productos mas vendidos de este mes", "en pdf", "editar", "1",
+      "Reporte final de noviembre", "editar", "2", "2"]),
 ]
 
 
