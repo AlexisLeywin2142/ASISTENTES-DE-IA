@@ -44,12 +44,18 @@ def generar(datos: dict) -> dict:
     filas = list(datos.get("filas") or [])
     if columnas and filas:
         colores = {}
-        for idx, fila in enumerate(filas, start=1):
-            tipo = str(fila[1] if len(fila) > 1 else "").lower()
-            if "factura" in tipo:
-                colores[(idx, 1)] = _AZUL_FACTURA
-            elif "boleta" in tipo:
-                colores[(idx, 1)] = base.VERDE
+        col_tipo = None
+        for i, c in enumerate(columnas):
+            if str(c).strip().lower() in ("comprobante", "tipo"):
+                col_tipo = i
+                break
+        if col_tipo is not None:
+            for idx, fila in enumerate(filas, start=1):
+                tipo = str(fila[col_tipo] if len(fila) > col_tipo else "").lower()
+                if "factura" in tipo:
+                    colores[(idx, col_tipo)] = _AZUL_FACTURA
+                elif "boleta" in tipo:
+                    colores[(idx, col_tipo)] = base.VERDE
         bloques += base.subtitulo("Detalle de comprobantes", compact=True)
         bloques += base.tabla(columnas, filas, ancho, datos.get("total"),
                               colores=colores, compact=True)

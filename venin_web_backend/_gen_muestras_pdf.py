@@ -112,18 +112,24 @@ with patch("app_venin_web_new1.asistente.services.call_gemini",
             from openpyxl import load_workbook
             wb = load_workbook(destino, data_only=False)
             ws = wb["Ventas"]
-            tipos = [type(ws.cell(row=f, column=4).value).__name__ for f in range(8, 12)]
+            print("  encabezados:", [ws.cell(row=7, column=c).value for c in range(1, 6)])
+            tipos = [type(ws.cell(row=f, column=5).value).__name__ for f in range(8, 12)]
             print("  montos numéricos:", tipos)
             print("  fecha real:", type(ws.cell(row=8, column=1).value).__name__)
+            numero = ws.cell(row=8, column=4).value
+            print("  número texto:", numero, type(numero).__name__)
             print("  hojas:", wb.sheetnames,
                   "gráficos:", len(getattr(wb["Resumen"], "_charts", [])))
-            celda_total = ws.cell(row=ws.max_row, column=4)
+            celda_total = ws.cell(row=ws.max_row, column=5)
             formula = str(celda_total.value or "")
             print("  fórmula TOTAL:", formula,
                   "| negrita:", celda_total.font.bold,
                   "| formato:", celda_total.number_format)
+            assert [ws.cell(row=7, column=c).value for c in range(1, 6)] == [
+                "Fecha", "Comprobante", "Serie", "Número", "Total"]
             assert formula.startswith("=SUM("), "la fórmula debe usar SUM en inglés"
             assert "=SUMA(" not in formula
             assert celda_total.font.bold
             assert celda_total.number_format == '"S/ "#,##0.00'
+            assert isinstance(numero, str) and numero, "Número debe conservarse como texto"
             wb.close()

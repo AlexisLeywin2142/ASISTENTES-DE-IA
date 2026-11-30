@@ -839,9 +839,10 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
         for fila in filas:
             serie = str(fila[2] or "").strip()
             numero = str(fila[3] or "").strip()
-            comp = "-".join(p for p in (serie, numero) if p) or "—"
             doc = str(fila[1] or "").upper()
-            tipo = "Factura" if doc == "FAC" else "Boleta" if doc == "BOL" else doc
+            tipo = ("Factura" if doc == "FAC" else "Boleta" if doc == "BOL"
+                    else "Nota de crédito" if doc in ("NC", "NCR", "NCRED")
+                    else doc or "—")
             try:
                 monto = float(fila[4] or 0)
             except (TypeError, ValueError):
@@ -850,10 +851,11 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
                 fecha_real = date.fromisoformat(str(fila[0])[:10])
             except (TypeError, ValueError):
                 fecha_real = fila[0]
-            # Excel conserva fecha y monto como valores reales; el PDF usa texto.
-            filas_excel.append([fecha_real, tipo or "—", comp, monto])
+            # Excel conserva fecha y monto como valores reales; Serie/Número como texto.
+            filas_excel.append([fecha_real, tipo, serie or "—", numero or "—", monto])
             filas_pdf.append([
-                _fecha_ddmmyyyy(fila[0]), tipo or "—", comp, _fmt_sol(monto),
+                _fecha_ddmmyyyy(fila[0]), tipo, serie or "—", numero or "—",
+                _fmt_sol(monto),
             ])
         total = float(agg["total"] or 0)
         pct_f = (agg["facturas_total"] / total * 100) if total else 0.0
@@ -872,10 +874,14 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
                  "detalle": f"{agg['boletas']:,} boletas · {pct_b:.1f}% del total",
                  "tono": "verde", "borde": "verde"},
             ],
-            "columnas": ["Fecha", "Tipo", "Comprobante", "Total"],
+            "columnas": ["Fecha", "Comprobante", "Serie", "Número", "Total"],
             "filas": filas_excel,
             "filas_pdf": filas_pdf,
-            "total": ["TOTAL", "", "", total],
+            "total": ["TOTAL", "", "", "", total],
+            "columnas_todas": ["Fecha", "Comprobante", "Serie", "Número", "Total"],
+            "filas_excel_todas": list(filas_excel),
+            "filas_pdf_todas": list(filas_pdf),
+            "total_todas": ["TOTAL", "", "", "", total],
             "conclusion": (f"El reporte contiene {len(filas_pdf):,} comprobantes "
                            f"por {_fmt_sol(total)} en el periodo consultado."),
             "grafico": None if un_solo_dia else {
@@ -889,6 +895,79 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
         })
     elif clave == "comparacion":
         return cfg
+    elif clave == "compras":
+        columnas_raw, filas_raw = _filas_tabla_desde_contexto(
+            context, clave, inicio, fin, max_rows)
+        # columnas_raw: fecha, tipo_comprobante, serie, numero, proveedor, total, igv
+        filas_excel, filas_pdf = [], []
+        total_compra = 0.0
+        for fila in filas_raw:
+            serie = str(fila[2] if len(fila) > 2 else "").strip()
+            numero = str(fila[3] if len(fila) > 3 else "").strip()
+            doc = str(fila[1] if len(fila) > 1 else "").upper()
+            tipo = ("Factura" if doc in ("FAC", "01", "FACTURA") else
+                    "Boleta" if doc in ("BOL", "03", "BOLETA") else
+                    "Nota de crédito" if doc in ("NC", "07", "NCR", "NCRED") else
+                    doc or "—")
+            proveedor = str(fila[4] if len(fila) > 4 else "").strip() or "—"
+            try:
+                monto = float(fila[5] if len(fila) > 5 else 0)
+            except (TypeError, ValueError):
+                monto = 0.0
+            try:
+                igv = float(fila[6] if len(fila) > 6 else 0)
+            except (TypeError, ValueError):
+                igv = 0.0
+            total_compra += monto
+            try:
+                fecha_real = date.fromisoformat(str(fila[0])[:10])
+            except (TypeError, ValueError):
+                fecha_real = fila[0]
+            filas_excel.append([fecha_real, tipo, serie or "—", numero or "—",
+                                proveedor, monto, igv])
+            filas_pdf.append([_fecha_ddmmyyyy(fila[0]), tipo, serie or "—",
+                              numero or "—", proveedor, _fmt_sol(monto),
+                              _fmt_sol(igv)])
+        columnas = ["Fecha", "Comprobante", "Serie", "Número", "Proveedor", "Total"]
+        # IGV existe en datos reales: se guarda completo para edición por chat.
+        columnas_todas = ["Fecha", "Comprobante", "Serie", "Número", "Proveedor",
+                          "Total", "IGV"]
+        cfg.update({
+            "columnas": columnas, "filas": filas_excel,
+            "filas_pdf": [f[:6] for f in filas_pdf],
+            "columnas_todas": columnas_todas,
+            "filas_excel_todas": filas_excel,
+            "filas_pdf_todas": filas_pdf,
+            "total": ["TOTAL", "", "", "", "", total_compra],
+            "total_todas": ["TOTAL", "", "", "", "", total_compra, sum(
+                float(f[6] or 0) for f in filas_excel)],
+            "tarjetas": [
+                {"etiqueta": "Total compras", "valor": _fmt_sol(total_compra),
+                 "detalle": f"{len(filas_excel):,} comprobantes",
+                 "principal": True, "borde": "naranja"},
+                {"etiqueta": "Comprobantes", "valor": f"{len(filas_excel):,}",
+                 "detalle": etq.capitalize(), "tono": "azul"},
+            ],
+            "conclusion": (f"El reporte contiene {len(filas_excel):,} compras "
+                           f"por {_fmt_sol(total_compra)} en el periodo consultado."),
+            "descripcion_grafico": (f"compras por día "
+                                    f"({'línea' if 'linea' in tipo_grafico else 'barras'})"),
+        })
+        if not un_solo_dia and filas_excel:
+            por_dia = {}
+            for f in filas_excel:
+                try:
+                    d = f[0].isoformat()[:10] if hasattr(f[0], "isoformat") else str(f[0])[:10]
+                except Exception:
+                    d = str(f[0])[:10]
+                por_dia[d] = por_dia.get(d, 0.0) + float(f[5] or 0)
+            dias = sorted(por_dia)
+            cfg["grafico"] = {
+                "titulo": "Compras por día",
+                "tipo": "linea" if "linea" in tipo_grafico else "barras",
+                "etiquetas": [_fecha_ddmmyyyy(d) for d in dias],
+                "valores": [round(por_dia[d], 2) for d in dias],
+            }
     else:
         columnas, filas = _filas_tabla_desde_contexto(
             context, clave, inicio, fin, max_rows)
@@ -921,10 +1000,20 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
                 "valores": [_num(f[idx]) for f in filas],
             }
     _total_pdf = cfg.get("total")
-    if _total_pdf and clave == "ventas":
+    if _total_pdf and clave in ("ventas", "compras"):
         _total_pdf = list(_total_pdf)
         _total_pdf[-1] = _fmt_sol(_total_pdf[-1])
-    cfg["datos_pdf"] = {
+    _total_todas_pdf = cfg.get("total_todas")
+    if _total_todas_pdf and clave in ("ventas", "compras"):
+        _total_todas_pdf = list(_total_todas_pdf)
+        if clave == "ventas":
+            _total_todas_pdf[-1] = _fmt_sol(_total_todas_pdf[-1])
+        else:
+            if len(_total_todas_pdf) > 5:
+                _total_todas_pdf[5] = _fmt_sol(_total_todas_pdf[5])
+            if len(_total_todas_pdf) > 6:
+                _total_todas_pdf[6] = _fmt_sol(_total_todas_pdf[6])
+    datos_pdf = {
         "titulo": cfg["nombre"], "pregunta": pregunta or cfg["titulo"],
         "sucursal": cfg["sucursal"], "periodo": cfg["periodo"],
         "tarjetas": cfg["tarjetas"], "columnas": cfg["columnas"],
@@ -935,6 +1024,13 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
         "sin_grafico": cfg.get("sin_grafico", False),
         "tipo_grafico": cfg.get("tipo_grafico", "barras"),
     }
+    if cfg.get("columnas_todas"):
+        datos_pdf["columnas_todas"] = cfg["columnas_todas"]
+        datos_pdf["filas_excel_todas"] = cfg.get("filas_excel_todas", cfg["filas"])
+        datos_pdf["filas_pdf_todas"] = cfg.get("filas_pdf_todas", datos_pdf["filas"])
+        datos_pdf["total_todas_pdf"] = _total_todas_pdf
+        datos_pdf["total_todas_excel"] = cfg.get("total_todas")
+    cfg["datos_pdf"] = datos_pdf
     return cfg
 
 
@@ -1134,10 +1230,8 @@ def _respuesta_generado(user, cfg: dict, formatos: str, archivos: dict,
                          else formatos.upper())
     texto = f"Listo. Generé **{nombre}** ({etiqueta_formatos})."
     pregunta = (
-        "Si quieres cambiar algo, escríbeme por ejemplo:\n"
-        " • «cambia el título a Ventas de noviembre»\n"
-        " • «cambia el color a verde»\n"
-        "¿Quieres cambiar algo o generar otro reporte?"
+        "Puedes pedirme, por ejemplo: «cambia el título…», "
+        "«cambia el color a verde», «agrega la columna cliente» u «ordena por total»."
     )
     tema = dict(tema_base or {})
     for clave in _CLAVES_ESTADO_DOC:

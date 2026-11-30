@@ -648,6 +648,19 @@ SECUENCIAS = [
      ["reporte de ventas de hoy en pdf"]),
     ("excel_ventas_solo_panel",
      ["puedes hacer un reporte en excel de ventas de este mes", "si"]),
+
+    # ── Columnas por defecto ventas y edición por chat ─────────────────────────
+    ("ventas_columnas_default_pdf",
+     ["dame un pdf de ventas de este mes", "1"]),
+    ("ventas_editar_quita_serie",
+     ["dame un pdf de ventas de este mes", "1", "quita la columna serie"]),
+    ("ventas_editar_ordenar_total",
+     ["dame un pdf de ventas de este mes", "1", "ordena por total de mayor a menor"]),
+    ("ventas_editar_columna_inexistente",
+     ["dame un pdf de ventas de este mes", "1", "agrega la columna cliente"]),
+    ("ventas_editar_frase_larga_numero",
+     ["dame un pdf de ventas de este mes", "1",
+      "puedes hacer que comprobante solo muestre boletas y facturas, y agregar columna numero donde solo muestre su codigo"]),
 ]
 
 

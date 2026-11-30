@@ -8949,7 +8949,8 @@ _PDF_NOMBRES_TIPO = {
 # Edición del PDF ya generado (por chat): solo título y color principal.
 _PDF_EDIT_PENDIENTE = "pdf_editar"
 _PDF_PREGUNTA_EDITAR = (
-    "¿Quieres cambiar algo del PDF? Puedo cambiar el título o el color.")
+    "Puedes pedirme, por ejemplo: «cambia el título…», "
+    "«cambia el color a verde», «agrega la columna cliente» u «ordena por total».")
 _PDF_SOLO_TITULO_COLOR = (
     "Por ahora solo puedo cambiar el título y el color principal del PDF.")
 _PDF_MENU_EDITAR = (
@@ -10024,7 +10025,8 @@ def _pdf_edit_regenerar(user: User, estado: dict, titulo: str = None,
     if columnas and filas:
         try:
             ctx_user = get_user_context(user) or {}
-            if tipo == "ventas":
+            _cols_ventas_std = ["Fecha", "Comprobante", "Serie", "Número", "Total"]
+            if tipo == "ventas" and [str(c) for c in columnas] == _cols_ventas_std:
                 excel = generar_excel_ventas(
                     pregunta=str(datos.get("pregunta") or ""),
                     titulo=titulo_final,
@@ -10042,7 +10044,7 @@ def _pdf_edit_regenerar(user: User, estado: dict, titulo: str = None,
                     pregunta=str(datos.get("pregunta") or ""),
                     explicacion=titulo_final,
                     columnas=columnas,
-                    filas=filas,
+                    filas=datos.get("filas_excel") or filas,
                     username=str(ctx_user.get("username") or ""),
                     sucursal=str(datos.get("sucursal")
                                  or ctx_user.get("sucursal_nombre") or ""),
@@ -10086,6 +10088,326 @@ def _pdf_edit_regenerar(user: User, estado: dict, titulo: str = None,
         "titulo": titulo_final,
         "color": color_final,
     }
+
+
+# ── Edición de columnas/orden por chat (post-generación) ────────────────────
+_COL_EDIT_ALIAS = {
+    "fecha": "Fecha", "fechas": "Fecha",
+    "comprobante": "Comprobante", "comprobantes": "Comprobante",
+    "tipo": "Comprobante",
+    "serie": "Serie", "series": "Serie",
+    "numero": "Número", "número": "Número", "numeros": "Número",
+    "números": "Número", "codigo": "Número", "código": "Número",
+    "total": "Total", "totales": "Total", "monto": "Total", "importe": "Total",
+    "cliente": "Cliente", "clientes": "Cliente",
+    "proveedor": "Proveedor", "proveedores": "Proveedor",
+    "ruc": "RUC/DNI", "dni": "RUC/DNI", "ruc/dni": "RUC/DNI",
+    "rucdni": "RUC/DNI", "documento": "RUC/DNI",
+    "forma de pago": "Forma de pago", "formapago": "Forma de pago",
+    "pago": "Forma de pago",
+    "igv": "IGV", "iva": "IGV",
+    "subtotal": "Subtotal", "sub total": "Subtotal",
+    "estado": "Estado",
+}
+_COL_EDIT_DISPONIBLES_MSG = (
+    "Cliente, RUC/DNI, Forma de pago, IGV, Subtotal o Estado")
+
+
+def _col_norm(nombre: str) -> str:
+    return _qt(str(nombre or "")).lower().replace("  ", " ").strip()
+
+
+def _col_canon(nombre: str) -> str | None:
+    n = _col_norm(nombre)
+    if n in _COL_EDIT_ALIAS:
+        return _COL_EDIT_ALIAS[n]
+    for k, v in _COL_EDIT_ALIAS.items():
+        if k in n or n in k:
+            return v
+    return None
+
+
+def _pdf_edit_cols_reales(datos: dict) -> list[str]:
+    """Columnas reales disponibles en los datos (para no inventar)."""
+    todas = datos.get("columnas_todas") or datos.get("columnas") or []
+    return [str(c) for c in todas]
+
+
+def _pdf_edit_datos_por_columnas(datos: dict, columnas_nuevas: list[str]) -> dict:
+    """Reconstruye filas/pdf/excel/totales para un subconjunto/orden de columnas reales."""
+    cols_todas = _pdf_edit_cols_reales(datos)
+    cols_pdf_todas = datos.get("columnas_todas") or cols_todas
+    filas_pdf_todas = datos.get("filas_pdf_todas") or datos.get("filas") or []
+    filas_excel_todas = datos.get("filas_excel_todas") or datos.get("filas_excel") or datos.get("filas") or []
+    total_pdf_todas = datos.get("total_todas_pdf") or datos.get("total") or []
+    total_excel_todas = datos.get("total_todas_excel") or datos.get("total_excel") or datos.get("total") or []
+
+    # Mapa por nombre normalizado a índice en la fuente "todas"
+    def _idx(cols_src):
+        m = {}
+        for i, c in enumerate(cols_src):
+            m[_col_norm(c)] = i
+        return m
+
+    idx_pdf = _idx(cols_pdf_todas)
+    idx_xls = _idx(datos.get("columnas_todas") or datos.get("columnas") or [])
+    # si no hay todas, usar columnas actuales
+    if not datos.get("columnas_todas"):
+        idx_pdf = _idx(datos.get("columnas") or [])
+        idx_xls = _idx(datos.get("columnas") or [])
+        filas_pdf_todas = datos.get("filas") or []
+        filas_excel_todas = datos.get("filas_excel") or datos.get("filas") or []
+        total_pdf_todas = datos.get("total") or []
+        total_excel_todas = datos.get("total_excel") or datos.get("total") or []
+
+    def _pick(fila, idx_map, cols_out, total=False):
+        fila = list(fila or [])
+        out = []
+        for c in cols_out:
+            k = _col_norm(c)
+            i = idx_map.get(k)
+            if i is None:
+                # intentar alias
+                canon = _col_canon(c)
+                i = idx_map.get(_col_norm(canon)) if canon else None
+            if i is None:
+                out.append("TOTAL" if total and not out else ("" if not total else ""))
+            else:
+                out.append(fila[i] if i < len(fila) else ("" if not total else ""))
+        if total and out:
+            out[0] = "TOTAL"
+        return out
+
+    nuevas = [str(c) for c in columnas_nuevas]
+    filas_pdf = [_pick(f, idx_pdf, nuevas) for f in filas_pdf_todas]
+    filas_xls = [_pick(f, idx_xls, nuevas) for f in filas_excel_todas]
+    total_pdf = _pick(total_pdf_todas, idx_pdf, nuevas, total=True) if total_pdf_todas else None
+    total_xls = _pick(total_excel_todas, idx_xls, nuevas, total=True) if total_excel_todas else None
+
+    # Recalcular totales numéricos para columnas numéricas conocidas
+    def _es_num_col(c):
+        k = _col_norm(c)
+        return any(x in k for x in ("total", "igv", "subtotal", "monto", "importe"))
+    for j, c in enumerate(nuevas):
+        if not _es_num_col(c):
+            continue
+        suma = 0.0
+        tiene = False
+        for f in filas_xls:
+            v = f[j] if j < len(f) else 0
+            try:
+                suma += float(v or 0)
+                tiene = True
+            except Exception:
+                pass
+        if tiene:
+            if total_xls:
+                total_xls[j] = round(suma, 2)
+            if total_pdf:
+                if total_pdf:
+                    if any(x in _col_norm(c) for x in ("total", "igv", "subtotal", "monto", "importe", "precio")):
+                        total_pdf[j] = f"S/ {float(suma):,.2f}"
+                    else:
+                        total_pdf[j] = f"{suma:,.2f}"
+
+    d = dict(datos)
+    d["columnas"] = nuevas
+    d["filas"] = filas_pdf
+    d["filas_excel"] = filas_xls
+    if total_pdf is not None:
+        d["total"] = total_pdf
+    if total_xls is not None:
+        d["total_excel"] = total_xls
+    return d
+
+
+def _pdf_edit_ordenar(datos: dict, por: str, descendente: bool) -> dict:
+    """Ordena filas por una columna real existente."""
+    col_obj = _col_canon(por) or por
+    cols = [str(c) for c in (datos.get("columnas") or [])]
+    idx = None
+    for i, c in enumerate(cols):
+        if _col_norm(c) == _col_norm(col_obj) or _col_norm(_col_canon(c) or c) == _col_norm(col_obj):
+            idx = i
+            break
+    if idx is None:
+        return datos
+    filas_pdf = list(datos.get("filas") or [])
+    filas_xls = list(datos.get("filas_excel") or datos.get("filas") or [])
+    n = min(len(filas_pdf), len(filas_xls)) if filas_xls else len(filas_pdf)
+    pares = list(zip(filas_pdf[:n], filas_xls[:n] if filas_xls else filas_pdf[:n]))
+
+    def _key(par):
+        v = par[1][idx] if idx < len(par[1]) else par[0][idx] if idx < len(par[0]) else ""
+        if hasattr(v, "isoformat"):
+            return (0, v.isoformat())
+        try:
+            return (0, float(v))
+        except Exception:
+            s = str(v or "")
+            # dd/mm/yyyy
+            m = _re.match(r"(\d{2})/(\d{2})/(\d{4})", s)
+            if m:
+                return (0, f"{m.group(3)}-{m.group(2)}-{m.group(1)}")
+            return (1, s.lower())
+
+    pares.sort(key=_key, reverse=descendente)
+    d = dict(datos)
+    d["filas"] = [p[0] for p in pares]
+    d["filas_excel"] = [p[1] for p in pares]
+    return d
+
+
+def _pdf_edit_detectar_cambio_columnas(texto: str, estado: dict):
+    """Devuelve (accion, detalle) o None. accion: agregar/quitar/ordenar/separar_comprobante."""
+    t = _qt(str(texto or "")).lower()
+    # ordenar
+    m_ord = _re.search(
+        r"\bordena(?:r|me|lo)?\s+(?:por\s+)?(total|fecha|monto|importe|comprobante|serie|numero|n[uú]mero)"
+        r"(?:\s+(?:de\s+)?)?(mayor\s+a\s+menor|menor\s+a\s+mayor|descendente|ascendente|reciente|antigua)?",
+        t)
+    if m_ord:
+        por = m_ord.group(1)
+        dir_txt = (m_ord.group(2) or "").lower()
+        desc = True
+        if any(x in dir_txt for x in ("menor a mayor", "ascendente", "antigua")):
+            desc = False
+        if "fecha" in por and not dir_txt:
+            desc = True
+        return ("ordenar", {"por": por, "desc": desc})
+
+    # separar comprobante en serie y numero
+    if ("comprobante" in t and "serie" in t and ("numero" in t or "número" in t)
+            and any(x in t for x in ("separa", "separar", "divide", "dividir", "parte", "partir"))):
+        return ("separar_comprobante", {})
+
+    # agregar / quitar / ocultar
+    es_agregar = bool(_re.search(r"\b(agrega|agregar|a[nñ]ade|anadir|incluye|incluir|muestra|mostrar|pon|poner)\b", t))
+    es_quitar = bool(_re.search(r"\b(quita|quitar|oculta|ocultar|saca|sacar|elimina|eliminar|borra|borrar)\b", t))
+    if not es_agregar and not es_quitar:
+        return None
+    if not _re.search(r"\bcolumna|comprobante|serie|numero|n[uú]mero|cliente|ruc|dni|igv|subtotal|estado|forma\s+de\s+pago|proveedor|total\b", t):
+        return None
+
+    # detectar columnas mencionadas
+    cols = []
+    for k, canon in _COL_EDIT_ALIAS.items():
+        if _re.search(r"\b" + _re.escape(k) + r"\b", t):
+            if canon not in cols:
+                cols.append(canon)
+    # caso frase larga: "comprobante solo muestre boletas y facturas, y agregar columna numero..."
+    if "comprobante" in t and any(x in t for x in ("boleta", "factura", "solo muestre")):
+        # el usuario quiere que Comprobante muestre tipo; en nuestro modelo ya lo hace.
+        if "Comprobante" not in cols and not es_quitar:
+            cols.insert(0, "Comprobante")
+    if not cols:
+        return None
+    return ("agregar" if es_agregar and not es_quitar else "quitar", {"columnas": cols})
+
+
+def _pdf_edit_aplicar_cambio_columnas(user: User, estado: dict, texto: str) -> dict | None:
+    cambio = _pdf_edit_detectar_cambio_columnas(texto, estado)
+    if not cambio:
+        return None
+    accion, det = cambio
+    datos = dict(estado.get("datos") or {})
+    cols_actuales = [str(c) for c in (datos.get("columnas") or [])]
+    cols_reales = _pdf_edit_cols_reales(datos)
+    nombre_doc = str(estado.get("nombre") or estado.get("titulo") or "el reporte")
+
+    if accion == "ordenar":
+        por = det["por"]
+        canon = _col_canon(por) or por
+        if not any(_col_norm(c) == _col_norm(canon) for c in cols_actuales):
+            return _resp_edicion_texto(
+                f"No puedo ordenar por **{canon}** porque esa columna no está en el reporte. "
+                f"Columnas actuales: {', '.join(cols_actuales)}.")
+        datos2 = _pdf_edit_ordenar(datos, canon, det["desc"])
+        dir_txt = "de mayor a menor" if det["desc"] else "de menor a mayor"
+        if "fecha" in _col_norm(canon):
+            dir_txt = "de más reciente a más antigua" if det["desc"] else "de más antigua a más reciente"
+        estado["datos"] = datos2
+        msg = f"Listo, ordené **{nombre_doc}** por **{canon}** {dir_txt}."
+        return _responder_edicion_pdf(user, estado, mensaje=msg)
+
+    if accion == "separar_comprobante":
+        nuevas = []
+        for c in cols_actuales:
+            if _col_norm(c) == "comprobante":
+                for x in ["Comprobante", "Serie", "Número"]:
+                    if x not in nuevas:
+                        nuevas.append(x)
+            else:
+                nuevas.append(c)
+        for x in ["Serie", "Número"]:
+            if x not in nuevas and any(_col_norm(r) == _col_norm(x) for r in cols_reales):
+                # insert after Comprobante
+                try:
+                    i = nuevas.index("Comprobante") + 1
+                    nuevas.insert(i, x)
+                    if x == "Serie" and "Número" in nuevas and nuevas.index("Número") < nuevas.index("Serie"):
+                        pass
+                except ValueError:
+                    nuevas.append(x)
+        # dedupe preserve order
+        seen = set()
+        nuevas2 = []
+        for c in nuevas:
+            k = _col_norm(c)
+            if k in seen:
+                continue
+            seen.add(k)
+            nuevas2.append(c)
+        datos2 = _pdf_edit_datos_por_columnas(datos, nuevas2)
+        estado["datos"] = datos2
+        return _responder_edicion_pdf(user, estado, mensaje=f"Listo, separé el comprobante en **Serie** y **Número** en **{nombre_doc}**.")
+
+    cols_pedidas = det.get("columnas") or []
+    if accion == "agregar":
+        nuevas = list(cols_actuales)
+        agregadas = []
+        faltantes = []
+        for c in cols_pedidas:
+            canon = _col_canon(c) or c
+            if any(_col_norm(x) == _col_norm(canon) for x in nuevas):
+                continue
+            if any(_col_norm(x) == _col_norm(canon) for x in cols_reales):
+                nuevas.append(canon)
+                agregadas.append(canon)
+            else:
+                faltantes.append(canon)
+        if faltantes and not agregadas:
+            return _resp_edicion_texto(
+                f"Esa columna no existe en los datos. Puedo agregar: {_COL_EDIT_DISPONIBLES_MSG}.")
+        if not agregadas:
+            ya = ", ".join(cols_pedidas)
+            return _resp_edicion_texto(
+                f"**{nombre_doc}** ya tiene {ya}. Columnas actuales: {', '.join(cols_actuales)}.")
+        datos2 = _pdf_edit_datos_por_columnas(datos, nuevas)
+        estado["datos"] = datos2
+        msg = f"Listo, agregué la columna **{agregadas[0]}** a **{nombre_doc}**."
+        if len(agregadas) > 1:
+            msg = f"Listo, agregué las columnas **{', '.join(agregadas)}** a **{nombre_doc}**."
+        if faltantes:
+            msg += f" No pude agregar {', '.join(faltantes)} porque no existe en los datos."
+        return _responder_edicion_pdf(user, estado, mensaje=msg)
+
+    # quitar
+    quitar_norm = {_col_norm(_col_canon(c) or c) for c in cols_pedidas}
+    nuevas = [c for c in cols_actuales if _col_norm(c) not in quitar_norm]
+    quitadas = [c for c in cols_actuales if _col_norm(c) in quitar_norm]
+    if not quitadas:
+        return _resp_edicion_texto(
+            f"Esa columna no está en **{nombre_doc}**. Columnas actuales: {', '.join(cols_actuales)}.")
+    if not nuevas:
+        return _resp_edicion_texto(
+            "No puedo quitar todas las columnas. Déjame al menos una columna visible.")
+    datos2 = _pdf_edit_datos_por_columnas(datos, nuevas)
+    estado["datos"] = datos2
+    msg = f"Listo, quité la columna **{quitadas[0]}** de **{nombre_doc}**."
+    if len(quitadas) > 1:
+        msg = f"Listo, quité las columnas **{', '.join(quitadas)}** de **{nombre_doc}**."
+    return _responder_edicion_pdf(user, estado, mensaje=msg)
 
 
 def _resp_edicion_texto(texto: str, pregunta: str = None) -> dict:
@@ -10153,12 +10475,6 @@ def _procesar_edicion_pdf_chat(user: User, pregunta: str,
             user, estado, titulo=texto,
             mensaje="Listo, cambié el título.")
 
-    # Lo que no se puede cambiar: responder antes de cualquier regeneración.
-    if _re.search(
-            r"\b(numeros?|cifras?|valores?|montos?|columnas?|filas?|"
-            r"fechas?|totales?|grafic\w*|datos?)\b", normal):
-        return _resp_edicion_texto(_PDF_SOLO_TITULO_COLOR, _PDF_PREGUNTA_EDITAR)
-
     if esperando == "color":
         valor, nombre = _pdf_edit_resolver_color(texto, estado.get("color"))
         if valor is None:
@@ -10167,6 +10483,11 @@ def _procesar_edicion_pdf_chat(user: User, pregunta: str,
         return _responder_edicion_pdf(
             user, estado, color=valor,
             mensaje=f"Listo, cambié el color a {nombre.lower()}.")
+
+    # Edición de columnas/orden por chat (mismos datos reales).
+    resp_cols = _pdf_edit_aplicar_cambio_columnas(user, estado, texto)
+    if resp_cols is not None:
+        return resp_cols
 
     titulo = _pdf_edit_extraer_titulo(texto)
     if titulo == "":
@@ -10193,8 +10514,20 @@ def _procesar_edicion_pdf_chat(user: User, pregunta: str,
         _pdf_edit_guardar_estado(user, estado)
         return _resp_edicion_texto(_pdf_edit_menu_color(estado), "¿Cuál quieres?")
 
+    # Lo que no se puede cambiar: responder antes de cualquier regeneración.
+    if _re.search(
+            r"\b(numeros?|cifras?|valores?|montos?|filas?|"
+            r"fechas?|grafic\w*|datos?)\b", normal):
+        return _resp_edicion_texto(
+            "Por ahora puedo cambiar el título, el color, agregar o quitar columnas "
+            "que existan en los datos, y ordenar por total o fecha. "
+            "No puedo cambiar cifras ni datos reales.", _PDF_PREGUNTA_EDITAR)
+
     if _re.search(r"\b(cambia|cambiar|pon|ponle|agrega|quita|modifica)\b", normal):
-        return _resp_edicion_texto(_PDF_SOLO_TITULO_COLOR, _PDF_PREGUNTA_EDITAR)
+        return _resp_edicion_texto(
+            "Por ahora puedo cambiar el título, el color, agregar o quitar columnas "
+            "que existan en los datos, y ordenar por total o fecha.",
+            _PDF_PREGUNTA_EDITAR)
     if normal in _AFIRMATIVAS_RESULTADO:
         return _resp_edicion_texto(_PDF_PREGUNTA_EDITAR)
 
@@ -10260,6 +10593,8 @@ def _respuesta_como_editar_documento(contexto: dict) -> dict:
             f"Puedes editar **{nombre}** escribiendo, por ejemplo:\n"
             " • «cambia el título a Ventas de noviembre»\n"
             " • «cambia el color a verde»\n"
+            " • «agrega la columna cliente»\n"
+            " • «ordena por total»\n"
             "También puedo agregar o quitar el gráfico si me lo pides.\n"
             "¿Qué quieres cambiar?"
         )

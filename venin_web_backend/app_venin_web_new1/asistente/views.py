@@ -383,12 +383,20 @@ class VistaPreviaExcelAsistenteView(APIView):
                         if all(str(v or "").strip() for v in valores[:2]):
                             columnas = [str(v or "").strip() for v in valores]
                             break
-                indice = [i for i, c in enumerate(columnas)
-                          if str(c).strip().lower() in ("fecha", "tipo", "comprobante", "total")]
-                if indice:
-                    columnas = [columnas[i] for i in indice]
+                # Acepta todas las columnas de la cabecera de datos; si ninguna
+                # parece cabecera, cae al conjunto conocido para compatibilidad.
+                _cols_ok = {"fecha", "tipo", "comprobante", "serie", "número", "numero",
+                            "total", "proveedor", "cliente", "ruc/dni", "ruc", "dni",
+                            "forma de pago", "igv", "subtotal", "estado"}
+                tiene_fecha = any(str(c).strip().lower() == "fecha" for c in columnas)
+                if tiene_fecha:
+                    indice = [i for i, c in enumerate(columnas) if str(c).strip()]
                 else:
+                    indice = [i for i, c in enumerate(columnas)
+                              if str(c).strip().lower() in _cols_ok]
+                if not indice:
                     indice = list(range(len(columnas)))
+                columnas = [columnas[i] for i in indice]
                 filas = []
                 for fila in filas_iter:
                     valores = [_celda(v) for v in fila]

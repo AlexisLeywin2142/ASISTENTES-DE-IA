@@ -75,9 +75,10 @@ def generar_excel_ventas(pregunta: str = "", titulo: str = "Reporte de ventas",
     ws = wb.add_worksheet("Ventas")
     ws.hide_gridlines(2)
     ws.set_column("A:A", 14)
-    ws.set_column("B:B", 13)
-    ws.set_column("C:C", 24)
-    ws.set_column("D:D", 17)
+    ws.set_column("B:B", 14)
+    ws.set_column("C:C", 10)
+    ws.set_column("D:D", 14)
+    ws.set_column("E:E", 17)
     ws.set_row(0, 26)
 
     ws.write(0, 0, titulo or "Reporte de ventas", fmt_titulo)
@@ -88,7 +89,7 @@ def generar_excel_ventas(pregunta: str = "", titulo: str = "Reporte de ventas",
     if pregunta:
         ws.write(4, 0, f"Pregunta: {pregunta}", fmt_meta)
 
-    encabezados = ["Fecha", "Tipo", "Comprobante", "Total"]
+    encabezados = ["Fecha", "Comprobante", "Serie", "Número", "Total"]
     header_row = 6
     for col, texto in enumerate(encabezados):
         ws.write(header_row, col, texto, fmt_header)
@@ -105,23 +106,26 @@ def generar_excel_ventas(pregunta: str = "", titulo: str = "Reporte de ventas",
             ws.write(r, 0, fecha, fmt_texto)
         ws.write(r, 1, str(fila[1] if len(fila) > 1 else ""), fmt_texto)
         ws.write(r, 2, str(fila[2] if len(fila) > 2 else ""), fmt_texto)
-        ws.write_number(r, 3, _monto_real(fila[3] if len(fila) > 3 else 0), fmt_money)
+        # Número como texto para conservar ceros a la izquierda (00000071).
+        ws.write_string(r, 3, str(fila[3] if len(fila) > 3 else ""), fmt_texto)
+        ws.write_number(r, 4, _monto_real(fila[4] if len(fila) > 4 else 0), fmt_money)
 
     ultima_fila = header_row + len(filas)
     if filas:
-        ws.autofilter(header_row, 0, ultima_fila, 3)
+        ws.autofilter(header_row, 0, ultima_fila, 4)
         ws.freeze_panes(header_row + 1, 0)
     fila_total = ultima_fila + 1
     ws.write(fila_total, 0, "TOTAL", fmt_total_label)
     ws.write_blank(fila_total, 1, None, fmt_total_label)
     ws.write_blank(fila_total, 2, None, fmt_total_label)
+    ws.write_blank(fila_total, 3, None, fmt_total_label)
     if filas:
         ws.write_formula(
-            fila_total, 3,
-            f"=SUM(D{header_row + 2}:D{ultima_fila + 1})", fmt_total_money)
+            fila_total, 4,
+            f"=SUM(E{header_row + 2}:E{ultima_fila + 1})", fmt_total_money)
     else:
-        ws.write_number(fila_total, 3, _monto_real(
-            (total or [None, None, None, 0])[-1] if isinstance(total, (list, tuple))
+        ws.write_number(fila_total, 4, _monto_real(
+            (total or [None, None, None, None, 0])[-1] if isinstance(total, (list, tuple))
             else total), fmt_total_money)
 
     # ── Hoja Resumen: tarjetas + gráfico nativo por día ──────────────────────
