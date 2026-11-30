@@ -4048,7 +4048,7 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
     # es la continuación del PDF que ya ofrecimos con esos mismos datos.
     if (contexto_activo or {}).get("pregunta_pendiente") in (
             "resumen_alertas_pdf", "doc_elegir_tipo", "doc_datos",
-            "doc_confirmar", "doc_nombre", "doc_formato"):
+            "doc_confirmar", "doc_nombre"):
         _pedido_nuevo_detectado = False
     _tiene_reporte_conv = isinstance(
         ((contexto_activo or {}).get("tema_activo") or {}).get("reporte_conv"),
@@ -8972,6 +8972,36 @@ _PDF_MONEDA_CLAVES = (
 _PDF_CANTIDAD_CLAVES = (
     "cantidad", "unidades", "comprobantes", "compras", "ventas", "productos",
 )
+# Un pedido nuevo (tipo o periodo) manda más que el modo edición del PDF.
+_RE_NUEVO_PEDIDO_TRAS_PDF = _re.compile(
+    r"\b(?:ventas?|vend\w*|compras?|clientes?|inventario|productos?|"
+    r"cobran\w*|cobra\w*|credito|cr[eé]dito|facturas?|boletas?|"
+    r"hoy|ayer|esta\s+semana|semana\s+pasada|este\s+mes|mes\s+pasado|"
+    r"este\s+a[nñ]o|anio\s+pasado|ene\w*|feb\w*|mar\w*|abr\w*|may\w*|"
+    r"jun\w*|jul\w*|ago\w*|sep\w*|set\w*|oct\w*|nov\w*|dic\w*)\b",
+    _re.IGNORECASE,
+)
+_RE_EDICION_PDF_CHAT = _re.compile(
+    r"\b(?:editar|cambia|cambiar|ponle|poner|pon|agrega|agregar|quita|"
+    r"quitar|modifica|modificar|titulo|color)\b",
+    _re.IGNORECASE,
+)
+
+
+def _es_pedido_nuevo_tras_pdf(texto: str) -> bool:
+    normal = _qt(str(texto or "")).lower()
+    if _RE_EDICION_PDF_CHAT.search(normal):
+        return False
+    return bool(_RE_NUEVO_PEDIDO_TRAS_PDF.search(normal))
+
+
+def _pdf_edit_color_explicito(texto: str) -> bool:
+    """Solo un color escrito (o «más oscuro») regenera fuera del menú de color."""
+    t = _qt(str(texto or "")).lower()
+    if "mas oscur" in t:
+        return True
+    return any(_re.search(r"\b" + _re.escape(k) + r"\w*\b", t)
+               for k in _PDF_TIPOS_TITULO_COLOR)
 
 
 def _pdf_txt(valor) -> str:
@@ -10063,6 +10093,14 @@ def _procesar_edicion_pdf_chat(user: User, pregunta: str,
     normal = _qt(texto).lower()
     esperando = str(estado.get("esperando") or "")
 
+    # Un tema/periodo nuevo se responde como consulta nueva: se sale del modo
+    # edición antes de interpretar el mensaje como cambio de título o color.
+    if _es_pedido_nuevo_tras_pdf(texto):
+        tema = dict((contexto or {}).get("tema_activo") or {})
+        tema.pop("pdf_edit", None)
+        upsert_contexto(user.id, None, tema, None)
+        return None
+
     # Justo después de generar el PDF, «editar» es la edición del PDF (sin
     # Gemini). Fuera de ese estado sigue abriendo el wizard como antes.
     if normal in ("editar", "quiero editar"):
@@ -10126,11 +10164,14 @@ def _procesar_edicion_pdf_chat(user: User, pregunta: str,
             user, estado, titulo=titulo,
             mensaje="Listo, cambié el título.")
 
-    valor, nombre = _pdf_edit_resolver_color(texto, estado.get("color"))
-    if valor is not None:
-        return _responder_edicion_pdf(
-            user, estado, color=valor,
-            mensaje=f"Listo, cambié el color a {nombre.lower()}.")
+    # Un número suelto NO cambia el color: solo se acepta dentro del menú de
+    # color (esperando == "color") o con un color escrito explícitamente.
+    if _pdf_edit_color_explicito(texto):
+        valor, nombre = _pdf_edit_resolver_color(texto, estado.get("color"))
+        if valor is not None:
+            return _responder_edicion_pdf(
+                user, estado, color=valor,
+                mensaje=f"Listo, cambié el color a {nombre.lower()}.")
 
     if "color" in normal:
         estado["esperando"] = "color"
@@ -10234,7 +10275,7 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         _pend_inicial = str(_ctx_edicion.get("pregunta_pendiente") or "")
         _pend_doc = _pend_inicial in (
             "doc_elegir_tipo", "doc_datos", "doc_confirmar", "doc_nombre",
-            "doc_formato", _PDF_EDIT_PENDIENTE,
+            _PDF_EDIT_PENDIENTE,
         )
         if _pend_doc and _temas_documentos._es_cancelar(pregunta):
             _temas_documentos._limpiar_estados_reporte(
@@ -10250,6 +10291,17 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
         if _resp_edicion is not None:
             _registrar_tema_reciente(user, pregunta, _resp_edicion)
             return _formatear_respuesta_estandar(_resp_edicion, pregunta)
+        # Una comparación avanzada que ya pide PDF/Excel se resuelve en Python
+        # ANTES del pre-check de comparación libre: debe mostrar el menú único.
+        _txt_av = _qt(str(pregunta or "")).lower()
+        if (_temas_documentos._RE_COMPARAR_AVANZADO.search(_txt_av)
+                and _temas_documentos.detectar_formato(_txt_av)):
+            _ctx_av = get_contexto_activo(user.id) or {}
+            _resp_av = _temas_documentos.procesar_documentos(
+                user, pregunta, get_user_context(user), _ctx_av, 500, time.time())
+            if _resp_av is not None:
+                _registrar_tema_reciente(user, pregunta, _resp_av)
+                return _formatear_respuesta_estandar(_resp_av, pregunta)
         # Tras una consulta general de ventas, «en pdf» confirma antes de crear
         # el archivo; los flujos tipados anteriores siguen generando directo.
         _resp_conf = _temas_documentos.confirmar_desde_contexto(

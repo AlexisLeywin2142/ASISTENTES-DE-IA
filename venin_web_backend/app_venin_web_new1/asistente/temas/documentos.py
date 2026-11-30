@@ -596,8 +596,7 @@ def procesar_documentos(user, pregunta: str, context: dict, contexto_activo: dic
     pendiente = (contexto_activo or {}).get("pregunta_pendiente")
     texto = str(pregunta or "")
 
-    if pendiente in (_PENDIENTE_CONFIRMAR, _PENDIENTE_NOMBRE,
-                     _PENDIENTE_FORMATO):
+    if pendiente in (_PENDIENTE_CONFIRMAR, _PENDIENTE_NOMBRE):
         _t = _normalizar(texto)
         if _re.search(
                 r"\b(?:cuanto|cu[aá]nto|como nos|como fue|que tal|cu[aá]l|"
@@ -673,7 +672,6 @@ def procesar_documentos(user, pregunta: str, context: dict, contexto_activo: dic
 
 _PENDIENTE_CONFIRMAR = "doc_confirmar"
 _PENDIENTE_NOMBRE = "doc_nombre"
-_PENDIENTE_FORMATO = "doc_formato"
 _CLAVES_ESTADO_DOC = (
     "doc_tipo", "doc_formato", "doc_inicio", "doc_fin", "doc_etiqueta",
     "doc_nombre", "doc_grafico", "doc_conf", "doc_menu",
@@ -913,7 +911,6 @@ def _respuesta_confirmacion(cfg: dict, formato: str = "") -> dict:
         grafo = "sin gráfico"
     filas = len(cfg.get("filas") or [])
     cuerpo = (
-        f"Título: **{cfg['titulo']}**\n\n"
         "Este reporte tendrá:\n"
         f"1. **Tarjetas:** {', '.join(t['etiqueta'].lower() for t in cfg.get('tarjetas') or [])}\n"
         f"2. **Tabla:** {', '.join(str(c).lower() for c in (cfg.get('columnas') or [])[:6])} "
@@ -921,19 +918,15 @@ def _respuesta_confirmacion(cfg: dict, formato: str = "") -> dict:
         f"3. **Gráfico:** {grafo}\n\n"
         f"Nombre sugerido: **{cfg['nombre']}**"
     )
-    if formato:
-        pregunta = (
-            "¿Lo genero así?\n"
-            f"1. Sí, generar en {formato.upper()}\n"
-            "2. Cambiar nombre\n3. Agregar/quitar gráfico\n"
-            "4. Cambiar formato\n5. Generar en PDF y Excel"
-        )
-    else:
-        pregunta = (
-            "¿Lo genero así?\n"
-            "1. Sí, generar en PDF\n2. Sí, generar en Excel\n3. Ambos\n"
-            "4. Cambiar el nombre\n5. Agregar/quitar el gráfico"
-        )
+    marca = {formato: " (lo que pediste)"} if formato else {}
+    pregunta = (
+        "¿Lo genero así?\n"
+        f"1. Generar en PDF{marca.get('pdf', '')}\n"
+        f"2. Generar en Excel{marca.get('excel', '')}\n"
+        f"3. Ambos (PDF y Excel){marca.get('ambos', '')}\n"
+        "4. Cambiar el nombre\n"
+        "5. Agregar/quitar el gráfico"
+    )
     resp = _resp_vaga(cuerpo)
     resp.update({
         "success": True, "tipo_respuesta": "confirmacion_reporte",
@@ -983,19 +976,6 @@ def _respuesta_nombre() -> dict:
     return resp
 
 
-def _respuesta_formato() -> dict:
-    resp = _resp_vaga("¿En qué formato lo genero?")
-    resp.update({
-        "success": True, "tipo_respuesta": "confirmacion_reporte",
-        "respuesta": "¿En qué formato lo genero?",
-        "titulo": "Formato del reporte",
-        "pregunta": "1. PDF\n2. Excel\n3. PDF y Excel\n4. Volver",
-        "mostrar": "texto", "_texto_literal": True,
-        "columnas": [], "filas": [], "total_filas": 0, "totales": {},
-    })
-    return resp
-
-
 def _resolver_formato(texto: str, permitidos=("pdf", "excel", "ambos")) -> str:
     t = _normalizar(texto)
     if any(k in t for k in ("ambos", "los dos", "pdf y excel", "excel y pdf")):
@@ -1012,7 +992,6 @@ def _resolver_opcion(texto: str, cfg: dict, formato: str) -> dict:
     t = _re.sub(r"^(?:opcion|numero|el|la|d|#)\s*", "", t).strip()
     m = _re.match(r"^([1-5])\b", t)
     n = int(m.group(1)) if m else 0
-    tiene_formato = bool(formato)
     # Texto libre con significado claro.
     if (("cambiar" in t or "cambia" in t or "ponle" in t)
             and "nombre" in t) or "poner nombre" in t:
@@ -1021,28 +1000,12 @@ def _resolver_opcion(texto: str, cfg: dict, formato: str) -> dict:
         return {"accion": "grafico", "valor": (
             False if any(k in t for k in ("sin", "quita", "quitar", "no "))
             else True)}
-    if (("cambiar" in t or "cambia" in t or "ponle" in t)
-            and "formato" in t) or t in ("formato", "cambiar formato"):
-        return {"accion": "formato"}
     _formato_texto = _resolver_formato(t)
     if _formato_texto:
         return {"accion": "generar", "formatos": _formato_texto}
     if _RE_SI_NO.match(t) or t in _AFIRMATIVAS_DOC:
         return {"accion": "generar", "formatos": formato or "pdf"}
     if not n:
-        return {"accion": "repetir"}
-
-    if tiene_formato:
-        if n == 1:
-            return {"accion": "generar", "formatos": formato}
-        if n == 2:
-            return {"accion": "nombre"}
-        if n == 3:
-            return {"accion": "grafico", "valor": not cfg.get("incluir_grafico", True)}
-        if n == 4:
-            return {"accion": "formato"}
-        if n == 5:
-            return {"accion": "generar", "formatos": "ambos"}
         return {"accion": "repetir"}
 
     if n == 1:
@@ -1163,20 +1126,6 @@ def _responder_confirmacion_documento(user, pregunta: str, context: dict,
         return None
     formato = str(tema.get("doc_formato") or "")
 
-    if pendiente == _PENDIENTE_FORMATO:
-        t = _normalizar(pregunta)
-        t = _re.sub(r"^(?:opcion|numero|el|la|d|#)\s*", "", t).strip()
-        if _re.match(r"^4\b", t) or "volver" in t or "atras" in t:
-            upsert_contexto(user.id, None, tema, _PENDIENTE_CONFIRMAR)
-            return _respuesta_confirmacion(cfg, formato)
-        numeros = {"1": "pdf", "2": "excel", "3": "ambos"}
-        m = _re.match(r"^([1-3])\b", t)
-        nuevo = numeros.get(m.group(1)) if m else _resolver_formato(t)
-        if not nuevo:
-            return _respuesta_formato()
-        _actualizar_confirmacion(user, cfg, nuevo, tema)
-        return _respuesta_confirmacion(cfg, nuevo)
-
     if pendiente == _PENDIENTE_NOMBRE:
         nombre = str(pregunta or "").strip().strip('"').strip("'")
         if len(nombre) < 3 or _re.match(r"^\d{1,2}$", nombre):
@@ -1193,9 +1142,6 @@ def _responder_confirmacion_documento(user, pregunta: str, context: dict,
     if accion == "nombre":
         upsert_contexto(user.id, None, tema, _PENDIENTE_NOMBRE)
         return _respuesta_nombre()
-    if accion == "formato":
-        upsert_contexto(user.id, None, tema, _PENDIENTE_FORMATO)
-        return _respuesta_formato()
     if accion == "grafico":
         cfg["incluir_grafico"] = bool(decision.get("valor"))
         datos = dict(cfg.get("datos_pdf") or {})
@@ -1256,7 +1202,15 @@ def _partes_comparacion(texto: str):
     m = _RE_COMPARAR_AVANZADO.search(t)
     if not m:
         return t, ""
-    return t[:m.start()], t[m.end():]
+    resto = t[m.end():].strip()
+    # «compara las ventas de esta semana con la semana pasada»: el primer
+    # periodo está DESPUÉS del verbo, no antes.
+    partes = _re.split(r"\s+(?:con|vs|versus|contra)\s+", resto,
+                       maxsplit=1, flags=_re.IGNORECASE)
+    if (len(partes) == 2
+            and (detectar_periodo(partes[0]) or _periodo_anio_texto(partes[0]))):
+        return partes[0], partes[1]
+    return t[:m.start()], resto
 
 
 def _ultimo_periodo(texto: str):
@@ -1528,7 +1482,9 @@ def _solicitud_avanzada(user, texto: str, context: dict, max_rows: int):
         return None
     compara = bool(_RE_COMPARAR_AVANZADO.search(t))
     grafico = bool(_RE_GRAFICO_AVANZADO.search(t))
-    if not (compara and grafico) and not (clave == "clientes" and grafico):
+    formato = detectar_formato(t)
+    if (not (compara and (grafico or formato))
+            and not (clave == "clientes" and grafico)):
         return None
     tipo_grafico = _tipo_grafico_texto(t)
     per_a, per_b = _periodos_avanzados(t)
@@ -1563,30 +1519,61 @@ def _solicitud_avanzada(user, texto: str, context: dict, max_rows: int):
     return cfg
 
 
+_RE_FORMATO_SOLO = _re.compile(
+    r"^(?:en\s+|el\s+)?(?:pdf|excel|ambos|los\s+dos|pdf\s+y\s+excel)\s*[.!]?$",
+    _re.IGNORECASE)
+_RE_REPORTE_SOLO = _re.compile(
+    r"^(?:genera|generar|hazme|quiero|dame)\s+(?:un\s+|una\s+)?"
+    r"(?:reporte|informe|documento)(?:\s+en\s+(?:pdf|excel))?\s*[.!]?$",
+    _re.IGNORECASE)
+_RE_VENTAS_RECIENTES = _re.compile(
+    r"\b(?:ventas?|vend\w*|como\s+nos\s+(?:fue|va)|como\s+fue|que\s+tal)\b",
+    _re.IGNORECASE)
+_RE_NO_VENTAS_RECIENTES = _re.compile(
+    r"\b(?:muestrame|muestame|lista|listado|detalle|factura|boleta|nota|"
+    r"credito|cr[eé]dito|cobran\w*|cobra\w*|deuda|resumen|alerta|stock|"
+    r"compara\w*|ranking|top|grafic\w*|productos)\b",
+    _re.IGNORECASE)
+
+
+def _es_respuesta_ventas_reciente(contexto: dict | None) -> bool:
+    """True si el último resultado en pantalla fue una consulta general de ventas."""
+    tema = dict((contexto or {}).get("tema_activo") or {})
+    turnos = (contexto or {}).get("turnos") or []
+    ultima = _normalizar(str((turnos[-1] or {}).get("pregunta") or "")
+                         if turnos else "")
+    if not ultima or not _RE_VENTAS_RECIENTES.search(ultima):
+        return False
+    if _RE_NO_VENTAS_RECIENTES.search(ultima):
+        return False
+    if str(tema.get("categoria") or "") == "ventas":
+        return True
+    sql = str(tema.get("sql") or "").lower()
+    if str(tema.get("categoria") or "") == "financiero" and "factura" in sql:
+        return True
+    recientes = tema.get("temas_recientes") or []
+    ultimo_tema = recientes[-1] if recientes and isinstance(recientes[-1], dict) else {}
+    return str(ultimo_tema.get("categoria") or "") == "ventas"
+
+
 def confirmar_desde_contexto(user, texto: str, contexto: dict | None):
     """«en pdf» / «genera un reporte» tras una consulta general de ventas."""
     t = _normalizar(texto)
-    if not any(k in t for k in ("pdf", "excel", "reporte", "genera", "hazme")):
+    if not (_RE_FORMATO_SOLO.match(str(texto or "").strip())
+            or _RE_REPORTE_SOLO.match(t)):
         return None
     pendiente = str((contexto or {}).get("pregunta_pendiente") or "")
-    if pendiente in (_PENDIENTE_CONFIRMAR, _PENDIENTE_NOMBRE,
-                     _PENDIENTE_FORMATO, "pdf_editar"):
-        return None
-    if pendiente in ("resumen_alertas_pdf", "pdf_editar", "doc_elegir_tipo",
-                     "doc_datos"):
+    if pendiente in (_PENDIENTE_CONFIRMAR, _PENDIENTE_NOMBRE, "pdf_editar",
+                     "resumen_alertas_pdf", "doc_elegir_tipo", "doc_datos"):
         return None
     tema = dict((contexto or {}).get("tema_activo") or {})
-    if (str(tema.get("categoria") or "") != "ventas"
-            or not tema.get("ventas_confirmable")):
-        return None
-    if any(k in t for k in ("factura", "boleta", "nota de credito", "listado")):
-        return None
-    turnos = (contexto or {}).get("turnos") or []
-    ultima = str((turnos[-1] or {}).get("pregunta") or "") if turnos else ""
-    if any(k in _normalizar(ultima) for k in (
-            "muestrame", "muestame", "lista", "detalle", "factura", "boleta")):
+    if tema.get("pdf_tipo") or not _es_respuesta_ventas_reciente(contexto):
         return None
     per = _periodo_de_tema(tema, _pendiente_json(contexto))
+    if not per:
+        turnos = (contexto or {}).get("turnos") or []
+        ultima = str((turnos[-1] or {}).get("pregunta") or "") if turnos else ""
+        per = detectar_periodo(ultima) or _periodo_anio_texto(ultima)
     if not per:
         return None
     from ..services import get_user_context

@@ -622,7 +622,22 @@ SECUENCIAS = [
     ("ayuda_editar_con_documento",
      ["dame un pdf de ventas de octubre", "1", "como puedo editar el documento"]),
     ("confirmar_opciones_4_y_5",
-     ["dame un reporte de compras de octubre en pdf", "4", "2", "5"]),
+     ["dame un reporte de compras de octubre en pdf", "4",
+      "Compras octubre revisado", "5"]),
+
+    # ── Flujo de reportes de ventas: confirmación única y prioridad de estados ──
+    ("ventas_mes_en_pdf",
+     ["como nos fue este mes", "en pdf", "1"]),
+    ("ventas_semana_reporte",
+     ["cuanto vendimos esta semana", "genera un reporte", "3"]),
+    ("nueva_comparacion_tras_documento",
+     ["dame un pdf de ventas de octubre", "1",
+      "compara las ventas de esta semana con la semana pasada en pdf",
+      "4", "Comparativo semana 48", "1"]),
+    ("pedido_nuevo_tras_documento",
+     ["dame un pdf de ventas de octubre", "1", "cuanto vendimos hoy"]),
+    ("reporte_ventas_mes_pdf",
+     ["reporte de ventas de este mes en pdf"]),
 ]
 
 
