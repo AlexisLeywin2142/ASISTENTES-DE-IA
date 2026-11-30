@@ -10671,7 +10671,7 @@ def _responder_edicion_pdf(user: User, estado: dict, mensaje: str,
             _valor = mensaje.rsplit(" a ", 1)[-1]
             mensaje = f"Listo, cambié el color de **{_nombre_final}** a {_valor}"
         elif mensaje.startswith("Listo, cambié el título."):
-            mensaje = f"Listo, cambié el título de **{_nombre_final}**."
+            mensaje = f"Listo, cambié el título a **{_nombre_final}**."
     try:
         generado = _pdf_edit_regenerar(user, estado, titulo, color)
     except Exception:

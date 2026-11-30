@@ -1386,7 +1386,8 @@
                             <table class="visor-tabla">
                                 <thead>
                                     <tr>
-                                        <th *ngFor="let col of visorExcelColumnas">{{ col }}</th>
+                                        <th *ngFor="let col of visorExcelColumnas"
+                                            [style.background]="visorColor ? colorExcelHex(visorColor) : null">{{ col }}</th>
                                     </tr>
                                 </thead>
                                 <tbody>

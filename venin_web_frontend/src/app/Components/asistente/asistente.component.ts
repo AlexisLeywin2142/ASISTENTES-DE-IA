@@ -63,6 +63,7 @@ class MensajeChat {
   generandoReporte: boolean;
   reporteGenerado: boolean;
   avisoReporte: string;
+  colorReporte: string;
   tipoRespuesta: string;
   vistaPreviaDatos: any;
   plantillaDisponible: any;
@@ -230,6 +231,7 @@ class MensajeChat {
     this.generandoReporte = false;
     this.reporteGenerado = false;
     this.avisoReporte = '';
+    this.colorReporte = '';
     this.tipoRespuesta = 'consulta';
     this.vistaPreviaDatos = null;
     this.plantillaDisponible = null;
@@ -393,6 +395,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
   public visorExcelMontos: number[] = [];
   public visorCargando: boolean = false;
   public visorError: string = '';
+  public visorColor: string = '';
   public visorPantallaCompleta: boolean = false;
   public visorToken: any = null;
   public visorMensaje: MensajeChat = null;
@@ -1101,9 +1104,18 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     this.visorExcelFilas = [];
     this.visorExcelMontos = [];
     this.visorExcelUrl = '';
+    this.visorColor = (token instanceof MensajeChat ? token.colorReporte : '') || '';
     this.visorPantallaCompleta = false;
     this.visorCargando = true;
     this.visorAbierto = true;
+  }
+
+  public colorExcelHex(color: string): string {
+    const mapa: { [k: string]: string } = {
+      azul: '#1F4E78', verde: '#276749', rojo: '#C53030',
+      naranja: '#F39C12', gris: '#718096'
+    };
+    return mapa[color] || '#1f3b57';
   }
 
   private _abrirPdfVisor(nombre: string, url: string, token: any): void {
@@ -1979,6 +1991,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       msg.pdfGraficoNombre   = r.pdf_grafico_nombre   || '';
       msg.tieneGrafico       = r.tiene_grafico === true;
       msg.reporteGenerado    = true;
+      msg.colorReporte       = r.color             || '';
       msg.columnas = [];
       msg.filas = [];
       if (this.wizardPendingTitulo) {

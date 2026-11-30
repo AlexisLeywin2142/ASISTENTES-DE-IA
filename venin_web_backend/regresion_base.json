@@ -5962,13 +5962,13 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Top productos de noviembre",
-    "texto": "Listo, cambié el título de **Top productos de noviembre**.",
+    "texto": "Listo, cambié el título a **Top productos de noviembre**.",
     "conclusion": "",
     "pregunta": "Puedes pedirme, por ejemplo: «cambia el título…», «cambia el color a verde»,\n «agrega la columna cliente», «quita la columna serie» u «ordena por total».\n¿Quieres cambiar algo o generar otro documento?",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Listo, cambié el título de **Top productos de noviembre**."
+    "respuesta_inicio": "Listo, cambié el título a **Top productos de noviembre**."
   },
   "pdf_editar_titulo_color__3__cambia el color a verde": {
     "success": true,
