@@ -1,7 +1,7 @@
 {
   "ventas_semana__0__como nos fue la venta en esta semana": {
     "success": true,
-    "tipo_respuesta": "consulta",
+    "tipo_respuesta": "conversacion",
     "excel_nombre": "",
     "pdf_nombre": "",
     "abre_visor": false,
@@ -12,21 +12,15 @@
     "tiene_grafico": false,
     "tiene_tabla": false,
     "tiene_tabla_opciones": false,
-    "columnas": [
-      "boletas",
-      "comprobantes",
-      "dia",
-      "facturas",
-      "total_vendido"
-    ],
+    "columnas": [],
     "titulo": "Ventas de la semana",
-    "texto": "Esta semana (del 30/11 al 30/11, en curso) vendimos S/ **0.00** en **0** comprobantes",
+    "texto": "La semana recién empieza, aún no hay ventas registradas. La semana pasada vendimos **S/ 4,475.86**",
     "conclusion": "",
-    "pregunta": "¿Lo quieres ver en tabla, en gráfico o comparado con la semana anterior?",
+    "pregunta": "¿Quieres verlo en tabla o comparar con periodos anteriores?",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Esta semana (del 30/11 al 30/11, en curso) vendimos S/ 0.00 en 0 comprobantes. ¿"
+    "respuesta_inicio": "La semana recién empieza, aún no hay ventas registradas. La semana pasada vendim"
   },
   "ventas_octubre__0__ventas de octubre": {
     "success": true,
@@ -169,11 +163,27 @@
       "pendiente",
       "total"
     ],
-    "titulo": "Resultado de tu consulta",
+    "titulo": "Notas de crédito pendientes",
     "texto": "Hay **23** ventas al crédito por cobrar por S/ **9,928.51**. La más antigua es del 03/08 de TECNICAS CONSTRUCTIVAS S.A.C",
     "conclusion": "",
     "pregunta": "¿Las quieres ver en tabla?",
-    "tarjetas": [],
+    "tarjetas": [
+      {
+        "etiqueta": "Total NC",
+        "valor": "S/ 9,928.51",
+        "tono": "rojo"
+      },
+      {
+        "etiqueta": "N.° notas",
+        "valor": "23",
+        "tono": "naranja"
+      },
+      {
+        "etiqueta": "Clientes",
+        "valor": "17",
+        "tono": "azul"
+      }
+    ],
     "lista": [],
     "tiene_respuesta": true,
     "respuesta_inicio": "Hay 23 ventas al crédito por cobrar por S/ 9,928.51. La más antigua es del 03/08"
@@ -1464,7 +1474,18 @@
     "texto": "Periodo del 01/10 al 31/10. Resultado del periodo solicitado disponible.",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?",
-    "tarjetas": [],
+    "tarjetas": [
+      {
+        "etiqueta": "Total comprado",
+        "valor": "S/ 229,121.63",
+        "tono": "azul"
+      },
+      {
+        "etiqueta": "N.° facturas",
+        "valor": "47",
+        "tono": "verde"
+      }
+    ],
     "lista": [],
     "tiene_respuesta": true,
     "respuesta_inicio": "Periodo del 01/10 al 31/10. Resultado del periodo solicitado disponible."
@@ -1493,7 +1514,18 @@
     "texto": "Periodo del 01/11 al 30/11 (mes en curso). Resultado del periodo solicitado disponible.",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?",
-    "tarjetas": [],
+    "tarjetas": [
+      {
+        "etiqueta": "Total comprado",
+        "valor": "S/ 229,121.63",
+        "tono": "azul"
+      },
+      {
+        "etiqueta": "N.° facturas",
+        "valor": "47",
+        "tono": "verde"
+      }
+    ],
     "lista": [],
     "tiene_respuesta": true,
     "respuesta_inicio": "Periodo del 01/11 al 30/11 (mes en curso). Resultado del periodo solicitado disp"
@@ -1518,11 +1550,27 @@
       "fecha",
       "total_cobrado"
     ],
-    "titulo": "Ventas del mes",
+    "titulo": "Cobranzas de este mes",
     "texto": "Cobramos S/ **1,792.77** en este mes (hasta 30/11), en **2** cobranzas de **2** clientes",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla?",
-    "tarjetas": [],
+    "tarjetas": [
+      {
+        "etiqueta": "Total cobrado",
+        "valor": "S/ 1,792.77",
+        "tono": "azul"
+      },
+      {
+        "etiqueta": "N.° cobranzas",
+        "valor": "2",
+        "tono": "verde"
+      },
+      {
+        "etiqueta": "Clientes",
+        "valor": "2",
+        "tono": "naranja"
+      }
+    ],
     "lista": [],
     "tiene_respuesta": true,
     "respuesta_inicio": "Cobramos S/ 1,792.77 en este mes (hasta 30/11), en 2 cobranzas de 2 clientes. ¿L"
@@ -1546,11 +1594,27 @@
       "pendiente",
       "total"
     ],
-    "titulo": "Cobranzas",
+    "titulo": "Notas de crédito pendientes",
     "texto": "Hay **23** ventas al crédito por cobrar por S/ **9,928.51**. La más antigua es del 03/08 de TECNICAS CONSTRUCTIVAS S.A.C",
     "conclusion": "",
     "pregunta": "¿Las quieres ver en tabla?",
-    "tarjetas": [],
+    "tarjetas": [
+      {
+        "etiqueta": "Total NC",
+        "valor": "S/ 9,928.51",
+        "tono": "rojo"
+      },
+      {
+        "etiqueta": "N.° notas",
+        "valor": "23",
+        "tono": "naranja"
+      },
+      {
+        "etiqueta": "Clientes",
+        "valor": "17",
+        "tono": "azul"
+      }
+    ],
     "lista": [],
     "tiene_respuesta": true,
     "respuesta_inicio": "Hay 23 ventas al crédito por cobrar por S/ 9,928.51. La más antigua es del 03/08"
@@ -2146,7 +2210,7 @@
   },
   "ventas_semana_grafico_tabla__0__como nos fue la venta en esta semana": {
     "success": true,
-    "tipo_respuesta": "consulta",
+    "tipo_respuesta": "conversacion",
     "excel_nombre": "",
     "pdf_nombre": "",
     "abre_visor": false,
@@ -2157,21 +2221,15 @@
     "tiene_grafico": false,
     "tiene_tabla": false,
     "tiene_tabla_opciones": false,
-    "columnas": [
-      "boletas",
-      "comprobantes",
-      "dia",
-      "facturas",
-      "total_vendido"
-    ],
+    "columnas": [],
     "titulo": "Ventas de la semana",
-    "texto": "Esta semana (del 30/11 al 30/11, en curso) vendimos S/ **0.00** en **0** comprobantes",
+    "texto": "La semana recién empieza, aún no hay ventas registradas. La semana pasada vendimos **S/ 4,475.86**",
     "conclusion": "",
-    "pregunta": "¿Lo quieres ver en tabla, en gráfico o comparado con la semana anterior?",
+    "pregunta": "¿Quieres verlo en tabla o comparar con periodos anteriores?",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Esta semana (del 30/11 al 30/11, en curso) vendimos S/ 0.00 en 0 comprobantes. ¿"
+    "respuesta_inicio": "La semana recién empieza, aún no hay ventas registradas. La semana pasada vendim"
   },
   "ventas_semana_grafico_tabla__1__lo quiero con grafico": {
     "success": true,
@@ -2256,7 +2314,7 @@
   },
   "ventas_conteo_seguimientos__0__ahora dime cuantas venta hicimos esta se": {
     "success": true,
-    "tipo_respuesta": "consulta",
+    "tipo_respuesta": "conversacion",
     "excel_nombre": "",
     "pdf_nombre": "",
     "abre_visor": false,
@@ -2267,21 +2325,15 @@
     "tiene_grafico": false,
     "tiene_tabla": false,
     "tiene_tabla_opciones": false,
-    "columnas": [
-      "boletas",
-      "comprobantes",
-      "dia",
-      "facturas",
-      "total_vendido"
-    ],
+    "columnas": [],
     "titulo": "Ventas de la semana",
-    "texto": "Hicimos **0 ventas** del 30/11/2026 al 30/11/2026, repartidas en **0 días con ventas**, por un total de **S/ 0.00**",
+    "texto": "La semana recién empieza, aún no hay ventas registradas. La semana pasada vendimos **S/ 4,475.86**",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?",
+    "pregunta": "¿Quieres verlo en tabla o comparar con periodos anteriores?",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hicimos **0 ventas** del 30/11/2026 al 30/11/2026, repartidas en **0 días con ve"
+    "respuesta_inicio": "La semana recién empieza, aún no hay ventas registradas. La semana pasada vendim"
   },
   "ventas_conteo_seguimientos__1__cuantas venta tuvimo este mes": {
     "success": true,
@@ -2481,11 +2533,27 @@
       "pendiente",
       "total"
     ],
-    "titulo": "Resultado de tu consulta",
+    "titulo": "Notas de crédito pendientes",
     "texto": "Hay **23** ventas al crédito por cobrar por S/ **9,928.51**. La más antigua es del 03/08 de TECNICAS CONSTRUCTIVAS S.A.C",
     "conclusion": "",
     "pregunta": "¿Las quieres ver en tabla?",
-    "tarjetas": [],
+    "tarjetas": [
+      {
+        "etiqueta": "Total NC",
+        "valor": "S/ 9,928.51",
+        "tono": "rojo"
+      },
+      {
+        "etiqueta": "N.° notas",
+        "valor": "23",
+        "tono": "naranja"
+      },
+      {
+        "etiqueta": "Clientes",
+        "valor": "17",
+        "tono": "azul"
+      }
+    ],
     "lista": [],
     "tiene_respuesta": true,
     "respuesta_inicio": "Hay 23 ventas al crédito por cobrar por S/ 9,928.51. La más antigua es del 03/08"

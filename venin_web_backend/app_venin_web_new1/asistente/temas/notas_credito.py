@@ -79,6 +79,14 @@ def _respuesta_credito_pendiente_vago(context: dict, max_rows: int,
         f"S/ {_suma_cr:,.2f}. La más antigua es del {_fecha_cr} de {_cliente_cr}. "
         f"¿{'La' if _n_cr == 1 else 'Las'} quieres ver en tabla?"
     )
+    _n_clientes_cr = len({str(f[0] or "").strip() for f in _filas_cr
+                          if str(f[0] or "").strip()})
+    _titulo_nc = "Notas de crédito pendientes"
+    _tarjetas_nc = [
+        {"etiqueta": "Total NC",  "valor": f"S/ {_suma_cr:,.2f}", "tono": "rojo"},
+        {"etiqueta": "N.\u00b0 notas", "valor": str(_n_cr),       "tono": "naranja"},
+        {"etiqueta": "Clientes",  "valor": str(_n_clientes_cr),   "tono": "azul"},
+    ]
     _log_cr = log_query(
         user_id=context["user_id"], username=context["username"],
         sucursal_id=context["sucursal_id"],
@@ -91,10 +99,12 @@ def _respuesta_credito_pendiente_vago(context: dict, max_rows: int,
         crear_conversacion(context["user_id"], _log_cr)
     return {
         "success": True, "tipo_respuesta": "consulta", "respuesta": _txt_cr,
+        "titulo": _titulo_nc,
         "mostrar": "texto", "mostrar_tabla": False, "ofrecer_reporte": False,
         "sugerencia": None, "puede_generar_reporte": False,
         "plantilla_disponible": None,
         "columnas": _cols_cr, "filas": _filas_cr[:max_rows],
         "total_filas": _n_cr, "totales": {}, "tiene_grafico": False,
+        "tarjetas": _tarjetas_nc,
         "log_id": _log_cr,
     }

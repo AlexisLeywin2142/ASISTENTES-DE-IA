@@ -82,6 +82,12 @@ def _respuesta_cobranza_vago(context: dict, max_rows: int, start_time: float,
         f"cobranza{'s' if _n_cob != 1 else ''} de {_n_clientes_cob} "
         f"cliente{'s' if _n_clientes_cob != 1 else ''}. ¿Lo quieres en tabla?"
     )
+    _titulo_cob = f"Cobranzas de {_etq.lower()}"
+    _tarjetas_cob = [
+        {"etiqueta": "Total cobrado",  "valor": f"S/ {_total_cob:,.2f}", "tono": "azul"},
+        {"etiqueta": "N.\u00b0 cobranzas", "valor": str(_n_cob),          "tono": "verde"},
+        {"etiqueta": "Clientes",       "valor": str(_n_clientes_cob),    "tono": "naranja"},
+    ]
     _log_cob = log_query(
         user_id=context["user_id"], username=context["username"],
         sucursal_id=context["sucursal_id"],
@@ -94,10 +100,12 @@ def _respuesta_cobranza_vago(context: dict, max_rows: int, start_time: float,
         crear_conversacion(context["user_id"], _log_cob)
     return {
         "success": True, "tipo_respuesta": "consulta", "respuesta": _txt_cob,
+        "titulo": _titulo_cob,
         "mostrar": "texto", "mostrar_tabla": False, "ofrecer_reporte": False,
         "sugerencia": None, "puede_generar_reporte": False,
         "plantilla_disponible": None,
         "columnas": _cols_cob, "filas": _filas_cob,
         "total_filas": _n_cob, "totales": {}, "tiene_grafico": False,
+        "tarjetas": _tarjetas_cob,
         "log_id": _log_cob,
     }

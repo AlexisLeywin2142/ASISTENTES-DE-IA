@@ -9,7 +9,7 @@ from django.db import connection
 from ..audit_logger import crear_conversacion, log_query, upsert_contexto
 from .periodos import (
     _MESES_NOMBRE, _anio_solicitado, _detectar_periodo_en_curso,
-    _detectar_periodo_simple,
+    _detectar_periodo_simple, _qt,
 )
 from .vagos import _resp_vaga
 
@@ -410,3 +410,106 @@ def _respuesta_conteo_comprobantes(context: dict, user_id: int, pregunta: str,
     _guardar_contexto_ventas(
         context, user_id, pregunta, respuesta, inicio, fin, etiqueta, [])
     return respuesta
+
+
+# ── Ventas agrupadas por vendedor (Python-first, sin Gemini) ──────────────────
+
+def _es_vendedor(texto: str) -> bool:
+    """Detecta pedidos de ventas agrupadas por vendedor/personal."""
+    t = _qt(texto or "").lower()
+    return any(k in t for k in (
+        "por vendedor", "vendedores", "vendedor", "por personal",
+        "cada vendedor", "segun vendedor",
+    ))
+
+
+def _respuesta_vendedor_vago(context: dict, max_rows: int, start_time: float,
+                              periodo: str = "", pregunta: str = "") -> dict:
+    """Ventas agrupadas por vendedor (personal.nombre), con periodo y sucursal."""
+    from datetime import date as _d_vend
+    hoy = _d_vend.today()
+    _per = _detectar_periodo_simple(periodo) if periodo else None
+    if _per:
+        _ini, _fin, _etq = _per[0], _per[1], _per[2]
+    else:
+        _ini, _fin = hoy.replace(day=1), hoy
+        _etq = f"{_MESES_NOMBRE[_ini.month - 1].lower()} {_ini.year}"
+    _fin = min(_fin, hoy)
+    _hasta = ""
+    if _fin == hoy and _ini.month == hoy.month and _ini.year == hoy.year:
+        _hasta = f" (hasta {hoy.day:02d}/{hoy.month:02d})"
+    _suc = _filtro_sucursal_ventas(context)
+    _sql = "\n".join([
+        "SELECT TRIM(COALESCE(p.nombre, 'Sin vendedor')) AS vendedor,",
+        "       COUNT(DISTINCT f.idfactura) AS comprobantes,",
+        "       ROUND(SUM(COALESCE(f.total, 0)), 2) AS total_vendido",
+        "FROM factura f",
+        "LEFT JOIN personal p ON p.idpersonal = f.idvende",
+        "WHERE f.estado != 'ANU'",
+        "  AND f.documen IN ('FAC', 'BOL')",
+        f"  AND f.fecha BETWEEN '{_ini.isoformat()}' AND '{_fin.isoformat()}'",
+        "  AND DATE(f.fecha) <= CURDATE()" + _suc,
+        "GROUP BY p.idpersonal, p.nombre",
+        "ORDER BY total_vendido DESC",
+        f"LIMIT {int(max_rows)}",
+    ])
+    try:
+        with connection.cursor() as _cur_v:
+            _cur_v.execute(_sql)
+            _cols_v = [d[0] for d in _cur_v.description]
+            _filas_v = [list(r) for r in _cur_v.fetchall()]
+    except Exception as _e_v:
+        logger.error("vendedor vago: falló la consulta: %s", _e_v)
+        return _resp_vaga("No pude obtener las ventas por vendedor ahora. ¿Lo intentamos de nuevo?")
+
+    # Si todas las filas tienen "Sin vendedor" el campo no está cargado en la BD.
+    _todos_sin = all(str(f[0] or "").strip() in ("Sin vendedor", "")
+                     for f in _filas_v) if _filas_v else True
+    if not _filas_v or _todos_sin:
+        return _resp_vaga(
+            "Las ventas no tienen vendedor registrado; puedo agruparlas "
+            "por cliente, producto o marca. ¿Cuál prefieres?"
+        )
+
+    _total_v = sum(float(f[2] or 0) for f in _filas_v)
+    _n_vend = len(_filas_v)
+    _mejor_v = _filas_v[0]
+    _txt_v = _texto_ventas_por_vendedor(
+        pregunta or periodo,
+        _cols_v,
+        _filas_v,
+    ) or (
+        f"En {_etq.lower()}{_hasta} vendimos S/ {_total_v:,.2f} entre "
+        f"{_n_vend} vendedor{'es' if _n_vend != 1 else ''}. "
+        f"El mejor fue {str(_mejor_v[0] or '').strip()} "
+        f"con S/ {float(_mejor_v[2] or 0):,.2f}. ¿Lo quieres en tabla o gráfico?"
+    )
+    _titulo_v = f"Ventas por vendedor — {_etq.lower()}"
+    _tarjetas_v = [
+        {"etiqueta": "Total vendido",   "valor": f"S/ {_total_v:,.2f}",        "tono": "azul"},
+        {"etiqueta": "Vendedores",      "valor": str(_n_vend),                 "tono": "verde"},
+        {"etiqueta": "Mejor vendedor",  "valor": str(_mejor_v[0] or "").strip(), "tono": "naranja"},
+    ]
+    _log_v = log_query(
+        user_id=context["user_id"], username=context["username"],
+        sucursal_id=context["sucursal_id"],
+        pregunta=pregunta or "ventas por vendedor",
+        sql_generado=_sql, estado="OK", categoria="ventas",
+        filas_devueltas=_n_vend,
+        tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+    )
+    if _log_v and _log_v > 0:
+        crear_conversacion(context["user_id"], _log_v)
+    return {
+        "success": True, "tipo_respuesta": "consulta", "respuesta": _txt_v,
+        "titulo": _titulo_v,
+        "mostrar": "texto", "mostrar_tabla": False, "ofrecer_reporte": False,
+        "sugerencia": None, "puede_generar_reporte": False,
+        "plantilla_disponible": None,
+        "columnas": _cols_v, "filas": _filas_v,
+        "total_filas": _n_vend, "totales": {}, "tiene_grafico": False,
+        "tarjetas": _tarjetas_v,
+        "log_id": _log_v,
+        "fecha_inicio": _ini.isoformat(), "fecha_fin": _fin.isoformat(),
+        "periodo_etiqueta": _etq, "categoria": "ventas",
+    }

@@ -223,6 +223,28 @@ def _construir_tarjetas(categoria: str, columnas: list,
             _d = sum(float(f[_idx_saldo] or 0) for f in filas if len(f) > _idx_saldo)
             tarjetas.append({"etiqueta": "Total por cobrar", "valor": _fs(_d), "tono": "naranja"})
 
+    elif categoria == "compras":
+        _idx_tot = next((i for i, c in enumerate(_cl) if "total" in c), -1)
+        _idx_prov = next((i for i, c in enumerate(_cl)
+                          if any(k in c for k in ("proveedor", "razon", "nombre"))), -1)
+        if _idx_tot >= 0:
+            _tc = totales.get(columnas[_idx_tot]) if columnas else None
+            if _tc is None:
+                _tc = sum(_num(f[_idx_tot]) for f in filas if len(f) > _idx_tot)
+            tarjetas.append({"etiqueta": "Total comprado", "valor": _fs(_tc), "tono": "azul"})
+        tarjetas.append({"etiqueta": "N.\u00b0 facturas", "valor": _fn(len(filas)), "tono": "verde"})
+        if _idx_prov >= 0:
+            _conteo_prov: dict = {}
+            for _f in filas:
+                if len(_f) > _idx_prov:
+                    _p = str(_f[_idx_prov] or "").strip()
+                    if _p:
+                        _conteo_prov[_p] = _conteo_prov.get(_p, 0) + 1
+            if _conteo_prov:
+                _ppal = max(_conteo_prov, key=lambda k: _conteo_prov[k])
+                tarjetas.append({"etiqueta": "Proveedor principal",
+                                 "valor": _ppal, "tono": "naranja"})
+
     return tarjetas
 
 

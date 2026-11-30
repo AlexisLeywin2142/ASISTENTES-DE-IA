@@ -109,6 +109,7 @@ from .temas.cobranzas import (
 from .temas.ventas import (
     _texto_ventas_por_vendedor, _texto_conteo_ventas,
     _respuesta_ventas_por_mes, _respuesta_conteo_comprobantes,
+    _es_vendedor, _respuesta_vendedor_vago,
 )
 from .temas import documentos as _temas_documentos
 from .temas.helpers import (
@@ -5143,6 +5144,26 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
         )
         return _resp_cob
 
+    # ── Python-first: ventas por vendedor ───────────────────────────────────
+    if (not accion and not _es_reporte_vago and not _pend_vago
+            and _es_vendedor(pregunta)):
+        _resp_vend = _respuesta_vendedor_vago(
+            context, max_rows, start_time,
+            _periodo_en_respuesta_vago(pregunta) or "", pregunta)
+        _pend_vend = _armar_pendiente_resultado(
+            _resp_vend, ["tabla"],
+            sujeto="las ventas por vendedor", categoria="ventas")
+        upsert_contexto(
+            context["user_id"],
+            nuevo_turno={"pregunta": pregunta[:300],
+                         "resumen": _resp_vend.get("respuesta", "")[:300],
+                         "ts": datetime.now().isoformat()},
+            tema_activo=_ta_vago,
+            pregunta_pendiente=(_json_global.dumps(_pend_vend, ensure_ascii=False)
+                                if _pend_vend else None),
+        )
+        return _resp_vend
+
     # ── Python-first: periodos simples (sin llamar a Gemini) ────────────────
     # Preguntas fijas reconocidas: hoy, esta semana, este mes, mes pasado y
     # meses concretos. SQL determinista, filtro de sucursal y tope de hoy.
@@ -5159,6 +5180,52 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
                     "Los registros empiezan en julio de 2026. "
                     "¿Quieres consultar desde julio hasta hoy?"
                 )
+            # B.7 – Periodo que recién empieza (hoy=lunes o hoy=día 1)
+            if not _ps_rows and _ps_gran in ("semana", "mes") and _ps_ini == date.today():
+                from datetime import timedelta as _td_b7
+                import calendar as _cal_b7
+                _hoy_b7 = date.today()
+                if _ps_gran == "semana":
+                    _prev_ini = _hoy_b7 - _td_b7(days=7)
+                    _prev_fin = _hoy_b7 - _td_b7(days=1)
+                    _prev_etq = "la semana pasada"
+                    _per_nombre = "La semana"
+                else:
+                    _m_b7 = _hoy_b7.month - 1 or 12
+                    _y_b7 = _hoy_b7.year if _hoy_b7.month > 1 else _hoy_b7.year - 1
+                    _prev_ini = date(_y_b7, _m_b7, 1)
+                    _prev_fin = date(_y_b7, _m_b7, _cal_b7.monthrange(_y_b7, _m_b7)[1])
+                    _prev_etq = "el mes pasado"
+                    _per_nombre = "El mes"
+                try:
+                    _sql_prev = _sql_periodo_simple(_prev_ini, _prev_fin, context, 1)
+                    with connection.cursor() as _cur_b7:
+                        _cur_b7.execute(
+                            "SELECT ROUND(COALESCE(SUM(f.total),0),2) FROM factura f "
+                            "WHERE f.estado != 'ANU' AND f.documen IN ('FAC','BOL') "
+                            f"AND f.fecha BETWEEN %s AND %s AND DATE(f.fecha) <= CURDATE()"
+                            + (f" AND f.idsucursal = {int(context['sucursal_id'])}"
+                               if not context.get('is_admin') and context.get('sucursal_id') else ""),
+                            [_prev_ini.isoformat(), _prev_fin.isoformat()]
+                        )
+                        _prev_total = float((_cur_b7.fetchone() or (0,))[0] or 0)
+                    if _prev_total > 0:
+                        _msg_b7 = (
+                            f"{_per_nombre} recién empieza, aún no hay ventas registradas. "
+                            f"{_prev_etq.capitalize()} vendimos **S/ {_prev_total:,.2f}**. "
+                            "¿Quieres verlo en tabla o comparar con periodos anteriores?"
+                        )
+                    else:
+                        _msg_b7 = (
+                            f"{_per_nombre} recién empieza, aún no hay ventas registradas. "
+                            "¿Quieres consultar otro periodo?"
+                        )
+                except Exception:
+                    _msg_b7 = (
+                        f"{_per_nombre} recién empieza, aún no hay ventas registradas. "
+                        "¿Quieres consultar otro periodo?"
+                    )
+                return _resp_vaga(_msg_b7)
             _ps_tot = calcular_totales_y_kpis(_ps_cols, _ps_rows)
             _ps_cat = "financiero"
             _ps_resp = _fallback_texto_natural(
@@ -7561,6 +7628,15 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
                 + f"\n[NOTA]: Solo tienes acceso a tu sucursal."
                 f" Genera la consulta filtrando por idsucursal = {context['sucursal_id']}."
             )
+
+    # B.10 – Inyectar fechas pre-calculadas para que Gemini no las adivine ─────
+    _per_pre = _detectar_periodo_simple(_pregunta_entender)
+    if _per_pre:
+        _ini_pre, _fin_pre = _per_pre[0].isoformat(), _per_pre[1].isoformat()
+        _pregunta_entender += (
+            f"\n[FECHAS PRE-CALCULADAS]: fecha_inicio={_ini_pre}, fecha_fin={_fin_pre}."
+            " Usa EXACTAMENTE estas fechas en la cláusula WHERE del SQL."
+        )
 
     # ── ENTENDER: llamada única a Gemini ──────────────────────────────────────
     modelo_usado = None

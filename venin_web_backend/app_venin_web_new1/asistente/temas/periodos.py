@@ -191,6 +191,11 @@ def _detectar_periodo_simple(pregunta: str):
     if _re.search(r"\bayer\b", t):
         _ayer = hoy - _td(days=1)
         return _ayer, _ayer, "ayer", "dia"
+    if _re.search(r"\b[uú]ltimos?\s+7\s+d[ií]as?\b", t):
+        _ini7 = hoy - _td(days=6)
+        return (_ini7, hoy,
+                f"últimos 7 días ({_ini7.strftime('%d/%m')}–{hoy.strftime('%d/%m')})",
+                "semana")
     if any(k in t for k in ("semana pasada", "semana anterior")):
         _lunes_ant = hoy - _td(days=hoy.weekday() + 7)
         _domingo_ant = _lunes_ant + _td(days=6)
@@ -268,6 +273,16 @@ def _parsear_periodo_libre(texto: str, today=None) -> "dict | None":
             "inicio": str(lunes), "fin": str(domingo),
             "label": f"semana pasada ({lunes.strftime('%d/%m')}\u2013{domingo.strftime('%d/%m')})",
             "label_corto": "Semana anterior",
+            "granularidad": "semana",
+        }
+
+    # "últimos 7 días" (distinto de "esta semana": ventana deslizante hoy-6)
+    if _re.search(r"\b[uú]ltimos?\s+7\s+d[ií]as?\b", t):
+        ini7 = today - _td(days=6)
+        return {
+            "inicio": str(ini7), "fin": str(today),
+            "label": f"últimos 7 días ({ini7.strftime('%d/%m')}\u2013{today.strftime('%d/%m')})",
+            "label_corto": "Últimos 7 días",
             "granularidad": "semana",
         }
 
@@ -382,6 +397,43 @@ def _parsear_periodo_libre(texto: str, today=None) -> "dict | None":
         }, today)
 
     return None
+
+
+def _semanas_del_mes(anio: int, mes: int, today=None):
+    """
+    Devuelve lista de (label, inicio, fin) con semanas lunes-domingo del mes,
+    recortadas al primer y último día del mes.
+
+    Ejemplo para diciembre 2026 (hoy=03/12):
+      [("Sem 1 (01–04/12)", date(2026,12,1), date(2026,12,4)),
+       ("Sem 2 (05–11/12)", date(2026,12,5), date(2026,12,11)), ...]
+    """
+    from datetime import date as _d, timedelta as _td
+    import calendar as _cal
+    if today is None:
+        today = _d.today()
+    hoy_cap = today  # para etiquetar semanas futuras
+    ultimo_dia = _cal.monthrange(anio, mes)[1]
+    primer_dia = _d(anio, mes, 1)
+    # Lunes de la semana que contiene el día 1 del mes
+    lunes = primer_dia - _td(days=primer_dia.weekday())
+    semanas = []
+    num = 1
+    while lunes <= _d(anio, mes, ultimo_dia):
+        domingo = lunes + _td(days=6)
+        ini_sem = max(lunes, primer_dia)
+        fin_sem = min(domingo, _d(anio, mes, ultimo_dia))
+        if ini_sem > fin_sem:
+            lunes += _td(weeks=1)
+            continue
+        label = (
+            f"Sem {num} "
+            f"({ini_sem.day:02d}\u2013{fin_sem.day:02d}/{mes:02d})"
+        )
+        semanas.append((label, ini_sem, fin_sem))
+        num += 1
+        lunes += _td(weeks=1)
+    return semanas
 
 
 def _parsear_con_contexto_a(texto: str, per_a: dict, today=None) -> "dict | None":
