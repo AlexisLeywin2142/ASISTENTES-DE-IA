@@ -836,26 +836,46 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
         filas = _filas_ventas(context, inicio, fin, max_rows)
         agg = _agg_ventas(filas)
         filas_excel, filas_pdf = [], []
+
+        def _texto(valor):
+            return str(valor if valor is not None else "").strip() or "—"
+
+        def _numero(valor):
+            try:
+                return float(valor or 0)
+            except (TypeError, ValueError):
+                return 0.0
+
         for fila in filas:
-            serie = str(fila[2] or "").strip()
-            numero = str(fila[3] or "").strip()
+            serie = _texto(fila[2])
+            numero = _texto(fila[3])
             doc = str(fila[1] or "").upper()
             tipo = ("Factura" if doc == "FAC" else "Boleta" if doc == "BOL"
                     else "Nota de crédito" if doc in ("NC", "NCR", "NCRED")
                     else doc or "—")
-            try:
-                monto = float(fila[4] or 0)
-            except (TypeError, ValueError):
-                monto = 0.0
+            monto = _numero(fila[4])
+            # Columnas reales de la consulta (no inventadas): cliente, RUC/DNI,
+            # estado, forma de pago, IGV y subtotal.
+            cliente = _texto(fila[5] if len(fila) > 5 else "")
+            ruc_dni = _texto(fila[6] if len(fila) > 6 else "")
+            estado = _texto(fila[7] if len(fila) > 7 else "")
+            forma_pago = _texto(fila[8] if len(fila) > 8 else "")
+            igv = _numero(fila[9] if len(fila) > 9 else 0)
+            subtotal = _numero(fila[10] if len(fila) > 10 else 0)
             try:
                 fecha_real = date.fromisoformat(str(fila[0])[:10])
             except (TypeError, ValueError):
                 fecha_real = fila[0]
-            # Excel conserva fecha y monto como valores reales; Serie/Número como texto.
-            filas_excel.append([fecha_real, tipo, serie or "—", numero or "—", monto])
+            # Excel conserva fecha y montos como valores reales; Serie/Número
+            # como texto para no perder los ceros a la izquierda.
+            filas_excel.append([
+                fecha_real, tipo, serie, numero, monto,
+                cliente, ruc_dni, estado, forma_pago, igv, subtotal,
+            ])
             filas_pdf.append([
-                _fecha_ddmmyyyy(fila[0]), tipo, serie or "—", numero or "—",
-                _fmt_sol(monto),
+                _fecha_ddmmyyyy(fila[0]), tipo, serie, numero, _fmt_sol(monto),
+                cliente, ruc_dni, estado, forma_pago, _fmt_sol(igv),
+                _fmt_sol(subtotal),
             ])
         total = float(agg["total"] or 0)
         pct_f = (agg["facturas_total"] / total * 100) if total else 0.0
@@ -878,10 +898,24 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
             "filas": filas_excel,
             "filas_pdf": filas_pdf,
             "total": ["TOTAL", "", "", "", total],
-            "columnas_todas": ["Fecha", "Comprobante", "Serie", "Número", "Total"],
+            # Todas las columnas reales disponibles para editar por chat.
+            "columnas_todas": [
+                "Fecha", "Comprobante", "Serie", "Número", "Total",
+                "Cliente", "RUC/DNI", "Estado", "Forma de pago", "IGV", "Subtotal",
+            ],
             "filas_excel_todas": list(filas_excel),
             "filas_pdf_todas": list(filas_pdf),
-            "total_todas": ["TOTAL", "", "", "", total],
+            "total_todas": ["TOTAL", "", "", "", total, "", "", "", "",
+                            round(sum(f[9] for f in filas_excel), 2),
+                            round(sum(f[10] for f in filas_excel), 2)],
+            # El editor por chat distingue PDF (montos con «S/») de Excel.
+            "total_todas_pdf": ["TOTAL", "", "", "", _fmt_sol(total), "", "",
+                                "", "", _fmt_sol(sum(f[9] for f in filas_excel)),
+                                _fmt_sol(sum(f[10] for f in filas_excel))],
+            "total_todas_excel": ["TOTAL", "", "", "", total, "", "", "", "",
+                                  round(sum(f[9] for f in filas_excel), 2),
+                                  round(sum(f[10] for f in filas_excel), 2)],
+            "columnas_confirmacion": ["Fecha", "Tipo", "Comprobante", "Total"],
             "conclusion": (f"El reporte contiene {len(filas_pdf):,} comprobantes "
                            f"por {_fmt_sol(total)} en el periodo consultado."),
             "grafico": None if un_solo_dia else {
@@ -934,6 +968,9 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
                           "Total", "IGV"]
         cfg.update({
             "columnas": columnas, "filas": filas_excel,
+            "columnas_confirmacion": [
+                "Fecha", "tipo_comprobante", "Serie", "numero", "Proveedor", "Total"],
+            "tarjetas_confirmacion": [{"etiqueta": "registros"}],
             "filas_pdf": [f[:6] for f in filas_pdf],
             "columnas_todas": columnas_todas,
             "filas_excel_todas": filas_excel,
@@ -1044,10 +1081,12 @@ def _respuesta_confirmacion(cfg: dict, formato: str = "") -> dict:
     else:
         linea_grafico = f"3. **Gráfico:** {grafo}"
     filas = len(cfg.get("filas") or [])
+    tarjetas_conf = cfg.get("tarjetas_confirmacion") or cfg.get("tarjetas") or []
+    columnas_conf = cfg.get("columnas_confirmacion") or cfg.get("columnas") or []
     cuerpo = (
         "Este reporte tendrá:\n"
-        f"1. **Tarjetas:** {', '.join(t['etiqueta'].lower() for t in cfg.get('tarjetas') or [])}\n"
-        f"2. **Tabla:** {', '.join(str(c).lower() for c in (cfg.get('columnas') or [])[:6])} "
+        f"1. **Tarjetas:** {', '.join(t['etiqueta'].lower() for t in tarjetas_conf)}\n"
+        f"2. **Tabla:** {', '.join(str(c).lower() for c in columnas_conf[:6])} "
         f"({filas:,} filas)\n"
         f"{linea_grafico}\n\n"
         f"Nombre sugerido: **{cfg['nombre']}**"
@@ -1230,8 +1269,10 @@ def _respuesta_generado(user, cfg: dict, formatos: str, archivos: dict,
                          else formatos.upper())
     texto = f"Listo. Generé **{nombre}** ({etiqueta_formatos})."
     pregunta = (
-        "Puedes pedirme, por ejemplo: «cambia el título…», "
-        "«cambia el color a verde», «agrega la columna cliente» u «ordena por total»."
+        "Si quieres cambiar algo, escríbeme por ejemplo:\n"
+        " • «cambia el título a Ventas de noviembre»\n"
+        " • «cambia el color a verde»\n"
+        "¿Quieres cambiar algo o generar otro reporte?"
     )
     tema = dict(tema_base or {})
     for clave in _CLAVES_ESTADO_DOC:

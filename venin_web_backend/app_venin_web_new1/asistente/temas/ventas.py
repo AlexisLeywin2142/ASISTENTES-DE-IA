@@ -169,9 +169,17 @@ def _filtro_sucursal_ventas(context: dict, alias: str = "f") -> str:
 
 def _filas_ventas(context: dict, inicio: date, fin: date, max_rows: int = 500) -> list:
     """Comprobantes reales FAC/BOL del periodo, siempre con filtro de sucursal."""
+    # Columnas reales añadidas al final para no cambiar los índices que usa
+    # _agg_ventas: fecha, documen, serie, numero, total, cliente, ruc/dni,
+    # estado, forma de pago, igv y subtotal.
     sql = "\n".join([
-        "SELECT f.fecha, f.documen, f.serie, f.numero, f.total",
+        "SELECT f.fecha, f.documen, f.serie, f.numero, f.total,",
+        "       TRIM(CONCAT_WS(' ', cl.nombre, cl.apellidos)) AS cliente,",
+        "       COALESCE(NULLIF(TRIM(cl.ruc), ''), NULLIF(TRIM(cl.documento), ''), '') AS ruc_dni,",
+        "       f.estado AS estado, f.clasepago AS forma_pago,",
+        "       f.igv AS igv, f.valorvta AS subtotal",
         "FROM factura f",
+        "LEFT JOIN clientes cl ON cl.idcliente = f.idcliente",
         "WHERE f.estado != 'ANU'",
         "  AND f.documen IN ('FAC', 'BOL')",
         "  AND f.fecha BETWEEN %s AND %s",

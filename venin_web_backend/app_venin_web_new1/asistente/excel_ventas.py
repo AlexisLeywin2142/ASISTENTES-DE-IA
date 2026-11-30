@@ -8,6 +8,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 import xlsxwriter
+from xlsxwriter.utility import xl_col_to_name
 
 from .comun.archivos import get_exports_dir, limpiar_archivos_antiguos, RETENCION_HORAS
 
@@ -42,7 +43,8 @@ def _monto_real(valor):
 def generar_excel_ventas(pregunta: str = "", titulo: str = "Reporte de ventas",
                          sucursal: str = "", periodo: str = "", filas: list = None,
                          total=None, tarjetas: list = None, grafico: dict = None,
-                         username: str = "", nombre_archivo: str = "") -> dict:
+                         username: str = "", nombre_archivo: str = "",
+                         columnas: list = None) -> dict:
     """Genera el .xlsx de ventas con hoja de datos y hoja Resumen."""
     limpiar_archivos_antiguos(horas=RETENCION_HORAS)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -74,11 +76,6 @@ def generar_excel_ventas(pregunta: str = "", titulo: str = "Reporte de ventas",
 
     ws = wb.add_worksheet("Ventas")
     ws.hide_gridlines(2)
-    ws.set_column("A:A", 14)
-    ws.set_column("B:B", 14)
-    ws.set_column("C:C", 10)
-    ws.set_column("D:D", 14)
-    ws.set_column("E:E", 17)
     ws.set_row(0, 26)
 
     ws.write(0, 0, titulo or "Reporte de ventas", fmt_titulo)
@@ -89,7 +86,34 @@ def generar_excel_ventas(pregunta: str = "", titulo: str = "Reporte de ventas",
     if pregunta:
         ws.write(4, 0, f"Pregunta: {pregunta}", fmt_meta)
 
-    encabezados = ["Fecha", "Comprobante", "Serie", "Número", "Total"]
+    encabezados = ([str(c) for c in columnas] if columnas else
+                   ["Fecha", "Comprobante", "Serie", "Número", "Total"])
+    _dinero = {"total", "igv", "subtotal", "monto", "importe", "precio", "saldo"}
+    _texto = {"numero", "serie", "ruc/dni", "ruc", "dni", "codigo"}
+
+    def _tipo_col(nombre):
+        n = str(nombre or "").strip().lower()
+        if n == "fecha":
+            return "fecha"
+        if n in _texto:
+            return "texto"
+        if n in _dinero:
+            return "dinero"
+        return "texto"
+
+    tipos_cols = [_tipo_col(c) for c in encabezados]
+    for i, encabezado in enumerate(encabezados):
+        ancho = 16
+        if str(encabezado).lower() == "fecha":
+            ancho = 14
+        elif str(encabezado).lower() in ("numero", "serie", "ruc/dni"):
+            ancho = 15
+        elif str(encabezado).lower() in ("cliente", "proveedor", "forma de pago"):
+            ancho = 30
+        elif tipos_cols[i] == "dinero":
+            ancho = 17
+        ws.set_column(i, i, ancho)
+
     header_row = 6
     for col, texto in enumerate(encabezados):
         ws.write(header_row, col, texto, fmt_header)
@@ -99,34 +123,42 @@ def generar_excel_ventas(pregunta: str = "", titulo: str = "Reporte de ventas",
     for idx, fila in enumerate(filas):
         fila = list(fila or [])
         r = header_row + 1 + idx
-        fecha = _fecha_real(fila[0] if len(fila) > 0 else "")
-        if isinstance(fecha, (date, datetime)):
-            ws.write_datetime(r, 0, fecha, fmt_fecha)
-        else:
-            ws.write(r, 0, fecha, fmt_texto)
-        ws.write(r, 1, str(fila[1] if len(fila) > 1 else ""), fmt_texto)
-        ws.write(r, 2, str(fila[2] if len(fila) > 2 else ""), fmt_texto)
-        # Número como texto para conservar ceros a la izquierda (00000071).
-        ws.write_string(r, 3, str(fila[3] if len(fila) > 3 else ""), fmt_texto)
-        ws.write_number(r, 4, _monto_real(fila[4] if len(fila) > 4 else 0), fmt_money)
+        for col, tipo in enumerate(tipos_cols):
+            valor = fila[col] if col < len(fila) else ""
+            if tipo == "fecha":
+                fecha = _fecha_real(valor)
+                if isinstance(fecha, (date, datetime)):
+                    ws.write_datetime(r, col, fecha, fmt_fecha)
+                else:
+                    ws.write(r, col, fecha, fmt_texto)
+            elif tipo == "dinero":
+                ws.write_number(r, col, _monto_real(valor), fmt_money)
+            elif str(encabezados[col]).strip().lower() in ("numero", "serie", "ruc/dni"):
+                # Texto explícito para conservar ceros a la izquierda (00000071).
+                ws.write_string(r, col, str(valor or ""), fmt_texto)
+            else:
+                ws.write(r, col, str(valor if valor is not None else ""), fmt_texto)
 
     ultima_fila = header_row + len(filas)
     if filas:
-        ws.autofilter(header_row, 0, ultima_fila, 4)
+        ws.autofilter(header_row, 0, ultima_fila, len(encabezados) - 1)
         ws.freeze_panes(header_row + 1, 0)
     fila_total = ultima_fila + 1
-    ws.write(fila_total, 0, "TOTAL", fmt_total_label)
-    ws.write_blank(fila_total, 1, None, fmt_total_label)
-    ws.write_blank(fila_total, 2, None, fmt_total_label)
-    ws.write_blank(fila_total, 3, None, fmt_total_label)
-    if filas:
-        ws.write_formula(
-            fila_total, 4,
-            f"=SUM(E{header_row + 2}:E{ultima_fila + 1})", fmt_total_money)
-    else:
-        ws.write_number(fila_total, 4, _monto_real(
-            (total or [None, None, None, None, 0])[-1] if isinstance(total, (list, tuple))
-            else total), fmt_total_money)
+    for col, encabezado in enumerate(encabezados):
+        if col == 0:
+            ws.write(fila_total, col, "TOTAL", fmt_total_label)
+        elif tipos_cols[col] == "dinero":
+            letra = xl_col_to_name(col)
+            if filas:
+                ws.write_formula(
+                    fila_total, col,
+                    f"=SUM({letra}{header_row + 2}:{letra}{ultima_fila + 1})",
+                    fmt_total_money)
+            else:
+                valor = total[col] if isinstance(total, (list, tuple)) and col < len(total) else total
+                ws.write_number(fila_total, col, _monto_real(valor), fmt_total_money)
+        else:
+            ws.write_blank(fila_total, col, None, fmt_total_label)
 
     # ── Hoja Resumen: tarjetas + gráfico nativo por día ──────────────────────
     rs = wb.add_worksheet("Resumen")
