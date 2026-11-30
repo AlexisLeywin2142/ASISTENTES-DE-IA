@@ -56,7 +56,7 @@ def _respuesta_nc_emitida_vago(context: dict, max_rows: int,
     )
     _sql = "\n".join([
         "SELECT TRIM(CONCAT(c.nombre, ' ', COALESCE(c.apellidos, ''))) AS cliente,",
-        "       DATE_FORMAT(f.fecha, '%d/%m/%Y') AS fecha,",
+        "       DATE_FORMAT(f.fecha, '%%d/%%m/%%Y') AS fecha,",
         "       f.serie, f.numero,",
         "       ROUND(f.total, 2) AS total",
         "FROM factura f",

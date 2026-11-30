@@ -5102,6 +5102,24 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
         )
         return _resp_tp_directa
 
+    # ── Python-first: ventas por vendedor (no implementado aún) ────────────
+    if (not accion and not _es_reporte_vago
+            and _es_vendedor(pregunta_original)):
+        return {
+            "success": True, "tipo_respuesta": "consulta",
+            "respuesta": (
+                "Por ahora no tengo el reporte de ventas por vendedor. "
+                "Puedo mostrarte las ventas por cliente, por producto o por marca. "
+                "¿Cuál prefieres?\n\n"
+                "1. Por cliente\n2. Por producto\n3. Por marca"
+            ),
+            "mostrar": "texto", "mostrar_tabla": False,
+            "ofrecer_reporte": False, "sugerencia": None,
+            "puede_generar_reporte": False, "plantilla_disponible": None,
+            "columnas": [], "filas": [], "total_filas": 0, "totales": {},
+            "tiene_grafico": False, "tarjetas": [], "log_id": None,
+        }
+
     if (not _pend_vago and not _vago_resuelto and not accion
             and not _es_reporte_vago):
         _tema_vago = _detectar_tema_vago(pregunta)
@@ -5170,26 +5188,6 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
                                 if _pend_cob else None),
         )
         return _resp_cob
-
-    # ── Python-first: ventas por vendedor ───────────────────────────────────
-    if (not accion and not _es_reporte_vago
-            and _es_vendedor(pregunta)):
-        _resp_vend = _respuesta_vendedor_vago(
-            context, max_rows, start_time,
-            _periodo_en_respuesta_vago(pregunta) or "", pregunta)
-        _pend_vend = _armar_pendiente_resultado(
-            _resp_vend, ["tabla"],
-            sujeto="las ventas por vendedor", categoria="ventas")
-        upsert_contexto(
-            context["user_id"],
-            nuevo_turno={"pregunta": pregunta[:300],
-                         "resumen": _resp_vend.get("respuesta", "")[:300],
-                         "ts": datetime.now().isoformat()},
-            tema_activo=_ta_vago,
-            pregunta_pendiente=(_json_global.dumps(_pend_vend, ensure_ascii=False)
-                                if _pend_vend else None),
-        )
-        return _resp_vend
 
     # ── Python-first: periodos simples (sin llamar a Gemini) ────────────────
     # Preguntas fijas reconocidas: hoy, esta semana, este mes, mes pasado y
@@ -8775,7 +8773,7 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
     _lista_ranking = None
     _tarjetas = []
     if row_count > 0 and _mostrar_campo not in ("tabla",):
-        _tarjetas = _construir_tarjetas(categoria, columns, rows, totales)
+        _tarjetas = _construir_tarjetas(categoria, columns, rows, totales, context)
 
     return {
         "success": True,

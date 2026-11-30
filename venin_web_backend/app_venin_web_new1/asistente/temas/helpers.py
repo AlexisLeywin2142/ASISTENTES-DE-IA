@@ -58,7 +58,8 @@ def _construir_lista_ranking(titulo: str, cabecera: list,
 # ── Tarjetas de resumen ───────────────────────────────────────────────────────
 
 def _construir_tarjetas(categoria: str, columnas: list,
-                         filas: list, totales: dict) -> list:
+                         filas: list, totales: dict,
+                         context: dict | None = None) -> list:
     """
     Construye tarjetas de resumen para inventario, ventas, clientes, cobranzas.
     Retorna lista de {etiqueta, valor, tono} o [] si no aplica.
@@ -239,29 +240,6 @@ def _construir_tarjetas(categoria: str, columnas: list,
                 _tc = sum(_num(f[_idx_tot]) for f in filas if len(f) > _idx_tot)
             tarjetas.append({"etiqueta": "Total comprado", "valor": _fs(_tc), "tono": "azul"})
         tarjetas.append({"etiqueta": "N.\u00b0 facturas", "valor": _fn(len(filas)), "tono": "verde"})
-        if _idx_prov >= 0 and _idx_tot >= 0:
-            # Proveedor con mayor monto total (no el que tiene más facturas)
-            _monto_prov: dict = {}
-            for _f in filas:
-                if len(_f) > max(_idx_prov, _idx_tot):
-                    _p = str(_f[_idx_prov] or "").strip()
-                    if _p:
-                        _monto_prov[_p] = _monto_prov.get(_p, 0.0) + _num(_f[_idx_tot])
-            if _monto_prov:
-                _ppal = max(_monto_prov, key=lambda k: _monto_prov[k])
-                tarjetas.append({"etiqueta": "Proveedor principal",
-                                 "valor": _ppal, "tono": "naranja"})
-        elif _idx_prov >= 0:
-            _conteo_prov: dict = {}
-            for _f in filas:
-                if len(_f) > _idx_prov:
-                    _p = str(_f[_idx_prov] or "").strip()
-                    if _p:
-                        _conteo_prov[_p] = _conteo_prov.get(_p, 0) + 1
-            if _conteo_prov:
-                _ppal = max(_conteo_prov, key=lambda k: _conteo_prov[k])
-                tarjetas.append({"etiqueta": "Proveedor principal",
-                                 "valor": _ppal, "tono": "naranja"})
 
     return tarjetas
 

@@ -14,13 +14,13 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Ventas de la semana",
-    "texto": "La semana recién empieza, aún no hay ventas registradas. La semana pasada vendimos **S/ 4,475.86**",
+    "texto": "La semana recién empieza (lunes 30/11), aún no hay ventas registradas. La semana pasada (23/11–29/11) vendimos **S/ 4,475.86**",
     "conclusion": "",
     "pregunta": "¿Quieres verlo en tabla o comparar con periodos anteriores?",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "La semana recién empieza, aún no hay ventas registradas. La semana pasada vendim"
+    "respuesta_inicio": "La semana recién empieza (lunes 30/11), aún no hay ventas registradas. La semana"
   },
   "ventas_octubre__0__ventas de octubre": {
     "success": true,
@@ -163,18 +163,18 @@
       "pendiente",
       "total"
     ],
-    "titulo": "Notas de crédito pendientes",
+    "titulo": "Ventas al crédito pendientes",
     "texto": "Hay **23** ventas al crédito por cobrar por S/ **9,928.51**. La más antigua es del 03/08 de TECNICAS CONSTRUCTIVAS S.A.C",
     "conclusion": "",
     "pregunta": "¿Las quieres ver en tabla?",
     "tarjetas": [
       {
-        "etiqueta": "Total NC",
+        "etiqueta": "Total pendiente",
         "valor": "S/ 9,928.51",
         "tono": "rojo"
       },
       {
-        "etiqueta": "N.° notas",
+        "etiqueta": "N.° comprobantes",
         "valor": "23",
         "tono": "naranja"
       },
@@ -1594,18 +1594,18 @@
       "pendiente",
       "total"
     ],
-    "titulo": "Notas de crédito pendientes",
+    "titulo": "Ventas al crédito pendientes",
     "texto": "Hay **23** ventas al crédito por cobrar por S/ **9,928.51**. La más antigua es del 03/08 de TECNICAS CONSTRUCTIVAS S.A.C",
     "conclusion": "",
     "pregunta": "¿Las quieres ver en tabla?",
     "tarjetas": [
       {
-        "etiqueta": "Total NC",
+        "etiqueta": "Total pendiente",
         "valor": "S/ 9,928.51",
         "tono": "rojo"
       },
       {
-        "etiqueta": "N.° notas",
+        "etiqueta": "N.° comprobantes",
         "valor": "23",
         "tono": "naranja"
       },
@@ -1633,20 +1633,36 @@
     "tiene_tabla": false,
     "tiene_tabla_opciones": false,
     "columnas": [
+      "cliente",
       "fecha",
-      "idfactura",
       "numero",
       "serie",
       "total"
     ],
-    "titulo": "Notas de crédito noviembre 2026",
-    "texto": "Periodo del 01/11 al 30/11 (mes en curso). Resultado del periodo solicitado disponible.",
+    "titulo": "Notas de crédito — noviembre 2026",
+    "texto": "En noviembre 2026 se emitieron 5 notas de crédito por un total de **S/ 613.64**",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?",
-    "tarjetas": [],
+    "pregunta": "¿Las quieres ver en tabla?",
+    "tarjetas": [
+      {
+        "etiqueta": "Total NC",
+        "valor": "S/ 613.64",
+        "tono": "rojo"
+      },
+      {
+        "etiqueta": "N.° notas",
+        "valor": "5",
+        "tono": "naranja"
+      },
+      {
+        "etiqueta": "Clientes",
+        "valor": "5",
+        "tono": "azul"
+      }
+    ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Periodo del 01/11 al 30/11 (mes en curso). Resultado del periodo solicitado disp"
+    "respuesta_inicio": "En noviembre 2026 se emitieron 5 notas de crédito por un total de **S/ 613.64**."
   },
   "reporte_conversado__0__hazme un reporte de ventas": {
     "success": true,
@@ -2223,13 +2239,13 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Ventas de la semana",
-    "texto": "La semana recién empieza, aún no hay ventas registradas. La semana pasada vendimos **S/ 4,475.86**",
+    "texto": "La semana recién empieza (lunes 30/11), aún no hay ventas registradas. La semana pasada (23/11–29/11) vendimos **S/ 4,475.86**",
     "conclusion": "",
     "pregunta": "¿Quieres verlo en tabla o comparar con periodos anteriores?",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "La semana recién empieza, aún no hay ventas registradas. La semana pasada vendim"
+    "respuesta_inicio": "La semana recién empieza (lunes 30/11), aún no hay ventas registradas. La semana"
   },
   "ventas_semana_grafico_tabla__1__lo quiero con grafico": {
     "success": true,
@@ -2327,13 +2343,13 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Ventas de la semana",
-    "texto": "La semana recién empieza, aún no hay ventas registradas. La semana pasada vendimos **S/ 4,475.86**",
+    "texto": "La semana recién empieza (lunes 30/11), aún no hay ventas registradas. La semana pasada (23/11–29/11) vendimos **S/ 4,475.86**",
     "conclusion": "",
     "pregunta": "¿Quieres verlo en tabla o comparar con periodos anteriores?",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "La semana recién empieza, aún no hay ventas registradas. La semana pasada vendim"
+    "respuesta_inicio": "La semana recién empieza (lunes 30/11), aún no hay ventas registradas. La semana"
   },
   "ventas_conteo_seguimientos__1__cuantas venta tuvimo este mes": {
     "success": true,
@@ -2533,18 +2549,18 @@
       "pendiente",
       "total"
     ],
-    "titulo": "Notas de crédito pendientes",
+    "titulo": "Ventas al crédito pendientes",
     "texto": "Hay **23** ventas al crédito por cobrar por S/ **9,928.51**. La más antigua es del 03/08 de TECNICAS CONSTRUCTIVAS S.A.C",
     "conclusion": "",
     "pregunta": "¿Las quieres ver en tabla?",
     "tarjetas": [
       {
-        "etiqueta": "Total NC",
+        "etiqueta": "Total pendiente",
         "valor": "S/ 9,928.51",
         "tono": "rojo"
       },
       {
-        "etiqueta": "N.° notas",
+        "etiqueta": "N.° comprobantes",
         "valor": "23",
         "tono": "naranja"
       },
@@ -4551,9 +4567,9 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Resumen de ventas — esta semana",
-    "texto": "Hoy (30/11) no hubo ventas.",
+    "texto": "La semana recién empieza (lunes 30/11) y aún no hay ventas registradas. La semana pasada (23/11–29/11) vendimos **S/ 4,475.86**",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior? También puedo generarlo en PDF.",
+    "pregunta": "¿Quieres verlo en tabla o comparar con periodos anteriores?",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
@@ -4577,7 +4593,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hoy (30/11) no hubo ventas."
+    "respuesta_inicio": "La semana recién empieza (lunes 30/11) y aún no hay ventas registradas. La seman"
   },
   "resumen_hoy__0__resumen de hoy": {
     "success": true,
@@ -4685,9 +4701,9 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Resumen de ventas — esta semana",
-    "texto": "Hoy (30/11) no hubo ventas.",
+    "texto": "La semana recién empieza (lunes 30/11) y aún no hay ventas registradas. La semana pasada (23/11–29/11) vendimos **S/ 4,475.86**",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior? También puedo generarlo en PDF.",
+    "pregunta": "¿Quieres verlo en tabla o comparar con periodos anteriores?",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
@@ -4711,7 +4727,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hoy (30/11) no hubo ventas."
+    "respuesta_inicio": "La semana recién empieza (lunes 30/11) y aún no hay ventas registradas. La seman"
   },
   "resumen_pdf__1__generar reporte en pdf": {
     "success": true,
@@ -5405,20 +5421,36 @@
     "tiene_tabla": false,
     "tiene_tabla_opciones": false,
     "columnas": [
+      "cliente",
       "fecha",
-      "idfactura",
       "numero",
       "serie",
       "total"
     ],
-    "titulo": "Notas de crédito noviembre 2026",
-    "texto": "Periodo del 01/11 al 30/11 (mes en curso). Resultado del periodo solicitado disponible.",
+    "titulo": "Notas de crédito — noviembre 2026",
+    "texto": "En noviembre 2026 se emitieron 5 notas de crédito por un total de **S/ 613.64**",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?",
-    "tarjetas": [],
+    "pregunta": "¿Las quieres ver en tabla?",
+    "tarjetas": [
+      {
+        "etiqueta": "Total NC",
+        "valor": "S/ 613.64",
+        "tono": "rojo"
+      },
+      {
+        "etiqueta": "N.° notas",
+        "valor": "5",
+        "tono": "naranja"
+      },
+      {
+        "etiqueta": "Clientes",
+        "valor": "5",
+        "tono": "azul"
+      }
+    ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Periodo del 01/11 al 30/11 (mes en curso). Resultado del periodo solicitado disp"
+    "respuesta_inicio": "En noviembre 2026 se emitieron 5 notas de crédito por un total de **S/ 613.64**."
   },
   "comparativo_meses_nombres__0__compara las ventas de noviembre con octu": {
     "success": true,
