@@ -34,17 +34,18 @@ def es_resumen(texto: str) -> bool:
 
 
 def _rango(texto: str):
-    """(inicio, fin, etiqueta) o None.拒绝 fechas futuras."""
+    """(inicio, fin, etiqueta, gran) o None. Rechaza fechas futuras."""
     per = _detectar_periodo_simple(texto or "")
     if not per:
         return None
     inicio, fin, etiqueta = per[0], per[1], str(per[2])
+    gran = per[3] if len(per) > 3 else ""
     hoy = date.today()
     if fin > hoy:
         fin = hoy
     if inicio > fin:
         return None
-    return inicio, fin, etiqueta
+    return inicio, fin, etiqueta, gran
 
 
 def _dias(inicio: date, fin: date) -> int:
@@ -83,7 +84,7 @@ def calcular(context: dict, pregunta: str) -> dict | None:
     rango = _rango(pregunta)
     if not rango:
         return None
-    inicio, fin, etiqueta = rango
+    inicio, fin, etiqueta, gran = rango
     n_dias = _dias(inicio, fin)
     hoy = date.today()
 
@@ -220,7 +221,37 @@ def calcular(context: dict, pregunta: str) -> dict | None:
         + f", con ticket promedio **{_fmt_money(ticket)}** "
         + f"y **{cli_txt} {atend_txt}**."
     )
-    if n_dias == 1 and comps == 0 and total == 0:
+    if comps == 0 and total == 0 and gran in ("semana", "mes") and inicio == hoy:
+        # El periodo recién empieza (lunes o día 1 del mes): mostrar el anterior
+        if gran == "semana":
+            _prev_ini_r = inicio - timedelta(days=7)
+            _prev_fin_r = inicio - timedelta(days=1)
+            _prev_etq_r = f"{_prev_ini_r:%d/%m}–{_prev_fin_r:%d/%m}"
+            _per_nombre_r = f"La semana recién empieza (lunes {inicio:%d/%m})"
+            _prev_label_r = "La semana pasada"
+        else:
+            _prev_fin_r = inicio - timedelta(days=1)
+            _prev_ini_r = _prev_fin_r.replace(day=1)
+            _prev_etq_r = f"{_prev_ini_r:%d/%m}–{_prev_fin_r:%d/%m}"
+            _per_nombre_r = f"{etiqueta.capitalize()} recién empieza ({inicio:%d/%m})"
+            _prev_label_r = "El mes pasado"
+        _sql_prev_r = _sql_ventas(_prev_ini_r, _prev_fin_r, suc)
+        try:
+            with connection.cursor() as _cur_r:
+                _cur_r.execute(_sql_prev_r)
+                _prev_filas_r = [list(r) for r in _cur_r.fetchall()]
+            _prev_total_r = sum(float(f[5] or 0) for f in _prev_filas_r)
+        except Exception:
+            _prev_total_r = None
+        if _prev_total_r and _prev_total_r > 0:
+            respuesta = (
+                f"{_per_nombre_r} y aún no hay ventas registradas. "
+                f"{_prev_label_r} ({_prev_etq_r}) vendimos **{_fmt_money(_prev_total_r)}**. "
+                "¿Quieres verlo en tabla o comparar con periodos anteriores?"
+            )
+        else:
+            respuesta = f"{_per_nombre_r} y aún no hay ventas registradas."
+    elif n_dias == 1 and comps == 0 and total == 0:
         respuesta = f"{prefijo} no hubo ventas."
     elif n_dias == 1:
         respuesta += f" {comparacion_chat}"

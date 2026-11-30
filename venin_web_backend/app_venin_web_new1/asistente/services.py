@@ -94,6 +94,9 @@ from .temas.alertas import calcular as _calcular_alertas
 from .temas.notas_credito import (
     _es_credito_pendente, _respuesta_credito_pendiente_vago,
 )
+from .temas.notas_credito_nc import (
+    _es_nc_emitida, _respuesta_nc_emitida_vago,
+)
 from .temas.comparaciones import (
     _es_diseno_comparacion, _filas_comparacion_desde_diseno,
     _construir_serie_grafico, _armar_comparacion_reporte,
@@ -696,6 +699,10 @@ _RE_CONTEO_VENTAS = _re.compile(
     r"(?:cu[aá]ntas?\s+(?:ventas?|comprobantes?|facturas?|boletas?)|"
     r"cu[aá]nto\s+(?:vendimos|se\s+vendi[oó]))\b",
     _re.IGNORECASE,
+)
+# «cuánto vendimos los últimos 7 días», «últimos 3 días», etc.
+_RE_PERIODO_SIMPLE_ULTIMOS = _re.compile(
+    r"\b[uú]ltimos?\s+\d+\s+d[ií]as?\b", _re.IGNORECASE,
 )
 
 
@@ -5124,6 +5131,26 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
         )
         return _resp_cr_directa
 
+    # ── Python-first: notas de crédito emitidas (documen='NCR') ─────────────
+    if (not accion and not _es_reporte_vago and not _pend_vago
+            and _es_nc_emitida(pregunta)):
+        _resp_nc = _respuesta_nc_emitida_vago(
+            context, max_rows, start_time,
+            _periodo_en_respuesta_vago(pregunta) or "", pregunta)
+        _pend_nc = _armar_pendiente_resultado(
+            _resp_nc, ["tabla"],
+            sujeto="las notas de crédito emitidas", categoria="ventas")
+        upsert_contexto(
+            context["user_id"],
+            nuevo_turno={"pregunta": pregunta[:300],
+                         "resumen": _resp_nc.get("respuesta", "")[:300],
+                         "ts": datetime.now().isoformat()},
+            tema_activo=_ta_vago,
+            pregunta_pendiente=(_json_global.dumps(_pend_nc, ensure_ascii=False)
+                                if _pend_nc else None),
+        )
+        return _resp_nc
+
     # ── Python-first: cobranzas (ingreso + detcajaing) ───────────────────────
     if (not accion and not _es_reporte_vago and not _pend_vago
             and _es_cobranza(pregunta)):
@@ -5145,7 +5172,7 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
         return _resp_cob
 
     # ── Python-first: ventas por vendedor ───────────────────────────────────
-    if (not accion and not _es_reporte_vago and not _pend_vago
+    if (not accion and not _es_reporte_vago
             and _es_vendedor(pregunta)):
         _resp_vend = _respuesta_vendedor_vago(
             context, max_rows, start_time,
@@ -5170,7 +5197,8 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
     _per_simple = _detectar_periodo_simple(pregunta)
     _ps_conteo = bool(_RE_CONTEO_VENTAS.match(_qt(pregunta.strip())))
     if (_per_simple and not accion
-            and (_RE_PERIODO_SIMPLE.match(_qt(pregunta.strip())) or _ps_conteo)):
+            and (_RE_PERIODO_SIMPLE.match(_qt(pregunta.strip())) or _ps_conteo
+                 or _RE_PERIODO_SIMPLE_ULTIMOS.search(pregunta))):
         _ps_ini, _ps_fin, _ps_etq, _ps_gran = _per_simple
         _ps_sql = _sql_periodo_simple(_ps_ini, _ps_fin, context, max_rows)
         try:
@@ -5210,14 +5238,22 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
                         )
                         _prev_total = float((_cur_b7.fetchone() or (0,))[0] or 0)
                     if _prev_total > 0:
+                        _hoy_b7_txt = (f"lunes {_hoy_b7:%d/%m}" if _ps_gran == "semana"
+                                       else f"{_hoy_b7:%d/%m}")
+                        _prev_dates_b7 = f"{_prev_ini:%d/%m}–{_prev_fin:%d/%m}"
                         _msg_b7 = (
-                            f"{_per_nombre} recién empieza, aún no hay ventas registradas. "
-                            f"{_prev_etq.capitalize()} vendimos **S/ {_prev_total:,.2f}**. "
+                            f"{_per_nombre} recién empieza ({_hoy_b7_txt}), "
+                            f"aún no hay ventas registradas. "
+                            f"{_prev_etq.capitalize()} ({_prev_dates_b7}) "
+                            f"vendimos **S/ {_prev_total:,.2f}**. "
                             "¿Quieres verlo en tabla o comparar con periodos anteriores?"
                         )
                     else:
+                        _hoy_b7_txt = (f"lunes {_hoy_b7:%d/%m}" if _ps_gran == "semana"
+                                       else f"{_hoy_b7:%d/%m}")
                         _msg_b7 = (
-                            f"{_per_nombre} recién empieza, aún no hay ventas registradas. "
+                            f"{_per_nombre} recién empieza ({_hoy_b7_txt}), "
+                            f"aún no hay ventas registradas. "
                             "¿Quieres consultar otro periodo?"
                         )
                 except Exception:

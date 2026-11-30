@@ -224,7 +224,13 @@ def _construir_tarjetas(categoria: str, columnas: list,
             tarjetas.append({"etiqueta": "Total por cobrar", "valor": _fs(_d), "tono": "naranja"})
 
     elif categoria == "compras":
-        _idx_tot = next((i for i, c in enumerate(_cl) if "total" in c), -1)
+        # Prefer exact "total" column over "subtotal"
+        _idx_tot = next((i for i, c in enumerate(_cl) if c == "total"), -1)
+        if _idx_tot < 0:
+            _idx_tot = next((i for i, c in enumerate(_cl)
+                             if "total" in c and "sub" not in c), -1)
+        if _idx_tot < 0:
+            _idx_tot = next((i for i, c in enumerate(_cl) if "total" in c), -1)
         _idx_prov = next((i for i, c in enumerate(_cl)
                           if any(k in c for k in ("proveedor", "razon", "nombre"))), -1)
         if _idx_tot >= 0:
@@ -233,7 +239,19 @@ def _construir_tarjetas(categoria: str, columnas: list,
                 _tc = sum(_num(f[_idx_tot]) for f in filas if len(f) > _idx_tot)
             tarjetas.append({"etiqueta": "Total comprado", "valor": _fs(_tc), "tono": "azul"})
         tarjetas.append({"etiqueta": "N.\u00b0 facturas", "valor": _fn(len(filas)), "tono": "verde"})
-        if _idx_prov >= 0:
+        if _idx_prov >= 0 and _idx_tot >= 0:
+            # Proveedor con mayor monto total (no el que tiene más facturas)
+            _monto_prov: dict = {}
+            for _f in filas:
+                if len(_f) > max(_idx_prov, _idx_tot):
+                    _p = str(_f[_idx_prov] or "").strip()
+                    if _p:
+                        _monto_prov[_p] = _monto_prov.get(_p, 0.0) + _num(_f[_idx_tot])
+            if _monto_prov:
+                _ppal = max(_monto_prov, key=lambda k: _monto_prov[k])
+                tarjetas.append({"etiqueta": "Proveedor principal",
+                                 "valor": _ppal, "tono": "naranja"})
+        elif _idx_prov >= 0:
             _conteo_prov: dict = {}
             for _f in filas:
                 if len(_f) > _idx_prov:

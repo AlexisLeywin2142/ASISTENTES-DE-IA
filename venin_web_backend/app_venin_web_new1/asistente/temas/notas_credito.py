@@ -81,11 +81,11 @@ def _respuesta_credito_pendiente_vago(context: dict, max_rows: int,
     )
     _n_clientes_cr = len({str(f[0] or "").strip() for f in _filas_cr
                           if str(f[0] or "").strip()})
-    _titulo_nc = "Notas de crédito pendientes"
+    _titulo_nc = "Ventas al crédito pendientes"
     _tarjetas_nc = [
-        {"etiqueta": "Total NC",  "valor": f"S/ {_suma_cr:,.2f}", "tono": "rojo"},
-        {"etiqueta": "N.\u00b0 notas", "valor": str(_n_cr),       "tono": "naranja"},
-        {"etiqueta": "Clientes",  "valor": str(_n_clientes_cr),   "tono": "azul"},
+        {"etiqueta": "Total pendiente",   "valor": f"S/ {_suma_cr:,.2f}", "tono": "rojo"},
+        {"etiqueta": "N.\u00b0 comprobantes", "valor": str(_n_cr),        "tono": "naranja"},
+        {"etiqueta": "Clientes",          "valor": str(_n_clientes_cr),   "tono": "azul"},
     ]
     _log_cr = log_query(
         user_id=context["user_id"], username=context["username"],
