@@ -1,5 +1,6 @@
 import { AfterViewInit, Component, ElementRef, HostListener, NgZone, OnDestroy, OnInit, QueryList, ViewChild, ViewChildren } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { Subscription } from 'rxjs';
 import { DataService } from 'src/app/Service/data.service';
 import { AuthService } from 'src/app/Service/auth.service';
@@ -321,6 +322,7 @@ class MensajeChat {
 export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('chatBox', null) chatBox: ElementRef;
   @ViewChild('inputArchivo', null) inputArchivo: ElementRef;
+  @ViewChild('chatTextarea', null) chatTextarea: ElementRef;
   /** Canvas de gráficos (vista previa, editor y tarjetas). Se suscribe a changes
    *  para crear el Chart solo cuando el elemento ya está en el DOM. */
   @ViewChildren('chartCanvas') private chartCanvases: QueryList<ElementRef<HTMLCanvasElement>>;
@@ -352,6 +354,23 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
   public rangoDias: string = '30';
   public reporteAEliminar: any = null;
   public mostrarConfirmEliminar: boolean = false;
+  // ── Vista previa lateral del documento generado ───────────────────────────
+  public visorAbierto: boolean = false;
+  public visorTipo: 'pdf' | 'excel' = 'pdf';
+  public visorTitulo: string = '';
+  public visorNombre: string = '';
+  public visorPdfSrc: string = '';
+  public visorPdfSrcSeguro: SafeResourceUrl = null;
+  public visorExcelUrl: string = '';
+  public visorExcelColumnas: string[] = [];
+  public visorExcelFilas: any[][] = [];
+  public visorExcelMontos: number[] = [];
+  public visorCargando: boolean = false;
+  public visorError: string = '';
+  public visorPantallaCompleta: boolean = false;
+  public visorToken: any = null;
+  public visorMensaje: MensajeChat = null;
+  private _visorBlobUrl: string = '';
   private recognition: any = null;
   private historialCount: number = 0;
   private _wiz: any = null;
@@ -364,7 +383,8 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     private elRef: ElementRef,
     private data: DataService,
     private auth: AuthService,
-    private ngZone: NgZone
+    private ngZone: NgZone,
+    private sanitizer: DomSanitizer
   ) { }
 
   get hayMensajesUsuario(): boolean {
@@ -383,6 +403,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnDestroy() {
     if (this._chartsSubscription) { this._chartsSubscription.unsubscribe(); }
+    this._liberarBlob();
   }
 
   private computarNombreUsuario(): void {
@@ -796,6 +817,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     msgUser.texto = texto;
     this.mensajes.push(msgUser);
     this.pregunta = '';
+    this.resetTextarea();
     this.scrollAlFinal();
 
     this.consultando = true;
@@ -917,6 +939,26 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
+  /** La caja crece con el texto hasta ~40% de la ventana y luego hace scroll. */
+  ajustarTextarea(event?: any): void {
+    const el: HTMLTextAreaElement = event && event.target
+      ? event.target as HTMLTextAreaElement
+      : (this.chatTextarea ? this.chatTextarea.nativeElement : null);
+    if (!el) { return; }
+    el.style.height = 'auto';
+    const max = Math.max(96, window.innerHeight * 0.4);
+    el.style.height = Math.min(el.scrollHeight, max) + 'px';
+    el.style.overflowY = el.scrollHeight > max ? 'auto' : 'hidden';
+  }
+
+  resetTextarea(): void {
+    if (this.chatTextarea) {
+      const el: HTMLTextAreaElement = this.chatTextarea.nativeElement;
+      el.style.height = '';
+      el.style.overflowY = 'hidden';
+    }
+  }
+
   filasPreview(msg: MensajeChat): any[] {
     if (!msg.filas || msg.filas.length === 0) {
       return [];
@@ -993,6 +1035,209 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
         this.scrollAlFinal();
       }
     );
+  }
+
+  // ── Vista previa lateral ───────────────────────────────────────────────────
+  private _urlDeArchivo(tipo: 'pdf' | 'excel', nombre: string, url?: string): string {
+    if (url) {
+      return url.indexOf('http') === 0
+        ? url
+        : (this.data.api.apiBaseUrl || '').replace(/\/$/, '') + url;
+    }
+    const endpoint = tipo === 'pdf' ? 'descargar_pdf' : 'descargar';
+    return this.data.api.apiUrl + 'asistente/' + endpoint + '/'
+      + encodeURIComponent(nombre || '') + '/';
+  }
+
+  private _liberarBlob(): void {
+    if (this._visorBlobUrl) {
+      window.URL.revokeObjectURL(this._visorBlobUrl);
+      this._visorBlobUrl = '';
+    }
+    this.visorPdfSrc = '';
+    this.visorPdfSrcSeguro = null;
+  }
+
+  private _prepararVisor(token: any, titulo: string): void {
+    this._liberarBlob();
+    this.visorToken = token;
+    this.visorMensaje = (token instanceof MensajeChat) ? token : null;
+    this.visorTitulo = String(titulo || 'Reporte').trim();
+    this.visorNombre = '';
+    this.visorError = '';
+    this.visorExcelColumnas = [];
+    this.visorExcelFilas = [];
+    this.visorExcelMontos = [];
+    this.visorExcelUrl = '';
+    this.visorPantallaCompleta = false;
+    this.visorCargando = true;
+    this.visorAbierto = true;
+  }
+
+  private _abrirPdfVisor(nombre: string, url: string, token: any): void {
+    this.visorTipo = 'pdf';
+    this.visorNombre = nombre || 'reporte.pdf';
+    const endpoint = this._urlDeArchivo('pdf', nombre, url);
+    this.http.get(endpoint, { withCredentials: true, responseType: 'blob' }).subscribe(
+      (blob: Blob) => {
+        if (this.visorToken !== token || this.visorTipo !== 'pdf') { return; }
+        this._visorBlobUrl = window.URL.createObjectURL(blob);
+        this.visorPdfSrc = this._visorBlobUrl;
+        this.visorPdfSrcSeguro = this.sanitizer.bypassSecurityTrustResourceUrl(this._visorBlobUrl);
+        this.visorCargando = false;
+      },
+      (err: HttpErrorResponse) => {
+        if (this.visorToken !== token) { return; }
+        this.visorCargando = false;
+        this.visorError = this.textoErrorHttp(err, 'No se pudo abrir el PDF.');
+      }
+    );
+  }
+
+  private _abrirExcelVisor(nombre: string, url: string, token: any): void {
+    this.visorTipo = 'excel';
+    this.visorNombre = nombre || 'reporte.xlsx';
+    this.visorExcelUrl = this._urlDeArchivo('excel', nombre, url);
+    const endpoint = this.data.api.apiUrl + 'asistente/vista_previa_excel/'
+      + encodeURIComponent(this.visorNombre) + '/';
+    this.http.get(endpoint, { withCredentials: true }).subscribe(
+      (r: any) => {
+        if (this.visorToken !== token || this.visorTipo !== 'excel') { return; }
+        this.visorExcelColumnas = Array.isArray(r && r.columnas) ? r.columnas : [];
+        this.visorExcelFilas = Array.isArray(r && r.filas) ? r.filas : [];
+        this.visorExcelMontos = Array.isArray(r && r.columnas_monto) ? r.columnas_monto : [];
+        this.visorCargando = false;
+      },
+      (err: HttpErrorResponse) => {
+        if (this.visorToken !== token) { return; }
+        this.visorCargando = false;
+        this.visorError = this.textoErrorHttp(err, 'No se pudo abrir la vista previa del Excel.');
+      }
+    );
+  }
+
+  abrirVisorDesdeMensaje(msg: MensajeChat): void {
+    if (!msg) { return; }
+    if (this.visorAbierto && this.visorToken === msg) {
+      this.cerrarVisor();
+      return;
+    }
+    const titulo = msg.titulo || this._tituloDesdeTexto(msg.texto);
+    this._prepararVisor(msg, titulo);
+    if (msg.pdfNombre || msg.pdfUrl) {
+      this._abrirPdfVisor(msg.pdfNombre, msg.pdfUrl, msg);
+    } else if (msg.excelNombre || msg.excelUrl) {
+      this._abrirExcelVisor(msg.excelNombre, msg.excelUrl, msg);
+    } else {
+      this.visorCargando = false;
+      this.visorError = 'Este mensaje no tiene un archivo para mostrar.';
+    }
+  }
+
+  abrirVisorDesdeReporte(r: any): void {
+    if (!r) { return; }
+    if (this.visorAbierto && this.visorToken === r) {
+      this.cerrarVisor();
+      return;
+    }
+    this._prepararVisor(r, r.titulo || 'Reporte');
+    if (r.pdf_existe && r.pdf_filename) {
+      this._abrirPdfVisor(r.pdf_filename, '', r);
+    } else if (r.excel_existe && r.excel_filename) {
+      this._abrirExcelVisor(r.excel_filename, '', r);
+    } else {
+      this.visorCargando = false;
+      this.visorError = 'El archivo de este reporte ya no está disponible.';
+    }
+  }
+
+  private _tituloDesdeTexto(texto: string): string {
+    const encontrado = String(texto || '').match(/Gener[ée]\s+\*\*([^*]+)\*\*/);
+    return encontrado ? encontrado[1] : 'Reporte';
+  }
+
+  cerrarVisor(): void {
+    this._liberarBlob();
+    this.visorAbierto = false;
+    this.visorToken = null;
+    this.visorMensaje = null;
+    this.visorTipo = 'pdf';
+    this.visorTitulo = '';
+    this.visorNombre = '';
+    this.visorExcelColumnas = [];
+    this.visorExcelFilas = [];
+    this.visorExcelMontos = [];
+    this.visorExcelUrl = '';
+    this.visorCargando = false;
+    this.visorError = '';
+    this.visorPantallaCompleta = false;
+  }
+
+  alternarPantallaCompleta(): void {
+    this.visorPantallaCompleta = !this.visorPantallaCompleta;
+  }
+
+  descargarDesdeVisor(): void {
+    if (!this.visorNombre && !this.visorExcelUrl) { return; }
+    if (this.visorTipo === 'pdf' && this.visorPdfSrc) {
+      const a = document.createElement('a');
+      a.href = this.visorPdfSrc;
+      a.download = this.visorNombre || 'reporte.pdf';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      return;
+    }
+    this.http.get(this.visorExcelUrl, { withCredentials: true, responseType: 'blob' }).subscribe(
+      (blob: Blob) => {
+        const obj = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = obj;
+        a.download = this.visorNombre || 'reporte.xlsx';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(obj);
+      },
+      (err: HttpErrorResponse) => {
+        this.visorError = this.textoErrorHttp(err, 'No se pudo descargar el archivo.');
+      }
+    );
+  }
+
+  esCeldaMonto(idx: number): boolean {
+    return this.visorExcelMontos.indexOf(idx) >= 0;
+  }
+
+  formatearCeldaVisor(valor: any, idx: number): string {
+    if (valor === null || valor === undefined) { return ''; }
+    if (this.esCeldaMonto(idx) && typeof valor === 'number') {
+      return 'S/ ' + valor.toLocaleString('es-PE', {
+        minimumFractionDigits: 2, maximumFractionDigits: 2,
+      });
+    }
+    return String(valor);
+  }
+
+  totalVisorExcel(): number {
+    let total = 0;
+    for (const fila of this.visorExcelFilas) {
+      for (const idx of this.visorExcelMontos) {
+        const valor = fila[idx];
+        if (typeof valor === 'number') { total += valor; }
+      }
+    }
+    return total;
+  }
+
+  textoBotonVistaPrevia(msg: MensajeChat): string {
+    return (this.visorAbierto && this.visorToken === msg)
+      ? 'Ocultar vista previa' : 'Vista previa';
+  }
+
+  textoBotonVistaPreviaReporte(r: any): string {
+    return (this.visorAbierto && this.visorToken === r)
+      ? 'Ocultar vista previa' : 'Vista previa';
   }
 
   descargarExcelGrafico(msg: MensajeChat) {
@@ -1712,6 +1957,11 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
         msg.ofrecerGuardarPlantilla = true;
         msg.plantillaDataParaGuardar = r.plantilla_data;
         msg.plantillaGuardada = null;
+      }
+      // Abrir el panel en cuanto termina la generación ( también tras editar
+      // título/color, que vuelve por este mismo mapper ).
+      if (msg.pdfNombre || msg.pdfUrl) {
+        this.abrirVisorDesdeMensaje(msg);
       }
       return msg;
     }

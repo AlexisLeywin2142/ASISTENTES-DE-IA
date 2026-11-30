@@ -312,6 +312,116 @@ class DescargarPdfAsistenteView(APIView):
             )
 
 
+class VistaPreviaExcelAsistenteView(APIView):
+    """
+    Vista previa de solo lectura de un Excel generado por el Asistente.
+    GET /api/asistente/vista_previa_excel/<filename>/
+
+    Devuelve hasta 50 filas de la hoja de datos (Ventas si existe) para mostrar
+    una tabla en el panel lateral. No modifica el archivo ni consulta la base.
+    """
+    authentication_classes = [CsrfExemptSessionAuthentication, BasicAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, filename):
+        import os
+        from datetime import date, datetime, time
+        from openpyxl import load_workbook
+        from .excel_generator import get_exports_dir
+
+        safe_filename = os.path.basename(filename)
+        if not safe_filename.endswith(".xlsx"):
+            return Response(
+                {"success": False, "error": "Tipo de archivo no permitido."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        exports_dir = get_exports_dir().resolve()
+        file_path = (exports_dir / safe_filename).resolve()
+        if not str(file_path).startswith(str(exports_dir)) or not file_path.is_file():
+            return Response(
+                {"success": False, "error": "El archivo solicitado no existe o ha expirado."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        def _celda(valor):
+            if isinstance(valor, (datetime, date)):
+                return valor.strftime("%d/%m/%Y")
+            if isinstance(valor, time):
+                return valor.strftime("%H:%M")
+            if valor is None:
+                return ""
+            if hasattr(valor, "item"):
+                try:
+                    return valor.item()
+                except Exception:
+                    pass
+            return valor if isinstance(valor, (str, int, float, bool)) else str(valor)
+
+        try:
+            wb = load_workbook(file_path, read_only=True, data_only=True)
+            try:
+                nombre_hoja = "Ventas" if "Ventas" in wb.sheetnames else wb.sheetnames[0]
+                ws = wb[nombre_hoja]
+                filas_iter = ws.iter_rows(values_only=True)
+                cabecera = None
+                for fila in filas_iter:
+                    valores = [_celda(v) for v in fila]
+                    if any(str(v or "").strip() for v in valores):
+                        cabecera = [str(v or "").strip() for v in valores]
+                        break
+                if cabecera is None:
+                    cabecera = []
+                # Las cabeceras de datos reales están en la fila 7 de Ventas;
+                # las primeras filas son título/meta. Buscar la fila Fecha/Tipo.
+                columnas = cabecera
+                if "fecha" not in [str(c).lower() for c in cabecera]:
+                    for fila in filas_iter:
+                        valores = [_celda(v) for v in fila]
+                        if any(str(v or "").lower() == "fecha" for v in valores):
+                            columnas = [str(v or "").strip() for v in valores]
+                            break
+                        if all(str(v or "").strip() for v in valores[:2]):
+                            columnas = [str(v or "").strip() for v in valores]
+                            break
+                indice = [i for i, c in enumerate(columnas)
+                          if str(c).strip().lower() in ("fecha", "tipo", "comprobante", "total")]
+                if indice:
+                    columnas = [columnas[i] for i in indice]
+                else:
+                    indice = list(range(len(columnas)))
+                filas = []
+                for fila in filas_iter:
+                    valores = [_celda(v) for v in fila]
+                    recortada = [valores[i] if i < len(valores) else "" for i in indice]
+                    if not any(str(v or "").strip() for v in recortada):
+                        continue
+                    if str(recortada[0] if recortada else "").strip().lower() == "total":
+                        continue
+                    filas.append(recortada)
+                    if len(filas) >= 50:
+                        break
+                money_cols = [i for i, c in enumerate(columnas)
+                              if any(p in str(c).lower() for p in
+                                     ("total", "monto", "saldo", "precio", "s/"))]
+            finally:
+                wb.close()
+            return Response({
+                "success": True,
+                "hoja": nombre_hoja,
+                "columnas": columnas,
+                "filas": filas,
+                "columnas_monto": money_cols,
+                "total_filas": len(filas),
+                "truncado": len(filas) >= 50,
+            }, status=status.HTTP_200_OK)
+        except Exception as exc:
+            logger.exception("vista previa Excel falló: %s", exc)
+            return Response(
+                {"success": False, "error": "No pude leer el archivo Excel."},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
 class GenerarReporteAsistenteView(APIView):
     """
     Genera archivos PDF y Excel para una consulta previa ya registrada en auditoría.

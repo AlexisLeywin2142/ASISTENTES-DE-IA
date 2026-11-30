@@ -39,6 +39,8 @@ SEQS = [
     ("ranking_verde", ["productos mas vendidos de este mes", "en pdf",
                        "cambia el titulo a Top productos de noviembre",
                        "cambia el color a verde"]),
+    # Reporte de ventas con el diseño nuevo de reportes_pdf/.
+    ("ventas", ["como nos fue este mes", "en pdf", "1"]),
 ]
 
 with patch("app_venin_web_new1.asistente.services.call_gemini",
@@ -63,3 +65,37 @@ with patch("app_venin_web_new1.asistente.services.call_gemini",
                         # Verificar descarga HTTP real.
                         r = client.get(f"/api/asistente/descargar_pdf/{archivo.name}/")
                         print("  descarga HTTP:", r.status_code, r.get("Content-Type"))
+
+# Muestra del Excel de ventas: montos numéricos, fechas reales y hoja Resumen.
+with patch("app_venin_web_new1.asistente.services.call_gemini",
+           side_effect=_tr._gemini_mock):
+    vaciar_contexto(user.id)
+    for pregunta in ("puedes hacer un reporte en excel de ventas de este mes", "si"):
+        resp = client.post("/api/asistente/consultar/", {"pregunta": pregunta},
+                           content_type="application/json")
+        data = resp.json()
+        print("ventas_excel", pregunta, resp.status_code, data.get("tipo_respuesta"))
+    excel = data.get("excel_nombre") or data.get("excel_url")
+    print("  excel:", excel)
+    if excel:
+        from app_venin_web_new1.asistente.comun.archivos import get_exports_dir
+        archivo = get_exports_dir() / (excel if str(excel).endswith(".xlsx") else Path(str(excel)).name)
+        if archivo.exists():
+            destino = DOCS / "ventas_muestra.xlsx"
+            shutil.copy2(archivo, destino)
+            print("  guardado:", destino.name, destino.stat().st_size, "bytes")
+            r = client.get(f"/api/asistente/descargar/{archivo.name}/")
+            print("  descarga HTTP:", r.status_code, r.get("Content-Type"))
+            r = client.get(f"/api/asistente/vista_previa_excel/{archivo.name}/")
+            print("  vista previa HTTP:", r.status_code,
+                  r.json().get("columnas"), len(r.json().get("filas") or []))
+
+            from openpyxl import load_workbook
+            wb = load_workbook(destino, data_only=False)
+            ws = wb["Ventas"]
+            tipos = [type(ws.cell(row=f, column=4).value).__name__ for f in range(8, 12)]
+            print("  montos numéricos:", tipos)
+            print("  fecha real:", type(ws.cell(row=8, column=1).value).__name__)
+            print("  hojas:", wb.sheetnames,
+                  "gráficos:", len(getattr(wb["Resumen"], "_charts", [])))
+            wb.close()

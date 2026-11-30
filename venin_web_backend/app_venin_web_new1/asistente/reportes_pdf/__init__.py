@@ -9,14 +9,16 @@ from .alertas import generar as _generar_alertas
 from .listado import generar as _generar_listado
 from .comparativo import generar as _generar_comparativo
 from .ranking import generar as _generar_ranking
+from .ventas import generar as _generar_ventas
 
-# Tipos 1, 2, 4, 6 y 8 de la propuesta visual.
+# Tipos 1, 2, 4, 6 y 8 de la propuesta visual + ventas (comprobantes).
 _TIPOS = {
     "listado": _generar_listado,
     "comparativo": _generar_comparativo,
     "ranking": _generar_ranking,
     "resumen": _generar_resumen,
     "alertas": _generar_alertas,
+    "ventas": _generar_ventas,
 }
 
 

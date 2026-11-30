@@ -4034,13 +4034,13 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — noviembre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total vendido, facturas, boletas\n2. **Tabla:** fecha, tipo, comprobante, total (19 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 29/11/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, tipo, comprobante, total (19 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 29/11/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF\n2. Generar en Excel (lo que pediste)\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Este reporte tendrá:\n1. **Tarjetas:** total vendido, facturas, boletas\n2. **Tabl"
+    "respuesta_inicio": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla"
   },
   "documentos_pdf_compras__0__dame un pdf de compras de octubre": {
     "success": true,
@@ -6206,13 +6206,13 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — octubre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total vendido, facturas, boletas\n2. **Tabla:** fecha, tipo, comprobante, total (21 filas)\n3. **Gráfico:** sin gráfico\n\nNombre sugerido: **Reporte de Ventas — 01/10 al 31/10/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, tipo, comprobante, total (21 filas)\n3. **Gráfico:** sin gráfico\n\nNombre sugerido: **Reporte de Ventas — 01/10 al 31/10/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Este reporte tendrá:\n1. **Tarjetas:** total vendido, facturas, boletas\n2. **Tabl"
+    "respuesta_inicio": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla"
   },
   "confirmar_sin_grafico__1__si": {
     "success": true,
@@ -6506,13 +6506,13 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — octubre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total vendido, facturas, boletas\n2. **Tabla:** fecha, tipo, comprobante, total (21 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/10 al 31/10/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, tipo, comprobante, total (21 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/10 al 31/10/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Este reporte tendrá:\n1. **Tarjetas:** total vendido, facturas, boletas\n2. **Tabl"
+    "respuesta_inicio": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla"
   },
   "ayuda_editar_con_documento__1__1": {
     "success": true,
@@ -6693,13 +6693,13 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — noviembre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total vendido, facturas, boletas\n2. **Tabla:** fecha, tipo, comprobante, total (19 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 29/11/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, tipo, comprobante, total (19 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 29/11/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Este reporte tendrá:\n1. **Tarjetas:** total vendido, facturas, boletas\n2. **Tabl"
+    "respuesta_inicio": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla"
   },
   "ventas_mes_en_pdf__2__1": {
     "success": true,
@@ -6781,13 +6781,13 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — 23/11 al 29/11/2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total vendido, facturas, boletas\n2. **Tabla:** fecha, tipo, comprobante, total (6 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 23/11 al 29/11/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, tipo, comprobante, total (6 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 23/11 al 29/11/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Este reporte tendrá:\n1. **Tarjetas:** total vendido, facturas, boletas\n2. **Tabl"
+    "respuesta_inicio": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla"
   },
   "ventas_semana_reporte__2__3": {
     "success": true,
@@ -6821,13 +6821,13 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — octubre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total vendido, facturas, boletas\n2. **Tabla:** fecha, tipo, comprobante, total (21 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/10 al 31/10/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, tipo, comprobante, total (21 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/10 al 31/10/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Este reporte tendrá:\n1. **Tarjetas:** total vendido, facturas, boletas\n2. **Tabl"
+    "respuesta_inicio": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla"
   },
   "nueva_comparacion_tras_documento__1__1": {
     "success": true,
@@ -6941,13 +6941,13 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — octubre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total vendido, facturas, boletas\n2. **Tabla:** fecha, tipo, comprobante, total (21 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/10 al 31/10/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, tipo, comprobante, total (21 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/10 al 31/10/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Este reporte tendrá:\n1. **Tarjetas:** total vendido, facturas, boletas\n2. **Tabl"
+    "respuesta_inicio": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla"
   },
   "pedido_nuevo_tras_documento__1__1": {
     "success": true,
@@ -7029,12 +7029,12 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — noviembre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total vendido, facturas, boletas\n2. **Tabla:** fecha, tipo, comprobante, total (19 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 29/11/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, tipo, comprobante, total (19 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 29/11/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Este reporte tendrá:\n1. **Tarjetas:** total vendido, facturas, boletas\n2. **Tabl"
+    "respuesta_inicio": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla"
   }
 }

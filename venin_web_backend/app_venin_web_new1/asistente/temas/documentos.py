@@ -576,7 +576,7 @@ def _acumular_y_confirmar(user, texto: str, context: dict, ta: dict,
         return resp
     cfg = _cfg_reporte(
         clave, context, periodo[0], periodo[1], periodo[2], max_rows,
-        _tipo_grafico_texto(texto))
+        _tipo_grafico_texto(texto), pregunta=texto)
     if nombre:
         cfg["nombre"] = nombre
         cfg["datos_pdf"]["titulo"] = nombre
@@ -808,7 +808,8 @@ def _filas_tabla_desde_contexto(context: dict, clave: str, inicio: date,
 
 
 def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
-                 etiqueta: str, max_rows: int, tipo_grafico: str = "barras") -> dict:
+                 etiqueta: str, max_rows: int, tipo_grafico: str = "barras",
+                 pregunta: str = "") -> dict:
     """Prepara datos REALES para la confirmación y el archivo posterior."""
     nombre_tipo = _nombre_tipo(clave).lower()
     etq = _etiqueta_humana(inicio, fin, etiqueta)
@@ -827,35 +828,53 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
     if clave == "ventas":
         filas = _filas_ventas(context, inicio, fin, max_rows)
         agg = _agg_ventas(filas)
-        filas_pdf = []
+        filas_excel, filas_pdf = [], []
         for fila in filas:
             serie = str(fila[2] or "").strip()
             numero = str(fila[3] or "").strip()
             comp = "-".join(p for p in (serie, numero) if p) or "—"
+            doc = str(fila[1] or "").upper()
+            tipo = "Factura" if doc == "FAC" else "Boleta" if doc == "BOL" else doc
+            try:
+                monto = float(fila[4] or 0)
+            except (TypeError, ValueError):
+                monto = 0.0
+            try:
+                fecha_real = date.fromisoformat(str(fila[0])[:10])
+            except (TypeError, ValueError):
+                fecha_real = fila[0]
+            # Excel conserva fecha y monto como valores reales; el PDF usa texto.
+            filas_excel.append([fecha_real, tipo or "—", comp, monto])
             filas_pdf.append([
-                _fecha_ddmmyyyy(fila[0]), str(fila[1] or "").upper(), comp,
-                _fmt_sol(fila[4]),
+                _fecha_ddmmyyyy(fila[0]), tipo or "—", comp, _fmt_sol(monto),
             ])
-        total_pdf = ["TOTAL", "", "", _fmt_sol(agg["total"])]
+        total = float(agg["total"] or 0)
+        pct_f = (agg["facturas_total"] / total * 100) if total else 0.0
+        pct_b = (agg["boletas_total"] / total * 100) if total else 0.0
+        dias = sorted(agg["por_dia"])
         cfg.update({
+            "tipo_pdf": "ventas",
             "tarjetas": [
-                {"etiqueta": "Total vendido", "valor": _fmt_sol(agg["total"]),
-                 "principal": True},
-                {"etiqueta": "Facturas",
-                 "valor": f"{agg['facturas']:,} · {_fmt_sol(agg['facturas_total'])}",
-                 "tono": "azul"},
-                {"etiqueta": "Boletas",
-                 "valor": f"{agg['boletas']:,} · {_fmt_sol(agg['boletas_total'])}",
-                 "tono": "verde"},
+                {"etiqueta": "Total ventas", "valor": _fmt_sol(total),
+                 "detalle": f"{agg['comprobantes']:,} comprobantes",
+                 "principal": True, "borde": "naranja"},
+                {"etiqueta": "Facturas", "valor": _fmt_sol(agg["facturas_total"]),
+                 "detalle": f"{agg['facturas']:,} facturas · {pct_f:.1f}% del total",
+                 "tono": "azul", "borde": "azul"},
+                {"etiqueta": "Boletas", "valor": _fmt_sol(agg["boletas_total"]),
+                 "detalle": f"{agg['boletas']:,} boletas · {pct_b:.1f}% del total",
+                 "tono": "verde", "borde": "verde"},
             ],
             "columnas": ["Fecha", "Tipo", "Comprobante", "Total"],
-            "filas": filas_pdf, "total": total_pdf,
+            "filas": filas_excel,
+            "filas_pdf": filas_pdf,
+            "total": ["TOTAL", "", "", total],
             "conclusion": (f"El reporte contiene {len(filas_pdf):,} comprobantes "
-                           f"por {_fmt_sol(agg['total'])} en el periodo consultado."),
+                           f"por {_fmt_sol(total)} en el periodo consultado."),
             "grafico": {
                 "titulo": "Ventas por día", "tipo": "barras",
-                "etiquetas": sorted(agg["por_dia"]),
-                "valores": [agg["por_dia"][k] for k in sorted(agg["por_dia"])],
+                "etiquetas": [_fecha_ddmmyyyy(d) for d in dias],
+                "valores": [agg["por_dia"][d] for d in dias],
             },
             "descripcion_grafico": "ventas por día (barras)",
         })
@@ -892,11 +911,16 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
                 "etiquetas": [str(f[0])[:10] for f in filas],
                 "valores": [_num(f[idx]) for f in filas],
             }
+    _total_pdf = cfg.get("total")
+    if _total_pdf and clave == "ventas":
+        _total_pdf = list(_total_pdf)
+        _total_pdf[-1] = _fmt_sol(_total_pdf[-1])
     cfg["datos_pdf"] = {
-        "titulo": cfg["nombre"], "pregunta": cfg["titulo"],
+        "titulo": cfg["nombre"], "pregunta": pregunta or cfg["titulo"],
         "sucursal": cfg["sucursal"], "periodo": cfg["periodo"],
         "tarjetas": cfg["tarjetas"], "columnas": cfg["columnas"],
-        "filas": cfg["filas"], "total": cfg.get("total"),
+        "filas": cfg.get("filas_pdf", cfg["filas"]), "total": _total_pdf,
+        "filas_excel": cfg["filas"], "total_excel": cfg.get("total"),
         "conclusion": cfg["conclusion"],
         "grafico": cfg.get("grafico"),
         "tipo_grafico": cfg.get("tipo_grafico", "barras"),
@@ -1025,6 +1049,7 @@ def _generar_archivos_confirmados(user, context: dict, cfg: dict,
                                   formatos: str):
     """Genera PDF/Excel con los MISMOS datos ya confirmados (sin Gemini)."""
     from ..excel_generator import generar_excel_reporte
+    from ..excel_ventas import generar_excel_ventas
     from ..reportes_pdf import generar_pdf
 
     datos = dict(cfg.get("datos_pdf") or {})
@@ -1045,14 +1070,26 @@ def _generar_archivos_confirmados(user, context: dict, cfg: dict,
                 f"reporte_{tipo}_{ahora:%Y%m%d_%H%M%S}.pdf")
             salida["pdf"] = generar_pdf(tipo, datos_pdf)
         if formatos in ("excel", "ambos"):
-            salida["excel"] = generar_excel_reporte(
-                pregunta=str(cfg.get("titulo") or ""),
-                explicacion=str(cfg.get("nombre") or "Reporte"),
-                columnas=columnas, filas=filas,
-                username=str(context.get("username") or ""),
-                sucursal=str(cfg.get("sucursal") or ""),
-                incluir_grafico=bool(grafico and cfg.get("incluir_grafico", True)),
-            )
+            if tipo == "ventas":
+                salida["excel"] = generar_excel_ventas(
+                    pregunta=str(datos.get("pregunta") or cfg.get("titulo") or ""),
+                    titulo=str(cfg.get("nombre") or "Reporte de ventas"),
+                    sucursal=str(cfg.get("sucursal") or ""),
+                    periodo=str(cfg.get("periodo") or ""),
+                    filas=filas, total=cfg.get("total"),
+                    tarjetas=cfg.get("tarjetas") or [],
+                    grafico=grafico if cfg.get("incluir_grafico", True) else {},
+                    username=str(context.get("username") or ""),
+                )
+            else:
+                salida["excel"] = generar_excel_reporte(
+                    pregunta=str(cfg.get("titulo") or ""),
+                    explicacion=str(cfg.get("nombre") or "Reporte"),
+                    columnas=columnas, filas=filas,
+                    username=str(context.get("username") or ""),
+                    sucursal=str(cfg.get("sucursal") or ""),
+                    incluir_grafico=bool(grafico and cfg.get("incluir_grafico", True)),
+                )
     except Exception as exc:
         logger.exception("generación confirmada falló: %s", exc)
         return None
@@ -1509,7 +1546,7 @@ def _solicitud_avanzada(user, texto: str, context: dict, max_rows: int):
         cfg = _cfg_ranking_clientes(context, per_a, tipo_grafico)
     else:
         cfg = _cfg_reporte(clave, context, per_a[0], per_a[1], per_a[2],
-                           max_rows, tipo_grafico)
+                           max_rows, tipo_grafico, pregunta=texto)
     if not cfg:
         return None
     m = _re.search(r"(?:ponle\s+de\s+nombre|de\s+nombre|nombre)\s+(.+)", t)
@@ -1569,16 +1606,18 @@ def confirmar_desde_contexto(user, texto: str, contexto: dict | None):
     tema = dict((contexto or {}).get("tema_activo") or {})
     if tema.get("pdf_tipo") or not _es_respuesta_ventas_reciente(contexto):
         return None
+    turnos = (contexto or {}).get("turnos") or []
+    ultima_pregunta = str((turnos[-1] or {}).get("pregunta") or "") if turnos else ""
     per = _periodo_de_tema(tema, _pendiente_json(contexto))
     if not per:
-        turnos = (contexto or {}).get("turnos") or []
-        ultima = str((turnos[-1] or {}).get("pregunta") or "") if turnos else ""
-        per = detectar_periodo(ultima) or _periodo_anio_texto(ultima)
+        per = (detectar_periodo(ultima_pregunta)
+               or _periodo_anio_texto(ultima_pregunta))
     if not per:
         return None
     from ..services import get_user_context
     context = get_user_context(user)
-    cfg = _cfg_reporte("ventas", context, per[0], per[1], per[2], 500)
+    cfg = _cfg_reporte("ventas", context, per[0], per[1], per[2], 500,
+                       pregunta=ultima_pregunta or texto)
     formato = detectar_formato(t)
     _guardar_confirmacion(user, cfg, formato, texto, tema)
     return _respuesta_confirmacion(cfg, formato)

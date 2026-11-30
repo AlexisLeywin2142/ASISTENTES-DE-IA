@@ -37,6 +37,9 @@
                 {{ alerta.mensaje }}
             </div>
 
+            <div class="asistente-cuerpo" [class.con-visprevia]="visorAbierto"
+                 [class.visor-max]="visorPantallaCompleta">
+
             <!-- ══════════════════════════════════════════════════════════════════
                  MIS REPORTES
             ═══════════════════════════════════════════════════════════════════ -->
@@ -134,6 +137,13 @@
                                         (click)="descargarExcelItem(r)">
                                     Excel
                                 </button>
+                                <button *ngIf="r.pdf_existe || r.excel_existe"
+                                        type="button"
+                                        class="btn btn-sm btn-vista-previa-item"
+                                        title="Mostrar vista previa"
+                                        (click)="abrirVisorDesdeReporte(r)">
+                                    {{ textoBotonVistaPreviaReporte(r) }}
+                                </button>
                                 <button type="button"
                                         class="btn btn-sm btn-ver-chat-reporte"
                                         (click)="verEnChatReporte(r)">
@@ -205,10 +215,12 @@
                             </div>
                         </div>
                         <textarea
+                            #chatTextarea
                             class="chat-input-area"
                             rows="1"
                             maxlength="500"
                             [(ngModel)]="pregunta"
+                            (input)="ajustarTextarea($event)"
                             (keydown)="onEnter($event)"
                             placeholder="Escribe tu pregunta…"
                             [disabled]="consultando"></textarea>
@@ -1205,6 +1217,12 @@
                             <div *ngIf="msg.tipo === 'assistant' || msg.tipo === 'error'" class="msg-actions">
                                 <span *ngIf="msg.tipoRespuesta === 'reporte_generado'"
                                       class="badge-reporte-ok">Reporte generado</span>
+                                <button *ngIf="msg.tipoRespuesta === 'reporte_generado' && (msg.pdfNombre || msg.pdfUrl || msg.excelNombre || msg.excelUrl)"
+                                        type="button" class="btn btn-sm btn-vista-previa"
+                                        title="Mostrar vista previa"
+                                        (click)="abrirVisorDesdeMensaje(msg)">
+                                    {{ textoBotonVistaPrevia(msg) }}
+                                </button>
                                 <button *ngIf="msg.tipo === 'error' && msg.preguntaOriginal && !msg.modoEleccionTipo && !msg.wizardElegido"
                                         type="button" class="btn btn-sm btn-reejecutar"
                                         (click)="reejecutarPregunta(msg.preguntaOriginal)"
@@ -1283,10 +1301,12 @@
                             </div>
                         </div>
                         <textarea
+                            #chatTextarea
                             class="chat-input-area"
                             rows="1"
                             maxlength="500"
                             [(ngModel)]="pregunta"
+                            (input)="ajustarTextarea($event)"
                             (keydown)="onEnter($event)"
                             placeholder="Escribe tu pregunta…"
                             [disabled]="consultando"></textarea>
@@ -1330,6 +1350,68 @@
 
             </div>
             <!-- fin chat-area-wrap -->
+
+            <!-- ══════════════════════════════════════════════════════════════════
+                 VISOR LATERAL DEL DOCUMENTO
+            ═══════════════════════════════════════════════════════════════════ -->
+            <aside *ngIf="visorAbierto" class="visor-documento">
+                <div class="visor-cabecera">
+                    <div class="visor-titulo" [title]="visorTitulo">
+                        {{ visorTitulo }} <span>· {{ visorTipo === 'pdf' ? 'PDF' : 'Excel' }}</span>
+                    </div>
+                    <div class="visor-acciones">
+                        <button type="button" class="btn btn-sm btn-visor-descargar"
+                                (click)="descargarDesdeVisor()">
+                            Descargar {{ visorTipo === 'pdf' ? 'PDF' : 'Excel' }}
+                        </button>
+                        <button type="button" class="btn btn-sm btn-visor-pantalla"
+                                (click)="alternarPantallaCompleta()">
+                            {{ visorPantallaCompleta ? 'Salir de pantalla completa' : 'Pantalla completa' }}
+                        </button>
+                        <button type="button" class="btn btn-sm btn-visor-volver"
+                                (click)="cerrarVisor()">← Volver al chat</button>
+                        <button type="button" class="btn btn-sm btn-visor-cerrar"
+                                (click)="cerrarVisor()" title="Cerrar vista previa" aria-label="Cerrar vista previa">×</button>
+                    </div>
+                </div>
+
+                <div class="visor-contenido">
+                    <div *ngIf="visorCargando" class="visor-estado">Cargando vista previa…</div>
+                    <div *ngIf="visorError" class="visor-error">{{ visorError }}</div>
+
+                    <iframe *ngIf="visorTipo === 'pdf' && visorPdfSrcSeguro"
+                            [src]="visorPdfSrcSeguro" class="visor-pdf"
+                            title="Vista previa del PDF"></iframe>
+
+                    <div *ngIf="visorTipo === 'excel' && !visorCargando && visorExcelColumnas.length"
+                         class="visor-excel">
+                        <div class="visor-tabla-wrap">
+                            <table class="visor-tabla">
+                                <thead>
+                                    <tr>
+                                        <th *ngFor="let col of visorExcelColumnas">{{ col }}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr *ngFor="let fila of visorExcelFilas">
+                                        <td *ngFor="let celda of fila; let i = index"
+                                            [class.celda-monto]="esCeldaMonto(i)">
+                                            {{ formatearCeldaVisor(celda, i) }}
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="visor-excel-pie">
+                            Primeras {{ visorExcelFilas.length }} filas ·
+                            Total mostrado: S/ {{ totalVisorExcel() | number:'1.2-2' }}
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            </div>
+            <!-- fin asistente-cuerpo -->
 
         </div>
 

@@ -120,7 +120,7 @@ for _ruta_font in (
 
 
 class _LienzoNumerado(_pdfgen_canvas.Canvas):
-    """Pie común en cada página: texto fijo + 'Pág. N'."""
+    """Pie común en cada página: texto fijo + 'Pág. N de M'."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -143,7 +143,7 @@ class _LienzoNumerado(_pdfgen_canvas.Canvas):
         self.setFillColor(GRIS)
         self.drawString(1.5 * cm, 0.8 * cm, _PIE_TEXTO)
         self.drawRightString(ancho - 1.5 * cm, 0.8 * cm,
-                             f"Pág. {self._pageNumber}")
+                             f"Pág. {self._pageNumber} de {len(self._estados)}")
 
 
 def _estilos():
@@ -439,6 +439,13 @@ def tarjetas(items: list, ancho: float, ranking: bool = False):
         ]
         if ranking and principal:
             cmds.append(("LINEBEFORE", (0, 0), (0, -1), 4, NARANJA))
+        # Borde izquierdo de color pedido por el tipo de reporte (p. ej. ventas:
+        # naranja para el total, azul para facturas, verde para boletas).
+        borde = it.get("borde")
+        if borde and not ranking:
+            _, color_borde = resolver_color(str(borde))
+            if color_borde is not None:
+                cmds.append(("LINEBEFORE", (0, 0), (0, -1), 3, color_borde))
         if not ranking and not principal and it.get("tono") == "verde":
             cmds.append(("TEXTCOLOR", (1, 0), (1, 0), VERDE))
         elif not ranking and not principal and it.get("tono") == "rojo":
@@ -485,12 +492,13 @@ _NUMEROS = ("total", "monto", "importe", "precio", "stock", "minimo",
 
 
 def tabla(columnas: list, filas: list, ancho: float, total=None,
-          variacion_col=False):
+          variacion_col=False, colores=None):
     """Tabla azul/blanco con cebra y fila TOTAL crema con borde naranja.
 
     ``total`` es una lista opcional con los valores de la última fila; su
     primera celda se fuerza a 'TOTAL'. Los números se alinean a la derecha.
     Con ``variacion_col=True``, las celdas con ▲/▼ se pintan verdes/rojas.
+    ``colores`` permite teñir celdas concretas: {(fila_1_basada, columna): Color}.
     """
     columnas = [str(c) for c in (columnas or [])]
     if not columnas:
@@ -500,17 +508,24 @@ def tabla(columnas: list, filas: list, ancho: float, total=None,
               for c in columnas]]
     valores = []
 
-    def _celda_parrafo(valor, negrita=False):
+    def _celda_parrafo(valor, negrita=False, color=None):
         estilo = estilos["celda"]
         if variacion_col and _variacion_color(valor):
             estilo = estilos["variacion"]
+        if color is not None:
+            # Los Paragraph ignoran el TEXTCOLOR de TableStyle: hay que teñir
+            # el estilo del propio párrafo.
+            estilo = ParagraphStyle(
+                f"SpCeldaColor{id(color)}", parent=estilo, textColor=color)
         texto = f"<b>{_esc(valor)}</b>" if negrita else _esc(valor)
         return Paragraph(texto, estilo)
 
-    for fila in (filas or []):
+    colores = dict(colores or {})
+    for idx_fila, fila in enumerate(filas or [], start=1):
         fila_txt = [str(v) for v in fila]
         valores.append(fila_txt)
-        datos.append([_celda_parrafo(v) for v in fila_txt])
+        datos.append([_celda_parrafo(v, color=colores.get((idx_fila, idx_col)))
+                      for idx_col, v in enumerate(fila_txt)])
     if total is not None:
         fila_total = ["TOTAL"] + list(total[1:])
         fila_total = [str(v) for v in fila_total]
@@ -547,6 +562,9 @@ def tabla(columnas: list, filas: list, ancho: float, total=None,
                 color = _variacion_color(valor)
                 if color:
                     cmds.append(("TEXTCOLOR", (c, r), (c, r), color))
+    for (fila, col), color_celda in (colores or {}).items():
+        if 1 <= fila < len(datos) and 0 <= col < len(columnas):
+            cmds.append(("TEXTCOLOR", (col, fila), (col, fila), color_celda))
     if total is not None:
         ultima = len(datos) - 1
         cmds += [
@@ -599,7 +617,8 @@ def conclusion(texto: str, ancho: float):
 
 
 def _grafico_base(titulo: str, etiquetas: list, valores: list, ancho: float,
-                  tipo: str = "barras"):
+                  tipo: str = "barras", valores_encima: bool = False,
+                  etiquetas_eje: list = None):
     """Dibuja barras o línea; la barra del mejor día va en naranja."""
     estilos = _estilos()
     if not etiquetas or not valores:
@@ -612,7 +631,7 @@ def _grafico_base(titulo: str, etiquetas: list, valores: list, ancho: float,
         chart = HorizontalLineChart()
         chart.x, chart.y, chart.width, chart.height = 45, 35, ancho - 70, 130
         chart.data = [valores]
-        chart.categoryAxis.categoryNames = [str(e) for e in etiquetas]
+        chart.categoryAxis.categoryNames = [str(e) for e in (etiquetas_eje or etiquetas)]
         chart.lines[0].strokeColor = _principal()
         chart.lines[0].strokeWidth = 2
         chart.valueAxis.valueMin = 0
@@ -620,7 +639,7 @@ def _grafico_base(titulo: str, etiquetas: list, valores: list, ancho: float,
         chart = VerticalBarChart()
         chart.x, chart.y, chart.width, chart.height = 45, 35, ancho - 70, 130
         chart.data = [valores]
-        chart.categoryAxis.categoryNames = [str(e) for e in etiquetas]
+        chart.categoryAxis.categoryNames = [str(e) for e in (etiquetas_eje or etiquetas)]
         chart.bars[0].fillColor = _principal()
         chart.valueAxis.valueMin = 0
         # Acceso directo: recorrer chart.bars bloquea el render en reportlab.
@@ -632,6 +651,16 @@ def _grafico_base(titulo: str, etiquetas: list, valores: list, ancho: float,
     chart.valueAxis.labels.fontName = "Helvetica"
     chart.valueAxis.labels.fontSize = 7
     drawing.add(chart)
+    if valores_encima and tipo == "barras" and max_val > 0:
+        # Etiqueta de cada barra sobre su punta; el día más alto va en naranja.
+        paso = chart.width / max(len(valores), 1)
+        for idx, valor in enumerate(valores):
+            x = chart.x + idx * paso + paso / 2
+            y = chart.y + (valor / max_val) * chart.height + 3
+            texto = f"{valor:,.0f}".replace(",", "_").replace(".", ",").replace("_", ".")
+            drawing.add(String(
+                x, y, texto, textAnchor="middle", fontName="Helvetica-Bold",
+                fontSize=6, fillColor=NARANJA if idx == max_idx else AZUL))
     max_txt = f"{max_val:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
     drawing.add(String(
         45, 12, f"Máximo: {etiquetas[max_idx]} — {max_txt}",
@@ -640,8 +669,11 @@ def _grafico_base(titulo: str, etiquetas: list, valores: list, ancho: float,
             Spacer(1, 0.3 * cm)]
 
 
-def grafico_barras(titulo: str, etiquetas: list, valores: list, ancho: float):
-    return _grafico_base(titulo, etiquetas, valores, ancho, "barras")
+def grafico_barras(titulo: str, etiquetas: list, valores: list, ancho: float,
+                   valores_encima: bool = False, etiquetas_eje: list = None):
+    return _grafico_base(titulo, etiquetas, valores, ancho, "barras",
+                         valores_encima=valores_encima,
+                         etiquetas_eje=etiquetas_eje)
 
 
 def grafico_linea(titulo: str, etiquetas: list, valores: list, ancho: float):

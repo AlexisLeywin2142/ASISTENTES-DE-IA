@@ -8941,10 +8941,10 @@ def _registrar_tema_reciente(user: User, pregunta: str, respuesta: dict) -> None
 # comparativo vuelve a ejecutar la acción «comparar_libre» (SELECT, con filtro
 # de sucursal y sin días futuros) para recuperar las dos series reales.
 _PDF_TIPOS_TIPADOS = ("listado", "comparativo", "ranking", "resumen",
-                      "alertas")
+                      "alertas", "ventas")
 _PDF_NOMBRES_TIPO = {
     "listado": "listado", "comparativo": "comparativo", "ranking": "ranking",
-    "resumen": "resumen", "alertas": "alertas",
+    "resumen": "resumen", "alertas": "alertas", "ventas": "ventas",
 }
 # Edición del PDF ya generado (por chat): solo título y color principal.
 _PDF_EDIT_PENDIENTE = "pdf_editar"
@@ -10001,6 +10001,7 @@ def _pdf_edit_regenerar(user: User, estado: dict, titulo: str = None,
     from . import reportes_pdf as _reportes_pdf
     from .reportes_pdf import base as _base
     from .excel_generator import generar_excel_reporte
+    from .excel_ventas import generar_excel_ventas
 
     datos = dict(estado.get("datos") or {})
     tipo = str(estado.get("tipo") or "")
@@ -10023,15 +10024,29 @@ def _pdf_edit_regenerar(user: User, estado: dict, titulo: str = None,
     if columnas and filas:
         try:
             ctx_user = get_user_context(user) or {}
-            excel = generar_excel_reporte(
-                pregunta=str(datos.get("pregunta") or ""),
-                explicacion=titulo_final,
-                columnas=columnas,
-                filas=filas,
-                username=str(ctx_user.get("username") or ""),
-                sucursal=str(datos.get("sucursal")
-                             or ctx_user.get("sucursal_nombre") or ""),
-            )
+            if tipo == "ventas":
+                excel = generar_excel_ventas(
+                    pregunta=str(datos.get("pregunta") or ""),
+                    titulo=titulo_final,
+                    sucursal=str(datos.get("sucursal")
+                                 or ctx_user.get("sucursal_nombre") or ""),
+                    periodo=str(datos.get("periodo") or ""),
+                    filas=datos.get("filas_excel") or filas,
+                    total=datos.get("total_excel"),
+                    tarjetas=datos.get("tarjetas") or [],
+                    grafico=datos.get("grafico") or {},
+                    username=str(ctx_user.get("username") or ""),
+                )
+            else:
+                excel = generar_excel_reporte(
+                    pregunta=str(datos.get("pregunta") or ""),
+                    explicacion=titulo_final,
+                    columnas=columnas,
+                    filas=filas,
+                    username=str(ctx_user.get("username") or ""),
+                    sucursal=str(datos.get("sucursal")
+                                 or ctx_user.get("sucursal_nombre") or ""),
+                )
         except Exception:
             logger.exception("edición PDF: falló el Excel con el mismo título")
 
