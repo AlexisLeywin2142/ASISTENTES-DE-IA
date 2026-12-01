@@ -66,6 +66,7 @@ from .temas.intent import (
     _REPORTE_SINONIMOS_SUELTOS, _RE_ULTIMAS_N, _RE_CATEGORIA_SUELTA,
     _STOCK_BAJO_KEYS, _RE_SALDO_COL,
     _fallback_tipo, _normalizar_pregunta,
+    _responder_categoria_suelta,
 )
 from .temas.sugerencias import (_generar_preguntas_relacionadas,)
 from .temas.grafico import (
@@ -4948,43 +4949,10 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
     if _r_sd is not None:
         return _r_sd
 
-    # ── Python-first: categoría suelta ("las ventas") con conv activa ─────────
-    # Si el usuario escribe solo una categoría y hay conv con filtro de fecha,
-    # pedir aclaración en lugar de listar TODO sin período.
-    _m_cat_pf = _RE_CATEGORIA_SUELTA.match(pregunta)
-    if _m_cat_pf and conv and conv.get("sql_generado"):
-        _prev_sql_pf = (conv.get("sql_generado") or "").lower()
-        _tiene_fecha_pf = any(k in _prev_sql_pf for k in ("between", "yearweek", "fecha", "fecemi"))
-        if _tiene_fecha_pf:
-            _cat_pf = _m_cat_pf.group("categoria").lower()
-            _per_pf = ((contexto_activo or {}).get("tema_activo") or {}).get("periodo_etiqueta") or ""
-            if _per_pf:
-                _acl_pf = (
-                    f"¿Te refieres a {_cat_pf} de {_per_pf}? "
-                    f"Dime si quieres el listado de ese período o de otro."
-                )
-            else:
-                _acl_pf = (
-                    f"¿Te refieres a {_cat_pf} del período de la consulta anterior? "
-                    f"Puedes confirmar o indicarme otro período."
-                )
-            upsert_contexto(
-                context["user_id"],
-                nuevo_turno={"pregunta": pregunta[:300], "resumen": _acl_pf[:300], "ts": datetime.now().isoformat()},
-                tema_activo=None,
-                pregunta_pendiente=pregunta,
-            )
-            return {
-                "success": True,
-                "tipo_respuesta": "conversacion",
-                "respuesta": _acl_pf,
-                "puede_generar_reporte": False,
-                "sugerencia": None,
-                "plantilla_disponible": None,
-                "columnas": [], "filas": [], "total_filas": 0,
-                "totales": {}, "tiene_grafico": False,
-                "log_id": None,
-            }
+    # ── F12: categoría suelta con conv activa ────────────────────────────────
+    _r_cat = _responder_categoria_suelta(context, pregunta, conv, contexto_activo)
+    if _r_cat is not None:
+        return _r_cat
 
     # ── Python-first: "en tabla" después de comparación libre activa ─────────
     if _MOSTRAR_ESOS_RE.match(pregunta):

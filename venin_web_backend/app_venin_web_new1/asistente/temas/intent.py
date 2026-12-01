@@ -5,6 +5,12 @@ Datos puros: frozensets, tuplas, dicts y regex compilados. Sin logica de ejecuci
 import re as _re
 import unicodedata as _unicodedata
 import difflib as _difflib
+import logging
+from datetime import datetime
+
+from ..audit_logger import upsert_contexto
+
+logger = logging.getLogger(__name__)
 
 # ── Intent classification ─────────────────────────────────────────────────────
 _AFIRMATIVAS_RESPONDIDO = frozenset({
@@ -244,3 +250,45 @@ def _normalizar_pregunta(texto: str) -> str:
             palabra, _VOCAB_NORMALIZACION, n=1, cutoff=0.83)
         corregidas.append(candidato[0] if candidato else palabra)
     return _re.sub(r"\s{2,}", " ", " ".join(corregidas)).strip()
+
+
+# ── Python-first: categoría suelta con conv activa (F12) ─────────────────────
+def _responder_categoria_suelta(context, pregunta, conv, contexto_activo):
+    """F12: solo una categoría escrita con conv anterior con fecha → pide aclaración."""
+    _m_cat_pf = _RE_CATEGORIA_SUELTA.match(pregunta)
+    if not (_m_cat_pf and conv and conv.get("sql_generado")):
+        return None
+    _prev_sql_pf = (conv.get("sql_generado") or "").lower()
+    _tiene_fecha_pf = any(k in _prev_sql_pf for k in ("between", "yearweek", "fecha", "fecemi"))
+    if not _tiene_fecha_pf:
+        return None
+    _cat_pf = _m_cat_pf.group("categoria").lower()
+    _per_pf = ((contexto_activo or {}).get("tema_activo") or {}).get("periodo_etiqueta") or ""
+    if _per_pf:
+        _acl_pf = (
+            f"¿Te refieres a {_cat_pf} de {_per_pf}? "
+            f"Dime si quieres el listado de ese período o de otro."
+        )
+    else:
+        _acl_pf = (
+            f"¿Te refieres a {_cat_pf} del período de la consulta anterior? "
+            f"Puedes confirmar o indicarme otro período."
+        )
+    upsert_contexto(
+        context["user_id"],
+        nuevo_turno={"pregunta": pregunta[:300], "resumen": _acl_pf[:300],
+                     "ts": datetime.now().isoformat()},
+        tema_activo=None,
+        pregunta_pendiente=pregunta,
+    )
+    return {
+        "success": True,
+        "tipo_respuesta": "conversacion",
+        "respuesta": _acl_pf,
+        "puede_generar_reporte": False,
+        "sugerencia": None,
+        "plantilla_disponible": None,
+        "columnas": [], "filas": [], "total_filas": 0,
+        "totales": {}, "tiene_grafico": False,
+        "log_id": None,
+    }
