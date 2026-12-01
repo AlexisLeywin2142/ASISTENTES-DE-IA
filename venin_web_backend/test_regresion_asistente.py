@@ -10,6 +10,7 @@ Requisitos: XAMPP con MariaDB en puerto 3308 corriendo.
 Ejecutar 2 veces seguidas debe dar 0 diferencias.
 """
 import os, sys, json, traceback, re as _re
+import datetime as _dt_mod
 from datetime import date
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'venin_web_new1.settings')
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -17,6 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import django
 django.setup()
 
+from contextlib import ExitStack
 from unittest.mock import patch
 from django.contrib.auth.models import User, Group
 from app_venin_web_new1.models import Personal, Sucursal
@@ -28,6 +30,42 @@ from app_venin_web_new1.asistente.audit_logger import (
 
 BASE_JSON  = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'regresion_base.json')
 RESET_MODE = '--reset' in sys.argv
+
+# ── Fecha fija para regresión (simula 30/11/2026, día de captura del baseline) ──
+_FECHA_FIJA = _dt_mod.date(2026, 11, 30)
+_DT_FIJA    = _dt_mod.datetime(2026, 11, 30, 12, 0, 0)
+
+class _FakeDate(_dt_mod.date):
+    @classmethod
+    def today(cls):
+        return _FECHA_FIJA
+
+class _FakeDatetime(_dt_mod.datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return _DT_FIJA.replace(tzinfo=tz) if tz else _DT_FIJA
+    @classmethod
+    def today(cls):
+        return _DT_FIJA
+
+# Módulos con 'date' importado a nivel módulo que necesitan el parche
+_MODS_DATE = [
+    "app_venin_web_new1.asistente.services",
+    "app_venin_web_new1.asistente.temas.alertas",
+    "app_venin_web_new1.asistente.temas.comparaciones",
+    "app_venin_web_new1.asistente.temas.documentos",
+    "app_venin_web_new1.asistente.temas.helpers",
+    "app_venin_web_new1.asistente.temas.periodos",
+    "app_venin_web_new1.asistente.temas.productos",
+    "app_venin_web_new1.asistente.temas.resumen",
+    "app_venin_web_new1.asistente.temas.ventas",
+]
+# Módulos que además importan 'datetime' a nivel módulo
+_MODS_DATETIME = [
+    "app_venin_web_new1.asistente.services",
+    "app_venin_web_new1.asistente.temas.documentos",
+    "app_venin_web_new1.asistente.temas.ventas",
+]
 
 # ID de sucursal del usuario de test; se fija en setup_usuario()
 _SUCURSAL_ID: int = 1
@@ -704,7 +742,7 @@ def _validar_respuesta(resp: dict) -> list:
     )
     if "No pude completar la consulta" in texto:
         problemas.append("contiene 'No pude completar la consulta'")
-    hoy = date.today()
+    hoy = _FECHA_FIJA
     for m in _RE_FECHA_SNAPSHOT.finditer(texto):
         if m.group(1):
             anio, mes, dia = int(m.group(1)), int(m.group(2)), int(m.group(3))
@@ -868,10 +906,22 @@ def correr_todas(user: User) -> dict:
 
     # services.py hace `from .gemini_client import call_gemini`, por eso se parchea
     # en el namespace de services (donde se usa), no en gemini_client (donde se define).
-    with patch(
-        "app_venin_web_new1.asistente.services.call_gemini",
-        side_effect=_gemini_mock,
-    ):
+    # La fecha se fija a 2026-11-30 en todos los módulos del asistente para que
+    # la regresión sea estable sin importar el día en que se ejecute.
+    with ExitStack() as _stack:
+        _stack.enter_context(patch(
+            "app_venin_web_new1.asistente.services.call_gemini",
+            side_effect=_gemini_mock,
+        ))
+        # Parche en el módulo datetime (captura local imports y __import__ calls)
+        _stack.enter_context(patch("datetime.date", _FakeDate))
+        _stack.enter_context(patch("datetime.datetime", _FakeDatetime))
+        # Parches de top-level imports ya enlazados en cada módulo
+        for _m in _MODS_DATE:
+            _stack.enter_context(patch(f"{_m}.date", _FakeDate))
+        for _m in _MODS_DATETIME:
+            _stack.enter_context(patch(f"{_m}.datetime", _FakeDatetime))
+
         for nombre_seq, preguntas in SECUENCIAS:
             _reset_contexto(user)
             for idx, pregunta in enumerate(preguntas):

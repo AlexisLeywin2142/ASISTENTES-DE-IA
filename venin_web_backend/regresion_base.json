@@ -5189,7 +5189,7 @@
     "abre_visor": false,
     "mostrar": "tabla",
     "solo_lectura": null,
-    "nro_filas": 10,
+    "nro_filas": 9,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": true,
@@ -5209,12 +5209,12 @@
     "tarjetas": [
       {
         "etiqueta": "Total",
-        "valor": "S/ 9,069.72",
+        "valor": "S/ 8,261.42",
         "principal": true
       },
       {
         "etiqueta": "Cantidad",
-        "valor": "10",
+        "valor": "9",
         "tono": "azul"
       }
     ],
@@ -5476,7 +5476,7 @@
     "abre_visor": false,
     "mostrar": "tabla",
     "solo_lectura": null,
-    "nro_filas": 10,
+    "nro_filas": 9,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": true,
@@ -5496,12 +5496,12 @@
     "tarjetas": [
       {
         "etiqueta": "Total",
-        "valor": "S/ 9,069.72",
+        "valor": "S/ 8,261.42",
         "principal": true
       },
       {
         "etiqueta": "Cantidad",
-        "valor": "10",
+        "valor": "9",
         "tono": "azul"
       }
     ],
@@ -6026,7 +6026,7 @@
     "abre_visor": false,
     "mostrar": "tabla",
     "solo_lectura": null,
-    "nro_filas": 10,
+    "nro_filas": 9,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": true,
@@ -6046,12 +6046,12 @@
     "tarjetas": [
       {
         "etiqueta": "Total",
-        "valor": "S/ 9,069.72",
+        "valor": "S/ 8,261.42",
         "principal": true
       },
       {
         "etiqueta": "Cantidad",
-        "valor": "10",
+        "valor": "9",
         "tono": "azul"
       }
     ],
