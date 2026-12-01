@@ -70,7 +70,10 @@ _RE_MENU = re.compile(
     r"|en\s+que\s+formatos?|formatos?\s+de\s+(?:documento|reporte|exportacion)"
     r"|que\s+puedes\s+(?:exportar|generar|hacer))\b"
 )
-_RE_VERBO_WIZARD = re.compile(r"\b(?:hazme|quiero|genera|generar|necesito|dame|armame|prepara)\b")
+_RE_VERBO_WIZARD = re.compile(
+    r"\b(?:hazme|quiero|genera|generar|necesito|dame|armame|prepara|crea|crear|arma)\b"
+    r"|\bme\s+das\b|\bpuedes\s+(?:generar|crear|hacer|armar|preparar|darme)\b"
+)
 _RE_ABRE_REPORTE = re.compile(r"^(?:reportes?|documentos?|listados?|cuadros?|informes?)\s+(?:de|del|sobre|para)\b")
 _RE_ABRE_EXPORT = re.compile(r"^(?:exporta|exportar|descarga|descargar)\b")
 _RE_NOMBRE_DOC = re.compile(r"\b(?:reportes?|documentos?|cuadros?|informes?|listados?|archivos?)\b")
@@ -124,10 +127,32 @@ def detectar_periodo(texto: str):
     return inicio, fin, etiqueta
 
 
+def _es_pedido_reporte_directo(texto: str) -> bool:
+    """Pedido concreto de reporte/documento con tema (y opcionalmente periodo/formato)."""
+    t = _normalizar(texto)
+    if not detectar_tipo(t):
+        return False
+    if detectar_formato(t):
+        return True
+    # Cualquier verbo de pedido + palabra de reporte/documento + tema => confirmación nueva.
+    if _RE_VERBO_WIZARD.search(t) and (
+        _RE_NOMBRE_DOC.search(t)
+        or _RE_ABRE_REPORTE.match(t)
+        or _RE_ABRE_EXPORT.match(t)
+    ):
+        return True
+    if not _RE_NOMBRE_DOC.search(t):
+        return False
+    return bool(_RE_ABRE_REPORTE.match(t) or _RE_ABRE_EXPORT.match(t))
+
+
 def es_menu_documentos(texto: str) -> bool:
     """¿Pregunta qué documentos/reportes/formatos se pueden generar?"""
     t = _normalizar(texto)
     if not t:
+        return False
+    # Un pedido concreto (tipo+verbo/periodo/formato) va a confirmación, no al menú genérico.
+    if _es_pedido_reporte_directo(t):
         return False
     return bool(_RE_MENU.search(t)) or bool(
         re.search(r"\bpuedes\b", t)
@@ -137,19 +162,8 @@ def es_menu_documentos(texto: str) -> bool:
 
 
 def es_pedido_documento(texto: str) -> bool:
-    """Pedido explícito de un archivo, sin capturar consultas generales ni el wizard."""
-    t = _normalizar(texto)
-    if not detectar_tipo(t):
-        return False
-    # Un formato concreto (excel/pdf) siempre es un pedido de descarga.
-    if detectar_formato(t):
-        return True
-    # «hazme un reporte de ventas» sigue usando el asistente guiado.
-    if _RE_VERBO_WIZARD.search(t):
-        return False
-    if not _RE_NOMBRE_DOC.search(t):
-        return False
-    return bool(_RE_ABRE_REPORTE.match(t) or _RE_ABRE_EXPORT.match(t))
+    """Pedido explícito de un reporte/documento que debe ir a confirmación."""
+    return _es_pedido_reporte_directo(texto)
 
 
 def respuesta_menu() -> dict:
@@ -210,16 +224,13 @@ def _nombre_tipo(clave: str) -> str:
 
 
 def _pregunta_faltantes(clave: str, formato: str, periodo) -> dict:
-    """Una sola pregunta con lo que todavía falta para generar el archivo."""
+    """Pregunta solo lo que falta antes de la confirmación."""
     falta_periodo = not periodo
-    falta_formato = not formato
-    if falta_periodo and falta_formato:
-        texto = f"Para generar {_nombre_tipo(clave).lower()}, dime el periodo y el formato (PDF o Excel)."
-        pregunta = "¿De qué periodo y en qué formato lo quieres?"
-    elif falta_periodo:
-        texto = f"Ya tengo el formato {formato.upper()} para {_nombre_tipo(clave).lower()}."
-        pregunta = "¿De qué periodo lo quieres?"
+    if falta_periodo:
+        texto = f"Para generar el reporte de {_nombre_tipo(clave).lower()}, dime el periodo."
+        pregunta = "¿De qué periodo lo quieres? (por ejemplo: este mes, noviembre, julio a noviembre)"
     else:
+        # El formato se elige en la confirmación; esto solo aplica a flujos legacy.
         texto = f"Ya tengo el periodo para {_nombre_tipo(clave).lower()}."
         pregunta = "¿En qué formato lo quieres, PDF o Excel?"
     resp = _resp_vaga(texto)
@@ -554,8 +565,20 @@ def _acumular_y_confirmar(user, texto: str, context: dict, ta: dict,
                      "doc_nombre": nombre, "doc_grafico": grafico},
         pregunta_pendiente="doc_datos",
     )
-    if not (formato and periodo):
-        return _pregunta_faltantes(clave, formato, periodo)
+    if not periodo:
+        return _pregunta_faltantes(clave, formato or "pdf", periodo)
+    if not formato:
+        formato = ""  # se elige en la confirmación (1. PDF 2. Excel 3. Ambos)
+    from .periodos import msg_periodo_sin_datos as _msg_psd_doc
+    _dom_doc = {"ventas": "ventas", "compras": "compras", "clientes": "clientes",
+                "cobranzas": "cobranzas", "credito": "nc"}.get(clave)
+    if _dom_doc:
+        _sin_doc = _msg_psd_doc(context, _dom_doc, periodo[0], periodo[1])
+        if _sin_doc:
+            _limpiar_estados_reporte(user.id, ta)
+            resp = _resp_vaga(_sin_doc)
+            resp.update({"tipo_respuesta": "conversacion", "pregunta": "", "mostrar": "texto"})
+            return resp
     if clave == "comparacion":
         # Un solo periodo no basta: se pide el segundo con datos reales.
         cuerpo = (
@@ -603,6 +626,15 @@ def procesar_documentos(user, pregunta: str, context: dict, contexto_activo: dic
     ta = dict((contexto_activo or {}).get("tema_activo") or {})
     pendiente = (contexto_activo or {}).get("pregunta_pendiente")
     texto = str(pregunta or "")
+    _t_doc = _normalizar(texto)
+    if _t_doc in {"de otro año", "de otro ano", "otro año", "otro ano",
+                  "en otro año", "en otro ano", "a otro año", "a otro ano"}:
+        from .periodos import msg_de_que_anio as _msg_de_que_anio_doc
+        _dom_doc0 = {"ventas": "ventas", "compras": "compras", "clientes": "clientes",
+                     "cobranzas": "cobranzas", "credito": "nc"}.get(str(ta.get("doc_tipo") or ""), "ventas")
+        resp = _resp_vaga(_msg_de_que_anio_doc(context, _dom_doc0))
+        resp.update({"tipo_respuesta": "conversacion", "pregunta": "", "mostrar": "texto"})
+        return resp
 
     if pendiente in (_PENDIENTE_CONFIRMAR, _PENDIENTE_NOMBRE):
         _t = _normalizar(texto)
@@ -1199,6 +1231,9 @@ def _resolver_opcion(texto: str, cfg: dict, formato: str) -> dict:
     if _formato_texto:
         return {"accion": "generar", "formatos": _formato_texto}
     if _RE_SI_NO.match(t) or t in _AFIRMATIVAS_DOC:
+        return {"accion": "generar", "formatos": formato or "pdf"}
+    if _re.search(r"\b(?:si|sí|esta bien|está bien|correcto|perfecto|de acuerdo|asi esta|así está)\b", t) and not _re.search(
+            r"\b(?:no\b|cambia|cambiar|quita|quitar|agrega|agregar|otro\b|diferente|modifica)\b", t):
         return {"accion": "generar", "formatos": formato or "pdf"}
     if not n:
         return {"accion": "repetir"}

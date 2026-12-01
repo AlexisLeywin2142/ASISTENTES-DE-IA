@@ -9,7 +9,7 @@ from datetime import date, timedelta
 
 from django.db import connection
 
-from .periodos import _qt, _detectar_periodo_simple
+from .periodos import _qt, _detectar_periodo_simple, msg_periodo_sin_datos
 from .vagos import _resp_vaga
 
 logger = logging.getLogger(__name__)
@@ -85,6 +85,9 @@ def calcular(context: dict, pregunta: str) -> dict | None:
     if not rango:
         return None
     inicio, fin, etiqueta, gran = rango
+    _sin = msg_periodo_sin_datos(context, "ventas", inicio, fin)
+    if _sin:
+        return {"sin_datos": _sin, "inicio": inicio, "fin": fin, "etiqueta": etiqueta}
     n_dias = _dias(inicio, fin)
     hoy = date.today()
 

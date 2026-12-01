@@ -214,6 +214,12 @@ def _detectar_periodo_simple(pregunta: str):
         _y = hoy.year if hoy.month > 1 else hoy.year - 1
         return (_d(_y, _m, 1), _d(_y, _m, _cal.monthrange(_y, _m)[1]),
                 "mes pasado", "mes")
+    if any(k in t for k in ("año pasado", "ano pasado", "anio pasado", "el año pasado", "el ano pasado")):
+        _y = hoy.year - 1
+        return _d(_y, 1, 1), _d(_y, 12, 31), str(_y), "anio"
+    if any(k in t for k in ("este año", "este ano", "este anio", "año actual", "ano actual",
+                            "todo el año", "todo el ano", "todo este año", "todo este ano")):
+        return _d(hoy.year, 1, 1), hoy, f"año {hoy.year}", "anio"
     for _mes_txt, _mes_num in _MESES_ESP.items():
         if not _re.search(rf"\b{_re.escape(_mes_txt)}\b", t):
             continue
@@ -224,6 +230,14 @@ def _detectar_periodo_simple(pregunta: str):
             _fin = hoy.day
         return (_d(_y, _mes_num, 1), _d(_y, _mes_num, _fin),
                 f"{_mes_txt} {_y}", "mes")
+    # Año suelto: "2025", "en 2025", "del 2025" (sin mes). Solo si parece periodo.
+    _m_anio_solo = _re.search(r"\b(20\d{2})\b", t)
+    if _m_anio_solo and not _re.search(r"\b\d{1,2}/\d{1,2}/20\d{2}\b", t):
+        _y = int(_m_anio_solo.group(1))
+        # Evitar capturar años en textos largos no relacionados; aceptar si el texto es corto o tiene pista.
+        if len(t) <= 40 or _re.search(r"\b(?:ano|año|anio|del|en|ventas|compras|clientes|reporte|resumen)\b", t):
+            _fin_anio = hoy if _y == hoy.year else _d(_y, 12, 31)
+            return _d(_y, 1, 1), _fin_anio, str(_y), "anio"
     return None
 
 
@@ -854,3 +868,129 @@ def _detectar_comparacion_libre(pregunta: str, today=None) -> "dict | None":
         "label_b": _per_b["label"], "label_corto_b": _lbl_b,
         "granularidad": _per_a["granularidad"],
     }
+
+
+# ── Rango real de datos por sucursal ──────────────────────────────────────────
+_DOMINIO_RANGO = {
+    "ventas":    ("factura", "fecha", "f.estado != 'ANU' AND f.documen IN ('FAC','BOL')"),
+    "compras":   ("compras", "fecemi", "1=1"),
+    "cobranzas": ("ingreso", "fecha", "i.estado = 'EMI'"),
+    "nc":        ("factura", "fecha", "f.clasepago = 'CRE' AND f.estado = 'EMI' AND f.documen IN ('FAC','BOL')"),
+    "clientes":  ("clientes", "fecha_crea", "1=1"),
+}
+
+
+def rango_datos_reales(context: dict, dominio: str = "ventas") -> dict | None:
+    """MIN/MAX de fecha con datos reales para la sucursal. Solo SELECT."""
+    from django.db import connection as _conn
+    dom = str(dominio or "ventas").lower()
+    tabla, campo, where_extra = _DOMINIO_RANGO.get(dom, _DOMINIO_RANGO["ventas"])
+    alias = "i" if tabla == "ingreso" else ("c" if tabla in ("compras", "clientes") else "f")
+    where = [where_extra]
+    params = []
+    sid = context.get("sucursal_id")
+    is_admin = bool(context.get("is_admin"))
+    # Filtro de sucursal
+    if tabla == "clientes":
+        # clientes no tiene idsucursal directo; usar clientes con compras en sucursal si no admin
+        if not is_admin and sid:
+            where.append(
+                f"EXISTS (SELECT 1 FROM factura fx WHERE fx.idcliente = c.idcliente "
+                f"AND fx.estado != 'ANU' AND fx.idsucursal = %s)"
+            )
+            params.append(int(sid))
+    else:
+        if not is_admin and sid:
+            where.append(f"{alias}.idsucursal = %s")
+            params.append(int(sid))
+    where_sql = " AND ".join(w for w in where if w and w != "1=1") or "1=1"
+    sql = f"SELECT MIN({alias}.{campo}), MAX({alias}.{campo}) FROM {tabla} {alias} WHERE {where_sql}"
+    try:
+        with _conn.cursor() as cur:
+            cur.execute(sql, params)
+            row = cur.fetchone()
+    except Exception:
+        return None
+    if not row or not row[0] or not row[1]:
+        # Fallback: para clientes sin fecha_crea, usar rango de facturas de la sucursal
+        if tabla == "clientes":
+            return rango_datos_reales(context, "ventas")
+        return None
+    dmin, dmax = row[0], row[1]
+    if hasattr(dmin, "date") and not isinstance(dmin, date):
+        dmin = dmin.date()
+    if hasattr(dmax, "date") and not isinstance(dmax, date):
+        dmax = dmax.date()
+    if not isinstance(dmin, date) or not isinstance(dmax, date):
+        try:
+            dmin = date.fromisoformat(str(dmin)[:10])
+            dmax = date.fromisoformat(str(dmax)[:10])
+        except Exception:
+            return None
+    hoy = date.today()
+    if dmax > hoy:
+        dmax = hoy
+    meses = (dmax.year - dmin.year) * 12 + (dmax.month - dmin.month) + 1
+    meses = max(1, meses)
+    return {"min": dmin, "max": dmax, "meses": meses}
+
+
+def etiqueta_rango_datos(rango: dict | None) -> str:
+    """'julio de 2026 (5 meses: julio a noviembre)'"""
+    if not rango:
+        return ""
+    dmin, dmax = rango["min"], rango["max"]
+    meses = rango.get("meses") or 1
+    desde = f"{_MESES_NOMBRE[dmin.month - 1]} de {dmin.year}"
+    hasta = f"{_MESES_NOMBRE[dmax.month - 1]} de {dmax.year}"
+    if dmin.year == dmax.year and dmin.month == dmax.month:
+        detalle = desde
+    else:
+        detalle = f"{_MESES_NOMBRE[dmin.month - 1]} a {_MESES_NOMBRE[dmax.month - 1]}"
+        if dmin.year != dmax.year:
+            detalle = f"{_MESES_NOMBRE[dmin.month - 1]} {dmin.year} a {_MESES_NOMBRE[dmax.month - 1]} {dmax.year}"
+    plural = "mes" if meses == 1 else "meses"
+    return f"**{desde}** ({meses} {plural}: {detalle})"
+
+
+def msg_periodo_sin_datos(context: dict, dominio: str = "ventas",
+                          inicio: date | None = None, fin: date | None = None) -> str | None:
+    """Si el periodo pedido no tiene datos reales, devuelve mensaje honesto; si no, None."""
+    rango = rango_datos_reales(context, dominio)
+    if not rango:
+        return None
+    dmin, dmax = rango["min"], rango["max"]
+    # Si no hay periodo solicitado, no bloquear
+    if inicio is None or fin is None:
+        return None
+    # Hay solapamiento con datos reales?
+    if fin >= dmin and inicio <= dmax:
+        return None
+    etq = etiqueta_rango_datos(rango)
+    # Años disponibles
+    anios = sorted({dmin.year, dmax.year})
+    if dmin.year != dmax.year:
+        anios = list(range(dmin.year, dmax.year + 1))
+    anios_txt = ", ".join(str(a) for a in anios)
+    # ¿Pidió "otro año"? lo maneja el caller; aquí damos mensaje genérico sin datos.
+    return (
+        f"Solo tengo información desde {etq}. "
+        f"¿Quieres ver {anios_txt} o algún mes en particular?"
+    )
+
+
+def anios_disponibles(context: dict, dominio: str = "ventas") -> list[int]:
+    rango = rango_datos_reales(context, dominio)
+    if not rango:
+        return []
+    dmin, dmax = rango["min"], rango["max"]
+    return list(range(dmin.year, dmax.year + 1))
+
+
+def msg_de_que_anio(context: dict, dominio: str = "ventas") -> str:
+    anios = anios_disponibles(context, dominio)
+    if not anios:
+        return "¿De qué año quieres consultarlo? Ahora mismo no encuentro datos disponibles."
+    if len(anios) == 1:
+        return f"¿De qué año? Tengo datos de: {anios[0]}."
+    return f"¿De qué año? Tengo datos de: {', '.join(str(a) for a in anios)}."

@@ -962,51 +962,26 @@
   },
   "clientes_nuevos__0__clientes nuevos de este mes": {
     "success": true,
-    "tipo_respuesta": "consulta",
+    "tipo_respuesta": "conversacion",
     "excel_nombre": "",
     "pdf_nombre": "",
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 6,
+    "nro_filas": 0,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
     "tiene_tabla_opciones": false,
-    "columnas": [
-      "cliente",
-      "comprobante",
-      "fecha_primera_compra",
-      "monto_primera_compra",
-      "ruc_dni",
-      "total_comprado_periodo"
-    ],
-    "titulo": "Clientes nuevos",
-    "texto": "Ganaste **6** clientes nuevos del 01/11 al 30/11 (este mes). El directorio no asocia clientes a sucursales, así que cuento como ganados los que hicieron su primera compra en tu sucursal en ese periodo",
+    "columnas": [],
+    "titulo": "Ventas del mes",
+    "texto": "Solo tengo información desde **enero de 2025** (1 mes: enero de 2025)",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?",
-    "tarjetas": [
-      {
-        "etiqueta": "Nuevos clientes",
-        "valor": "6",
-        "tono": "azul"
-      },
-      {
-        "etiqueta": "Monto primera compra",
-        "valor": "S/ 4,046.69",
-        "tono": "verde"
-      }
-    ],
-    "lista": [
-      "1 · CONSTRUCTORA ALTO CAYMA S.A.C. · 10/11/2026",
-      "2 · LUCIA BEATRIZ HUANCA TICONA · 13/11/2026",
-      "3 · INMOBILIARIA LOS ANDES S.R.L. · 15/11/2026",
-      "4 · SANDRA LORENA PACHECO VERA · 18/11/2026",
-      "5 · FERRETERIA Y MATERIALES ANDINOS SRL · 24/11/2026",
-      "6 · CORPORACION IMPERIAL S.A. · 29/11/2026"
-    ],
+    "pregunta": "¿Quieres ver 2025 o algún mes en particular?",
+    "tarjetas": [],
+    "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Ganaste 6 clientes nuevos del 01/11 al 30/11 (este mes). El directorio no asocia"
+    "respuesta_inicio": "Solo tengo información desde **enero de 2025** (1 mes: enero de 2025). ¿Quieres "
   },
   "stock_bajo__0__que productos tienen stock bajo": {
     "success": true,
@@ -1670,91 +1645,175 @@
     "excel_nombre": "",
     "pdf_nombre": "",
     "abre_visor": false,
-    "mostrar": null,
+    "mostrar": "texto",
     "solo_lectura": null,
     "nro_filas": 0,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
-    "tiene_tabla_opciones": true,
+    "tiene_tabla_opciones": false,
     "columnas": [],
-    "titulo": "Reporte de ventas",
-    "texto": "Reporte de ventas. Columnas fijas: Fecha, Tipo, Número, Cliente, Total.",
+    "titulo": "Ventas",
+    "texto": "Para generar el reporte de ventas, dime el periodo.",
     "conclusion": "",
-    "pregunta": "¿Cuáles quieres agregar?",
+    "pregunta": "¿De qué periodo lo quieres? (por ejemplo: este mes, noviembre, julio a noviembre)",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Reporte de ventas. Columnas fijas: Fecha, Tipo, Número, Cliente, Total.\n\nColumna"
+    "respuesta_inicio": "Para generar el reporte de ventas, dime el periodo."
   },
   "reporte_conversado__1__agrega el vendedor y la forma de pago": {
     "success": true,
-    "tipo_respuesta": "conversacion",
+    "tipo_respuesta": "consulta",
     "excel_nombre": "",
     "pdf_nombre": "",
     "abre_visor": false,
-    "mostrar": null,
+    "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 0,
+    "nro_filas": 23,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
     "tiene_tabla_opciones": false,
-    "columnas": [],
-    "titulo": "¿En qué puedo ayudarte?",
-    "texto": "Tu reporte tendrá: Fecha, Tipo, Número, Cliente, Total, Vendedor y Forma de pago. (ejemplo: noviembre, esta semana, del **1** al **15** de diciembre)",
+    "columnas": [
+      "documen",
+      "fecha",
+      "idfactura",
+      "numero",
+      "serie",
+      "total"
+    ],
+    "titulo": "Ventas este mes",
+    "texto": "Resultado del periodo solicitado disponible.",
     "conclusion": "",
-    "pregunta": "¿De qué período?",
-    "tarjetas": [],
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?",
+    "tarjetas": [
+      {
+        "etiqueta": "Total vendido",
+        "valor": "S/ 13,830.94",
+        "tono": "azul"
+      },
+      {
+        "etiqueta": "Comprobantes",
+        "valor": "23",
+        "tono": "verde"
+      },
+      {
+        "etiqueta": "Días con ventas",
+        "valor": "16",
+        "tono": "naranja"
+      },
+      {
+        "etiqueta": "Mejor día",
+        "valor": "15/11/2026 · S/ 2,605.44",
+        "tono": "azul"
+      }
+    ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Tu reporte tendrá: Fecha, Tipo, Número, Cliente, Total, Vendedor y Forma de pago"
+    "respuesta_inicio": "Resultado del periodo solicitado disponible."
   },
   "reporte_conversado__2__de este mes": {
     "success": true,
-    "tipo_respuesta": "conversacion",
+    "tipo_respuesta": "consulta",
     "excel_nombre": "",
     "pdf_nombre": "",
     "abre_visor": false,
-    "mostrar": null,
+    "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 0,
+    "nro_filas": 23,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
     "tiene_tabla_opciones": false,
-    "columnas": [],
+    "columnas": [
+      "documen",
+      "fecha",
+      "idfactura",
+      "numero",
+      "serie",
+      "total"
+    ],
     "titulo": "Ventas del mes",
-    "texto": "Período: Noviembre **2026**",
+    "texto": "Periodo del 01/11 al 30/11 (mes en curso). Resultado del periodo solicitado disponible.",
     "conclusion": "",
-    "pregunta": "¿Quieres gráfico de barras, línea, comparación o sin gráfico?",
-    "tarjetas": [],
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?",
+    "tarjetas": [
+      {
+        "etiqueta": "Total vendido",
+        "valor": "S/ 13,830.94",
+        "tono": "azul"
+      },
+      {
+        "etiqueta": "Comprobantes",
+        "valor": "23",
+        "tono": "verde"
+      },
+      {
+        "etiqueta": "Días con ventas",
+        "valor": "16",
+        "tono": "naranja"
+      },
+      {
+        "etiqueta": "Mejor día",
+        "valor": "15/11/2026 · S/ 2,605.44",
+        "tono": "azul"
+      }
+    ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Período: Noviembre 2026.\n¿Quieres gráfico de barras, línea, comparación o sin gr"
+    "respuesta_inicio": "Periodo del 01/11 al 30/11 (mes en curso). Resultado del periodo solicitado disp"
   },
   "reporte_conversado__3__con comparacion": {
     "success": true,
-    "tipo_respuesta": "vista_previa",
+    "tipo_respuesta": "consulta",
     "excel_nombre": "",
     "pdf_nombre": "",
     "abre_visor": false,
-    "mostrar": null,
+    "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 0,
+    "nro_filas": 23,
     "tipo_grafico": "",
-    "tiene_grafico": true,
+    "tiene_grafico": false,
     "tiene_tabla": false,
     "tiene_tabla_opciones": false,
-    "columnas": [],
-    "titulo": "Vista previa del reporte",
-    "texto": "Aquí tienes el reporte de ventas (**19** registros). Si quieres cambiar columnas o el gráfico, dime «editar»",
+    "columnas": [
+      "documen",
+      "fecha",
+      "idfactura",
+      "numero",
+      "serie",
+      "total"
+    ],
+    "titulo": "Ventas este mes",
+    "texto": "Resultado del periodo solicitado disponible.",
     "conclusion": "",
-    "pregunta": "¿Lo descargo en PDF o Excel?",
-    "tarjetas": [],
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?",
+    "tarjetas": [
+      {
+        "etiqueta": "Total vendido",
+        "valor": "S/ 13,830.94",
+        "tono": "azul"
+      },
+      {
+        "etiqueta": "Comprobantes",
+        "valor": "23",
+        "tono": "verde"
+      },
+      {
+        "etiqueta": "Días con ventas",
+        "valor": "16",
+        "tono": "naranja"
+      },
+      {
+        "etiqueta": "Mejor día",
+        "valor": "15/11/2026 · S/ 2,605.44",
+        "tono": "azul"
+      }
+    ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Aquí tienes el reporte de ventas (19 registros). ¿Lo descargo en PDF o Excel? Si"
+    "respuesta_inicio": "Resultado del periodo solicitado disponible."
   },
   "reporte_conversado__4__editar": {
     "success": true,
@@ -2255,48 +2314,23 @@
     "abre_visor": false,
     "mostrar": "grafico",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 16,
     "tipo_grafico": "",
     "tiene_grafico": true,
     "tiene_tabla": false,
     "tiene_tabla_opciones": false,
     "columnas": [
-      "documen",
       "fecha",
-      "idfactura",
-      "numero",
-      "serie",
       "total"
     ],
     "titulo": "Gráfico del resultado",
-    "texto": "Resultado del periodo solicitado disponible.",
+    "texto": "Listo, agregué el gráfico de líneas",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?",
-    "tarjetas": [
-      {
-        "etiqueta": "Total vendido",
-        "valor": "S/ 13,830.94",
-        "tono": "azul"
-      },
-      {
-        "etiqueta": "Comprobantes",
-        "valor": "23",
-        "tono": "verde"
-      },
-      {
-        "etiqueta": "Días con ventas",
-        "valor": "16",
-        "tono": "naranja"
-      },
-      {
-        "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
-        "tono": "azul"
-      }
-    ],
+    "pregunta": "¿Lo comparo con el periodo anterior o lo dejo en tabla?",
+    "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Resultado del periodo solicitado disponible."
+    "respuesta_inicio": "Listo, agregué el gráfico de líneas. ¿Lo comparo con el periodo anterior o lo de"
   },
   "ventas_semana_grafico_tabla__2__le puedes agregar con tabla": {
     "success": true,
@@ -2320,13 +2354,13 @@
       "total"
     ],
     "titulo": "Resultado en tabla",
-    "texto": "Aquí tienes la tabla de Ventas este mes (**23** filas)",
+    "texto": "Aquí tienes los **23** registros de Ventas este mes",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en gráfico o comparado con el mes anterior?",
+    "pregunta": "¿Lo quieres en gráfico o te lo preparo como reporte?",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Aquí tienes la tabla de Ventas este mes (23 filas). ¿Lo quieres en gráfico o com"
+    "respuesta_inicio": "Aquí tienes los 23 registros de Ventas este mes. ¿Lo quieres en gráfico o te lo "
   },
   "ventas_conteo_seguimientos__0__ahora dime cuantas venta hicimos esta se": {
     "success": true,
@@ -3881,91 +3915,175 @@
     "excel_nombre": "",
     "pdf_nombre": "",
     "abre_visor": false,
-    "mostrar": null,
+    "mostrar": "texto",
     "solo_lectura": null,
     "nro_filas": 0,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
-    "tiene_tabla_opciones": true,
+    "tiene_tabla_opciones": false,
     "columnas": [],
-    "titulo": "Reporte de ventas",
-    "texto": "Reporte de ventas. Columnas fijas: Fecha, Tipo, Número, Cliente, Total.",
+    "titulo": "Ventas",
+    "texto": "Para generar el reporte de ventas, dime el periodo.",
     "conclusion": "",
-    "pregunta": "¿Cuáles quieres agregar?",
+    "pregunta": "¿De qué periodo lo quieres? (por ejemplo: este mes, noviembre, julio a noviembre)",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Reporte de ventas. Columnas fijas: Fecha, Tipo, Número, Cliente, Total.\n\nColumna"
+    "respuesta_inicio": "Para generar el reporte de ventas, dime el periodo."
   },
   "reporte_conversado_exel__1__agrega el vendedor y la forma de pago": {
     "success": true,
-    "tipo_respuesta": "conversacion",
+    "tipo_respuesta": "consulta",
     "excel_nombre": "",
     "pdf_nombre": "",
     "abre_visor": false,
-    "mostrar": null,
+    "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 0,
+    "nro_filas": 23,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
     "tiene_tabla_opciones": false,
-    "columnas": [],
-    "titulo": "¿En qué puedo ayudarte?",
-    "texto": "Tu reporte tendrá: Fecha, Tipo, Número, Cliente, Total, Vendedor y Forma de pago. (ejemplo: noviembre, esta semana, del **1** al **15** de diciembre)",
+    "columnas": [
+      "documen",
+      "fecha",
+      "idfactura",
+      "numero",
+      "serie",
+      "total"
+    ],
+    "titulo": "Ventas este mes",
+    "texto": "Resultado del periodo solicitado disponible.",
     "conclusion": "",
-    "pregunta": "¿De qué período?",
-    "tarjetas": [],
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?",
+    "tarjetas": [
+      {
+        "etiqueta": "Total vendido",
+        "valor": "S/ 13,830.94",
+        "tono": "azul"
+      },
+      {
+        "etiqueta": "Comprobantes",
+        "valor": "23",
+        "tono": "verde"
+      },
+      {
+        "etiqueta": "Días con ventas",
+        "valor": "16",
+        "tono": "naranja"
+      },
+      {
+        "etiqueta": "Mejor día",
+        "valor": "15/11/2026 · S/ 2,605.44",
+        "tono": "azul"
+      }
+    ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Tu reporte tendrá: Fecha, Tipo, Número, Cliente, Total, Vendedor y Forma de pago"
+    "respuesta_inicio": "Resultado del periodo solicitado disponible."
   },
   "reporte_conversado_exel__2__de este mes": {
     "success": true,
-    "tipo_respuesta": "conversacion",
+    "tipo_respuesta": "consulta",
     "excel_nombre": "",
     "pdf_nombre": "",
     "abre_visor": false,
-    "mostrar": null,
+    "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 0,
+    "nro_filas": 23,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
     "tiene_tabla_opciones": false,
-    "columnas": [],
+    "columnas": [
+      "documen",
+      "fecha",
+      "idfactura",
+      "numero",
+      "serie",
+      "total"
+    ],
     "titulo": "Ventas del mes",
-    "texto": "Período: Noviembre **2026**",
+    "texto": "Periodo del 01/11 al 30/11 (mes en curso). Resultado del periodo solicitado disponible.",
     "conclusion": "",
-    "pregunta": "¿Quieres gráfico de barras, línea, comparación o sin gráfico?",
-    "tarjetas": [],
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?",
+    "tarjetas": [
+      {
+        "etiqueta": "Total vendido",
+        "valor": "S/ 13,830.94",
+        "tono": "azul"
+      },
+      {
+        "etiqueta": "Comprobantes",
+        "valor": "23",
+        "tono": "verde"
+      },
+      {
+        "etiqueta": "Días con ventas",
+        "valor": "16",
+        "tono": "naranja"
+      },
+      {
+        "etiqueta": "Mejor día",
+        "valor": "15/11/2026 · S/ 2,605.44",
+        "tono": "azul"
+      }
+    ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Período: Noviembre 2026.\n¿Quieres gráfico de barras, línea, comparación o sin gr"
+    "respuesta_inicio": "Periodo del 01/11 al 30/11 (mes en curso). Resultado del periodo solicitado disp"
   },
   "reporte_conversado_exel__3__con comparacion": {
     "success": true,
-    "tipo_respuesta": "vista_previa",
+    "tipo_respuesta": "consulta",
     "excel_nombre": "",
     "pdf_nombre": "",
     "abre_visor": false,
-    "mostrar": null,
+    "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 0,
+    "nro_filas": 23,
     "tipo_grafico": "",
-    "tiene_grafico": true,
+    "tiene_grafico": false,
     "tiene_tabla": false,
     "tiene_tabla_opciones": false,
-    "columnas": [],
-    "titulo": "Vista previa del reporte",
-    "texto": "Aquí tienes el reporte de ventas (**19** registros). Si quieres cambiar columnas o el gráfico, dime «editar»",
+    "columnas": [
+      "documen",
+      "fecha",
+      "idfactura",
+      "numero",
+      "serie",
+      "total"
+    ],
+    "titulo": "Ventas este mes",
+    "texto": "Resultado del periodo solicitado disponible.",
     "conclusion": "",
-    "pregunta": "¿Lo descargo en PDF o Excel?",
-    "tarjetas": [],
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?",
+    "tarjetas": [
+      {
+        "etiqueta": "Total vendido",
+        "valor": "S/ 13,830.94",
+        "tono": "azul"
+      },
+      {
+        "etiqueta": "Comprobantes",
+        "valor": "23",
+        "tono": "verde"
+      },
+      {
+        "etiqueta": "Días con ventas",
+        "valor": "16",
+        "tono": "naranja"
+      },
+      {
+        "etiqueta": "Mejor día",
+        "valor": "15/11/2026 · S/ 2,605.44",
+        "tono": "azul"
+      }
+    ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Aquí tienes el reporte de ventas (19 registros). ¿Lo descargo en PDF o Excel? Si"
+    "respuesta_inicio": "Resultado del periodo solicitado disponible."
   },
   "reporte_conversado_exel__4__quiero editar de manera manual": {
     "success": true,
@@ -4264,13 +4382,13 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "¿En qué puedo ayudarte?",
-    "texto": "Los registros empiezan en julio de **2026**",
+    "texto": "Solo tengo información desde **agosto de 2026** (4 meses: agosto a noviembre)",
     "conclusion": "",
-    "pregunta": "¿Quieres consultar desde julio hasta hoy?",
+    "pregunta": "¿Quieres ver 2026 o algún mes en particular?",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Los registros empiezan en julio de 2026. ¿Quieres consultar desde julio hasta ho"
+    "respuesta_inicio": "Solo tengo información desde **agosto de 2026** (4 meses: agosto a noviembre). ¿"
   },
   "documentos_menu__0__que tipo de documentos puedes hacer": {
     "success": true,
@@ -4465,13 +4583,13 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Clientes",
-    "texto": "Ya tengo el formato EXCEL para clientes.",
+    "texto": "Para generar el reporte de clientes, dime el periodo.",
     "conclusion": "",
-    "pregunta": "¿De qué periodo lo quieres?",
+    "pregunta": "¿De qué periodo lo quieres? (por ejemplo: este mes, noviembre, julio a noviembre)",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Ya tengo el formato EXCEL para clientes."
+    "respuesta_inicio": "Para generar el reporte de clientes, dime el periodo."
   },
   "documentos_inventario__0__reporte de inventario": {
     "success": true,
@@ -4488,13 +4606,13 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Inventario",
-    "texto": "Para generar inventario, dime el periodo y el formato (PDF o Excel).",
+    "texto": "Para generar el reporte de inventario, dime el periodo.",
     "conclusion": "",
-    "pregunta": "¿De qué periodo y en qué formato lo quieres?",
+    "pregunta": "¿De qué periodo lo quieres? (por ejemplo: este mes, noviembre, julio a noviembre)",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Para generar inventario, dime el periodo y el formato (PDF o Excel)."
+    "respuesta_inicio": "Para generar el reporte de inventario, dime el periodo."
   },
   "documentos_opcion_2__0__que tipo de documentos puedes hacer": {
     "success": true,
@@ -4544,13 +4662,13 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Compras",
-    "texto": "Para generar compras, dime el periodo y el formato (PDF o Excel).",
+    "texto": "Para generar el reporte de compras, dime el periodo.",
     "conclusion": "",
-    "pregunta": "¿De qué periodo y en qué formato lo quieres?",
+    "pregunta": "¿De qué periodo lo quieres? (por ejemplo: este mes, noviembre, julio a noviembre)",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Para generar compras, dime el periodo y el formato (PDF o Excel)."
+    "respuesta_inicio": "Para generar el reporte de compras, dime el periodo."
   },
   "resumen_semana__0__dame un resumen de las ventas de esta se": {
     "success": true,
@@ -5808,57 +5926,26 @@
   },
   "clientes_cambio_periodo__2__del mes pasado": {
     "success": true,
-    "tipo_respuesta": "consulta",
+    "tipo_respuesta": "conversacion",
     "excel_nombre": "",
     "pdf_nombre": "",
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 10,
+    "nro_filas": 0,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
     "tiene_tabla_opciones": false,
-    "columnas": [
-      "Apellidos",
-      "Cliente",
-      "comprobantes",
-      "total_comprado"
-    ],
-    "titulo": "Clientes",
-    "texto": "Los clientes que más compraron en mes pasado son: • **10 clientes** con compras • **S/ 10,629.68** en total • **13 compras** realizadas",
+    "columnas": [],
+    "titulo": "Ventas del mes",
+    "texto": "Solo tengo información desde **enero de 2025** (1 mes: enero de 2025)",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior?",
-    "tarjetas": [
-      {
-        "etiqueta": "Cliente N.º 1",
-        "valor": "GRUPO INMOBILIARI…",
-        "detalle": "S/ 2,180.88",
-        "principal": true
-      },
-      {
-        "etiqueta": "Total",
-        "valor": "S/ 10,629.68"
-      },
-      {
-        "etiqueta": "Compras",
-        "valor": "13"
-      }
-    ],
-    "lista": [
-      "1 · GRUPO INMOBILIARIO CHILI S.A.C. · 2 · S/ 2,180.88",
-      "2 · TECNICAS CONSTRUCTIVAS S.A.C. · 1 · S/ 1,518.07",
-      "3 · EMPRESA DE SERVICIOS AREQUIPA S.A.C. · 2 · S/ 1,386.50",
-      "4 · IMPORTADORA CONSTRUCCION ANDINA SAC · 2 · S/ 1,269.09",
-      "5 · OSCAR CHAVEZ MAMANI · 1 · S/ 1,019.52",
-      "6 · CARMEN ROSA PUMA SONCCO · 1 · S/ 863.52",
-      "7 · INGENIERIA Y CONSTRUCCION DEL SUR SA · 1 · S/ 702.10",
-      "8 · ANA MARIA GUTIERREZ FLORES · 1 · S/ 625.40",
-      "9 · JOSE LUIS LLANOS VERA · 1 · S/ 541.62",
-      "10 · MARIA LUISA CONDORI APAZA · 1 · S/ 522.98"
-    ],
+    "pregunta": "¿Quieres ver 2025 o algún mes en particular?",
+    "tarjetas": [],
+    "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Los clientes que más compraron en mes pasado son:\n• **10 clientes** con compras\n"
+    "respuesta_inicio": "Solo tengo información desde **enero de 2025** (1 mes: enero de 2025). ¿Quieres "
   },
   "clientes_cambio_periodo__3__en pdf": {
     "success": true,
@@ -5889,22 +5976,22 @@
     "excel_nombre": "",
     "pdf_nombre": "",
     "abre_visor": false,
-    "mostrar": null,
+    "mostrar": "texto",
     "solo_lectura": null,
     "nro_filas": 0,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
-    "tiene_tabla_opciones": true,
+    "tiene_tabla_opciones": false,
     "columnas": [],
-    "titulo": "Reporte de ventas",
-    "texto": "Reporte de ventas. Columnas fijas: Fecha, Tipo, Número, Cliente, Total.",
+    "titulo": "Ventas",
+    "texto": "Para generar el reporte de ventas, dime el periodo.",
     "conclusion": "",
-    "pregunta": "¿Cuáles quieres agregar?",
+    "pregunta": "¿De qué periodo lo quieres? (por ejemplo: este mes, noviembre, julio a noviembre)",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Reporte de ventas. Columnas fijas: Fecha, Tipo, Número, Cliente, Total.\n\nColumna"
+    "respuesta_inicio": "Para generar el reporte de ventas, dime el periodo."
   },
   "pedido_nuevo_descarta_reporte__1__muestrame todas las facturas de este mes": {
     "success": true,
@@ -6915,13 +7002,13 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Comparación",
-    "texto": "Para generar comparación, dime el periodo y el formato (PDF o Excel).",
+    "texto": "Para generar el reporte de comparación, dime el periodo.",
     "conclusion": "",
-    "pregunta": "¿De qué periodo y en qué formato lo quieres?",
+    "pregunta": "¿De qué periodo lo quieres? (por ejemplo: este mes, noviembre, julio a noviembre)",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Para generar comparación, dime el periodo y el formato (PDF o Excel)."
+    "respuesta_inicio": "Para generar el reporte de comparación, dime el periodo."
   },
   "cancelar_menu__2__cancelar": {
     "success": true,
@@ -6994,17 +7081,17 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Comparación",
-    "texto": "Para generar comparación, dime el periodo y el formato (PDF o Excel).",
+    "texto": "Para generar el reporte de comparación, dime el periodo.",
     "conclusion": "",
-    "pregunta": "¿De qué periodo y en qué formato lo quieres?",
+    "pregunta": "¿De qué periodo lo quieres? (por ejemplo: este mes, noviembre, julio a noviembre)",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Para generar comparación, dime el periodo y el formato (PDF o Excel)."
+    "respuesta_inicio": "Para generar el reporte de comparación, dime el periodo."
   },
   "menu_opcion_7_comparacion__2__octubre": {
     "success": true,
-    "tipo_respuesta": "conversacion",
+    "tipo_respuesta": "confirmacion_reporte",
     "excel_nombre": "",
     "pdf_nombre": "",
     "abre_visor": false,
@@ -7016,14 +7103,14 @@
     "tiene_tabla": false,
     "tiene_tabla_opciones": false,
     "columnas": [],
-    "titulo": "Comparación",
-    "texto": "Ya tengo el periodo para comparación.",
+    "titulo": "Comparación de periodos",
+    "texto": "La comparación necesita dos periodos. Escríbeme, por ejemplo, «compara septiembre con octubre en PDF con gráfico».",
     "conclusion": "",
-    "pregunta": "¿En qué formato lo quieres, PDF o Excel?",
+    "pregunta": "¿Qué dos periodos quieres comparar?",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Ya tengo el periodo para comparación."
+    "respuesta_inicio": "La comparación necesita dos periodos. Escríbeme, por ejemplo, «compara septiembr"
   },
   "menu_opcion_7_comparacion__3__pdf": {
     "success": true,

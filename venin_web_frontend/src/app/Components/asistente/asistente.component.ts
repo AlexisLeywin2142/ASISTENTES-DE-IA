@@ -1935,6 +1935,15 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       msg.desdeReporteConv = !!r.reporte_conv_vp;
       msg.esComparacionVP = !!r.vista_previa.comparacion;
       msg.modoEditor = false;
+      // La tarjeta vieja de solo lectura fue eliminada: promover a wizardPaso 30
+      // para que la vista previa siga siendo visible y descargable.
+      if (msg.desdeReporteConv && msg.wizardPaso !== 30) {
+        msg.wizardPaso = 30;
+        msg.wizardTituloSugerido = (msg.vistaPreviaDatos && msg.vistaPreviaDatos.titulo) || '';
+        msg.wizardTituloCustom = msg.wizardTituloCustom || msg.wizardTituloSugerido;
+        msg.wizardTipoGrafico = msg.vistaPreviaTipoGrafico || 'ninguno';
+        msg.wizardGraficoDisponible = (msg.vistaPreviaGraficoOpciones || []).length > 0;
+      }
       // La tabla de la tarjeta se muestra por defecto; el botón Ocultar/Mostrar
       // añadido abajo controla esta misma bandera.
       msg.tablaVisible = true;

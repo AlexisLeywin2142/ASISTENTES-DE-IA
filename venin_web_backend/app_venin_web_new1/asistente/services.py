@@ -796,6 +796,16 @@ def _procesar_resumen_alertas(user, pregunta: str, context: dict,
 
     if datos.get("error"):
         return _resp_vaga(datos["error"])
+    if datos.get("sin_datos"):
+        _msg_sd = str(datos["sin_datos"])
+        return {
+            "success": True, "tipo_respuesta": "conversacion",
+            "respuesta": _msg_sd, "mostrar": "texto",
+            "mostrar_tabla": False, "puede_generar_reporte": False,
+            "columnas": [], "filas": [], "total_filas": 0,
+            "pregunta": "",
+            "tarjetas": [], "tiene_grafico": False,
+        }
 
     if quiere_pdf:
         try:
@@ -1542,6 +1552,16 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
                         continue
         if _rango_per and _ids:
             _ini_per, _fin_per, _etq_per = _rango_per
+            from .temas.periodos import msg_periodo_sin_datos as _msg_psd_per
+            _sin_per = _msg_psd_per(context, "ventas", _ini_per, _fin_per)
+            if _sin_per:
+                return {
+                    "success": True, "tipo_respuesta": "conversacion",
+                    "respuesta": _sin_per, "mostrar": "texto",
+                    "mostrar_tabla": False, "puede_generar_reporte": False,
+                    "columnas": [], "filas": [], "total_filas": 0,
+                    "pregunta": "", "tarjetas": [], "tiene_grafico": False,
+                }
             _ids_csv = ",".join(str(int(v)) for v in dict.fromkeys(_ids))
             _join_suc = (
                 " AND f.idsucursal = " + str(int(context["sucursal_id"]))
@@ -2766,8 +2786,7 @@ def _reporte_desde_pendiente_clientes(pendiente: dict, pregunta: str,
     return {
         "success": True, "tipo_respuesta": "vista_previa",
         "reporte_conv_vp": True,
-        "respuesta": ("¿Lo descargo en PDF o Excel? "
-                      "Si quieres cambiar algo, dime «editar»"),
+        "respuesta": "Puedes descargarlo en PDF o Excel desde la vista previa.",
         "vista_previa": _vista,
         "modo_editor": False, "solo_lectura": True,
         "puede_generar_reporte": False, "sugerencia": None,
@@ -4156,6 +4175,82 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
         )
         return _resp_ayu
 
+    # ── "de otro año" → preguntar año real disponible ─────────────────────────
+    _t_otro_anio = _qt(pregunta or "").lower().strip().rstrip("?.!")
+    if _t_otro_anio in {"de otro año", "de otro ano", "otro año", "otro ano",
+                        "en otro año", "en otro ano", "a otro año", "a otro ano",
+                        "de que año", "de que ano", "que año", "que ano"}:
+        from .temas.periodos import msg_de_que_anio as _msg_de_que_anio
+        _ta_oa = (contexto_activo or {}).get("tema_activo") or {}
+        _dom_oa = str(_ta_oa.get("categoria") or _ta_oa.get("dominio") or "ventas")
+        if _dom_oa in ("financiero", "ventas"):
+            _dom_oa = "ventas"
+        elif _dom_oa in ("creditos", "credito", "notas_credito"):
+            _dom_oa = "nc"
+        elif _dom_oa not in ("ventas", "compras", "cobranzas", "nc", "clientes"):
+            _dom_oa = "ventas"
+        _msg_oa = _msg_de_que_anio(context, _dom_oa)
+        return {
+            "success": True, "tipo_respuesta": "conversacion",
+            "respuesta": _msg_oa, "mostrar": "texto",
+            "mostrar_tabla": False, "puede_generar_reporte": False,
+            "columnas": [], "filas": [], "total_filas": 0,
+            "pregunta": "", "tarjetas": [], "tiene_grafico": False,
+        }
+
+    # ── Seguimiento corto de periodo (ej. "y del año pasado", "en 2025") ─────
+    _per_seg = _detectar_periodo_simple(pregunta)
+    _q_norm_seg = _qt(pregunta or "").lower().strip()
+    _es_solo_periodo = bool(_per_seg) and (
+        len(_q_norm_seg.split()) <= 6
+        or bool(_re.match(r"^(?:y\s+)?(?:del?|en|de\s+el|del\s+año|del\s+ano)\b", _q_norm_seg))
+    )
+    if _es_solo_periodo and not accion:
+        from .temas.periodos import msg_periodo_sin_datos as _msg_psd2
+        _ta_seg = (contexto_activo or {}).get("tema_activo") or {}
+        _dom_seg = str(_ta_seg.get("categoria") or "ventas").lower()
+        _dom_map = {"financiero": "ventas", "ventas": "ventas", "compras": "compras",
+                    "cobranzas": "cobranzas", "clientes": "clientes",
+                    "creditos": "nc", "credito": "nc", "notas_credito": "nc", "nc": "nc"}
+        _dom_seg2 = _dom_map.get(_dom_seg, "ventas")
+        # Inferir dominio por palabras en la pregunta
+        if any(k in _q_norm_seg for k in ("compra", "proveedor")):
+            _dom_seg2 = "compras"
+        elif any(k in _q_norm_seg for k in ("cobranza", "cobro", "cobramos")):
+            _dom_seg2 = "cobranzas"
+        elif any(k in _q_norm_seg for k in ("nota de credito", "credito pendiente", "por cobrar", "nos debe")):
+            _dom_seg2 = "nc"
+        elif "cliente" in _q_norm_seg:
+            _dom_seg2 = "clientes"
+        elif any(k in _q_norm_seg for k in ("venta", "vendimos", "factura", "boleta")):
+            _dom_seg2 = "ventas"
+        _ps_ini2, _ps_fin2, _ps_etq2, _ps_gran2 = _per_seg
+        _sin_seg = _msg_psd2(context, _dom_seg2, _ps_ini2, _ps_fin2)
+        if _sin_seg:
+            return {
+                "success": True, "tipo_respuesta": "conversacion",
+                "respuesta": _sin_seg, "mostrar": "texto",
+                "mostrar_tabla": False, "puede_generar_reporte": False,
+                "columnas": [], "filas": [], "total_filas": 0,
+                "pregunta": "", "tarjetas": [], "tiene_grafico": False,
+            }
+        # Si hay datos y el contexto es ventas/resumen, responder con resumen.
+        if _dom_seg2 == "ventas":
+            _datos_seg = _calcular_resumen(context, pregunta)
+            if _datos_seg and not _datos_seg.get("error") and not _datos_seg.get("sin_datos"):
+                # Reutilizar el flujo de respuesta de resumen ya existente es complejo;
+                # devolver una respuesta simple de conversación con los datos clave.
+                return {
+                    "success": True, "tipo_respuesta": "conversacion",
+                    "respuesta": _datos_seg.get("respuesta", ""),
+                    "mostrar": "texto", "mostrar_tabla": False,
+                    "puede_generar_reporte": False,
+                    "columnas": [], "filas": [], "total_filas": 0,
+                    "pregunta": _datos_seg.get("pregunta_final", ""),
+                    "tarjetas": _datos_seg.get("tarjetas", []),
+                    "tiene_grafico": False,
+                }
+
     # ── Marcas reales (articulos.marca): handler Python, sin Gemini ────────────
     # Va ANTES de la lista genérica de nombres de productos: «nombre de las
     # marcas de producto» debe devolver marcas, no el catálogo de artículos.
@@ -4243,8 +4338,7 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
             return {
                 "success": True, "tipo_respuesta": "vista_previa",
                 "reporte_conv_vp": True,
-                "respuesta": ("¿Lo descargo en PDF o Excel? "
-                              "Si quieres cambiar algo, dime «editar»"),
+                "respuesta": "Puedes descargarlo en PDF o Excel desde la vista previa.",
                 "vista_previa": {
                     "titulo": _cmp_datos["titulo"],
                     "resumen": _cmp_datos["resumen"],
@@ -4356,7 +4450,7 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
                               "pdf_grafico_url", "pdf_grafico_nombre")
                 }
                 _txt_cmp_vp = (
-                    "Listo. Tu reporte comparativo está generado. ¿Lo descargo en PDF o Excel?"
+                    "Listo. Tu reporte comparativo está generado. Puedes descargarlo en PDF o Excel."
                 )
             return {
                 "success": True, "tipo_respuesta": "reporte_generado",
@@ -5198,14 +5292,19 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
             and (_RE_PERIODO_SIMPLE.match(_qt(pregunta.strip())) or _ps_conteo
                  or _RE_PERIODO_SIMPLE_ULTIMOS.search(pregunta))):
         _ps_ini, _ps_fin, _ps_etq, _ps_gran = _per_simple
+        from .temas.periodos import msg_periodo_sin_datos as _msg_psd
+        _ps_sin = _msg_psd(context, "ventas", _ps_ini, _ps_fin)
+        if _ps_sin:
+            return {
+                "success": True, "tipo_respuesta": "conversacion",
+                "respuesta": _ps_sin, "mostrar": "texto",
+                "mostrar_tabla": False, "puede_generar_reporte": False,
+                "columnas": [], "filas": [], "total_filas": 0,
+                "pregunta": "", "tarjetas": [], "tiene_grafico": False,
+            }
         _ps_sql = _sql_periodo_simple(_ps_ini, _ps_fin, context, max_rows)
         try:
             _ps_cols, _ps_rows = _revalidar_y_ejecutar(_ps_sql, context, max_rows, pregunta)
-            if not _ps_rows and _ps_gran == "rango":
-                return _resp_vaga(
-                    "Los registros empiezan en julio de 2026. "
-                    "¿Quieres consultar desde julio hasta hoy?"
-                )
             # B.7 – Periodo que recién empieza (hoy=lunes o hoy=día 1)
             if not _ps_rows and _ps_gran in ("semana", "mes") and _ps_ini == date.today():
                 from datetime import timedelta as _td_b7
@@ -5641,7 +5740,7 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
         _vista_upt["tipo_grafico"] = _diseno_upt.get("tipo_grafico", "ninguno")
         return {
             "success": True, "tipo_respuesta": "vista_previa",
-            "respuesta": f"Apliqué la plantilla «{_pt_elegida['nombre']}». ¿La descargo en PDF o Excel?",
+            "respuesta": f"Apliqué la plantilla «{_pt_elegida['nombre']}». Puedes descargarla en PDF o Excel desde la vista previa.",
             "vista_previa": _vista_upt, "puede_generar_reporte": False,
             "sugerencia": None, "plantilla_disponible": None,
             "columnas": [], "filas": [], "total_filas": len(_rows_upe),
@@ -5875,8 +5974,7 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
                     "success": True, "tipo_respuesta": "vista_previa",
                     "reporte_conv_vp": True,
                     "respuesta": (f"Aquí tienes la vista previa ({_n_b0})."
-                                  " ¿Lo descargo en PDF o Excel?"
-                                  " Si quieres cambiar columnas o el gráfico, dime «editar»."),
+                                  " Puedes descargarla en PDF o Excel desde la vista previa."),
                     "vista_previa": _vista_b0, "puede_generar_reporte": False,
                     "sugerencia": None, "plantilla_disponible": None,
                     "columnas": [], "filas": [], "total_filas": len(_rows_b0_enr),
@@ -6232,8 +6330,7 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
                 "tipo_respuesta": "vista_previa",
                 "reporte_conv_vp": True,
                 "respuesta": (f"Aquí tienes el reporte de {_rc_tipo_b5} ({_n_b5})."
-                              " ¿Lo descargo en PDF o Excel?"
-                              " Si quieres cambiar columnas o el gráfico, dime «editar»."),
+                              " Puedes descargarlo en PDF o Excel desde la vista previa."),
                 "vista_previa": _vista_b5,
                 "puede_generar_reporte": False,
                 "sugerencia": None, "plantilla_disponible": None,
@@ -6329,32 +6426,20 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
     elif (_pide_reporte and conv
           and conv.get("estado") in ("respondido", "vista_previa", "generado")
           and not _m_cat_reporte_check):
-        # (a2) Hay conv activa sin categoría → preguntar antes de generar (B0)
-        _tema_desc_a2 = (conv.get("explicacion") or conv.get("resumen") or "la consulta anterior").strip()
-        _b0_resp_a2 = (
-            f"¿Quieres el reporte de «{_tema_desc_a2}»"
-            " o prefieres otro tipo? (escribe «sí» o el tipo que quieres)"
-        )
-        _ta_actual_a2 = (contexto_activo or {}).get("tema_activo") or {}
-        upsert_contexto(
-            context["user_id"],
-            nuevo_turno={"pregunta": pregunta, "respuesta": _b0_resp_a2},
-            tema_activo={**_ta_actual_a2, "reporte_conv": {"paso": "B0"},
-                         **({"modelo_reporte": _modelo_detectado} if _modelo_detectado else {})},
-            pregunta_pendiente=None,
-        )
+        # Antes: preguntaba "¿Quieres el reporte de...?" (tarjeta vieja). Ahora va al flujo nuevo.
+        from .temas.documentos import respuesta_menu as _respuesta_menu_doc
+        _ta_actual_a2 = {k: v for k, v in ((contexto_activo or {}).get("tema_activo") or {}).items()
+                         if k != "reporte_conv"}
+        upsert_contexto(context["user_id"], nuevo_turno=None,
+                        tema_activo=_ta_actual_a2, pregunta_pendiente=None)
+        _rmenu_a2 = _respuesta_menu_doc()
         log_query(
             user_id=context["user_id"], username=context["username"],
             sucursal_id=context["sucursal_id"], pregunta=pregunta,
             sql_generado="", estado="OK", categoria="conversacion",
             tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
         )
-        return {
-            "success": True, "tipo_respuesta": "conversacion", "respuesta": _b0_resp_a2,
-            "puede_generar_reporte": False, "sugerencia": None, "plantilla_disponible": None,
-            "columnas": [], "filas": [], "total_filas": 0, "totales": {},
-            "tiene_grafico": False, "log_id": None,
-        }
+        return _rmenu_a2
     elif _pide_reporte and not conv:
         _m_cat_reporte = _m_cat_reporte_check
         if _m_cat_reporte:
@@ -6520,7 +6605,7 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
             return {
                 "success": True,
                 "tipo_respuesta": "vista_previa",
-                "respuesta": "Aquí tienes la vista previa. ¿Lo descargo en PDF o Excel, con o sin gráfico?",
+                "respuesta": "Aquí tienes la vista previa. Puedes descargarla en PDF o Excel desde la vista previa.",
                 "vista_previa": _vista_vp,
                 "puede_generar_reporte": False,
                 "sugerencia": None,
@@ -7864,7 +7949,7 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
             return {
                 "success": True,
                 "tipo_respuesta": "vista_previa",
-                "respuesta": "Aquí tienes la vista previa. ¿Lo descargo en PDF o Excel, con o sin gráfico?",
+                "respuesta": "Aquí tienes la vista previa. Puedes descargarla en PDF o Excel desde la vista previa.",
                 "vista_previa": _vista_vp2,
                 "puede_generar_reporte": False,
                 "sugerencia": None,
@@ -8911,7 +8996,7 @@ def _fmt_separar_pregunta(texto: str) -> tuple:
 def _fmt_pregunta_por_tipo(r: dict) -> str:
     tr = str(r.get("tipo_respuesta") or "")
     if tr == "vista_previa":
-        return "¿Lo descargo en PDF o Excel? Si quieres cambiar algo, dime «editar»."
+        return "Puedes descargarlo en PDF o Excel desde la vista previa."
     if tr == "eleccion_tipo":
         return "¿Qué tipo de reporte quieres?"
     if tr in ("comparacion", "comparacion_libre"):

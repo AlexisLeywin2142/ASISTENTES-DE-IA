@@ -1086,46 +1086,7 @@
                             </div>
 
                             ===== FIN OCULTO: tarjeta antigua de vista previa editable ===== -->
-                            <!-- Vista previa de solo lectura: sin botones ni controles de edición. -->
-                            <div *ngIf="msg.tipo === 'assistant' && msg.tipoRespuesta === 'vista_previa' && msg.vistaPreviaDatos && msg.wizardPaso !== 30"
-                                 class="vista-previa-card vista-previa-solo-lectura">
-                                <div class="vista-previa-titulo">{{ msg.vistaPreviaDatos.titulo }}</div>
-                                <div *ngIf="msg.vistaPreviaDatos.secciones?.resumen !== false && msg.vistaPreviaDatos.resumen"
-                                     class="vista-previa-resumen">
-                                    <ng-container *ngFor="let seg of textoSegmentos(msg.vistaPreviaDatos.resumen)"><strong *ngIf="seg.negrita">{{ seg.texto }}</strong><ng-container *ngIf="!seg.negrita">{{ seg.texto }}</ng-container></ng-container>
-                                </div>
-                                <div *ngIf="msg.comparacionDatos" class="comparacion-resumen" [ngClass]="_comparacionClase(msg)">
-                                    <span>{{ _comparacionTexto(msg) }}</span>
-                                </div>
-                                <div *ngIf="msg.graficVisible && msg.graficoDatos" class="chart-wrap chart-wrap-vp"
-                                     [style.height.px]="_chartWrapHeightPx(msg)">
-                                    <canvas #chartCanvas [id]="'chart-' + msg.chartId"
-                                            [attr.data-chart-id]="msg.chartId"
-                                            style="width:100%; height:100%"></canvas>
-                                </div>
-                                <div *ngIf="msg.tablaVisible && msg.vistaPreviaDatos.secciones?.tabla !== false && msg.vistaPreviaDatos.columnas_visibles?.length > 0 && msg.vistaPreviaDatos.primeras_filas?.length > 0"
-                                     class="table-wrap">
-                                    <table class="table table-sm table-bordered mb-2">
-                                        <thead>
-                                            <tr>
-                                                <th *ngFor="let col of colsVisibles(msg); trackBy: trackByCol"
-                                                    class="th-sticky" [ngClass]="colClass(col)">{{ etiquetaCol(msg, col) }}</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            <tr *ngFor="let fila of msg.vistaPreviaDatos.primeras_filas">
-                                                <td *ngFor="let col of colsVisibles(msg); trackBy: trackByCol" [ngClass]="colClass(col)">{{ formatCelda(col, fila[msg.vistaPreviaDatos.columnas_visibles.indexOf(col)]) }}</td>
-                                            </tr>
-                                        </tbody>
-                                        <tfoot *ngIf="msg.vistaPreviaDatos.secciones?.totales !== false && hasTotalesVista(msg)">
-                                            <tr class="fila-total">
-                                                <td *ngFor="let col of colsVisibles(msg); let i = index" [ngClass]="colClass(col)">{{ i === 0 ? 'TOTAL' : (msg.vistaPreviaDatos.totales[col] !== undefined ? formatCelda(col, msg.vistaPreviaDatos.totales[col]) : '') }}</td>
-                                            </tr>
-                                        </tfoot>
-                                    </table>
-                                </div>
-                                <div class="vista-previa-ayuda">¿Lo descargo en PDF o Excel? Si quieres cambiar algo, dime «editar».</div>
-                            </div>
+                            <!-- Tarjeta vieja de vista previa eliminada (PARTE 1.2): no debe reaparecer. -->
 
                             <!-- Lista de plantillas guardadas -->
                             <div *ngIf="msg.tipo === 'assistant' && msg.tipoRespuesta === 'lista_plantillas'"

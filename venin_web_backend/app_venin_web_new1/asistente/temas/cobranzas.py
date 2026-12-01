@@ -4,7 +4,7 @@ import logging
 from django.db import connection
 
 from ..audit_logger import log_query, crear_conversacion
-from .periodos import _qt, _detectar_periodo_simple, _MESES_NOMBRE
+from .periodos import _qt, _detectar_periodo_simple, _MESES_NOMBRE, msg_periodo_sin_datos
 from .vagos import _resp_vaga
 
 logger = logging.getLogger(__name__)
@@ -34,6 +34,9 @@ def _respuesta_cobranza_vago(context: dict, max_rows: int, start_time: float,
         _ini, _fin = hoy.replace(day=1), hoy
         _etq = f"{_MESES_NOMBRE[_ini.month - 1].lower()} {_ini.year}"
     _fin = min(_fin, hoy)
+    _sin_cob = msg_periodo_sin_datos(context, "cobranzas", _ini, _fin)
+    if _sin_cob:
+        return _resp_vaga(_sin_cob)
     _hasta = ""
     if _fin == hoy and _ini.month == hoy.month and _ini.year == hoy.year:
         _hasta = f" (hasta {hoy.day:02d}/{hoy.month:02d})"
