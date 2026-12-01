@@ -52,6 +52,7 @@ class _FakeDatetime(_dt_mod.datetime):
 _MODS_DATE = [
     "app_venin_web_new1.asistente.services",
     "app_venin_web_new1.asistente.temas.alertas",
+    "app_venin_web_new1.asistente.temas.clientes",
     "app_venin_web_new1.asistente.temas.comparaciones",
     "app_venin_web_new1.asistente.temas.documentos",
     "app_venin_web_new1.asistente.temas.helpers",
@@ -63,6 +64,7 @@ _MODS_DATE = [
 # Módulos que además importan 'datetime' a nivel módulo
 _MODS_DATETIME = [
     "app_venin_web_new1.asistente.services",
+    "app_venin_web_new1.asistente.temas.clientes",
     "app_venin_web_new1.asistente.temas.documentos",
     "app_venin_web_new1.asistente.temas.ventas",
 ]

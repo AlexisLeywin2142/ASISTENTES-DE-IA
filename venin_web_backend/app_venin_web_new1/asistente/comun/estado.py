@@ -25,7 +25,6 @@ from ..temas.intent import _AFIRMATIVAS_VISTAPREVIA, _REPORTE_KEYWORDS
 from ..temas.helpers import (
     serialize_cell_value, _ids_y_rucs_desde_pendiente, _periodo_del_pendiente,
 )
-from ..temas.clientes import _resumen_detallado_clientes
 
 
 # ── Memoria del último resultado ofrecido ────────────────────────────────────
@@ -154,11 +153,13 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
     ejecuta una consulta nueva sobre los mismos clientes.
     """
     # Lazy imports para evitar importación circular con services.py
+    from ..temas.clientes import (
+        _respuesta_top_clientes_vago,
+        _reporte_desde_pendiente_clientes,
+        _tabla_detallada_clientes,
+    )
     from .. import services as _svc
-    _respuesta_top_clientes_vago = _svc._respuesta_top_clientes_vago
-    _reporte_desde_pendiente_clientes = _svc._reporte_desde_pendiente_clientes
     _detectar_mostrar_ambos = _svc._detectar_mostrar_ambos
-    _tabla_detallada_clientes = _svc._tabla_detallada_clientes
     if (not isinstance(pendiente, dict)
             or pendiente.get("handler") != _PENDIENTE_RESULTADO_HANDLER):
         return None
@@ -460,6 +461,7 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
                 context, _ids_det, _rucs_det, _ini_det, _fin_det)
             if not filas_out:
                 return None
+            from ..temas.clientes import _resumen_detallado_clientes
             texto = (_resumen_detallado_clientes(filas_out, _etq_det)
                      + "\n¿Los quieres en gráfico o comparados con el periodo anterior?")
         else:
