@@ -244,6 +244,51 @@ def _construir_tarjetas(categoria: str, columnas: list,
     return tarjetas
 
 
+def alinear_tabla(columnas: list, columnas_fuente: list, filas: list,
+                  total=None):
+    """Proyecta filas al orden EXACTO de las columnas visibles.
+
+    Evita que el PDF reciba celdas de columnas ocultas: si la tabla visible
+    tiene 5 columnas, cada fila se recorta/proyecta a esas 5 en el mismo orden.
+    Devuelve ``(filas, total)``.
+    """
+    cols = [str(c) for c in (columnas or [])]
+    if not cols:
+        return [list(f or []) for f in (filas or [])], (
+            list(total) if total is not None else None)
+
+    def _norm(valor) -> str:
+        return _qt(str(valor or "")).lower().strip()
+
+    fuente = [str(c) for c in (columnas_fuente or [])]
+    if (len(fuente) == len(cols)
+            and all(_norm(a) == _norm(b) for a, b in zip(fuente, cols))):
+        indices = list(range(len(cols)))
+    else:
+        mapa: dict = {}
+        for i, c in enumerate(fuente):
+            mapa.setdefault(_norm(c), i)
+        indices = [mapa.get(_norm(c)) for c in cols]
+        if any(i is None for i in indices):
+            # Sin fuente fiable: recortar por posición (las columnas visibles
+            # siempre son un prefijo/orden de la tabla original).
+            indices = list(range(len(cols)))
+
+    def _recortar(fila, es_total: bool = False):
+        celdas = list(fila or [])
+        salida = [
+            celdas[i] if i is not None and 0 <= i < len(celdas) else ""
+            for i in indices
+        ]
+        if es_total and salida:
+            salida[0] = "TOTAL"
+        return salida
+
+    filas_out = [_recortar(f) for f in (filas or [])]
+    total_out = _recortar(total, True) if total is not None else None
+    return filas_out, total_out
+
+
 def serialize_cell_value(val):
     """
     Serializa tipos Decimal, Date y DateTime para compatibilidad JSON.

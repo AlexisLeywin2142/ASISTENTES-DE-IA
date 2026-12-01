@@ -118,7 +118,7 @@ from .temas import documentos as _temas_documentos
 from .temas.helpers import (
     serialize_cell_value, _ids_y_rucs_desde_pendiente, _periodo_del_pendiente,
     _detectar_limite_pedido, _construir_lista_ranking, _construir_tarjetas,
-    _fecha_ddmmaaaa,
+    _fecha_ddmmaaaa, alinear_tabla,
 )
 from .temas.formato import (
     _resumen_claro_o_total, _limpiar_texto_respuesta,
@@ -10149,6 +10149,20 @@ def _pdf_edit_regenerar(user: User, estado: dict, titulo: str = None,
     titulo_final = str(titulo or estado.get("titulo") or datos.get("titulo") or "Reporte")
     color_final = str(color or estado.get("color") or "azul")
     datos["titulo"] = titulo_final
+
+    # La tabla del PDF usa EXACTAMENTE las columnas visibles actuales y en su
+    # orden: se proyectan las filas de la fuente ancha (columnas_todas) para no
+    # colar celdas sin encabezado, y se recortan al número de columnas visibles.
+    cols_visibles = [str(c) for c in (datos.get("columnas") or [])]
+    if cols_visibles:
+        if datos.get("columnas_todas"):
+            datos = _pdf_edit_datos_por_columnas(datos, cols_visibles)
+        datos["filas"], datos["total"] = alinear_tabla(
+            cols_visibles, cols_visibles, datos.get("filas"), datos.get("total"))
+        datos["filas_excel"], datos["total_excel"] = alinear_tabla(
+            cols_visibles, cols_visibles,
+            datos.get("filas_excel"), datos.get("total_excel"))
+
     slug = _slug_documento(titulo_final)
     stamp = f"{datetime.now():%Y%m%d_%H%M%S}"
 
@@ -10417,10 +10431,20 @@ def _pdf_edit_ordenar(datos: dict, por: str, descendente: bool) -> dict:
                 return (0, f"{m.group(3)}-{m.group(2)}-{m.group(1)}")
             return (1, s.lower())
 
-    pares.sort(key=_key, reverse=descendente)
+    orden = sorted(range(len(pares)), key=lambda i: _key(pares[i]),
+                   reverse=descendente)
     d = dict(datos)
-    d["filas"] = [p[0] for p in pares]
-    d["filas_excel"] = [p[1] for p in pares]
+    d["filas"] = [pares[i][0] for i in orden]
+    d["filas_excel"] = [pares[i][1] for i in orden]
+
+    # El orden también debe viajar en las fuentes anchas: al regenerar se
+    # reconstruyen las filas visibles desde «filas_pdf_todas», y si no se
+    # reordenan se perdía el «ordena por total».
+    for clave, actual in (("filas_pdf_todas", len(filas_pdf)),
+                          ("filas_excel_todas", len(filas_xls))):
+        fuente = d.get(clave)
+        if isinstance(fuente, list) and len(fuente) == actual:
+            d[clave] = [fuente[i] for i in orden]
     return d
 
 

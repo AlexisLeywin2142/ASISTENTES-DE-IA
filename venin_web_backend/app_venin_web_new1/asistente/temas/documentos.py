@@ -17,6 +17,7 @@ from ..audit_logger import (
     crear_conversacion, get_log_by_id, log_query, upsert_contexto,
 )
 from ..sql_guard import validate_and_sanitize_sql
+from .helpers import alinear_tabla
 from .marcas import _saldo_expr
 from .periodos import _MESES_NOMBRE, _detectar_periodo_simple, _qt
 from .reportes import _generar_archivos_reporte
@@ -1058,11 +1059,24 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
                 _total_todas_pdf[5] = _fmt_sol(_total_todas_pdf[5])
             if len(_total_todas_pdf) > 6:
                 _total_todas_pdf[6] = _fmt_sol(_total_todas_pdf[6])
+    # El PDF recibe SOLO las columnas visibles, en ese orden. Para ventas el
+    # origen «filas_pdf» trae las 11 columnas reales y antes se colaban celdas
+    # sin encabezado; aquí se proyectan/recortan a las columnas del reporte.
+    _cols_visibles = [str(c) for c in (cfg.get("columnas") or [])]
+    _filas_pdf_visibles, _ = alinear_tabla(
+        _cols_visibles,
+        cfg.get("columnas_todas") or _cols_visibles,
+        cfg.get("filas_pdf", cfg["filas"]),
+    )
+    if _total_pdf:
+        _total_pdf_visible, _ = alinear_tabla(
+            _cols_visibles, _cols_visibles, [_total_pdf])
+        _total_pdf = _total_pdf_visible[0] if _total_pdf_visible else None
     datos_pdf = {
         "titulo": cfg["nombre"], "pregunta": pregunta or cfg["titulo"],
         "sucursal": cfg["sucursal"], "periodo": cfg["periodo"],
         "tarjetas": cfg["tarjetas"], "columnas": cfg["columnas"],
-        "filas": cfg.get("filas_pdf", cfg["filas"]), "total": _total_pdf,
+        "filas": _filas_pdf_visibles, "total": _total_pdf,
         "filas_excel": cfg["filas"], "total_excel": cfg.get("total"),
         "conclusion": cfg["conclusion"],
         "grafico": cfg.get("grafico"),
