@@ -6,10 +6,20 @@ y respetan el saldo de la sucursal del usuario (suma de sucursales para admin).
 """
 import re as _re
 import difflib as _difflib
+import json as _json_global
+import logging
+import time
+from datetime import datetime
 
 from django.db import connection
 
+from ..audit_logger import log_query, upsert_contexto
+from ..comun.estado import _armar_pendiente_resultado
 from .periodos import _qt, _detectar_periodo_simple
+from .vagos import _resp_vaga
+from .helpers import serialize_cell_value, _construir_lista_ranking
+
+logger = logging.getLogger(__name__)
 
 # Palabras que nunca son una marca, aunque aparezcan cerca de "marca".
 _STOP = frozenset((
@@ -241,3 +251,280 @@ def _periodo_de(pregunta):
     from datetime import date as _d
     hoy = _d.today()
     return hoy.replace(day=1), hoy, "este mes"
+
+
+def _log_y_guardar_marcas(context: dict, pregunta: str, sql: str, filas: list,
+                          resumen: str, start_time: float, categoria: str,
+                          respuesta: dict, sujeto: str, tema_extra: dict | None = None,
+                          pend_columnas=None, pend_filas=None):
+    """Auditoría y memoria de una respuesta de marcas (sin datos confidenciales)."""
+    _base_pend = dict(respuesta)
+    if pend_columnas is not None:
+        _base_pend["columnas"] = pend_columnas
+        _base_pend["filas"] = pend_filas or []
+    _pend = _armar_pendiente_resultado(
+        _base_pend, ["tabla", "grafico"], sujeto=sujeto, categoria=categoria)
+    _tema = {"categoria": categoria, "sujeto": sujeto, "es_marca": True}
+    _tema.update(tema_extra or {})
+    log_query(
+        user_id=context["user_id"], username=context["username"],
+        sucursal_id=context["sucursal_id"], pregunta=pregunta,
+        sql_generado=sql, estado="OK", categoria=categoria,
+        filas_devueltas=len(filas),
+        tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+        resumen=str(resumen)[:300],
+    )
+    upsert_contexto(
+        context["user_id"],
+        nuevo_turno={"pregunta": pregunta[:300], "resumen": str(resumen)[:300],
+                     "ts": datetime.now().isoformat()},
+        tema_activo=_tema,
+        pregunta_pendiente=(_json_global.dumps(_pend, ensure_ascii=False)
+                            if _pend else None),
+    )
+    respuesta["pendiente_resultado"] = _pend
+    return respuesta
+
+
+def _respuesta_marcas(context: dict, pregunta: str, start_time: float,
+                      max_rows: int) -> dict | None:
+    """Handler Python de marcas: sin Gemini, con datos reales de articulos.marca."""
+    from .. import services as _svc
+    _tabla_desde_opciones = _svc._tabla_desde_opciones
+    _opciones_struct = _svc._opciones_struct
+    _respuesta_seguimiento_D = _svc._respuesta_seguimiento_D
+    _reales = _marcas_reales()
+    _int = _intencion_marca(pregunta, _reales)
+    if not _int:
+        return None
+    _accion = _int["accion"]
+    _marca = _int["marca"]
+
+    if _accion == "lista":
+        if not _reales:
+            _r = _resp_vaga(
+                "No hay marcas registradas en la base de datos. ¿Quieres ver el catálogo de productos?")
+            _r["titulo"] = "Marcas de productos"
+            return _r
+        _items = [
+            f"{_nombre_display(_m)} — {_n} producto"
+            f"{'s' if _n != 1 else ''}" for _m, _n in _reales
+        ]
+        _txt = f"Tenemos **{len(_reales)} marcas**."
+        _r = _resp_vaga(
+            _txt,
+            _tabla_desde_opciones(_items, intro=""),
+            _opciones_struct(_items, intro="",
+                             pregunta_final="¿Quieres ver los productos de alguna marca?"),
+        )
+        _r["titulo"] = "Marcas de productos"
+        _r["pregunta"] = "¿Quieres ver los productos de alguna marca?"
+        _sin = _productos_sin_marca()
+        if _sin:
+            _r["conclusion"] = f"{_sin} productos sin marca registrada en la base."
+        return _log_y_guardar_marcas(
+            context, pregunta,
+            "SELECT TRIM(marca), COUNT(*) FROM articulos GROUP BY TRIM(marca)",
+            _reales, _txt, start_time, "marcas", _r, "Marcas de productos",
+            pend_columnas=["Marca", "Cantidad"],
+            pend_filas=[[_m, _n] for _m, _n in _reales])
+
+    # «Marca más vendida» no necesita una marca previa: se calcula de los datos.
+    # El resto necesita una marca concreta; nunca se deduce del nombre del producto.
+    if not _marca and _accion != "top":
+        _escrita = _token_solicitado(pregunta)
+        if not _escrita:
+            return None
+        _nombres = [_m for _m, _ in _reales]
+        _disp = (", ".join(_nombres) if len(_nombres) <= 20
+                 else ", ".join(_nombres[:20]) + f"… y {len(_nombres) - 20} más") \
+            or "ninguna registrada"
+        _txt = (f"No encontré la marca {_escrita}. "
+                f"Las marcas disponibles son: {_disp}.")
+        _r = _resp_vaga(_txt)
+        _r["titulo"] = "Marcas de productos"
+        _r["pregunta"] = "¿Quieres ver los productos de alguna marca?"
+        log_query(
+            user_id=context["user_id"], username=context["username"],
+            sucursal_id=context["sucursal_id"], pregunta=pregunta,
+            sql_generado="", estado="OK", categoria="marcas",
+            filas_devueltas=0,
+            tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+            resumen=_txt[:300],
+        )
+        upsert_contexto(
+            context["user_id"],
+            nuevo_turno={"pregunta": pregunta[:300], "resumen": _txt[:300],
+                         "ts": datetime.now().isoformat()},
+            tema_activo={"categoria": "marcas", "sujeto": "Marcas de productos",
+                         "es_marca": True},
+            pregunta_pendiente=None,
+        )
+        return _r
+
+    _display = _nombre_display(_marca)
+    _suc_txt = context.get("sucursal_nombre") or "tu sucursal"
+
+    if _accion == "productos":
+        _sql = _sql_productos(_marca, context)
+        try:
+            with connection.cursor() as _cur_m:
+                _cur_m.execute(_sql, [_marca])
+                _filas = [[str(r[0] or ""), serialize_cell_value(r[1]),
+                           serialize_cell_value(r[2])] for r in _cur_m.fetchall()]
+        except Exception as _e_m:
+            logger.warning("productos por marca: %s", _e_m)
+            return None
+        if not _filas:
+            return None
+        def _fmt_producto(f):
+            try:
+                _precio = f"{float(f[2] or 0):,.2f}"
+            except (TypeError, ValueError):
+                _precio = str(f[2] or "")
+            try:
+                _st = f"{float(f[1] or 0):g}"
+            except (TypeError, ValueError):
+                _st = str(f[1] or "")
+            return f"{f[0]} — Stock {_st} — S/ {_precio}"
+        _items = [_fmt_producto(f) for f in _filas]
+        _txt = f"Estos son los {len(_filas)} productos de {_display} en {_suc_txt}."
+        _r = _resp_vaga(
+            _txt,
+            _tabla_desde_opciones(_items, intro=""),
+            _opciones_struct(_items, intro="",
+                             pregunta_final="¿Los quieres en tabla o ver cuánto se vendió este mes?"),
+        )
+        _r["titulo"] = f"Productos de {_display}"
+        _r["pregunta"] = "¿Los quieres en tabla o ver cuánto se vendió este mes?"
+        return _log_y_guardar_marcas(
+            context, pregunta, _sql, _filas, _txt, start_time,
+            "productos_marca", _r, f"Productos de {_display}",
+            {"marca": _marca},
+            pend_columnas=["Producto", "Stock", "Precio"], pend_filas=_filas)
+
+    if _accion == "stock":
+        _sql = _sql_stock(_marca, context)
+        try:
+            with connection.cursor() as _cur_m:
+                _cur_m.execute(_sql, [_marca])
+                _filas = [[str(r[0] or ""), serialize_cell_value(r[1])]
+                          for r in _cur_m.fetchall()]
+        except Exception as _e_m:
+            logger.warning("stock por marca: %s", _e_m)
+            return None
+        if not _filas:
+            _txt = f"No hay stock registrado de {_display} en {_suc_txt}."
+            _r = _resp_vaga(_txt)
+            _r["titulo"] = f"Stock de {_display}"
+            return _r
+        _total_st = sum(float(f[1] or 0) for f in _filas)
+        _txt = (f"{_display} tiene {len(_filas)} productos con stock en {_suc_txt}, "
+                f"con {_total_st:,.0f} unidades en total. "
+                "¿Lo quieres en gráfico o comparado con otra marca?")
+        _r = _respuesta_seguimiento_D(
+            context, pregunta, f"Stock de {_display}", _txt,
+            ["Producto", "Stock"], _filas, "stock_marca", start_time, None)
+        return _log_y_guardar_marcas(
+            context, pregunta, _sql, _filas, _txt, start_time,
+            "stock_marca", _r, f"Stock de {_display}", {"marca": _marca})
+
+    _ini, _fin, _etq = _periodo_de(pregunta)
+    _rango = (f"del {_ini.day:02d}/{_ini.month:02d} al "
+              f"{_fin.day:02d}/{_fin.month:02d} ({_etq})")
+    _sql = _sql_ventas(
+        None if _accion == "top" else _marca, context, _ini, _fin,
+        top=(_accion == "top"))
+    _params = _parametros_ventas(
+        _marca, _ini, _fin, top=(_accion == "top"))
+    try:
+        with connection.cursor() as _cur_m:
+            _cur_m.execute(_sql, _params)
+            _filas = [[str(r[0] or ""), serialize_cell_value(r[1]),
+                       serialize_cell_value(r[2])] for r in _cur_m.fetchall()]
+    except Exception as _e_m:
+        logger.warning("ventas por marca: %s", _e_m)
+        return None
+    if not _filas:
+        _txt = f"No hay ventas registradas de {_display} {_rango} en {_suc_txt}."
+        _r = _resp_vaga(_txt)
+        _r["titulo"] = (f"Ventas de {_display}" if _accion == "ventas"
+                        else "Marca más vendida")
+        return _r
+    # Respuesta inicial: texto + tarjetas (+ lista numerada si es ranking).
+    # La tabla y el gráfico se dejan al pendiente, solo si el usuario los pide.
+    if _accion == "top":
+        _mejor = _filas[0]
+        _txt = (f"La marca más vendida {_rango} es "
+                f"{_nombre_display(_mejor[0])}, con "
+                f"**S/ {float(_mejor[1] or 0):,.2f}** vendidos "
+                f"({float(_mejor[2] or 0):,.0f} unidades) en {_suc_txt}. "
+                "¿Quieres ver sus productos o compararla con el mes anterior?")
+        _titulo, _cols, _cat = ("Marca más vendida",
+                                ["Marca", "Total vendido", "Unidades"], "top_marca")
+        _filas_mostrar = _filas[:5]
+        # «Productos» es un dato real de la marca ganadora, no el número de filas
+        # del ranking (que son marcas, no productos).
+        _n_productos = 0
+        try:
+            _sql_det = _sql_ventas(
+                _mejor[0], context, _ini, _fin, top=False)
+            _params_det = _parametros_ventas(
+                _mejor[0], _ini, _fin, top=False)
+            with connection.cursor() as _cur_det:
+                _cur_det.execute(_sql_det, _params_det)
+                _n_productos = len(_cur_det.fetchall())
+        except Exception as _e_det:
+            logger.warning("detalle de marca ganadora: %s", _e_det)
+        _tarjetas = [
+            {"etiqueta": "Total vendido",
+             "valor": f"S/ {float(_mejor[1] or 0):,.2f}", "tono": "azul"},
+            {"etiqueta": "Unidades",
+             "valor": f"{float(_mejor[2] or 0):,.0f}", "tono": "verde"},
+            {"etiqueta": "Productos",
+             "valor": f"{_n_productos:,}", "tono": "naranja"},
+        ]
+        _lista_ranking = _construir_lista_ranking(
+            f"Marcas más vendidas — {_etq}",
+            ["Marca", "Total vendido", "Unidades"],
+            [[_nombre_display(f[0]),
+              f"S/ {float(f[1] or 0):,.2f}", f"{float(f[2] or 0):,.0f}"]
+             for f in _filas_mostrar],
+        )
+    else:
+        _total_v = sum(float(f[2] or 0) for f in _filas)
+        _unidades_v = sum(float(f[1] or 0) for f in _filas)
+        _txt = (f"Vendimos **S/ {_total_v:,.2f}** de {_display} {_rango} "
+                f"en {_suc_txt}, en {len(_filas)} productos. "
+                "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior?")
+        _titulo, _cols, _cat = (f"Ventas de {_display}",
+                                ["Producto", "Cantidad", "Total"], "ventas_marca")
+        _filas_mostrar = _filas
+        _tarjetas = [
+            {"etiqueta": "Total vendido",
+             "valor": f"S/ {_total_v:,.2f}", "tono": "azul"},
+            {"etiqueta": "Unidades",
+             "valor": f"{_unidades_v:,.0f}", "tono": "verde"},
+            {"etiqueta": "Productos",
+             "valor": f"{len(_filas):,}", "tono": "naranja"},
+        ]
+        _lista_ranking = None
+    _r = {
+        "success": True, "tipo_respuesta": "consulta", "pregunta": pregunta,
+        "categoria": _cat, "titulo": _titulo, "respuesta": _txt,
+        "explicacion": _titulo, "mostrar": "texto", "mostrar_tabla": False,
+        "ofrecer_reporte": False, "sugerencia": None,
+        "puede_generar_reporte": False, "plantilla_disponible": None,
+        "columnas": _cols, "filas": _filas_mostrar,
+        "total_filas": len(_filas_mostrar), "totales": {},
+        "tiene_grafico": False, "grafico_tipo": "ninguno",
+        "grafico_solicitado": False, "opciones": None, "log_id": None,
+        "tiempo_ms": round((time.time() - start_time) * 1000, 2),
+        "sucursal": context.get("sucursal_nombre") or "",
+        "max_rows_alcanzado": False, "columnas_opcionales": [],
+        "preguntas_relacionadas": [], "tarjetas": _tarjetas,
+        "lista_ranking": _lista_ranking,
+    }
+    return _log_y_guardar_marcas(
+        context, pregunta, _sql, _filas_mostrar, _txt, start_time,
+        _cat, _r, _titulo)
