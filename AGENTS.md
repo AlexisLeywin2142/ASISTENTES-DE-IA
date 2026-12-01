@@ -13,6 +13,7 @@ Carpeta de trabajo: D:\duplicado\serpico\serpico
 - No lanzar agentes en segundo plano. Leer solo las funciones necesarias y editar directo.
 - Al terminar cada tarea: verificar que compila (`npx tsc --noEmit -p tsconfig.app.json` en venin_web_frontend y `python -m py_compile` de los .py cambiados) y dar un resumen corto: archivos cambiados, qué se hizo y qué falta.
 - Probar de verdad (test client de Django con force_login, sin contraseñas), no "mentalmente".
+- **PROHIBIDO agregar lógica nueva a `services.py`**. Toda lógica nueva va en su archivo de tema (`asistente/temas/*.py`). services.py es solo el orquestador.
 
 ## Se mantiene (no eliminar ni rediseñar)
 - Diseño de las tablas, gráficos de línea y de comparación, edición del gráfico (Gráfico ▼) y de columnas (Columnas ▼), vista previa del reporte y descargas PDF/Excel.
