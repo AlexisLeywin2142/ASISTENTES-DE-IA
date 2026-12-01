@@ -286,12 +286,30 @@ def _quitar_saludo(texto: str) -> str:
     return _limpio if len(_limpio) >= 12 else (texto or "").strip()
 
 
+_CAPACIDADES_AREAS_KW = frozenset({
+    "ventas", "venta", "compras", "compra", "inventario", "clientes", "cliente",
+    "cobranzas", "cobranza", "productos", "producto", "facturas", "factura",
+    "boletas", "boleta", "comprobantes", "comprobante", "proveedores", "proveedor",
+    "reportes", "reporte", "stock", "creditos", "credito", "notas",
+})
+# Patrones de «ayuda» genérica: solo aplican cuando NO hay área específica.
+_AYUDA_GENERICA_KW = (
+    "puedes ayudar", "podrias ayudar", "me ayudas", "ayudame",
+    "puedes ayudarme", "podrias ayudarme",
+    "puedes ayuda", "podrias ayuda", "puedes ayudame", "podrias ayudame",
+    "me ayuda",
+)
+
+
 def _es_capacidades(texto: str) -> bool:
     """Preguntas sobre qué sabe hacer el asistente (no piden datos)."""
     t = _re.sub(r"\s+", " ", _qt(texto or "").lower()).strip(" .!?¿¡")
     if not t:
         return False
-    return any(k in t for k in (
+    # «ayudame» se normaliza a la palabra suelta «ayuda» → caso especial.
+    if t in ("ayuda", "hola ayuda", "buenas ayuda"):
+        return True
+    if any(k in t for k in (
         "que puedes hacer", "que puede hacer", "que consultar puedes hacer",
         "que puedes consultar", "que consultas puedes hacer", "que informacion tienes",
         "que informacion puedes", "en que areas", "en que area", "areas tienes",
@@ -299,7 +317,16 @@ def _es_capacidades(texto: str) -> bool:
         "eres bueno", "eres buena", "en que eres bueno", "en que eres buena",
         "que sabes hacer", "que sabes", "que haces", "para que sirves",
         "que me puedes contar", "que puedes contarme", "cuales son tus opciones",
-    ))
+        # Respuesta vaga al menú de ayuda: «de que tipo», «que tipo tienes»
+        "de que tipo", "que tipo tienes", "que tipos tienes",
+    )):
+        return True
+    # «puedes ayudar» / «me ayudas» sin área específica (ej. «en ventas en que me
+    # puedes ayudar» lo maneja _es_ayuda, no aquí).
+    if any(k in t for k in _AYUDA_GENERICA_KW):
+        palabras = set(t.split())
+        return not bool(palabras & _CAPACIDADES_AREAS_KW)
+    return False
 
 
 def _tiene_marcador_ayuda(t: str) -> bool:
