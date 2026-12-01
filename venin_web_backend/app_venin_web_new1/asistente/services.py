@@ -111,7 +111,7 @@ from .temas.notas_credito_nc import (
 from .temas.comparaciones import (
     _es_diseno_comparacion, _filas_comparacion_desde_diseno,
     _construir_serie_grafico, _armar_comparacion_reporte,
-    _responder_comparar_con,
+    _responder_comparar_con, _responder_tabla_comparacion,
 )
 from .temas.reportes import (
     _aplicar_diseno_a_datos, _generar_archivos_reporte,
@@ -4954,170 +4954,11 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
     if _r_cat is not None:
         return _r_cat
 
-    # ── Python-first: "en tabla" después de comparación libre activa ─────────
-    if _MOSTRAR_ESOS_RE.match(pregunta):
-        _ta_et = (contexto_activo or {}).get("tema_activo") or {}
-        if _ta_et.get("es_comparacion"):
-            _ia_et  = _ta_et.get("fecha_inicio") or ""
-            _fa_et  = _ta_et.get("fecha_fin") or ""
-            _ib_et  = _ta_et.get("inicio_b") or ""
-            _fb_et  = _ta_et.get("fin_b") or ""
-            # Misma regla que el texto: la tabla compara solo los días que van
-            # en el período actual (en curso), no la semana/mes completa de B.
-            _fb_comp_et = _ta_et.get("fin_b_comparado") or _fb_et
-            _lbl_a_et = _ta_et.get("label_a") or "Período A"
-            _lbl_b_et = _ta_et.get("label_b") or "Período B"
-            _gran_et  = _ta_et.get("granularidad") or "mes"
-            if _ia_et and _fa_et and _ib_et and _fb_et:
-                try:
-                    # Clave numérica para alinear ambos períodos
-                    if _gran_et == "año":
-                        _clave_sel_et = "MONTH(f.fecha)"
-                    elif _gran_et == "semana":
-                        _clave_sel_et = "WEEKDAY(f.fecha)"  # 0=Lun..6=Dom
-                    else:
-                        _clave_sel_et = "DAY(f.fecha)"
+    # ── F13: "en tabla" después de comparación libre activa ──────────────────
+    _r_et = _responder_tabla_comparacion(context, pregunta, contexto_activo, start_time)
+    if _r_et is not None:
+        return _r_et
 
-                    def _run_et(fi, ff):
-                        _parts_et = [
-                            f"SELECT {_clave_sel_et} AS clave,",
-                            "       SUM(f.total) AS total_vendido",
-                            "FROM factura f",
-                            "WHERE f.estado != 'ANU'",
-                            "  AND f.documen IN ('FAC', 'BOL')",
-                            "  AND f.fecha BETWEEN %s AND %s",
-                        ]
-                        _p_et = [fi, ff]
-                        if not context.get("is_admin") and context.get("sucursal_id"):
-                            _parts_et.append("  AND f.idsucursal = %s")
-                            _p_et.append(context["sucursal_id"])
-                        _parts_et.append(f"GROUP BY {_clave_sel_et} ORDER BY {_clave_sel_et} LIMIT 500")
-                        with connection.cursor() as _cur_et:
-                            _cur_et.execute("\n".join(_parts_et), _p_et)
-                            _rows_et = _cur_et.fetchall()
-                        return {int(r[0]): float(r[1] or 0) for r in _rows_et}
-
-                    _map_a_et = _run_et(_ia_et, _fa_et)
-                    _map_b_et = _run_et(_ib_et, _fb_comp_et)
-
-                    # Rango de claves y etiquetas según granularidad
-                    _DIAS_SEM_ET  = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
-                    _MESES_ABR_ET = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
-                    if _gran_et == "semana":
-                        _claves_et  = list(range(7))
-                        _lbl_clave_et = lambda k: _DIAS_SEM_ET[k]
-                    elif _gran_et == "año":
-                        _claves_et  = list(range(1, 13))
-                        _lbl_clave_et = lambda k: _MESES_ABR_ET[k - 1]
-                    else:
-                        import calendar as _cal_et
-                        _ia_p = [int(x) for x in _ia_et.split("-")]
-                        _ib_p = [int(x) for x in _ib_et.split("-")]
-                        _last_a_et = _cal_et.monthrange(_ia_p[0], _ia_p[1])[1]
-                        _last_b_et = _cal_et.monthrange(_ib_p[0], _ib_p[1])[1]
-                        _claves_et  = list(range(1, max(_last_a_et, _last_b_et) + 1))
-                        _lbl_clave_et = lambda k: str(k)
-
-                    def _fmt_et(n):
-                        return f"S/ {n:,.2f}"
-
-                    def _vars_et(va, vb):
-                        """Devuelve (Variación S/, Variación %) con ▲/▼; 'nuevo' si antes era 0."""
-                        if va == 0 and vb == 0:
-                            return "—", "—"
-                        _diff_et = va - vb
-                        _flecha_et = "▲ " if _diff_et >= 0 else "▼ "
-                        _diff_txt_et = _flecha_et + f"S/ {abs(_diff_et):,.2f}"
-                        if vb == 0:
-                            return _diff_txt_et, "nuevo"
-                        _pct_et = round(_diff_et / vb * 100, 1)
-                        return _diff_txt_et, _flecha_et + f"{abs(_pct_et)} %"
-
-                    from datetime import date as _date_et, timedelta as _td_et
-                    _fi_a_d = _date_et.fromisoformat(_ia_et)
-                    _ff_a_d = _date_et.fromisoformat(_fa_et)
-                    _fi_b_d = _date_et.fromisoformat(_ib_et)
-                    _ff_b_d = _date_et.fromisoformat(_fb_comp_et)
-
-                    def _valida_clave_et(clave, inicio, fin):
-                        """La clave existe en el periodo; los días futuros/inexistentes no."""
-                        try:
-                            if _gran_et == "semana":
-                                _dia = inicio + _td_et(days=int(clave))
-                            elif _gran_et == "año":
-                                _dia = _date_et(inicio.year, int(clave), 1)
-                            else:
-                                _dia = _date_et(inicio.year, inicio.month, int(clave))
-                        except ValueError:
-                            return False  # p. ej. día 31 de un mes de 30 días
-                        return inicio <= _dia <= fin
-
-                    _filas_et = []
-                    for _k_et in _claves_et:
-                        _ok_a_et = _valida_clave_et(_k_et, _fi_a_d, _ff_a_d)
-                        _ok_b_et = _valida_clave_et(_k_et, _fi_b_d, _ff_b_d)
-                        if not _ok_a_et and not _ok_b_et:
-                            continue
-                        _va_et = _map_a_et.get(_k_et, 0.0) if _ok_a_et else 0.0
-                        _vb_et = _map_b_et.get(_k_et, 0.0) if _ok_b_et else 0.0
-                        if _ok_a_et and _ok_b_et:
-                            _d_et, _p_et = _vars_et(_va_et, _vb_et)
-                        else:
-                            _d_et, _p_et = "—", "—"
-                        _filas_et.append([
-                            _lbl_clave_et(_k_et),
-                            _fmt_et(_va_et) if _ok_a_et else "—",
-                            _fmt_et(_vb_et) if _ok_b_et else "—",
-                            _d_et, _p_et,
-                        ])
-                    # Fila TOTAL con su variación
-                    _tot_a_et = sum(_map_a_et.values())
-                    _tot_b_et = sum(_map_b_et.values())
-                    _d_tot_et, _p_tot_et = _vars_et(_tot_a_et, _tot_b_et)
-                    _filas_et.append(["TOTAL", _fmt_et(_tot_a_et), _fmt_et(_tot_b_et), _d_tot_et, _p_tot_et])
-                    _cols_et  = ["Día", _lbl_a_et, _lbl_b_et, "Variación S/", "Variación %"]
-                    _rc_et    = len(_filas_et)
-                    log_query(
-                        user_id=context["user_id"],
-                        username=context["username"],
-                        sucursal_id=context["sucursal_id"],
-                        pregunta=pregunta,
-                        estado="OK",
-                        categoria="comparacion_libre",
-                        sql_generado="",
-                        tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
-                        filas_devueltas=_rc_et,
-                    )
-                    upsert_contexto(
-                        context["user_id"],
-                        nuevo_turno={"pregunta": pregunta[:300], "resumen": f"Tabla {_lbl_a_et} vs {_lbl_b_et}", "ts": datetime.now().isoformat()},
-                        tema_activo=None,
-                        pregunta_pendiente=None,
-                    )
-                    return {
-                        "success": True,
-                        "tipo_respuesta": "consulta",
-                        "respuesta": (
-                            f"Tabla comparativa {_lbl_a_et} vs {_lbl_b_et}."
-                            "\n¿Te lo preparo como reporte en PDF o Excel?"
-                        ),
-                        "explicacion": f"Comparación {_lbl_a_et} vs {_lbl_b_et}",
-                        "mostrar": "tabla",
-                        "mostrar_tabla": True,
-                        "ofrecer_reporte": False,
-                        "sugerencia": None,
-                        "puede_generar_reporte": False,
-                        "plantilla_disponible": None,
-                        "sql": None,
-                        "columnas": _cols_et,
-                        "filas": _filas_et,
-                        "total_filas": _rc_et,
-                        "totales": {},
-                        "tiene_grafico": False,
-                        "log_id": None,
-                    }
-                except Exception as _e_et:
-                    logger.warning("comparacion en tabla error: %s", _e_et)
 
     # ── Python-first: "muéstrame esos" / "esos" ──────────────────────────────
     if _MOSTRAR_ESOS_RE.match(pregunta) and conv and conv.get("sql_generado"):
