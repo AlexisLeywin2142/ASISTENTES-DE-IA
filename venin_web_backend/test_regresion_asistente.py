@@ -661,6 +661,20 @@ SECUENCIAS = [
     ("ventas_editar_frase_larga_numero",
      ["dame un pdf de ventas de este mes", "1",
       "puedes hacer que comprobante solo muestre boletas y facturas, y agregar columna numero donde solo muestre su codigo"]),
+
+    # ── PARTES 1-4: periodo sin datos, clientes nuevos, ayuda, confirmación ────
+    ("periodo_sin_datos_cn_enero",
+     ["clientes nuevos de enero"]),
+    ("clientes_nuevos_agosto_valido",
+     ["clientes nuevos de agosto"]),
+    ("capacidades_no_menu_docs",
+     ["que puedes hacer"]),
+    ("reporte_confirmacion_nueva",
+     ["puedes generar un reporte de ventas de este mes"]),
+    ("seguimiento_anio_pasado",
+     ["cuanto vendimos en noviembre", "y del año pasado", "de otro año"]),
+    ("periodo_sin_datos_ventas_enero",
+     ["cuanto vendimos en enero"]),
 ]
 
 
