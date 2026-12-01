@@ -124,6 +124,18 @@ from .temas.formato import (
     _resumen_claro_o_total, _limpiar_texto_respuesta,
     _limpiar_titulo_plantilla, _fallback_texto_natural, _desglose_tipo_doc_semana,
 )
+from .comun.estado import (
+    _PENDIENTE_RESULTADO_HANDLER, _PENDIENTE_INTENCION_GRAFICO_HANDLER,
+    _PENDIENTE_CLIENTES_NUEVOS_HANDLER, _AFIRMATIVAS_RESULTADO,
+    _VER_RESULTADO_TABLA_RE, _VER_RESULTADO_GRAFICO_RE, _VER_RESULTADO_COMP_RE,
+    _SEGUIMIENTO_TABLA_RE, _SEGUIMIENTO_ESOS_RE, _SEGUIMIENTO_DATOS_RE,
+    _REINICIO_CONVERSACION_RE, _ACCION_PEDIDO_NUEVO, _SEGUIMIENTO_ESOS_CON_Y_RE,
+    _CATEGORIAS_MARCA,
+    _armar_pendiente_resultado, _guardar_pendiente_resultado,
+    _responder_pendiente_resultado,
+    _es_respuesta_corta_pendiente, _es_pedido_nuevo_para_pendiente,
+    _tema_reciente,
+)
 
 _TIPOS_REPORTE = {
     "financiero": ReporteFinanciero,
@@ -153,7 +165,6 @@ def _call_gemini_con_reintento(*args, **kwargs):
         logger.warning("Gemini 503: reintentando una vez en 2 s...")
         time.sleep(2)
         return call_gemini(*args, **kwargs)
-
 
 
 # Descripción de las columnas opcionales que se ofrecen al crear un reporte
@@ -213,7 +224,6 @@ def _tabla_desde_opciones(items, pregunta_final=None, intro=_INTRO_OPCIONES):
     if intro:
         tabla["intro"] = intro
     return tabla
-
 
 
 def _sanitizar_sql_stock(sql, sucursal_id, is_admin, context, pregunta, system_prompt, modelo_usado):
@@ -308,7 +318,6 @@ def _fallback_tipo(pregunta: str, conv: dict = None) -> str:
     return "consulta"
 
 
-
 def _llamar_responder(pregunta: str, columns: list, rows: list, totales: dict) -> tuple:
     """
     PASO 3 – RESPONDER: llama a Gemini con RESPUESTA_PROMPT para generar una respuesta
@@ -384,7 +393,6 @@ def _llamar_responder(pregunta: str, columns: list, rows: list, totales: dict) -
         return None, None, None, None, None, None
 
 
-
 def _revalidar_y_ejecutar(sql: str, context: dict, max_rows: int, pregunta: str = ""):
     """
     Re-valida y re-ejecuta SQL de un log anterior.
@@ -405,10 +413,6 @@ def _revalidar_y_ejecutar(sql: str, context: dict, max_rows: int, pregunta: str 
             for r in cur.fetchall():
                 rows.append([serialize_cell_value(v) for v in r])
     return columns, rows
-
-
-
-
 
 
 # ── Catálogo de columnas opcionales por categoría ──────────────────────────
@@ -686,7 +690,6 @@ def get_user_context(user: User) -> dict:
     }
 
 
-
 # ── Python-first: periodos simples resueltos sin Gemini ──────────────────────
 _RE_PERIODO_SIMPLE = _re.compile(
     r"^(?:c[oó]mo\s+(?:nos\s+)?fue|ventas?\s+(?:de|del)|cu[aá]nto\s+(?:vendimos|se\s+vendi[oó]))"
@@ -704,8 +707,6 @@ _RE_CONTEO_VENTAS = _re.compile(
 _RE_PERIODO_SIMPLE_ULTIMOS = _re.compile(
     r"\b[uú]ltimos?\s+\d+\s+d[ií]as?\b", _re.IGNORECASE,
 )
-
-
 
 
 # ── Python-first: resumen y alertas (sin Gemini, sin pedir periodo de stock) ──
@@ -1226,8 +1227,6 @@ def _respuesta_opciones_vago(grupo: str, periodo: str = ""):
     return _titulo, tabla, opciones
 
 
-
-
 def _respuesta_opciones_grafico(mensaje: str | None = None):
     """Pregunta + estructura `opciones` con los temas del gráfico.
 
@@ -1258,42 +1257,11 @@ def _respuesta_periodo_grafico(tema: str):
     return titulo, tabla, opciones
 
 
-
-
 def _pregunta_periodo_vago(grupo: str, opcion: str):
     """Menú de periodo que siempre nombra el tema elegido."""
     return _respuesta_periodo_grafico(grupo)
 
 
-
-
-# ── Memoria del último resultado ofrecido ────────────────────────────────────
-# El usuario puede responder «sí», «en tabla», «en gráfico» o «en barras» sobre
-# LOS DATOS del mensaje anterior. Esos datos se guardan en pregunta_pendiente
-# para que nunca se vuelvan a ejecutar consultas stale de una conversación vieja.
-_PENDIENTE_RESULTADO_HANDLER = "resultado_ofrecido"
-# El usuario pidió "un gráfico" antes de decir de qué tema/periodo.
-_PENDIENTE_INTENCION_GRAFICO_HANDLER = "intencion_grafico"
-# Preguntamos el periodo para contar clientes nuevos.
-_PENDIENTE_CLIENTES_NUEVOS_HANDLER = "clientes_nuevos"
-_AFIRMATIVAS_RESULTADO = frozenset({
-    "sí", "si", "sip", "dale", "ok", "okay", "claro", "va", "vale",
-    "por favor", "porfavor", "sí dale", "si dale", "dale ok",
-})
-_VER_RESULTADO_TABLA_RE = _re.compile(
-    r"^\s*(?:en|sen|pon|muestra?me?|dame|quiero\s+ver|ver)\s+"
-    r"(?:la\s+)?(?:tabla|listado|detalle|registro|filas?|datos?)\b.*$",
-    _re.IGNORECASE,
-)
-_VER_RESULTADO_GRAFICO_RE = _re.compile(
-    r"^\s*(?:en|sen|pon|muestra?me?|dame|quiero\s+ver|ver|agrega|agregar|a[ñn]ade)\s+"
-    r"(?:la\s+)?(?:grafic[oa]|gr[aá]fic[oa]|barras?|lineas?|l[ií]neas?|lineal|puntos)\b.*$",
-    _re.IGNORECASE,
-)
-_VER_RESULTADO_COMP_RE = _re.compile(
-    r"^\s*(?:en\s+)?(?:comparad[oa]|comparar|compara|comparaci[oó]n|comparacion)\b.*$",
-    _re.IGNORECASE,
-)
 # "el gráfico y la tabla", "gráfico con tabla", "las dos cosas",
 # "primero el gráfico y luego la tabla"… Se resuelve sobre el resultado que ya
 # está en pantalla; nunca abre un reporte ni una plantilla.
@@ -1345,541 +1313,6 @@ def _detectar_mostrar_ambos(texto: str, tema_activo: dict | None = None) -> "dic
                 or t.startswith(("muestrame", "ver ", "quiero ver", "dame", "pon"))):
             return {"orden": "grafico_tabla"}
     return None
-# Seguimientos sobre el último resultado: «me puedes mostrar en tabla»,
-# «esos/eso/esos 5», «los nuevos», «sus datos», etc. Nunca cambian el periodo.
-_SEGUIMIENTO_TABLA_RE = _re.compile(
-    r"^\s*(?:me\s+)?(?:puedes?\s+)?(?:"
-    r"(?:mu[eé]strame|muestrame)(?:lo|la|los|las)?"
-    r"|mostrar|pasar|p[áa]same|pasame|dame|dar|pon|ver|quiero\s+ver)"
-    r"\b.*\b(?:tabla|listado|detalle|registro|filas?|datos?)\b.*$",
-    _re.IGNORECASE,
-)
-_SEGUIMIENTO_ESOS_RE = _re.compile(
-    r"^\s*(?:esos?|eso|estos?|esta|los\s+nuevos?|las\s+nuevas?|"
-    r"los\s+de\s+esos?|las\s+de\s+esas?)\b.*$",
-    _re.IGNORECASE,
-)
-_SEGUIMIENTO_DATOS_RE = _re.compile(
-    r"\b(?:datos?|informaci[oó]n|ficha|contacto|direcci[oó]n|tel[eé]fono)\b",
-    _re.IGNORECASE,
-)
-
-
-def _armar_pendiente_resultado(respuesta: dict, ofrecido, sujeto: str = "",
-                               categoria: str = "") -> dict | None:
-    """Construye el pendiente con los datos ya calculados (nunca re-ejecuta SQL)."""
-    if not isinstance(respuesta, dict):
-        return None
-    columnas_vis = [str(c) for c in (respuesta.get("columnas") or [])]
-    filas_crudas_vis = respuesta.get("filas") or []
-    columnas = [str(c) for c in (respuesta.get("columnas_completas")
-                                 or columnas_vis)]
-    filas_crudas = respuesta.get("filas_completas") or filas_crudas_vis
-    filas = []
-    for fila in filas_crudas:
-        if isinstance(fila, (list, tuple)):
-            filas.append([serialize_cell_value(v) for v in fila])
-    filas_vis = []
-    for fila in filas_crudas_vis:
-        if isinstance(fila, (list, tuple)):
-            filas_vis.append([serialize_cell_value(v) for v in fila])
-    if not columnas or not filas:
-        return None
-    ofrecido_lista = [str(x) for x in (ofrecido or ["tabla"])]
-    pendiente = {
-        "handler": _PENDIENTE_RESULTADO_HANDLER,
-        "ofrecido": ofrecido_lista,
-        "sujeto": str(sujeto or "los datos"),
-        "columnas": columnas,
-        "filas": filas,
-        "columnas_visibles": columnas_vis or columnas,
-        "filas_visibles": filas_vis or filas,
-        "total_filas": int(respuesta.get("total_filas") or len(filas)),
-        "totales": {str(k): serialize_cell_value(v)
-                    for k, v in (respuesta.get("totales") or {}).items()},
-        "respuesta": str(respuesta.get("respuesta") or "")[:300],
-        "categoria": str(categoria or respuesta.get("categoria") or ""),
-        "log_id": respuesta.get("log_id") or None,
-        "mostrar": respuesta.get("mostrar") or "texto",
-        "sql": respuesta.get("sql") or "",
-        "periodo": respuesta.get("periodo") or "",
-        "periodo_etiqueta": respuesta.get("periodo_etiqueta") or "",
-        "fecha_inicio": respuesta.get("fecha_inicio") or "",
-        "fecha_fin": respuesta.get("fecha_fin") or "",
-        "filtros": respuesta.get("filtros") or {},
-        "idclientes": [serialize_cell_value(v)
-                       for v in (respuesta.get("idclientes") or [])],
-    }
-    respuesta["pendiente_resultado"] = pendiente
-    return pendiente
-
-
-def _guardar_pendiente_resultado(context: dict, respuesta: dict, ofrecido,
-                                 sujeto: str = "", categoria: str = "",
-                                 nuevo_turno: dict | None = None,
-                                 tema_activo: dict | None = None) -> dict | None:
-    """Guarda el pendiente del resultado y deja constancia en la respuesta."""
-    pendiente = _armar_pendiente_resultado(
-        respuesta, ofrecido, sujeto=sujeto, categoria=categoria,
-    )
-    upsert_contexto(
-        context["user_id"],
-        nuevo_turno=nuevo_turno,
-        tema_activo=tema_activo or {},
-        pregunta_pendiente=(_json_global.dumps(pendiente, ensure_ascii=False)
-                            if pendiente else None),
-    )
-    return pendiente
-
-
-
-
-def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
-                                   context: dict, start_time: float,
-                                   tema_activo: dict | None = None) -> dict | None:
-    """Atiende afirmativas y seguimientos sobre el ÚLTIMO resultado.
-
-    «en tabla», «esos», «sus datos» y similares reutilizan las mismas filas sin
-    volver a preguntar el periodo. Solo un periodo explícito («en octubre»)
-    ejecuta una consulta nueva sobre los mismos clientes.
-    """
-    if (not isinstance(pendiente, dict)
-            or pendiente.get("handler") != _PENDIENTE_RESULTADO_HANDLER):
-        return None
-    columnas_full = pendiente.get("columnas") or []
-    filas_full = pendiente.get("filas") or []
-    if not columnas_full or not filas_full:
-        return None
-    columnas_vis = pendiente.get("columnas_visibles") or columnas_full
-    filas_vis = pendiente.get("filas_visibles") or filas_full
-    t = _qt(pregunta or "").lower().strip().rstrip(".!?")
-    t = _re.sub(r"\bdaots\b", "datos", t)
-    if not t:
-        return None
-
-    # Un periodo suelto («este año», «del mes pasado») sobre el último ranking
-    # de clientes cambia el periodo de ESE tema; no abre ventas ni el asistente
-    # de columnas. Conserva el mismo tipo de ranking (monto o compras).
-    if str(pendiente.get("categoria") or "") == "clientes":
-        _per_cl = _periodo_en_respuesta_vago(t)
-        _rango_cl = _rango_desde_etiqueta(_per_cl) if _per_cl else None
-        if (not _rango_cl and _es_anio(t)
-                and not any(p in t for p in ("anterior", "pasado", "compar"))):
-            _anio_cl = _anio_solicitado(t)
-            if _anio_cl:
-                _fin_cl = date.today() if _anio_cl == date.today().year \
-                    else date(_anio_cl, 12, 31)
-                _rango_cl = (date(_anio_cl, 1, 1), _fin_cl, f"año {_anio_cl}")
-        _palabras_cl = t.split()
-        _excluidas_cl = (
-            "tabla", "grafic", "barras", "linea", "compar", "esos", "estos",
-            "cuanto", "cliente", "venta", "factura", "boleta", "producto",
-            "reporte", "pdf", "excel", "detalle", "muestra", "muesta",
-        )
-        _solo_periodo_cl = (
-            bool(_rango_cl)
-            and len(_palabras_cl) <= 6
-            and not any(p in t for p in _excluidas_cl)
-        )
-        if _solo_periodo_cl:
-            _filtros_cl = pendiente.get("filtros") or {}
-            _resp_cl = _respuesta_top_clientes_vago(
-                context,
-                max(int(pendiente.get("total_filas") or 10), len(filas_full)),
-                start_time,
-                _rango_cl[2],
-                por_cantidad=str(_filtros_cl.get("orden") or "") == "comprobantes",
-                limite=int(pendiente.get("total_filas") or 10),
-            )
-            if _resp_cl.get("success"):
-                _pend_cl = (_resp_cl.get("pendiente_resultado")
-                            or _armar_pendiente_resultado(
-                                _resp_cl, ["tabla", "grafico", "comparacion"],
-                                sujeto="los clientes que más compraron",
-                                categoria="clientes"))
-                _ta_cl = {k: v for k, v in (tema_activo or {}).items()
-                          if k not in ("reporte_conv", "pdf_tipo", "pdf_datos")}
-                _ta_cl.update({
-                    "categoria": "clientes", "sql": _resp_cl.get("sql") or "",
-                    "periodo": _resp_cl.get("periodo") or "",
-                    "periodo_etiqueta": _resp_cl.get("periodo_etiqueta") or "",
-                    "fecha_inicio": _resp_cl.get("fecha_inicio") or "",
-                    "fecha_fin": _resp_cl.get("fecha_fin") or "",
-                    "idclientes": _resp_cl.get("idclientes") or [],
-                })
-                upsert_contexto(
-                    context["user_id"],
-                    nuevo_turno={"pregunta": pregunta[:300],
-                                 "resumen": _resp_cl.get("respuesta", "")[:300],
-                                 "ts": datetime.now().isoformat()},
-                    tema_activo=_ta_cl,
-                    pregunta_pendiente=(_json_global.dumps(_pend_cl, ensure_ascii=False)
-                                        if _pend_cl else None),
-                )
-                return _resp_cl
-
-    # «muéstrame en reporte sus datos» sobre clientes: vista previa SOLO lectura
-    # de LOS MISMOS clientes y periodo, sin volver a preguntar nada.
-    if (str(pendiente.get("categoria") or "") in ("clientes", "clientes_nuevos")
-            and _SEGUIMIENTO_DATOS_RE.search(t)
-            and any(k in t for k in ("reporte", "report", "informe", "documento"))):
-        return _reporte_desde_pendiente_clientes(
-            pendiente, pregunta, context, start_time, tema_activo)
-
-    # Gráfico + tabla sobre el resultado que ya está en pantalla. No ejecuta
-    # SQL nueva y, sobre todo, no abre la tarjeta de reporte.
-    _ambos = _detectar_mostrar_ambos(pregunta, tema_activo)
-    if _ambos and any(k in t for k in ("cuanto", "compraron", "monto", "gastaron")):
-        _ambos = None  # «esos cuánto compraron…» pide datos nuevos, no solo ver
-
-    # "esos cuánto compraron en octubre" SÍ cambia el periodo, pero conserva
-    # a los clientes del último resultado.
-    _pide_cuanto = any(k in t for k in (
-        "cuanto", "compraron", "compro", "monto", "total", "gastaron",
-    ))
-    _per_nuevo = _periodo_en_respuesta_vago(pregunta) if _pide_cuanto else None
-    if _per_nuevo:
-        _rango_per = _rango_desde_etiqueta(_per_nuevo)
-        _ids = []
-        for _v in (pendiente.get("idclientes") or []):
-            try:
-                _ids.append(int(_v))
-            except (TypeError, ValueError):
-                continue
-        if not _ids:
-            _idx_id = [str(c).lower() for c in columnas_full].index("idcliente") \
-                if "idcliente" in [str(c).lower() for c in columnas_full] else -1
-            if _idx_id >= 0:
-                for _f in filas_full:
-                    try:
-                        _ids.append(int(_f[_idx_id]))
-                    except (TypeError, ValueError, IndexError):
-                        continue
-        if _rango_per and _ids:
-            _ini_per, _fin_per, _etq_per = _rango_per
-            from .temas.periodos import msg_periodo_sin_datos as _msg_psd_per
-            _sin_per = _msg_psd_per(context, "ventas", _ini_per, _fin_per)
-            if _sin_per:
-                return {
-                    "success": True, "tipo_respuesta": "conversacion",
-                    "respuesta": _sin_per, "mostrar": "texto",
-                    "mostrar_tabla": False, "puede_generar_reporte": False,
-                    "columnas": [], "filas": [], "total_filas": 0,
-                    "pregunta": "", "tarjetas": [], "tiene_grafico": False,
-                }
-            _ids_csv = ",".join(str(int(v)) for v in dict.fromkeys(_ids))
-            _join_suc = (
-                " AND f.idsucursal = " + str(int(context["sucursal_id"]))
-                if not context.get("is_admin") and context.get("sucursal_id") else ""
-            )
-            # LEFT JOIN para incluir a los clientes del resultado anterior que
-            # no compraron en el nuevo periodo (total 0, sin inventar datos).
-            _sql_per = "\n".join([
-                "SELECT COALESCE(c.nombre,'') AS nombre,",
-                "  COALESCE(c.apellidos,'') AS apellidos,",
-                "  COUNT(f.idfactura) AS comprobantes,",
-                "  ROUND(COALESCE(SUM(f.total),0),2) AS total_comprado,",
-                "  c.idcliente AS idcliente",
-                "FROM clientes c",
-                "LEFT JOIN factura f ON f.idcliente = c.idcliente",
-                "  AND f.estado != 'ANU' AND f.documen IN ('FAC','BOL')",
-                f"  AND f.fecha BETWEEN '{_ini_per.isoformat()}' "
-                f"AND '{_fin_per.isoformat()}'" + _join_suc,
-                f"WHERE c.idcliente IN ({_ids_csv})",
-                ("  AND (f.idsucursal = " + str(int(context["sucursal_id"]))
-                 + " OR f.idfactura IS NULL)"
-                 if not context.get("is_admin") and context.get("sucursal_id") else ""),
-                "GROUP BY c.idcliente, c.nombre, c.apellidos",
-                "ORDER BY total_comprado DESC, c.idcliente LIMIT 500",
-            ])
-            try:
-                _cols_per, _filas_per = _revalidar_y_ejecutar(
-                    _sql_per, context, 500, pregunta)
-            except Exception as _e_per:
-                logger.warning("seguimiento con otro periodo falló: %s", _e_per)
-                return None
-            _total_per = sum(float(f[3] or 0) for f in _filas_per)
-            _compr_per = sum(int(f[2] or 0) for f in _filas_per)
-            _rango_txt = (f"del {_ini_per.day:02d}/{_ini_per.month:02d} "
-                          f"al {_fin_per.day:02d}/{_fin_per.month:02d} ({_etq_per})")
-            if _filas_per:
-                _txt_per = (
-                    f"De esos {len(_ids)} clientes, {_rango_txt} compraron "
-                    f"S/ {_total_per:,.2f} en {_compr_per} comprobantes. "
-                    "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior?"
-                )
-            else:
-                _txt_per = (
-                    f"En {_rango_txt} esos clientes no tienen compras registradas "
-                    "en tu sucursal. ¿Quieres probar con otro periodo?"
-                )
-            _resp_per = {
-                "success": True, "tipo_respuesta": "consulta",
-                "respuesta": _txt_per, "mostrar": "texto",
-                "mostrar_tabla": False, "ofrecer_reporte": False,
-                "sugerencia": None, "puede_generar_reporte": False,
-                "plantilla_disponible": None,
-                "columnas": _cols_per[:4],
-                "filas": [list(f[:4]) for f in _filas_per],
-                "columnas_completas": _cols_per,
-                "filas_completas": [list(f) for f in _filas_per],
-                "total_filas": len(_filas_per), "totales": {},
-                "tiene_grafico": False, "grafico_tipo": "ninguno",
-                "grafico_solicitado": False, "opciones": None,
-                "log_id": None,
-                "tiempo_ms": round((time.time() - start_time) * 1000, 2),
-                "sucursal": context.get("sucursal_nombre") or "",
-                "max_rows_alcanzado": False, "columnas_opcionales": [],
-                "preguntas_relacionadas": [],
-                "sql": _sql_per, "categoria": "clientes",
-                "periodo": _etq_per, "periodo_etiqueta": _etq_per,
-                "fecha_inicio": _ini_per.isoformat(),
-                "fecha_fin": _fin_per.isoformat(),
-                "filtros": pendiente.get("filtros") or {},
-                "idclientes": _ids,
-            }
-            _pend_per = _armar_pendiente_resultado(
-                _resp_per, ["tabla", "grafico", "comparacion"],
-                sujeto="los clientes seleccionados", categoria="clientes")
-            _ta_per = {k: v for k, v in (tema_activo or {}).items()
-                       if k != "reporte_conv"}
-            _ta_per.update({
-                "categoria": "clientes", "sql": _sql_per,
-                "periodo": _etq_per, "periodo_etiqueta": _etq_per,
-                "fecha_inicio": _ini_per.isoformat(),
-                "fecha_fin": _fin_per.isoformat(),
-            })
-            upsert_contexto(
-                context["user_id"],
-                nuevo_turno={"pregunta": pregunta[:300],
-                             "resumen": _txt_per[:300],
-                             "ts": datetime.now().isoformat()},
-                tema_activo=_ta_per,
-                pregunta_pendiente=(_json_global.dumps(_pend_per, ensure_ascii=False)
-                                    if _pend_per else None),
-            )
-            return _resp_per
-
-    es_datos = bool(
-        _SEGUIMIENTO_DATOS_RE.search(t)
-        and (
-            any(k in t for k in (
-                "esos", "eso", "sus", "su ", "nuevos", "clientes", "datos",
-                "informacion", "empresa", "detallada", "completos",
-            ))
-            or t.startswith(("me pasas", "me puede pasar", "puedes pasar",
-                             "pasame", "pasa ", "dame", "muestrame", "muéstrame"))
-        )
-    )
-    objetivo = None
-    grafico_tipo = "ninguno"
-    _g_etiqueta = None
-    _g_valor = None
-    _grafico_listo = False
-    _orden_ambos = (_ambos or {}).get("orden") or "grafico_tabla"
-    _cols_serie = None
-    _filas_serie = None
-    if _ambos:
-        objetivo = "ambos"
-    elif t in _AFIRMATIVAS_RESULTADO:
-        ofrecido = pendiente.get("ofrecido") or ["tabla"]
-        objetivo = str(ofrecido[0]) if ofrecido else "tabla"
-    elif es_datos and str(pendiente.get("categoria") or "") in (
-            "clientes", "clientes_nuevos"):
-        objetivo = "datos"
-    elif es_datos and str(pendiente.get("categoria") or "") in (
-            "inventario", "productos"):
-        # «detallado los datos de los productos»: tabla completa del inventario,
-        # nunca la plantilla de datos de clientes.
-        objetivo = "tabla"
-    elif (_VER_RESULTADO_TABLA_RE.match(t)
-          or _MOSTRAR_ESOS_RE.match(pregunta or "")
-          or _SEGUIMIENTO_TABLA_RE.match(t)
-          or _SEGUIMIENTO_ESOS_RE.match(t)):
-        objetivo = "tabla"
-    elif _tipo_cambio_grafico(pregunta):
-        objetivo = "grafico"
-        # Si son nombres, _preparar_serie_grafico lo convierte en barras_h.
-        grafico_tipo = ("lineas" if _tipo_cambio_grafico(pregunta) == "lineas"
-                        else "barras_h")
-    elif _VER_RESULTADO_GRAFICO_RE.match(t) or _pide_agregar_grafico(pregunta):
-        objetivo = "grafico"
-        _tipo_texto = _detectar_tipo_grafico(pregunta)
-        if _tipo_texto == "lineas":
-            grafico_tipo = "lineas"
-        elif _tipo_texto == "barras" or any(
-                k in str(c).lower() for c in columnas_vis
-                for k in ("cliente", "proveedor", "producto", "articulo")):
-            grafico_tipo = "barras_h"
-        else:
-            grafico_tipo = "barras"
-    elif _VER_RESULTADO_COMP_RE.match(t):
-        objetivo = "comparacion"
-
-    # «sus datos» sobre un resultado de marcas es la tabla completa, no un
-    # reporte: se resuelve aquí con las filas que ya estaban en el pendiente.
-    if objetivo is None and str(pendiente.get("categoria") or "") in _CATEGORIAS_MARCA:
-        if any(k in t for k in ("sus datos", "datos completos", "tabla completa",
-                                "los datos", "ver todo", "ver todos")):
-            objetivo = "tabla"
-
-    if objetivo is None:
-        return None
-
-    sujeto = pendiente.get("sujeto") or "los datos"
-    n = int(pendiente.get("total_filas") or len(filas_full))
-    cols_out = list(columnas_vis)
-    filas_out = [list(f) for f in filas_vis]
-    if objetivo == "datos":
-        if str(pendiente.get("categoria") or "") == "clientes":
-            # Mismos clientes y mismo periodo, con la tabla detallada completa.
-            _ids_det, _rucs_det = _ids_y_rucs_desde_pendiente(pendiente)
-            if _re.search(r"\b(?:dos|2)\s+(?:empresas?|clientes?)\b", t):
-                # «los datos de las dos empresas»: los dos primeros del ranking
-                # que ya estaba en pantalla, no una consulta nueva.
-                _ids_det, _rucs_det = _ids_det[:2], _rucs_det[:2]
-            _ini_det, _fin_det, _etq_det = _periodo_del_pendiente(
-                pendiente, tema_activo, pregunta)
-            cols_out, filas_out, _sql_det = _tabla_detallada_clientes(
-                context, _ids_det, _rucs_det, _ini_det, _fin_det)
-            if not filas_out:
-                return None
-            texto = (_resumen_detallado_clientes(filas_out, _etq_det)
-                     + "\n¿Los quieres en gráfico o comparados con el periodo anterior?")
-        else:
-            _full_low = [str(c).lower() for c in columnas_full]
-            _buscadas = ("ruc_dni", "cliente", "direccion", "telefono",
-                         "fecha_primera_compra", "monto_primera_compra")
-            _idxs = [_full_low.index(c) if c in _full_low else -1 for c in _buscadas]
-            cols_out = list(_buscadas)
-            filas_out = [[fila[i] if 0 <= i < len(fila) else ""
-                          for i in _idxs] for fila in filas_full]
-            texto = (
-                f"Estos son los datos de los {n} cliente"
-                f"{'s' if n != 1 else ''} nuevos. "
-                "¿Los quieres también en gráfico o comparados con el periodo anterior?"
-            )
-        mostrar = "tabla"
-    elif objetivo == "ambos":
-        _tipo_ambos = ("lineas" if _detectar_tipo_grafico(pregunta) == "lineas"
-                       else "barras_h" if _detectar_tipo_grafico(pregunta) == "barras"
-                       else "")
-        _serie = _preparar_serie_grafico(
-            columnas_vis, filas_vis, _tipo_ambos, pendiente.get("categoria"))
-        if _serie is None:
-            texto = ("Puedo mostrarte la tabla, pero estas filas no tienen "
-                     "una serie numérica para dibujar el gráfico. "
-                     "¿Quieres la tabla sola?")
-            objetivo = "tabla"
-            mostrar = "tabla"
-        else:
-            _cols_serie, _filas_serie, grafico_tipo, _g_etiqueta, _g_valor, _aviso = _serie
-            _grafico_listo = True
-            mostrar = "tabla_grafico"
-            texto = (f"Aquí tienes el gráfico y la tabla de {sujeto}. {_aviso}"
-                     "¿Los quieres comparados con el mes anterior?")
-    elif objetivo == "grafico":
-        _serie = _preparar_serie_grafico(
-            columnas_vis, filas_vis, grafico_tipo, pendiente.get("categoria"))
-        if _serie is None:
-            texto = ("Esta lista no tiene montos ni cantidades para graficar. "
-                     "Dime qué columna quieres comparar o pide el total por "
-                     "cliente. ¿Lo dejamos en tabla?")
-            mostrar = "texto"
-            grafico_tipo = "ninguno"
-        else:
-            cols_out, filas_out, grafico_tipo, _g_etiqueta, _g_valor, _aviso = _serie
-            _grafico_listo = True
-            texto = (f"Aquí tienes el gráfico de {sujeto}. {_aviso}"
-                     "¿Lo quieres en tabla o comparado con el mes anterior?")
-            mostrar = "grafico"
-    elif objetivo == "comparacion":
-        texto = (f"Aquí tienes la comparación de {sujeto}. "
-                 "¿Lo quieres en tabla o en gráfico?")
-        mostrar = "tabla_grafico"
-    else:
-        texto = (f"Aquí tienes la tabla de {sujeto} "
-                 f"({n} fila{'s' if n != 1 else ''}). "
-                 "¿Lo quieres en gráfico o comparado con el mes anterior?")
-        mostrar = "tabla"
-
-    respuesta = {
-        "success": True,
-        "tipo_respuesta": "consulta",
-        "respuesta": texto,
-        "mostrar": mostrar,
-        "mostrar_tabla": objetivo in ("tabla", "datos", "ambos", "comparacion"),
-        "orden_mostrar": _orden_ambos if objetivo == "ambos" else None,
-        "grafico_columnas": _cols_serie or [],
-        "grafico_filas": _filas_serie or [],
-        "ofrecer_reporte": False,
-        "sugerencia": None,
-        "puede_generar_reporte": False,
-        "plantilla_disponible": None,
-        "columnas": cols_out,
-        "filas": filas_out,
-        "total_filas": n,
-        "totales": pendiente.get("totales") or {},
-        "tiene_grafico": _grafico_listo,
-        "grafico_tipo": grafico_tipo,
-        "grafico_etiqueta": _g_etiqueta,
-        "grafico_valor": _g_valor,
-        "grafico_solicitado": objetivo in ("grafico", "comparacion", "ambos"),
-        "opciones": None,
-        "log_id": pendiente.get("log_id"),
-        "tiempo_ms": round((time.time() - start_time) * 1000, 2),
-        "sucursal": context.get("sucursal_nombre") or "",
-        "max_rows_alcanzado": False,
-        "columnas_opcionales": [],
-        "preguntas_relacionadas": [],
-    }
-    if str(pendiente.get("categoria") or "") in _CATEGORIAS_MARCA:
-        respuesta["titulo"] = pendiente.get("sujeto") or "Marcas de productos"
-    # Conserva el pendiente original (con las columnas ocultas y el periodo).
-    _pend_para_guardar = dict(respuesta)
-    _pend_para_guardar["columnas"] = columnas_full
-    _pend_para_guardar["filas"] = filas_full
-    _pend_para_guardar["columnas_completas"] = columnas_full
-    _pend_para_guardar["filas_completas"] = filas_full
-    _pend_para_guardar["sql"] = pendiente.get("sql") or ""
-    _pend_para_guardar["periodo"] = pendiente.get("periodo") or ""
-    _pend_para_guardar["periodo_etiqueta"] = pendiente.get("periodo_etiqueta") or ""
-    _pend_para_guardar["fecha_inicio"] = pendiente.get("fecha_inicio") or ""
-    _pend_para_guardar["fecha_fin"] = pendiente.get("fecha_fin") or ""
-    _pend_para_guardar["filtros"] = pendiente.get("filtros") or {}
-    _pend_para_guardar["idclientes"] = pendiente.get("idclientes") or []
-    if (objetivo == "datos"
-            and str(pendiente.get("categoria") or "") == "clientes"):
-        # Tras «los datos de las dos empresas», el siguiente seguimiento debe
-        # seguir sobre esas dos filas, no volver al ranking completo.
-        _pend_para_guardar["columnas"] = cols_out
-        _pend_para_guardar["filas"] = filas_out
-        _pend_para_guardar["columnas_completas"] = cols_out
-        _pend_para_guardar["filas_completas"] = filas_out
-        _pend_para_guardar["idclientes"] = []
-    _pend_actualizado = _armar_pendiente_resultado(
-        _pend_para_guardar, pendiente.get("ofrecido") or ["tabla"],
-        sujeto=sujeto, categoria=pendiente.get("categoria") or "",
-    )
-    if _grafico_listo or (objetivo == "datos"
-                          and str(pendiente.get("categoria") or "") == "clientes"):
-        _ta_mostrar = {k: v for k, v in (tema_activo or {}).items()
-                       if k != "reporte_conv"}
-        _ta_mostrar.update({
-            "grafico_activo": True,
-            "grafico_tipo": grafico_tipo,
-            "orden_mostrar": _orden_ambos if mostrar == "tabla_grafico" else None,
-        })
-        upsert_contexto(
-            context["user_id"],
-            nuevo_turno={"pregunta": pregunta[:300],
-                         "resumen": texto[:300],
-                         "ts": datetime.now().isoformat()},
-            tema_activo=_ta_mostrar,
-            pregunta_pendiente=(_json_global.dumps(_pend_actualizado, ensure_ascii=False)
-                                if _pend_actualizado else None),
-        )
-    return respuesta
 
 
 # ── Seguimiento «compáralo / los puedes comparar / pero por día» ──────────────
@@ -2073,96 +1506,6 @@ def _es_pregunta_completa_vaga(texto: str, grupo: str = "") -> bool:
     return False
 
 
-# Un mensaje que empieza una tarea nueva debe descartar la pregunta pendiente.
-# Las respuestas cortas (número, periodo, opción del menú, sí/no, «en tabla»)
-# pertenecen a lo que el asistente acaba de preguntar y NO reinician nada.
-_REINICIO_CONVERSACION_RE = _re.compile(
-    r"\b(?:nueva|nuevo)\s+(?:consulta|pregunta|tarea)\b"
-    r"|\b(?:empecemos|empezamos|comencemos)\s+(?:de\s+nuevo|otra\s+vez)\b"
-    r"|\botra\s+cosa\b"
-    r"|\b(?:olvida|ignora)\s+(?:eso|lo\s+anterior|lo\s+que\s+dije)\b",
-    _re.IGNORECASE,
-)
-_ACCION_PEDIDO_NUEVO = (
-    "quiero", "hazme", "hacer", "genera", "generar", "crea", "crear",
-    "necesito", "dame", "muestrame", "muestra", "ver", "cuanto", "cual",
-    "cuales", "quien", "quienes", "listado", "lista", "detalle", "compara",
-    "comparar", "resumen", "total",
-)
-# «y esos cuánto compraron en octubre» sigue siendo un seguimiento, aunque
-# traiga un periodo nuevo: conserva a los clientes del último resultado.
-_SEGUIMIENTO_ESOS_CON_Y_RE = _re.compile(
-    r"^\s*(?:y\s+|ahora\s+)?(?:esos?|estos?|los\s+nuevos?|las\s+nuevas?)\b.*$",
-    _re.IGNORECASE,
-)
-
-
-def _es_respuesta_corta_pendiente(texto: str) -> bool:
-    """Reconoce respuestas que encajan con una pregunta del asistente."""
-    t = _qt(texto or "").lower().strip().rstrip(".!?¡¿ ").lstrip("¿¡ ")
-    if not t:
-        return True
-    if t in _AFIRMATIVAS_RESULTADO or t in _AFIRMATIVAS_VISTAPREVIA:
-        return True
-    if t in ("no", "nop", "nope", "no gracias"):
-        return True
-    if _numero_opcion(texto, 7) is not None or _periodo_desde_opcion(texto):
-        return True
-    if any(p.match(texto) for p in (
-            _VER_RESULTADO_TABLA_RE, _VER_RESULTADO_GRAFICO_RE,
-            _VER_RESULTADO_COMP_RE, _SEGUIMIENTO_TABLA_RE,
-            _SEGUIMIENTO_ESOS_RE, _SEGUIMIENTO_ESOS_CON_Y_RE,
-            _SEGUIMIENTO_DATOS_RE)):
-        return True
-    if _pide_agregar_grafico(texto):
-        return True
-    if _detectar_tipo_grafico(texto):
-        return True
-    # «3», «de clientes», «los nuevos», «en barras», etc.
-    if len(t.split()) <= 5 and _detectar_tema_vago(texto):
-        return True
-    _tema = any(p in t for palabras in _GRAFICO_PALABRAS.values()
-                for p in palabras)
-    # Un periodo suelto («este mes», «octubre») responde al menú; un periodo
-    # acompañado de un tema («ventas de octubre») es una pregunta nueva.
-    if _periodo_en_respuesta_vago(texto) and not _tema:
-        return True
-    return False
-
-
-def _es_pedido_nuevo_para_pendiente(texto: str) -> bool:
-    """True si el mensaje inicia una tarea nueva y debe limpiar lo pendiente.
-
-    No confundir con una respuesta al menú: solo se cuenta como pedido nuevo
-    una frase de inicio explícita, un pedido de gráfico/reporte sin tema previo
-    o una pregunta completa con tema y acción («ventas de octubre»,
-    «cuántos clientes tengo»).
-    """
-    t = _qt(texto or "").lower().strip()
-    t = _re.sub(r"^[¿?¡!\s]+|[¿?¡!.\s]+$", "", t)
-    if not t:
-        return False
-    if _REINICIO_CONVERSACION_RE.search(t):
-        return True
-    if _es_solo_intencion_grafico(texto):
-        return True
-    if any(k in t for k in ("gener", "haz", "hacer", "crea", "quiero",
-                            "necesit", "dame")) and any(
-            k in t for k in _REPORTE_KEYWORDS):
-        return True
-    if _es_respuesta_corta_pendiente(texto):
-        return False
-    if len(t.split()) < 3:
-        return False
-    if not any(p in t for palabras in _GRAFICO_PALABRAS.values()
-               for p in palabras):
-        return False
-    return bool(_detectar_periodo_simple(texto)
-                or any(k in t for k in _ACCION_PEDIDO_NUEVO))
-
-
-
-
 def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float,
                                  periodo: str = "", con_grafico: bool = False,
                                  tipo_grafico: str = "barras",
@@ -2308,7 +1651,6 @@ def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float
     return _resp
 
 
-
 def _respuesta_ayuda(area: str | None = None, nombre: str = "") -> dict:
     """Ayuda general o ayuda de un área, siempre con ejemplos reales y sin datos."""
     _saludo = f"Hola, {nombre}. " if nombre else ""
@@ -2413,15 +1755,6 @@ def _respuesta_lista_nombres(context: dict, categoria: str, pregunta: str,
         tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
     )
     return _resp
-
-
-
-
-
-
-_CATEGORIAS_MARCA = (
-    "marcas", "productos_marca", "stock_marca", "ventas_marca", "top_marca",
-)
 
 
 def _log_y_guardar_marcas(context: dict, pregunta: str, sql: str, filas: list,
@@ -2829,29 +2162,6 @@ def _es_seguimiento_D(texto: str) -> bool:
     t = _qt(texto or "").lower()
     return bool(_RE_D_ONDE.search(t) or _RE_D_COMPROB.search(t)
                 or _RE_D_TIPO_DOC.search(t) or _RE_D_CLIENTE_NUEVO.search(t))
-
-
-def _tema_reciente(historial: list, categorias, palabras=()) -> dict | None:
-    """Busca de más reciente a más antiguo entre los últimos 5 temas.
-
-    Primero exige la categoría; si ningún tema la trae (los handlers Python
-    antiguos no la guardaban), busca solo por las palabras de la pregunta o
-    del asunto. Así «esos comprobantes» encuentra el resultado anterior.
-    """
-    temas = [t for t in reversed(list(historial or [])) if isinstance(t, dict)]
-    for tema in temas:
-        if categorias and tema.get("categoria") not in categorias:
-            continue
-        texto = f"{tema.get('pregunta') or ''} {tema.get('sujeto') or ''}".lower()
-        if palabras and not any(p in texto for p in palabras):
-            continue
-        return tema
-    if palabras:
-        for tema in temas:
-            texto = f"{tema.get('pregunta') or ''} {tema.get('sujeto') or ''}".lower()
-            if any(p in texto for p in palabras):
-                return tema
-    return None
 
 
 def _inferir_categoria_tema(pregunta: str, columnas=None) -> str:
