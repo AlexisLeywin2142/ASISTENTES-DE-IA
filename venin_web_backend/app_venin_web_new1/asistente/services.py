@@ -95,6 +95,7 @@ from .temas.marcas import _respuesta_marcas, _log_y_guardar_marcas
 from .temas.ultimas import _responder_ultimas_n
 from .temas.documentos import (
     PREGUNTA_FINAL_DOCUMENTO, procesar_documentos,
+    _responder_solo_tipo_doc,
 )
 from .temas.resumen import calcular as _calcular_resumen, es_resumen as _es_resumen
 from .temas.alertas import calcular as _calcular_alertas
@@ -4942,77 +4943,10 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
     if _r_cg is not None:
         return _r_cg
 
-    # ── Python-first: "solo facturas" / "solo boletas" ──────────────────────
-    # Reemplaza el filtro documen en el SQL anterior SIN tocar GROUP BY ni ORDER BY.
-    _m_solo_doc = _RE_SOLO_TIPO_DOC.match(pregunta)
-    if _m_solo_doc and conv and conv.get("sql_generado"):
-        _sd_tipo = _m_solo_doc.group(1).lower().rstrip("s")  # "factura" o "boleta"
-        _sd_documen = "FAC" if "factura" in _sd_tipo else "BOL"
-        _sd_sql_orig = conv["sql_generado"]
-        _sd_sql_new = _re.sub(
-            r"\b(?:f\.)?documen\s+IN\s*\(\s*'FAC'\s*,\s*'BOL'\s*\)",
-            f"f.documen = '{_sd_documen}'",
-            _sd_sql_orig,
-            flags=_re.IGNORECASE,
-        )
-        if _sd_sql_new != _sd_sql_orig:
-            try:
-                _sd_cols, _sd_rows = _revalidar_y_ejecutar(_sd_sql_new, context, max_rows)
-                _sd_rc = len(_sd_rows)
-                _sd_elapsed = round((time.time() - start_time) * 1000, 2)
-                _sd_tipo_txt = "facturas" if _sd_documen == "FAC" else "boletas"
-                _sd_respuesta = (
-                    f"Aquí tienes los datos filtrando solo {_sd_tipo_txt} ({_sd_rc} registros)."
-                    " ¿Lo quieres en gráfico o te lo preparo como reporte?"
-                )
-                _sd_log_id = log_query(
-                    user_id=context["user_id"],
-                    username=context["username"],
-                    sucursal_id=context["sucursal_id"],
-                    pregunta=pregunta,
-                    sql_generado=_sd_sql_new,
-                    estado="OK",
-                    filas_devueltas=_sd_rc,
-                    tiempo_ejecucion_ms=_sd_elapsed,
-                    categoria=conv.get("categoria") or "",
-                    explicacion=conv.get("explicacion") or "",
-                    resumen=_sd_respuesta,
-                )
-                if _sd_rc > 0 and _sd_log_id and _sd_log_id > 0:
-                    crear_conversacion(context["user_id"], _sd_log_id)
-                upsert_contexto(
-                    context["user_id"],
-                    nuevo_turno={"pregunta": pregunta[:300], "resumen": _sd_respuesta[:300], "ts": datetime.now().isoformat()},
-                    tema_activo=None,
-                    pregunta_pendiente=None,
-                )
-                return {
-                    "success": True,
-                    "tipo_respuesta": "consulta",
-                    "pregunta": pregunta,
-                    "explicacion": conv.get("explicacion") or "",
-                    "respuesta": _sd_respuesta,
-                    "mostrar": "tabla",
-                    "mostrar_tabla": True,
-                    "ofrecer_reporte": False,
-                    "sugerencia": None,
-                    "puede_generar_reporte": _sd_rc > 0,
-                    "plantilla_disponible": None,
-                    "sql": _sd_sql_new if context["is_admin"] else None,
-                    "columnas": _sd_cols,
-                    "filas": _sd_rows,
-                    "total_filas": _sd_rc,
-                    "tiene_grafico": False,
-                    "log_id": _sd_log_id,
-                    "tiempo_ms": _sd_elapsed,
-                    "sucursal": context["sucursal_nombre"],
-                    "max_rows_alcanzado": _sd_rc >= max_rows,
-                    "totales": {},
-                    "columnas_opcionales": [],
-                    "preguntas_relacionadas": [],
-                }
-            except Exception as _e_sd:
-                logger.warning("Python-first solo_tipo_doc falló, siguiendo flujo normal: %s", _e_sd)
+    # ── F11: "solo facturas" / "solo boletas" ────────────────────────────────
+    _r_sd = _responder_solo_tipo_doc(context, pregunta, conv, max_rows, start_time)
+    if _r_sd is not None:
+        return _r_sd
 
     # ── Python-first: categoría suelta ("las ventas") con conv activa ─────────
     # Si el usuario escribe solo una categoría y hay conv con filtro de fecha,
