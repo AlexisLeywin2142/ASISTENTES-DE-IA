@@ -1054,6 +1054,11 @@ def _respuesta_clientes_nuevos(context: dict, pregunta: str, inicio, fin,
     ocultas (dirección, teléfono e idcliente) para los seguimientos «sus datos».
     """
     _elapsed = round((time.time() - start_time) * 1000, 2)
+    # Clientes nuevos se miden por primera compra (tabla factura): usar rango de ventas.
+    from .temas.periodos import msg_periodo_sin_datos as _msg_psd_cn
+    _sin_cn = _msg_psd_cn(context, "ventas", inicio, fin)
+    if _sin_cn:
+        return _resp_vaga(_sin_cn)
     _limite = max(1, min(int(max_rows or 500), 500))
     _suc_f = ""
     _suc_sub = ""
@@ -4097,7 +4102,9 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
         contexto_activo["tema_activo"] = _ta_reinicio
 
     # ── Documentos: menú y generación directa (handler Python, sin Gemini) ─────
-    if not accion:
+    # Excluir preguntas de capacidades/ayuda para que no caigan en es_menu_documentos
+    # (el regex _RE_MENU incluye «que puedes hacer», que es capacidades, no menú de docs).
+    if not accion and not _es_capacidades(pregunta) and not _es_ayuda(pregunta):
         _resp_documentos = procesar_documentos(
             user, pregunta, context, contexto_activo, max_rows, start_time)
         if _resp_documentos is not None:
