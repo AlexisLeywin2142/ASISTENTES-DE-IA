@@ -994,3 +994,189 @@ def msg_de_que_anio(context: dict, dominio: str = "ventas") -> str:
     if len(anios) == 1:
         return f"¿De qué año? Tengo datos de: {anios[0]}."
     return f"¿De qué año? Tengo datos de: {', '.join(str(a) for a in anios)}."
+
+
+# ── Constantes para detección Python-first de periodos simples ───────────────
+_RE_PERIODO_SIMPLE = _re.compile(
+    r"^(?:c[oó]mo\s+(?:nos\s+)?fue|ventas?\s+(?:de|del)|cu[aá]nto\s+(?:vendimos|se\s+vendi[oó]))"
+    r"\s+(?:la\s+)?(.*)$",
+    _re.IGNORECASE,
+)
+# «cuantas venta hicimos esta semana», «cuantos comprobantes tuvimo este mes».
+_RE_CONTEO_VENTAS = _re.compile(
+    r"^(?:ahora\s+)?(?:dime\s+|pasame\s+|muestreme\s+)?"
+    r"(?:cu[aá]ntas?\s+(?:ventas?|comprobantes?|facturas?|boletas?)|"
+    r"cu[aá]nto\s+(?:vendimos|se\s+vendi[oó]))\b",
+    _re.IGNORECASE,
+)
+# «cuánto vendimos los últimos 7 días», «últimos 3 días», etc.
+_RE_PERIODO_SIMPLE_ULTIMOS = _re.compile(
+    r"\b[uú]ltimos?\s+\d+\s+d[ií]as?\b", _re.IGNORECASE,
+)
+
+
+def _responder_periodo_simple(context, pregunta, pregunta_original, contexto_activo,
+                               accion, max_rows, start_time, _grafico_vago_resuelto):
+    """Python-first periodos simples (hoy/semana/mes/mes pasado/meses concretos).
+    Devuelve la respuesta o None si no aplica.
+    """
+    import json as _json_global
+    import time as _time
+    from datetime import datetime, timedelta as _td_b7
+    import calendar as _cal_b7
+    from django.db import connection
+    from ..audit_logger import log_query, crear_conversacion, upsert_contexto
+    from ..comun.calculos import calcular_totales_y_kpis
+    from ..comun.estado import _armar_pendiente_resultado
+    from .vagos import _resp_vaga
+    from .formato import _fallback_texto_natural, _limpiar_texto_respuesta
+    from .ventas import _texto_conteo_ventas
+    from .helpers import _construir_tarjetas
+    from .. import services as _svc
+    _revalidar_y_ejecutar = _svc._revalidar_y_ejecutar
+
+    _per_simple = _detectar_periodo_simple(pregunta)
+    _ps_conteo = bool(_RE_CONTEO_VENTAS.match(_qt(pregunta.strip())))
+    if not (_per_simple and not accion
+            and (_RE_PERIODO_SIMPLE.match(_qt(pregunta.strip())) or _ps_conteo
+                 or _RE_PERIODO_SIMPLE_ULTIMOS.search(pregunta))):
+        return None
+
+    _ps_ini, _ps_fin, _ps_etq, _ps_gran = _per_simple
+    _ps_sin = msg_periodo_sin_datos(context, "ventas", _ps_ini, _ps_fin)
+    if _ps_sin:
+        return {
+            "success": True, "tipo_respuesta": "conversacion",
+            "respuesta": _ps_sin, "mostrar": "texto",
+            "mostrar_tabla": False, "puede_generar_reporte": False,
+            "columnas": [], "filas": [], "total_filas": 0,
+            "pregunta": "", "tarjetas": [], "tiene_grafico": False,
+        }
+    _ps_sql = _sql_periodo_simple(_ps_ini, _ps_fin, context, max_rows)
+    try:
+        _ps_cols, _ps_rows = _revalidar_y_ejecutar(_ps_sql, context, max_rows, pregunta)
+        # B.7 – Periodo que recién empieza (hoy=lunes o hoy=día 1)
+        if not _ps_rows and _ps_gran in ("semana", "mes") and _ps_ini == date.today():
+            _hoy_b7 = date.today()
+            if _ps_gran == "semana":
+                _prev_ini = _hoy_b7 - _td_b7(days=7)
+                _prev_fin = _hoy_b7 - _td_b7(days=1)
+                _prev_etq = "la semana pasada"
+                _per_nombre = "La semana"
+            else:
+                _m_b7 = _hoy_b7.month - 1 or 12
+                _y_b7 = _hoy_b7.year if _hoy_b7.month > 1 else _hoy_b7.year - 1
+                _prev_ini = date(_y_b7, _m_b7, 1)
+                _prev_fin = date(_y_b7, _m_b7, _cal_b7.monthrange(_y_b7, _m_b7)[1])
+                _prev_etq = "el mes pasado"
+                _per_nombre = "El mes"
+            try:
+                _sql_prev = _sql_periodo_simple(_prev_ini, _prev_fin, context, 1)
+                with connection.cursor() as _cur_b7:
+                    _cur_b7.execute(
+                        "SELECT ROUND(COALESCE(SUM(f.total),0),2) FROM factura f "
+                        "WHERE f.estado != 'ANU' AND f.documen IN ('FAC','BOL') "
+                        f"AND f.fecha BETWEEN %s AND %s AND DATE(f.fecha) <= CURDATE()"
+                        + (f" AND f.idsucursal = {int(context['sucursal_id'])}"
+                           if not context.get('is_admin') and context.get('sucursal_id') else ""),
+                        [_prev_ini.isoformat(), _prev_fin.isoformat()]
+                    )
+                    _prev_total = float((_cur_b7.fetchone() or (0,))[0] or 0)
+                if _prev_total > 0:
+                    _hoy_b7_txt = (f"lunes {_hoy_b7:%d/%m}" if _ps_gran == "semana"
+                                   else f"{_hoy_b7:%d/%m}")
+                    _prev_dates_b7 = f"{_prev_ini:%d/%m}–{_prev_fin:%d/%m}"
+                    _msg_b7 = (
+                        f"{_per_nombre} recién empieza ({_hoy_b7_txt}), "
+                        f"aún no hay ventas registradas. "
+                        f"{_prev_etq.capitalize()} ({_prev_dates_b7}) "
+                        f"vendimos **S/ {_prev_total:,.2f}**. "
+                        "¿Quieres verlo en tabla o comparar con periodos anteriores?"
+                    )
+                else:
+                    _hoy_b7_txt = (f"lunes {_hoy_b7:%d/%m}" if _ps_gran == "semana"
+                                   else f"{_hoy_b7:%d/%m}")
+                    _msg_b7 = (
+                        f"{_per_nombre} recién empieza ({_hoy_b7_txt}), "
+                        f"aún no hay ventas registradas. "
+                        "¿Quieres consultar otro periodo?"
+                    )
+            except Exception:
+                _msg_b7 = (
+                    f"{_per_nombre} recién empieza, aún no hay ventas registradas. "
+                    "¿Quieres consultar otro periodo?"
+                )
+            return _resp_vaga(_msg_b7)
+        _ps_tot = calcular_totales_y_kpis(_ps_cols, _ps_rows)
+        _ps_cat = "financiero"
+        _ps_resp = _fallback_texto_natural(
+            pregunta, _ps_cols, _ps_rows, _ps_tot, _ps_cat, "", context=context
+        )
+        _ps_resp = _limpiar_texto_respuesta(_ps_resp, pregunta, len(_ps_rows))
+        if _ps_conteo:
+            _ps_resp = _texto_conteo_ventas(
+                _ps_cols, _ps_rows, _ps_ini, _ps_fin, _ps_etq)
+        _ps_tarjetas = _construir_tarjetas("ventas", _ps_cols, _ps_rows, _ps_tot)
+        _ps_grafico = bool(
+            _grafico_vago_resuelto
+            or any(k in _qt(pregunta_original).lower() for k in (
+                "grafic", "barras", "linea", "lineas", "lineal", "diagrama"))
+        )
+        _ps_tipo_grafico = (_grafico_vago_resuelto
+                            or ("lineas" if "linea" in _qt(pregunta_original).lower()
+                                else "barras"))
+        _ps_elapsed = round((_time.time() - start_time) * 1000, 2)
+        _ps_log = log_query(
+            user_id=context["user_id"], username=context["username"],
+            sucursal_id=context["sucursal_id"], pregunta=pregunta,
+            sql_generado=_ps_sql, estado="OK", filas_devueltas=len(_ps_rows),
+            tiempo_ejecucion_ms=_ps_elapsed, categoria=_ps_cat,
+            explicacion=f"ventas de {_ps_etq} por día en la sucursal",
+            resumen=_ps_resp,
+        )
+        if _ps_rows and _ps_log and _ps_log > 0:
+            crear_conversacion(context["user_id"], _ps_log)
+        _ta_ps = {k: v for k, v in ((contexto_activo or {}).get("tema_activo") or {}).items()
+                  if k != "reporte_conv"}
+        _pend_ps = _armar_pendiente_resultado(
+            {"respuesta": _ps_resp, "columnas": _ps_cols, "filas": _ps_rows,
+             "total_filas": len(_ps_rows), "totales": _ps_tot, "log_id": _ps_log},
+            ["tabla", "grafico", "comparacion"],
+            sujeto=f"las ventas de {_ps_etq}", categoria=_ps_cat)
+        upsert_contexto(
+            context["user_id"],
+            nuevo_turno={"pregunta": pregunta[:300], "resumen": _ps_resp[:300],
+                         "ts": datetime.now().isoformat()},
+            tema_activo={**_ta_ps, "categoria": _ps_cat, "sql": _ps_sql,
+                         "fecha_inicio": str(_ps_ini), "fecha_fin": str(_ps_fin),
+                         "periodo_etiqueta": _ps_etq, "granularidad": _ps_gran,
+                         "columnas": _ps_cols, "filas_devueltas": len(_ps_rows),
+                         "grafico_tipo": _ps_tipo_grafico if _ps_grafico else "ninguno",
+                         "grafico_activo": bool(_ps_grafico and _ps_rows)},
+            pregunta_pendiente=(_json_global.dumps(_pend_ps, ensure_ascii=False)
+                                if _pend_ps else None),
+        )
+        return {
+            "success": True, "tipo_respuesta": "consulta", "pregunta": pregunta,
+            "pendiente_resultado": _pend_ps,
+            "explicacion": f"Ventas de {_ps_etq} por día", "respuesta": _ps_resp,
+            "mostrar": "grafico" if _ps_grafico else "texto",
+            "mostrar_tabla": _ps_grafico, "ofrecer_reporte": False,
+            "sugerencia": None, "puede_generar_reporte": bool(_ps_rows),
+            "plantilla_disponible": None,
+            "sql": _ps_sql if context["is_admin"] else None,
+            "columnas": _ps_cols, "filas": _ps_rows, "total_filas": len(_ps_rows),
+            "tiempo_ms": _ps_elapsed, "sucursal": context["sucursal_nombre"],
+            "max_rows_alcanzado": len(_ps_rows) >= max_rows,
+            "totales": _ps_tot, "tiene_grafico": _ps_grafico,
+            "grafico_tipo": _ps_tipo_grafico if _ps_grafico else "ninguno",
+            "grafico_solicitado": _ps_grafico, "opciones": None,
+            "log_id": _ps_log,
+            "columnas_opcionales": [], "preguntas_relacionadas": [],
+            "tarjetas": _ps_tarjetas,
+        }
+    except Exception as _e_ps:
+        import logging as _log_ps
+        _log_ps.getLogger(__name__).warning(
+            "Python-first periodo simple falló, siguiendo a Gemini: %s", _e_ps)
+        return None
