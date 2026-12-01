@@ -6,9 +6,13 @@ import re as _re
 import unicodedata as _unicodedata
 import difflib as _difflib
 import logging
+import time
 from datetime import datetime
 
-from ..audit_logger import upsert_contexto
+from ..audit_logger import log_query, crear_conversacion, upsert_contexto
+from ..comun.calculos import calcular_totales_y_kpis
+from .grafico import _MOSTRAR_ESOS_RE
+from .periodos import _qt
 
 logger = logging.getLogger(__name__)
 
@@ -292,3 +296,128 @@ def _responder_categoria_suelta(context, pregunta, conv, contexto_activo):
         "totales": {}, "tiene_grafico": False,
         "log_id": None,
     }
+
+
+# ── Python-first: "muéstrame esos" / "esos" (F14) ────────────────────────────
+def _responder_mostrar_esos(context, pregunta, conv, contexto_activo, max_rows, start_time):
+    """F14: re-ejecuta SQL anterior (>1 fila) o construye override para Gemini (≤1 fila).
+
+    Returns (dict_or_None, override_or_None).
+    """
+    if not (_MOSTRAR_ESOS_RE.match(pregunta) and conv and conv.get("sql_generado")):
+        return None, None
+    _filas_prev = conv.get("filas_devueltas", 0) or 0
+    if _filas_prev > 1:
+        # Re-ejecutar misma SQL sin Gemini
+        try:
+            from .. import services as _svc
+            _me_cols, _me_rows = _svc._revalidar_y_ejecutar(conv["sql_generado"], context, max_rows)
+            _me_rc = len(_me_rows)
+            _me_elapsed = round((time.time() - start_time) * 1000, 2)
+            _me_log_id = log_query(
+                user_id=context["user_id"],
+                username=context["username"],
+                sucursal_id=context["sucursal_id"],
+                pregunta=pregunta,
+                sql_generado=conv["sql_generado"],
+                estado="OK",
+                filas_devueltas=_me_rc,
+                tiempo_ejecucion_ms=_me_elapsed,
+                categoria=conv.get("categoria") or "",
+                explicacion=conv.get("explicacion") or "",
+                resumen=conv.get("resumen") or "",
+            )
+            if _me_rc > 0 and _me_log_id and _me_log_id > 0:
+                crear_conversacion(context["user_id"], _me_log_id)
+            _me_totales = calcular_totales_y_kpis(_me_cols, _me_rows)
+            _me_respuesta = (
+                f"Aquí tienes los {_me_rc} registros de "
+                f"{conv.get('explicacion') or 'la consulta anterior'}."
+                " ¿Lo quieres en gráfico o te lo preparo como reporte?"
+            )
+            _me_aditivo = bool(_re.search(
+                r"agreg|pon(?:le|er)?|a[ñn]ad|con\s+(?:la\s+)?tabla|tambien\s+(?:la\s+)?tabla|quiero\s+ver\s+(?:la\s+)?tabla",
+                _qt(pregunta.lower()),
+            ))
+            _ta_me = (contexto_activo or {}).get("tema_activo") or {}
+            _me_grafico_tipo = _ta_me.get("grafico_tipo") or ""
+            _me_tiene_grafico = bool(_me_aditivo and _me_grafico_tipo and _me_grafico_tipo != "ninguno")
+            upsert_contexto(
+                context["user_id"],
+                nuevo_turno={"pregunta": pregunta[:300], "resumen": _me_respuesta[:300],
+                             "ts": datetime.now().isoformat()},
+                tema_activo=None,
+                pregunta_pendiente=None,
+            )
+            return {
+                "success": True,
+                "tipo_respuesta": "consulta",
+                "pregunta": pregunta,
+                "explicacion": conv.get("explicacion") or "",
+                "respuesta": _me_respuesta,
+                "mostrar": "tabla_grafico" if _me_tiene_grafico else "tabla",
+                "mostrar_tabla": True,
+                "ofrecer_reporte": False,
+                "sugerencia": None,
+                "puede_generar_reporte": _me_rc > 0,
+                "plantilla_disponible": None,
+                "sql": conv["sql_generado"] if context["is_admin"] else None,
+                "columnas": _me_cols,
+                "filas": _me_rows,
+                "total_filas": _me_rc,
+                "tiene_grafico": _me_tiene_grafico,
+                "grafico_tipo": _me_grafico_tipo if _me_tiene_grafico else "ninguno",
+                "log_id": _me_log_id,
+                "tiempo_ms": _me_elapsed,
+                "sucursal": context["sucursal_nombre"],
+                "max_rows_alcanzado": _me_rc >= max_rows,
+                "totales": _me_totales,
+                "columnas_opcionales": [],
+                "preguntas_relacionadas": [],
+            }, None
+        except Exception as _e_me:
+            logger.warning("Python-first mostrar_esos falló, siguiendo flujo normal: %s", _e_me)
+            return None, None
+    elif _filas_prev <= 1:
+        # Conteo → construir pregunta de listado para Gemini
+        _ta_cat = ((contexto_activo or {}).get("tema_activo") or {}).get("categoria") or conv.get("categoria") or ""
+        _ta_periodo = ((contexto_activo or {}).get("tema_activo") or {}).get("periodo_etiqueta") or ""
+        _prev_sql = (conv.get("sql_generado") or "").lower()
+        _CAT_LISTADO_MAP = {
+            "financiero": "ventas", "inventario": "productos en inventario",
+            "compras": "compras", "clientes": "clientes",
+        }
+        if _ta_cat == "conteo":
+            if "cliente" in _prev_sql:
+                if "factura" in _prev_sql:
+                    _listado_desc = (
+                        "clientes distintos que compraron "
+                        "(una fila por cliente con GROUP BY c.idcliente: "
+                        "ruc, nombre, dirección, teléfono, num_compras, ultima_compra)"
+                    )
+                else:
+                    _listado_desc = (
+                        "clientes registrados "
+                        "(una fila por cliente de la tabla clientes, sin JOIN a factura: "
+                        "ruc, nombre, dirección, teléfono)"
+                    )
+            elif "producto" in _prev_sql or "articulo" in _prev_sql:
+                _listado_desc = "productos"
+            elif "compra" in _prev_sql:
+                _listado_desc = "compras"
+            else:
+                _listado_desc = "ventas"
+        else:
+            _listado_desc = _CAT_LISTADO_MAP.get(_ta_cat, _ta_cat or "ventas")
+        if _ta_periodo:
+            _override = (
+                f"muéstrame la lista de {_listado_desc} de {_ta_periodo}"
+                f" (listado con filas individuales, sin COUNT, sin GROUP BY)"
+            )
+        else:
+            _override = (
+                f"muéstrame la lista de {_listado_desc}"
+                f" (listado con filas individuales, sin COUNT, sin GROUP BY)"
+            )
+        return None, _override
+    return None, None
