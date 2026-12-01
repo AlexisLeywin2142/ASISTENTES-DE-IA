@@ -1,9 +1,18 @@
 """Funciones de comparación de periodos y series de gráfico de comparación."""
 import logging
-from datetime import date
+import re as _re
+import time
+from datetime import date, datetime
+
 from django.db import connection
 
-from .periodos import _MESES_NOMBRE
+from ..audit_logger import log_query, upsert_contexto
+from .periodos import (
+    _MESES_NOMBRE, _MESES_ESP,
+    _qt, _parsear_periodo_libre, _parsear_con_contexto_a,
+    _texto_comparando_cronologico,
+)
+from .grafico import _RE_COMPARAR_CON
 
 logger = logging.getLogger(__name__)
 
@@ -266,4 +275,252 @@ def _armar_comparacion_reporte(tema: dict, context: dict) -> dict:
         "comparacion": comparacion,
         "inicio": str(fi_a),
         "fin": str(ff_a),
+    }
+
+
+def _responder_comparar_con(context, pregunta, contexto_activo, start_time):
+    """Python-first: «compáralo con X» / «vs X» usando contexto activo.
+    Devuelve la respuesta o None si no aplica.
+    """
+    _m_compara_con = _RE_COMPARAR_CON.match(pregunta)
+    if not _m_compara_con or not contexto_activo:
+        return None
+
+    _ta_cc = (contexto_activo or {}).get("tema_activo") or {}
+    _ta_fi_cc = _ta_cc.get("fecha_inicio") or ""
+    _ta_ff_cc = _ta_cc.get("fecha_fin") or ""
+    _ta_lbl_cc = _ta_cc.get("periodo_etiqueta") or ""
+    # Consultas relativas ("semana pasada") guardan el rango solo en la etiqueta
+    # y dejan fechas explícitas vacías. Recuperar el rango desde la etiqueta
+    # para que "compáralo con..." sea relativo al periodo activo, no a hoy.
+    _per_a_inf = None
+    if not (_ta_fi_cc and _ta_ff_cc) and _ta_lbl_cc:
+        _per_a_inf = _parsear_periodo_libre(_ta_lbl_cc)
+        if _per_a_inf:
+            _ta_fi_cc = _per_a_inf["inicio"]
+            _ta_ff_cc = _per_a_inf["fin"]
+
+    def _gran_cc_desde_contexto():
+        """La etiqueta manda; si no, se infiere del rango (mes en curso < 25 días)."""
+        import calendar as _cal_cc2
+        from datetime import date as _d_cc2
+        _lbl = _qt(_ta_lbl_cc)
+        if "año en curso" in _lbl:
+            return "año"
+        if "semana en curso" in _lbl:
+            return "semana"
+        if "mes en curso" in _lbl:
+            return "mes"
+        try:
+            _d1 = _d_cc2.fromisoformat(_ta_fi_cc)
+            _d2 = _d_cc2.fromisoformat(_ta_ff_cc)
+            if _d1.month == 1 and _d1.day == 1 and _d2.month == 12:
+                return "año"
+            if _d1.day == 1 and _d2.day == _cal_cc2.monthrange(_d1.year, _d1.month)[1]:
+                return "mes"
+            return "semana" if (_d2 - _d1).days <= 7 else "mes"
+        except Exception:
+            return "mes"
+
+    def _lbl_corto_cc(fi, ff, gran, etiqueta):
+        """Etiqueta breve y legible para la leyenda del gráfico."""
+        try:
+            from datetime import date as _d_lbl
+            _fi_l = _d_lbl.fromisoformat(fi)
+            if gran == "año":
+                return str(_fi_l.year)
+            if gran == "mes":
+                return f"{_MESES_NOMBRE[_fi_l.month - 1].capitalize()} {_fi_l.year}"
+            _ff_l = _d_lbl.fromisoformat(ff)
+            _et = _qt(etiqueta or "")
+            if any(k in _et for k in ("pasad", "anterior", "antepas")):
+                return "Semana anterior"
+            if any(k in _et for k in ("esta", "actual", "en curso")):
+                return "Semana actual"
+            return f"{_fi_l.strftime('%d/%m')}–{_ff_l.strftime('%d/%m')}"
+        except Exception:
+            return etiqueta or "Período"
+
+    if not (_ta_fi_cc and _ta_ff_cc):
+        return None
+
+    # Contextos guardados antes de esta corrección pueden traer el fin
+    # del mes completo; se recorta al día de hoy si el periodo sigue abierto.
+    try:
+        from datetime import date as _d_cc
+        _fi_cc_d = _d_cc.fromisoformat(_ta_fi_cc)
+        _ff_cc_d = _d_cc.fromisoformat(_ta_ff_cc)
+        if _fi_cc_d <= _d_cc.today() < _ff_cc_d:
+            _ta_ff_cc = str(_d_cc.today())
+    except Exception:
+        pass
+    _target_txt_cc = _m_compara_con.group(1).strip()
+    _target_norm_cc = _qt(_target_txt_cc.lower())
+    _per_b_cc = None
+    # "anterior/pasada/pasado" relativo al período A (no a hoy)
+    _es_rel_anterior = bool(_re.search(r"\b(anterior|pasad[ao])\b", _target_norm_cc))
+    _gran_a_cc_pre = _gran_cc_desde_contexto()
+    if _es_rel_anterior:
+        try:
+            import calendar as _cal_cc
+            from datetime import date as _d_ccr, timedelta as _td_ccr
+            _fi_a = _d_ccr.fromisoformat(_ta_fi_cc)
+            _ff_a = _d_ccr.fromisoformat(_ta_ff_cc)
+            if "semana" in _target_norm_cc or _gran_a_cc_pre == "semana":
+                _fi_b = _fi_a - _td_ccr(days=7)
+                # La semana anterior ya terminó: mostrar sus 7 días reales
+                # en el gráfico, aunque la actual esté en curso.
+                _ff_b = _fi_b + _td_ccr(days=6)
+                _per_b_cc = {
+                    "inicio": str(_fi_b), "fin": str(_ff_b),
+                    "label": f"semana anterior ({_fi_b.strftime('%d/%m')}–{_ff_b.strftime('%d/%m')})",
+                    "label_corto": "Semana anterior",
+                    "granularidad": "semana",
+                    "fin_comparado": str(_ff_a - _td_ccr(days=7)),
+                }
+            elif "mes" in _target_norm_cc or _gran_a_cc_pre == "mes":
+                _m_b = _fi_a.month - 1 or 12
+                _y_b = _fi_a.year if _fi_a.month > 1 else _fi_a.year - 1
+                _ult_b = _cal_cc.monthrange(_y_b, _m_b)[1]
+                # misma regla de "mismo día" si A es mes en curso
+                _hoy_ccr = _d_ccr.today()
+                _dia_fin_b = _ult_b
+                if _fi_a.year == _hoy_ccr.year and _fi_a.month == _hoy_ccr.month and _ff_a.day < _ult_b:
+                    _dia_fin_b = min(_ff_a.day, _ult_b)
+                _per_b_cc = {
+                    "inicio": str(_d_ccr(_y_b, _m_b, 1)),
+                    "fin": str(_d_ccr(_y_b, _m_b, _dia_fin_b)),
+                    "label": f"{_MESES_NOMBRE[_m_b - 1].capitalize()} {_y_b}",
+                    "label_corto": f"{_MESES_NOMBRE[_m_b - 1].capitalize()} {_y_b}",
+                    "granularidad": "mes",
+                }
+            elif "año" in _target_norm_cc or "anio" in _target_norm_cc or _gran_a_cc_pre == "año":
+                _y_b = _fi_a.year - 1
+                _per_b_cc = {
+                    "inicio": str(_d_ccr(_y_b, 1, 1)), "fin": str(_d_ccr(_y_b, 12, 31)),
+                    "label": str(_y_b), "label_corto": str(_y_b),
+                    "granularidad": "año",
+                }
+        except Exception:
+            _per_b_cc = None
+    if not _per_b_cc:
+        _per_b_cc = _parsear_periodo_libre(_target_txt_cc)
+    if not _per_b_cc:
+        # Intentar con contexto de granularidad de período A
+        try:
+            from datetime import datetime as _dtcc
+            _d_fi_cc = _dtcc.strptime(_ta_fi_cc, "%Y-%m-%d").date()
+            _d_ff_cc = _dtcc.strptime(_ta_ff_cc, "%Y-%m-%d").date()
+            _gran_a_cc = _gran_cc_desde_contexto()
+            _per_a_ctx = {
+                "inicio": _ta_fi_cc, "fin": _ta_ff_cc,
+                "label": _ta_lbl_cc, "granularidad": _gran_a_cc,
+            }
+            _per_b_cc = _parsear_con_contexto_a(_target_txt_cc, _per_a_ctx)
+        except Exception:
+            pass
+    if not _per_b_cc:
+        return None
+
+    _gran_cc = _gran_cc_desde_contexto()
+    # Mes en curso vs mes completo: usar el mismo día de corte en B.
+    try:
+        import calendar as _cal_align
+        from datetime import date as _d_align
+        _fi_a_al = _d_align.fromisoformat(_ta_fi_cc)
+        _ff_a_al = _d_align.fromisoformat(_ta_ff_cc)
+        _fi_b_al = _d_align.fromisoformat(_per_b_cc["inicio"])
+        _ff_b_al = _d_align.fromisoformat(_per_b_cc["fin"])
+        _ult_a_al = _cal_align.monthrange(_fi_a_al.year, _fi_a_al.month)[1]
+        _ult_b_al = _cal_align.monthrange(_fi_b_al.year, _fi_b_al.month)[1]
+        if (
+            _gran_cc == "mes"
+            and _fi_a_al.day == 1
+            and _ff_a_al.day < _ult_a_al
+            and _fi_b_al.day == 1
+            and _ff_b_al.day == _ult_b_al
+        ):
+            _dia_al = min(_ff_a_al.day, _ult_b_al)
+            _per_b_cc["fin"] = str(_d_align(_fi_b_al.year, _fi_b_al.month, _dia_al))
+            _mes_al = _MESES_NOMBRE[_fi_b_al.month - 1].capitalize()
+            _per_b_cc["label"] = (
+                f"{_mes_al} {_fi_b_al.year} "
+                f"(01/{_fi_b_al.month:02d}–{_dia_al:02d}/{_fi_b_al.month:02d})"
+            )
+    except Exception:
+        pass
+    _lbl_largo_a_cc = _ta_lbl_cc or _ta_fi_cc
+    _lbl_a_cc = (
+        (_per_a_inf or {}).get("label_corto")
+        or _lbl_corto_cc(_ta_fi_cc, _ta_ff_cc, _gran_cc, _lbl_largo_a_cc)
+    )
+    _lbl_b_cc = _lbl_corto_cc(
+        _per_b_cc["inicio"], _per_b_cc["fin"], _gran_cc,
+        _per_b_cc.get("label_corto") or _per_b_cc["label"],
+    )
+    # Capitalizar nombres de mes en las etiquetas
+    _lbl_a_cc = " ".join(w.capitalize() if w.lower() in _MESES_ESP else w for w in _lbl_a_cc.split())
+    _lbl_b_cc = " ".join(w.capitalize() if w.lower() in _MESES_ESP else w for w in _lbl_b_cc.split())
+    # Orden cronológico y fechas exactas: el usuario pidió comparar
+    # con el mes anterior, no anteponer el mes en curso.
+    _cmp_txt_cc = _texto_comparando_cronologico({
+        "inicio_a": _ta_fi_cc, "fin_a": _ta_ff_cc,
+        "inicio_b": _per_b_cc["inicio"], "fin_b": _per_b_cc["fin"],
+        "label_a": _lbl_a_cc, "label_b": _lbl_b_cc,
+    })
+    log_query(
+        user_id=context["user_id"],
+        username=context["username"],
+        sucursal_id=context["sucursal_id"],
+        pregunta=pregunta,
+        estado="OK",
+        categoria="comparacion_libre",
+        sql_generado="",
+        tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+    )
+    # Guardar comparación en tema_activo para "en lineal"/"en tabla" posteriores
+    _ctx_tema_cc = {
+        "es_comparacion": True,
+        "fecha_inicio":   _ta_fi_cc,
+        "fecha_fin":      _ta_ff_cc,
+        "periodo_etiqueta": _lbl_largo_a_cc,
+        "inicio_b":       _per_b_cc["inicio"],
+        "fin_b":          _per_b_cc["fin"],
+        "fin_b_comparado": _per_b_cc.get("fin_comparado"),
+        "label_a":        _lbl_a_cc,
+        "label_b":        _lbl_b_cc,
+        "label_largo_a":  _lbl_largo_a_cc,
+        "label_largo_b":  _per_b_cc["label"],
+        "granularidad":   _gran_cc,
+        "categoria":      (_ta_cc.get("categoria") or "ventas"),
+        "columnas":       [],
+        "filtros_activos": (_ta_cc.get("filtros_activos") or {}),
+    }
+    upsert_contexto(
+        context["user_id"],
+        nuevo_turno={"pregunta": pregunta[:300], "resumen": _cmp_txt_cc[:300], "ts": datetime.now().isoformat()},
+        tema_activo=_ctx_tema_cc,
+        pregunta_pendiente=None,
+    )
+    return {
+        "success": True,
+        "tipo_respuesta": "comparacion_libre",
+        "respuesta": _cmp_txt_cc,
+        "grafico_tipo":   "barras",
+        "inicio_a":      _ta_fi_cc,
+        "fin_a":         _ta_ff_cc,
+        "label_a":       _lbl_a_cc,
+        "label_largo_a": _lbl_largo_a_cc,
+        "inicio_b":      _per_b_cc["inicio"],
+        "fin_b":         _per_b_cc["fin"],
+        "fin_b_comparado": _per_b_cc.get("fin_comparado"),
+        "label_b":       _lbl_b_cc,
+        "label_largo_b": _per_b_cc["label"],
+        "granularidad":  _gran_cc,
+        "puede_generar_reporte": False,
+        "sugerencia":    None,
+        "plantilla_disponible": None,
+        "columnas": [], "filas": [], "total_filas": 0,
+        "totales": {}, "tiene_grafico": True,
+        "log_id": None,
     }
