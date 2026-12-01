@@ -5,8 +5,17 @@ grafico, agregar/quitar comparacion, mostrar tabla, filtrar por tipo de
 documento o comparar con otro periodo, todo SIN nueva consulta a BD.
 """
 import re as _re
+import json as _json
+import time
+import logging
+from datetime import datetime, date as _date
 
+from ..audit_logger import log_query, crear_conversacion, upsert_contexto
+from ..comun.calculos import calcular_totales_y_kpis
+from ..comun.deteccion import _TIME_KEYS
 from .periodos import _qt
+
+logger = logging.getLogger(__name__)
 
 # ── Python-first: cambio de tipo de gráfico sin nueva consulta ───────────────
 _CAMBIO_GRAFICO_RE = _re.compile(
@@ -351,3 +360,285 @@ def _preparar_serie_grafico(columnas, filas, tipo_pedido="", categoria=""):
     valor = "total" if "total" in low[valor_idx] else low[valor_idx].replace(" ", "_")
     return ([etiqueta, valor],
             [[k, v] for k, v in items], tipo, etiqueta, valor, aviso)
+
+
+# ── Python-first: cambio de gráfico (F9 + F10) ───────────────────────────────
+def _responder_cambio_grafico(context, pregunta, start_time, conv, contexto_activo,
+                               max_rows, m_grafico_a, m_grafico_b, tiene_temporal):
+    """F9+F10: cambio de tipo de gráfico (reporte activo, comparación libre, SQL anterior)."""
+    from .. import services as _svc
+    from ..comun.diseno import construir_vista_previa as _cvp
+    from ..audit_logger import actualizar_conversacion as _act_conv
+    from ..tipos.financiero import ReporteFinanciero as _RFin
+
+    # ── F9 parte 1: reporte activo con diseño JSON ────────────────────────────
+    _diseno_rc = None
+    if conv and isinstance(conv.get("diseno_json"), dict):
+        _diseno_rc = conv["diseno_json"]
+    elif conv and conv.get("diseno_json"):
+        try:
+            _diseno_rc = _json.loads(conv["diseno_json"])
+        except (TypeError, ValueError):
+            _diseno_rc = None
+    _es_reporte_activo = bool(
+        conv
+        and conv.get("estado") in ("vista_previa", "generado", "respondido")
+        and isinstance(_diseno_rc, dict)
+        and (_diseno_rc.get("tipo_grafico") or _diseno_rc.get("periodo"))
+        and conv.get("sql_generado")
+    )
+    _cmd_grafico_rc = bool(
+        m_grafico_a or m_grafico_b
+        or _SIN_GRAFICO_RE.match(pregunta)
+        or _CON_COMPARACION_RE.match(pregunta)
+        or _QUITAR_COMPARACION_RE.match(pregunta)
+    )
+    _es_comparacion_activa = bool(
+        ((contexto_activo or {}).get("tema_activo") or {}).get("es_comparacion")
+    )
+    if (_es_reporte_activo and _cmd_grafico_rc and not tiene_temporal
+            and not _es_comparacion_activa):
+        _tipo_actual_rc = str(_diseno_rc.get("tipo_grafico") or "ninguno").lower()
+        if m_grafico_a:
+            _nuevo_tipo_rc = _TIPO_GRAFICO_MAP.get(
+                m_grafico_a.group(2).lower().strip(), "barras"
+            )
+        elif _SIN_GRAFICO_RE.match(pregunta):
+            _nuevo_tipo_rc = "ninguno"
+        elif _CON_COMPARACION_RE.match(pregunta):
+            _nuevo_tipo_rc = "comparacion"
+        elif _QUITAR_COMPARACION_RE.match(pregunta):
+            _nuevo_tipo_rc = ("barras" if _tipo_actual_rc == "comparacion"
+                              else (_tipo_actual_rc or "barras"))
+        else:
+            _nuevo_tipo_rc = "lineas" if _tipo_actual_rc in ("", "ninguno") else _tipo_actual_rc
+        try:
+            _cols_rc, _filas_rc = _svc._revalidar_y_ejecutar(
+                conv["sql_generado"], context, max_rows
+            )
+            _per_rc = _diseno_rc.get("periodo") or {}
+            _fi_rc, _ff_rc = _per_rc.get("inicio"), _per_rc.get("fin")
+            try:
+                _dias_rc = (
+                    _date.fromisoformat(str(_ff_rc)) - _date.fromisoformat(str(_fi_rc))
+                ).days + 1
+            except Exception:
+                _dias_rc = 0
+            _per_tipo_rc = "mes" if _dias_rc >= 28 else "semana"
+            _diseno_nuevo_rc = dict(_diseno_rc)
+            _diseno_nuevo_rc["tipo_grafico"] = _nuevo_tipo_rc
+            _secs_rc = dict(_diseno_nuevo_rc.get("secciones") or {})
+            _secs_rc["grafico"] = _nuevo_tipo_rc != "ninguno"
+            _diseno_nuevo_rc["secciones"] = _secs_rc
+            _totales_rc = calcular_totales_y_kpis(_cols_rc, _filas_rc)
+            _cls_rc = _svc._TIPOS_REPORTE.get(conv.get("categoria") or "", _RFin)
+            _hall_rc = _cls_rc().hallazgos(_cols_rc, _filas_rc) if _filas_rc else ""
+            _vista_rc = _cvp(
+                _diseno_nuevo_rc, _cols_rc, _filas_rc, _totales_rc, _hall_rc
+            )
+            _vista_rc["tipo_grafico"] = _nuevo_tipo_rc
+            _vista_rc["periodo_inicio"] = str(_fi_rc) if _fi_rc else None
+            _vista_rc["periodo_fin"] = str(_ff_rc) if _ff_rc else None
+            _vista_rc["periodo_tipo"] = _per_tipo_rc
+            if _nuevo_tipo_rc != "ninguno":
+                _tipo_reporte_rc = str(
+                    _diseno_nuevo_rc.get("tipo_reporte") or ""
+                ).lower()
+                if not _tipo_reporte_rc:
+                    _titulo_rc_l = str(_diseno_nuevo_rc.get("titulo") or "").lower()
+                    _cat_rc_l = str(conv.get("categoria") or "").lower()
+                    _tipo_reporte_rc = (
+                        "ventas" if "venta" in _titulo_rc_l or "venta" in _cat_rc_l
+                        else _cat_rc_l
+                    )
+                from .comparaciones import _construir_serie_grafico as _csg_rc
+                _serie_rc = _csg_rc(
+                    _cols_rc, _filas_rc, context, _tipo_reporte_rc,
+                    _fi_rc, _ff_rc, _per_tipo_rc,
+                )
+                if _serie_rc:
+                    if _QUITAR_COMPARACION_RE.match(pregunta):
+                        _serie_rc.pop("comparacion", None)
+                    _vista_rc["serie_grafico"] = _serie_rc
+            _act_conv(conv["id"], estado="vista_previa", diseno=_diseno_nuevo_rc)
+            if _nuevo_tipo_rc == "ninguno":
+                _resp_rc = ("Listo, quité el gráfico del reporte."
+                            " ¿Lo vuelvo a poner en barras o en líneas?")
+            elif _nuevo_tipo_rc == "comparacion":
+                _resp_rc = ("Listo, el gráfico del reporte ahora compara este periodo"
+                            " con el anterior. ¿Lo quieres en barras o en líneas?")
+            else:
+                _tipo_txt_rc = {
+                    "barras": "barras", "barras_h": "barras horizontales",
+                    "lineas": "líneas", "apiladas": "barras apiladas",
+                }.get(_nuevo_tipo_rc, _nuevo_tipo_rc)
+                _resp_rc = (f"Listo, el gráfico del reporte ahora está en {_tipo_txt_rc}."
+                            " ¿Lo quieres también comparado con el periodo anterior?")
+            upsert_contexto(
+                context["user_id"],
+                nuevo_turno={"pregunta": pregunta[:300], "resumen": _resp_rc[:300],
+                             "ts": datetime.now().isoformat()},
+                tema_activo=(contexto_activo or {}).get("tema_activo"),
+                pregunta_pendiente=None,
+            )
+            return {
+                "success": True,
+                "tipo_respuesta": "vista_previa",
+                "reporte_conv_vp": True,
+                "respuesta": _resp_rc,
+                "vista_previa": _vista_rc,
+                "puede_generar_reporte": False,
+                "sugerencia": None,
+                "plantilla_disponible": None,
+                "columnas": [], "filas": [],
+                "total_filas": len(_filas_rc),
+                "totales": {},
+                "tiene_grafico": _nuevo_tipo_rc != "ninguno",
+                "log_id": conv["log_id"],
+                "columnas_opcionales": [],
+            }
+        except Exception as _e_rc:
+            logger.warning("Cambio de gráfico del reporte falló, siguiendo flujo normal: %s", _e_rc)
+
+    # ── F10: cambio de gráfico en comparación libre activa ───────────────────
+    _pide_grafico_cmp = bool(
+        m_grafico_a or m_grafico_b
+        or _re.search(r"\b(?:en|con|ver(?:lo)?|mu[eé]str(?:ame|alo)?|pon(?:lo)?|haz(?:lo|me)?|quiero)\b.{0,30}\bgr[aá]fic", pregunta, _re.IGNORECASE)
+        or _re.search(r"\bgr[aá]fic[oa]\b", pregunta, _re.IGNORECASE)
+    )
+    if _pide_grafico_cmp and not tiene_temporal:
+        _ta_cg = (contexto_activo or {}).get("tema_activo") or {}
+        if _ta_cg.get("es_comparacion"):
+            if m_grafico_a:
+                _tipo_raw_cg = m_grafico_a.group(2).lower().strip()
+                _new_tipo_cg = _TIPO_GRAFICO_MAP.get(_tipo_raw_cg, "barras")
+            else:
+                _new_tipo_cg = "lineas"
+            _lbl_a_cg = _ta_cg.get("label_a") or "Período A"
+            _lbl_b_cg = _ta_cg.get("label_b") or "Período B"
+            _tipo_txt_cg = {
+                "barras": "barras", "barras_h": "barras horizontales",
+                "lineas": "líneas", "apiladas": "barras apiladas",
+            }.get(_new_tipo_cg, _new_tipo_cg)
+            _resp_cg = (
+                "Aquí tienes la comparación en gráfico."
+                "\n¿Lo preparo como reporte o lo quieres en barras?"
+            )
+            log_query(
+                user_id=context["user_id"],
+                username=context["username"],
+                sucursal_id=context["sucursal_id"],
+                pregunta=pregunta,
+                estado="OK",
+                categoria="comparacion_libre",
+                sql_generado="",
+                tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+            )
+            upsert_contexto(
+                context["user_id"],
+                nuevo_turno={"pregunta": pregunta[:300], "resumen": _resp_cg[:300],
+                             "ts": datetime.now().isoformat()},
+                tema_activo=None,
+                pregunta_pendiente=None,
+            )
+            return {
+                "success": True,
+                "tipo_respuesta": "comparacion_libre",
+                "respuesta": _resp_cg,
+                "grafico_tipo":   _new_tipo_cg,
+                "inicio_a":      _ta_cg.get("fecha_inicio"),
+                "fin_a":         _ta_cg.get("fecha_fin"),
+                "label_a":       _lbl_a_cg,
+                "label_largo_a": _ta_cg.get("label_largo_a") or _lbl_a_cg,
+                "inicio_b":      _ta_cg.get("inicio_b"),
+                "fin_b":         _ta_cg.get("fin_b"),
+                "fin_b_comparado": _ta_cg.get("fin_b_comparado"),
+                "label_b":       _lbl_b_cg,
+                "label_largo_b": _ta_cg.get("label_largo_b") or _lbl_b_cg,
+                "granularidad":  _ta_cg.get("granularidad") or "mes",
+                "puede_generar_reporte": False,
+                "sugerencia":    None,
+                "plantilla_disponible": None,
+                "columnas": [], "filas": [], "total_filas": 0,
+                "totales": {}, "tiene_grafico": True,
+                "log_id": None,
+            }
+
+    # ── F9 parte 2: cambio de gráfico sobre SQL anterior ─────────────────────
+    if (m_grafico_a or m_grafico_b) and not tiene_temporal and conv and conv.get("sql_generado"):
+        if m_grafico_a:
+            _tipo_raw = m_grafico_a.group(2).lower().strip()
+            _new_grafico = _TIPO_GRAFICO_MAP.get(_tipo_raw, "barras")
+        else:
+            _ta_cols = ((contexto_activo or {}).get("tema_activo") or {}).get("columnas") or []
+            _ta_cols_l = [c.lower() for c in _ta_cols]
+            if any(k in c for c in _ta_cols_l for k in _TIME_KEYS):
+                _new_grafico = "lineas"
+            elif 2 <= len(_ta_cols) <= 5:
+                _new_grafico = "barras"
+            else:
+                _new_grafico = "barras_h"
+        try:
+            _pf_cols, _pf_rows = _svc._revalidar_y_ejecutar(conv["sql_generado"], context, max_rows)
+            _pf_rc = len(_pf_rows)
+            _pf_elapsed = round((time.time() - start_time) * 1000, 2)
+            _pf_log_id = log_query(
+                user_id=context["user_id"],
+                username=context["username"],
+                sucursal_id=context["sucursal_id"],
+                pregunta=pregunta,
+                sql_generado=conv["sql_generado"],
+                estado="OK",
+                filas_devueltas=_pf_rc,
+                tiempo_ejecucion_ms=_pf_elapsed,
+                categoria=conv.get("categoria") or "",
+                explicacion=conv.get("explicacion") or "",
+                resumen=conv.get("resumen") or "",
+            )
+            if _pf_rc > 0 and _pf_log_id and _pf_log_id > 0:
+                crear_conversacion(context["user_id"], _pf_log_id)
+            _pf_totales = calcular_totales_y_kpis(_pf_cols, _pf_rows)
+            _pf_tipo_txt = {"barras": "barras", "barras_h": "barras horizontales",
+                            "lineas": "líneas", "apiladas": "barras apiladas"}.get(_new_grafico, _new_grafico)
+            _pf_respuesta = f"Aquí tienes los datos en gráfico de {_pf_tipo_txt}."
+            if _new_grafico in ("barras", "barras_h", "apiladas"):
+                _pf_respuesta += " ¿Lo quieres en línea, en tabla o comparado con el mes anterior?"
+            else:
+                _pf_respuesta += " ¿Lo quieres en barras, en tabla o comparado con el periodo anterior?"
+            upsert_contexto(
+                context["user_id"],
+                nuevo_turno={"pregunta": pregunta[:300], "resumen": _pf_respuesta[:300],
+                             "ts": datetime.now().isoformat()},
+                tema_activo=None,
+                pregunta_pendiente=None,
+            )
+            return {
+                "success": True,
+                "tipo_respuesta": "consulta",
+                "pregunta": pregunta,
+                "explicacion": conv.get("explicacion") or "",
+                "respuesta": _pf_respuesta,
+                "mostrar": "grafico" if _new_grafico not in ("", "ninguno") else "texto",
+                "mostrar_tabla": False,
+                "ofrecer_reporte": False,
+                "sugerencia": None,
+                "puede_generar_reporte": _pf_rc > 0,
+                "plantilla_disponible": None,
+                "sql": conv["sql_generado"] if context["is_admin"] else None,
+                "columnas": _pf_cols,
+                "filas": _pf_rows,
+                "total_filas": _pf_rc,
+                "tiene_grafico": _new_grafico not in ("", "ninguno"),
+                "grafico_tipo": _new_grafico,
+                "log_id": _pf_log_id,
+                "tiempo_ms": _pf_elapsed,
+                "sucursal": context["sucursal_nombre"],
+                "max_rows_alcanzado": _pf_rc >= max_rows,
+                "totales": _pf_totales,
+                "columnas_opcionales": [],
+                "preguntas_relacionadas": [],
+            }
+        except Exception as _e_pf:
+            logger.warning("Python-first cambio_grafico falló, siguiendo flujo normal: %s", _e_pf)
+
+    return None
