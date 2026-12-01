@@ -513,3 +513,23 @@ def _respuesta_vendedor_vago(context: dict, max_rows: int, start_time: float,
         "fecha_inicio": _ini.isoformat(), "fecha_fin": _fin.isoformat(),
         "periodo_etiqueta": _etq, "categoria": "ventas",
     }
+
+
+def _responder_ventas_vendedor(accion, pregunta_original, _es_reporte_vago):
+    """F3: ventas por vendedor (no implementado aún)."""
+    if accion or _es_reporte_vago or not _es_vendedor(pregunta_original):
+        return None
+    return {
+        "success": True, "tipo_respuesta": "consulta",
+        "respuesta": (
+            "Por ahora no tengo el reporte de ventas por vendedor. "
+            "Puedo mostrarte las ventas por cliente, por producto o por marca. "
+            "¿Cuál prefieres?\n\n"
+            "1. Por cliente\n2. Por producto\n3. Por marca"
+        ),
+        "mostrar": "texto", "mostrar_tabla": False,
+        "ofrecer_reporte": False, "sugerencia": None,
+        "puede_generar_reporte": False, "plantilla_disponible": None,
+        "columnas": [], "filas": [], "total_filas": 0, "totales": {},
+        "tiene_grafico": False, "tarjetas": [], "log_id": None,
+    }

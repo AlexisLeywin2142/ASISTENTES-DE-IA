@@ -87,6 +87,7 @@ from .temas.clientes import (
 )
 from .temas.productos import (
     _build_stock_bajo_sql, _texto_stock_bajo_natural, _respuesta_top_productos_vago,
+    _responder_top_productos,
 )
 from .temas import marcas as _temas_marcas
 from .temas.marcas import _respuesta_marcas, _log_y_guardar_marcas
@@ -98,9 +99,11 @@ from .temas.resumen import calcular as _calcular_resumen, es_resumen as _es_resu
 from .temas.alertas import calcular as _calcular_alertas
 from .temas.notas_credito import (
     _es_credito_pendente, _respuesta_credito_pendiente_vago,
+    _responder_credito_pendiente,
 )
 from .temas.notas_credito_nc import (
     _es_nc_emitida, _respuesta_nc_emitida_vago,
+    _responder_nc_emitida,
 )
 from .temas.comparaciones import (
     _es_diseno_comparacion, _filas_comparacion_desde_diseno,
@@ -114,11 +117,12 @@ from .temas.reportes import (
 )
 from .temas.cobranzas import (
     _es_cobranza, _respuesta_cobranza_vago,
+    _responder_cobranza,
 )
 from .temas.ventas import (
     _texto_ventas_por_vendedor, _texto_conteo_ventas,
     _respuesta_ventas_por_mes, _respuesta_conteo_comprobantes,
-    _es_vendedor, _respuesta_vendedor_vago,
+    _es_vendedor, _respuesta_vendedor_vago, _responder_ventas_vendedor,
 )
 from .temas import documentos as _temas_documentos
 from .temas.helpers import (
@@ -3703,52 +3707,17 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
                             tema_resp=_ta_mc)
         return _resp_mc
 
-    # ── Python-first: top de productos (antes del menú de temas vagos) ────────
-    # «dime los productos mas vendidos» sin periodo debe resolverse siempre aquí
-    # con SQL fijo: este mes hasta hoy, top 10 numerado y sin tabla completa.
-    _TOP_PRODUCTOS_RE = _re.compile(
-        r"\b(?:productos?d?\s+(?:mas|m[aá]s)\s+vendid\w*"
-        r"|(?:mas|m[aá]s)\s+vendid\w*\s+(?:productos?d?|art[ií]culos?)"
-        r"|top\s+(?:de\s+)?productos?d?"
-        r"|productos?d?\s+top)\b",
-        _re.IGNORECASE,
-    )
-    if (not accion and not _es_reporte_vago
-            and _TOP_PRODUCTOS_RE.search(_norm_vago)):
-        _resp_tp_directa = _respuesta_top_productos_vago(
-            context, max_rows, start_time, _periodo_en_respuesta_vago(pregunta) or "",
-            limite=_detectar_limite_pedido(pregunta_original) or 10)
-        _pend_tp_directa = _armar_pendiente_resultado(
-            _resp_tp_directa, ["tabla", "grafico", "comparacion"],
-            sujeto="los productos más vendidos", categoria="productos")
-        upsert_contexto(
-            context["user_id"],
-            nuevo_turno={"pregunta": pregunta[:300],
-                         "resumen": _resp_tp_directa.get("respuesta", "")[:300],
-                         "ts": datetime.now().isoformat()},
-            tema_activo=_ta_vago,
-            pregunta_pendiente=(_json_global.dumps(_pend_tp_directa, ensure_ascii=False)
-                                if _pend_tp_directa else None),
-        )
-        return _resp_tp_directa
+    # ── Python-first: top de productos (F2) ──────────────────────────────────
+    _r_top_prod = _responder_top_productos(
+        context, pregunta, pregunta_original, accion, max_rows,
+        start_time, _norm_vago, _es_reporte_vago, _ta_vago)
+    if _r_top_prod is not None:
+        return _r_top_prod
 
-    # ── Python-first: ventas por vendedor (no implementado aún) ────────────
-    if (not accion and not _es_reporte_vago
-            and _es_vendedor(pregunta_original)):
-        return {
-            "success": True, "tipo_respuesta": "consulta",
-            "respuesta": (
-                "Por ahora no tengo el reporte de ventas por vendedor. "
-                "Puedo mostrarte las ventas por cliente, por producto o por marca. "
-                "¿Cuál prefieres?\n\n"
-                "1. Por cliente\n2. Por producto\n3. Por marca"
-            ),
-            "mostrar": "texto", "mostrar_tabla": False,
-            "ofrecer_reporte": False, "sugerencia": None,
-            "puede_generar_reporte": False, "plantilla_disponible": None,
-            "columnas": [], "filas": [], "total_filas": 0, "totales": {},
-            "tiene_grafico": False, "tarjetas": [], "log_id": None,
-        }
+    # ── Python-first: ventas por vendedor (F3) ───────────────────────────────
+    _r_vendedor = _responder_ventas_vendedor(accion, pregunta_original, _es_reporte_vago)
+    if _r_vendedor is not None:
+        return _r_vendedor
 
     if (not _pend_vago and not _vago_resuelto and not accion
             and not _es_reporte_vago):
@@ -3760,64 +3729,26 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
             })
             return _resp_vaga(_txt_vago, _tbl_vago, _ops_vago)
 
-    # ── Python-first: crédito pendiente y top productos (sin Gemini) ────────
-    if (not accion and not _es_reporte_vago and not _pend_vago
-            and _es_credito_pendente(pregunta)):
-        _resp_cr_directa = _respuesta_credito_pendiente_vago(
-            context, max_rows, start_time)
-        _pend_cr_directa = _armar_pendiente_resultado(
-            _resp_cr_directa, ["tabla"],
-            sujeto="las ventas al crédito por cobrar", categoria="ventas")
-        upsert_contexto(
-            context["user_id"],
-            nuevo_turno={"pregunta": pregunta[:300],
-                         "resumen": _resp_cr_directa.get("respuesta", "")[:300],
-                         "ts": datetime.now().isoformat()},
-            tema_activo=_ta_vago,
-            pregunta_pendiente=(_json_global.dumps(_pend_cr_directa, ensure_ascii=False)
-                                if _pend_cr_directa else None),
-        )
-        return _resp_cr_directa
+    # ── Python-first: crédito pendiente (F4) ─────────────────────────────────
+    _r_credito = _responder_credito_pendiente(
+        context, pregunta, accion, max_rows, start_time,
+        _es_reporte_vago, _pend_vago, _ta_vago)
+    if _r_credito is not None:
+        return _r_credito
 
-    # ── Python-first: notas de crédito emitidas (documen='NCR') ─────────────
-    if (not accion and not _es_reporte_vago and not _pend_vago
-            and _es_nc_emitida(pregunta)):
-        _resp_nc = _respuesta_nc_emitida_vago(
-            context, max_rows, start_time,
-            _periodo_en_respuesta_vago(pregunta) or "", pregunta)
-        _pend_nc = _armar_pendiente_resultado(
-            _resp_nc, ["tabla"],
-            sujeto="las notas de crédito emitidas", categoria="ventas")
-        upsert_contexto(
-            context["user_id"],
-            nuevo_turno={"pregunta": pregunta[:300],
-                         "resumen": _resp_nc.get("respuesta", "")[:300],
-                         "ts": datetime.now().isoformat()},
-            tema_activo=_ta_vago,
-            pregunta_pendiente=(_json_global.dumps(_pend_nc, ensure_ascii=False)
-                                if _pend_nc else None),
-        )
-        return _resp_nc
+    # ── Python-first: notas de crédito emitidas (F5) ─────────────────────────
+    _r_nc = _responder_nc_emitida(
+        context, pregunta, accion, max_rows, start_time,
+        _es_reporte_vago, _pend_vago, _ta_vago)
+    if _r_nc is not None:
+        return _r_nc
 
-    # ── Python-first: cobranzas (ingreso + detcajaing) ───────────────────────
-    if (not accion and not _es_reporte_vago and not _pend_vago
-            and _es_cobranza(pregunta)):
-        _resp_cob = _respuesta_cobranza_vago(
-            context, max_rows, start_time,
-            _periodo_en_respuesta_vago(pregunta) or "", pregunta)
-        _pend_cob = _armar_pendiente_resultado(
-            _resp_cob, ["tabla"],
-            sujeto="las cobranzas", categoria="cobranzas")
-        upsert_contexto(
-            context["user_id"],
-            nuevo_turno={"pregunta": pregunta[:300],
-                         "resumen": _resp_cob.get("respuesta", "")[:300],
-                         "ts": datetime.now().isoformat()},
-            tema_activo=_ta_vago,
-            pregunta_pendiente=(_json_global.dumps(_pend_cob, ensure_ascii=False)
-                                if _pend_cob else None),
-        )
-        return _resp_cob
+    # ── Python-first: cobranzas (F6) ─────────────────────────────────────────
+    _r_cobranza = _responder_cobranza(
+        context, pregunta, accion, max_rows, start_time,
+        _es_reporte_vago, _pend_vago, _ta_vago)
+    if _r_cobranza is not None:
+        return _r_cobranza
 
     # ── Python-first: periodos simples (sin llamar a Gemini) ────────────────
     _r_periodo_simple = _responder_periodo_simple(

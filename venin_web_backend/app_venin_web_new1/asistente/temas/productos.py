@@ -1,13 +1,16 @@
 """Funciones de stock, stock bajo y top de productos vendidos."""
+import re as _re
+import json as _json_global
 import time
 import logging
-from datetime import date
+from datetime import date, datetime
 from django.db import connection
 
-from ..audit_logger import log_query, crear_conversacion
+from ..audit_logger import log_query, crear_conversacion, upsert_contexto
+from ..comun.estado import _armar_pendiente_resultado
 from .periodos import _detectar_periodo_simple, _MESES_NOMBRE
-from .vagos import _resp_vaga
-from .helpers import _construir_lista_ranking
+from .vagos import _resp_vaga, _periodo_en_respuesta_vago
+from .helpers import _construir_lista_ranking, _detectar_limite_pedido
 
 logger = logging.getLogger(__name__)
 
@@ -172,3 +175,36 @@ def _respuesta_top_productos_vago(context: dict, max_rows: int,
         "lista_ranking": _lista_ranking_tp,
         "tarjetas": _tarjetas_tp,
     }
+
+
+# ── Python-first: top productos (F2) ─────────────────────────────────────────
+_TOP_PRODUCTOS_RE = _re.compile(
+    r"\b(?:productos?d?\s+(?:mas|m[aá]s)\s+vendid\w*"
+    r"|(?:mas|m[aá]s)\s+vendid\w*\s+(?:productos?d?|art[ií]culos?)"
+    r"|top\s+(?:de\s+)?productos?d?"
+    r"|productos?d?\s+top)\b",
+    _re.IGNORECASE,
+)
+
+
+def _responder_top_productos(context, pregunta, pregunta_original, accion, max_rows,
+                              start_time, _norm_vago, _es_reporte_vago, _ta_vago):
+    """F2: top de productos más vendidos (Python-first, sin Gemini)."""
+    if accion or _es_reporte_vago or not _TOP_PRODUCTOS_RE.search(_norm_vago):
+        return None
+    _resp_tp = _respuesta_top_productos_vago(
+        context, max_rows, start_time, _periodo_en_respuesta_vago(pregunta) or "",
+        limite=_detectar_limite_pedido(pregunta_original) or 10)
+    _pend_tp = _armar_pendiente_resultado(
+        _resp_tp, ["tabla", "grafico", "comparacion"],
+        sujeto="los productos más vendidos", categoria="productos")
+    upsert_contexto(
+        context["user_id"],
+        nuevo_turno={"pregunta": pregunta[:300],
+                     "resumen": _resp_tp.get("respuesta", "")[:300],
+                     "ts": datetime.now().isoformat()},
+        tema_activo=_ta_vago,
+        pregunta_pendiente=(_json_global.dumps(_pend_tp, ensure_ascii=False)
+                            if _pend_tp else None),
+    )
+    return _resp_tp

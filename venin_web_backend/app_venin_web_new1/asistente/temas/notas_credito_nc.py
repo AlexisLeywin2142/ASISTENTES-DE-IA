@@ -1,11 +1,14 @@
 """Detección y respuesta para notas de crédito emitidas (documen='NCR')."""
+import json
 import time
 import logging
+from datetime import datetime
 from django.db import connection
 
-from ..audit_logger import log_query, crear_conversacion
+from ..audit_logger import log_query, crear_conversacion, upsert_contexto
+from ..comun.estado import _armar_pendiente_resultado
 from .periodos import _qt, _detectar_periodo_simple
-from .vagos import _resp_vaga
+from .vagos import _resp_vaga, _periodo_en_respuesta_vago
 
 logger = logging.getLogger(__name__)
 
@@ -122,3 +125,25 @@ def _respuesta_nc_emitida_vago(context: dict, max_rows: int,
         "tarjetas": _tarjetas,
         "log_id": _log,
     }
+
+
+def _responder_nc_emitida(context, pregunta, accion, max_rows, start_time,
+                           _es_reporte_vago, _pend_vago, _ta_vago):
+    """F5: notas de crédito emitidas (Python-first, sin Gemini)."""
+    if accion or _es_reporte_vago or _pend_vago or not _es_nc_emitida(pregunta):
+        return None
+    _resp_nc = _respuesta_nc_emitida_vago(
+        context, max_rows, start_time,
+        _periodo_en_respuesta_vago(pregunta) or "", pregunta)
+    _pend_nc = _armar_pendiente_resultado(
+        _resp_nc, ["tabla"],
+        sujeto="las notas de crédito emitidas", categoria="ventas")
+    upsert_contexto(
+        context["user_id"],
+        nuevo_turno={"pregunta": pregunta[:300],
+                     "resumen": _resp_nc.get("respuesta", "")[:300],
+                     "ts": datetime.now().isoformat()},
+        tema_activo=_ta_vago,
+        pregunta_pendiente=(json.dumps(_pend_nc, ensure_ascii=False) if _pend_nc else None),
+    )
+    return _resp_nc

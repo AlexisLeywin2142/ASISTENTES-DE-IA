@@ -1,9 +1,12 @@
 """Detección y respuesta para ventas al crédito pendientes de cobro."""
+import json
 import time
 import logging
+from datetime import datetime
 from django.db import connection
 
-from ..audit_logger import log_query, crear_conversacion
+from ..audit_logger import log_query, crear_conversacion, upsert_contexto
+from ..comun.estado import _armar_pendiente_resultado
 from .periodos import _qt
 from .vagos import _resp_vaga
 
@@ -108,3 +111,23 @@ def _respuesta_credito_pendiente_vago(context: dict, max_rows: int,
         "tarjetas": _tarjetas_nc,
         "log_id": _log_cr,
     }
+
+
+def _responder_credito_pendiente(context, pregunta, accion, max_rows, start_time,
+                                  _es_reporte_vago, _pend_vago, _ta_vago):
+    """F4: crédito pendiente vago (Python-first, sin Gemini)."""
+    if accion or _es_reporte_vago or _pend_vago or not _es_credito_pendente(pregunta):
+        return None
+    _resp_cr = _respuesta_credito_pendiente_vago(context, max_rows, start_time)
+    _pend_cr = _armar_pendiente_resultado(
+        _resp_cr, ["tabla"],
+        sujeto="las ventas al crédito por cobrar", categoria="ventas")
+    upsert_contexto(
+        context["user_id"],
+        nuevo_turno={"pregunta": pregunta[:300],
+                     "resumen": _resp_cr.get("respuesta", "")[:300],
+                     "ts": datetime.now().isoformat()},
+        tema_activo=_ta_vago,
+        pregunta_pendiente=(json.dumps(_pend_cr, ensure_ascii=False) if _pend_cr else None),
+    )
+    return _resp_cr
