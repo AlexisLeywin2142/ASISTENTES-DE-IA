@@ -4104,7 +4104,8 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
     # ── Documentos: menú y generación directa (handler Python, sin Gemini) ─────
     # Excluir preguntas de capacidades/ayuda para que no caigan en es_menu_documentos
     # (el regex _RE_MENU incluye «que puedes hacer», que es capacidades, no menú de docs).
-    if not accion and not _es_capacidades(pregunta) and not _es_ayuda(pregunta):
+    if (not accion and not _es_capacidades(pregunta) and not _es_ayuda(pregunta)
+            and not _es_clientes_nuevos(pregunta)):
         _resp_documentos = procesar_documentos(
             user, pregunta, context, contexto_activo, max_rows, start_time)
         if _resp_documentos is not None:
@@ -4212,7 +4213,7 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
         len(_q_norm_seg.split()) <= 6
         or bool(_re.match(r"^(?:y\s+)?(?:del?|en|de\s+el|del\s+año|del\s+ano)\b", _q_norm_seg))
     )
-    if _es_solo_periodo and not accion:
+    if _es_solo_periodo and not accion and not _es_clientes_nuevos(pregunta):
         from .temas.periodos import msg_periodo_sin_datos as _msg_psd2
         _ta_seg = (contexto_activo or {}).get("tema_activo") or {}
         _dom_seg = str(_ta_seg.get("categoria") or "ventas").lower()
