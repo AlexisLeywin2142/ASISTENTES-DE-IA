@@ -374,6 +374,11 @@ def _area_solo_ayuda(texto: str) -> "str | None":
 def _es_pedido_nombres(texto: str) -> "str | None":
     """Devuelve la categoría cuando se piden NOMBRES (no un ranking)."""
     t = _re.sub(r"\s+", " ", _qt(texto or "").lower())
+    # «solo personas» / «solo empresas» como filtro por tipo de documento
+    if _re.search(r"\bsolo\s+personas?\b", t):
+        return "personas"
+    if _re.search(r"\bsolo\s+empresas?\b", t):
+        return "empresas"
     _pide = any(k in t for k in (
         "nombres", "nombre de", "su nombre", "sus nombres", "como se llaman",
         "cuales son", "lista de nombres", "dime cuales", "pasas sus nombres",

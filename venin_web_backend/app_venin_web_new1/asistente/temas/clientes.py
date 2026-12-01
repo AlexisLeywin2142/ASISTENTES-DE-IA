@@ -10,6 +10,10 @@ def _es_clientes_tengo(texto):
             r"^(?:(?:cuantos?|cauntos?)\s+clientes?\s+(?:tengo|hay|tenemos|registrados?)"
             r"|total\s+de\s+clientes?|clientes?\s+registrados?)\b.*$", t):
         return True
+    # «puedes decir nuestros clientes que tenemos» / «nuestros clientes tenemos»
+    if (_re.search(r"\bnuestros?\s+clientes?\b", t)
+            and _re.search(r"\b(?:tenemos|tengo|hay|registrados?)\b", t)):
+        return True
     # «cuántas empresas trabajan con nosotros» es el mismo conteo directo.
     # Se toleran faltas habituales: «cauntas emoresas…».
     return bool(_re.match(

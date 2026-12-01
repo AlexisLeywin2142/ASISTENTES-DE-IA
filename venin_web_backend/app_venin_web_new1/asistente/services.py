@@ -2354,10 +2354,13 @@ def _respuesta_lista_nombres(context: dict, categoria: str, pregunta: str,
                              start_time: float) -> dict:
     """Lista numerada de TODOS los nombres (máx. 50), sin tabla de datos."""
     _params = []
-    if categoria in ("empresas", "clientes"):
+    if categoria in ("empresas", "clientes", "personas"):
         _where = "WHERE 1=1"
         if categoria == "empresas":
             _where += " AND CHAR_LENGTH(COALESCE(c.ruc,'')) = 11"
+        elif categoria == "personas":
+            _where += (" AND (CHAR_LENGTH(COALESCE(c.ruc,'')) != 11"
+                       " OR c.ruc IS NULL OR c.ruc = '')")
         if not context.get("is_admin") and context.get("sucursal_id"):
             _where += (
                 " AND EXISTS (SELECT 1 FROM factura f WHERE f.idcliente = c.idcliente"
@@ -2371,7 +2374,9 @@ def _respuesta_lista_nombres(context: dict, categoria: str, pregunta: str,
             "AS nombre " + _base + " ORDER BY nombre LIMIT 51"
         )
         _sql_count = "SELECT COUNT(*) " + _base
-        _etiqueta = "empresas" if categoria == "empresas" else "clientes"
+        _etiqueta = ("empresas" if categoria == "empresas"
+                     else "personas" if categoria == "personas"
+                     else "clientes")
     elif categoria == "proveedores":
         _sql = "SELECT razonsocial AS nombre FROM proveedor ORDER BY razonsocial LIMIT 51"
         _sql_count = "SELECT COUNT(*) FROM proveedor"
@@ -2391,7 +2396,7 @@ def _respuesta_lista_nombres(context: dict, categoria: str, pregunta: str,
         return _resp_vaga("No pude obtener los nombres en este momento. ¿Lo intentamos de nuevo?")
     _items = [[str(f[0] or "")] for f in _filas[:50]]
     _resto = _total > 50
-    _articulo = "las" if _etiqueta == "empresas" else "los"
+    _articulo = "las" if _etiqueta in ("empresas", "personas") else "los"
     _txt = f"Estos son los nombres de {_articulo} {_etiqueta}:"
     if _resto:
         _txt += (f"\nMostrando los primeros 50 de **{_total} {_etiqueta}**. "
