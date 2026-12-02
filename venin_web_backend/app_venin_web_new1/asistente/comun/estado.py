@@ -7,7 +7,7 @@ import json as _json_global
 import time
 from datetime import date, datetime
 
-from ..audit_logger import upsert_contexto
+from ..audit_logger import get_contexto_activo, upsert_contexto
 from ..temas.periodos import (
     _qt, _numero_opcion, _periodo_desde_opcion,
     _es_anio, _anio_solicitado, _rango_desde_etiqueta,
@@ -694,6 +694,190 @@ def _es_pedido_nuevo_para_pendiente(texto: str) -> bool:
 _CATEGORIAS_MARCA = (
     "marcas", "productos_marca", "stock_marca", "ventas_marca", "top_marca",
 )
+
+
+def _json_seguro(valor):
+    """Deja el valor listo para guardarse en el JSON del contexto."""
+    if isinstance(valor, dict):
+        return {str(k): _json_seguro(v) for k, v in valor.items()}
+    if isinstance(valor, (list, tuple)):
+        return [_json_seguro(v) for v in valor]
+    if valor is None or isinstance(valor, (str, int, float, bool)):
+        return valor
+    convertido = serialize_cell_value(valor)
+    if isinstance(convertido, (str, int, float, bool)) or convertido is None:
+        return convertido
+    return str(convertido)
+
+
+def _inferir_categoria_tema(pregunta: str, columnas=None) -> str:
+    """Categoría aproximada para temas que no la trajeron en la respuesta."""
+    t = _qt(pregunta or "").lower()
+    cols = " ".join(str(c) for c in (columnas or [])).lower()
+    texto = f"{t} {cols}"
+    # Compras y ventas antes que productos/clientes: sus columnas contienen
+    # «num_productos» o «cliente» y no deben cambiar el tema.
+    if any(k in texto for k in ("compra", "proveedor", "idcompra")):
+        return "compras"
+    if (_re.search(r"\bventas?\b", t) or any(k in texto for k in (
+            "factura", "boleta", "comprobante", "vendimos", "idfactura"))):
+        return "ventas"
+    if any(k in texto for k in ("producto", "articulo", "stock", "inventario",
+                                "marca")):
+        return "productos"
+    if any(k in texto for k in ("cliente", "idcliente", "ruc", "dni")):
+        return "clientes_nuevos" if "nuevo" in t else "clientes"
+    if any(k in texto for k in ("cobranza", "credito", "pago")):
+        return "cobranzas"
+    return ""
+
+
+def _tipo_resultado_reciente(pregunta: str, respuesta: dict, categoria: str,
+                             historial: list) -> str:
+    """Clasifica el resultado para saber qué documento se puede armar."""
+    t = _qt(pregunta or "").lower()
+    tipo_respuesta = str(respuesta.get("tipo_respuesta") or "")
+    totales = respuesta.get("totales") or {}
+    texto = " ".join([t, " ".join(str(c) for c in (
+        respuesta.get("columnas") or [])).lower(), str(categoria or "").lower()])
+    if tipo_respuesta == "comparacion_libre" or respuesta.get("comparacion_solicitada"):
+        return "comparacion"
+    if any(k in t for k in ("stock", "inventario", "alerta", "sin stock")):
+        return "stock"
+    if ("resumen" in t or "Venta neta (sin IGV)" in totales
+            or str(respuesta.get("explicacion") or "").startswith("Resumen")):
+        return "resumen"
+    if any(k in t for k in ("cobranz",)):
+        return "cobranzas"
+    if any(k in t for k in ("credito", "crédito", "nota de credito",
+                            "nota de crédito")):
+        return "creditos"
+    if _re.search(r"\b[uú]ltim[oa]s?\s+\d+|\b[uú]ltim[oa]s?\s+ventas?", t):
+        return "listado"
+    if any(k in texto for k in ("top ", "ranking", "mas vendid", "más vendid",
+                                "mejores", "que mas compran", "que más compran")):
+        return "ranking"
+    if categoria == "ventas" or _re.search(r"\bventas?\b", t) or any(
+            k in texto for k in ("factura", "boleta", "comprobante", "vendimos")):
+        return "ventas"
+    if categoria == "compras" or any(k in texto for k in ("compra", "proveedor")):
+        return "compras"
+    if categoria in ("clientes", "clientes_nuevos") or any(
+            k in texto for k in ("cliente", "ruc", "dni")):
+        return "clientes"
+    if categoria in ("productos", "inventario") or any(
+            k in texto for k in ("producto", "articulo", "marca")):
+        return "productos"
+    # Una lista de nombres hereda el tema del resultado anterior.
+    if respuesta.get("tabla_opciones") and historial:
+        previo = str(historial[-1].get("tipo_resultado") or "")
+        if previo:
+            return previo
+    return "listado"
+
+
+def registrar_tema_reciente(user, pregunta: str, respuesta: dict) -> None:
+    """Guarda el resultado completo (datos, tarjetas, gráfico y periodo).
+
+    Además de los últimos 5 temas conversacionales, marca cuáles tienen datos
+    reales para que cualquier tema pueda convertirlos en documento.
+    """
+    try:
+        if not isinstance(respuesta, dict) or respuesta.get("success") is False:
+            return
+        if not respuesta.get("filas") and not respuesta.get("respuesta"):
+            return
+        contexto = get_contexto_activo(user.id) or {}
+        tema = dict(contexto.get("tema_activo") or {})
+        historial = [h for h in (tema.get("temas_recientes") or [])
+                     if isinstance(h, dict) and h.get("pregunta") != pregunta]
+
+        def _limpiar(filas, limite=200):
+            return [[serialize_cell_value(v) for v in f]
+                    for f in (filas or [])[:limite]]
+
+        categoria = (str(respuesta.get("categoria") or "").strip()
+                     or _inferir_categoria_tema(
+                         pregunta, respuesta.get("columnas")))
+        sujeto = (str(respuesta.get("titulo") or "").strip()
+                  or str(respuesta.get("explicacion") or "").strip()
+                  or str(pregunta)[:80])
+        tipo_resultado = _tipo_resultado_reciente(
+            pregunta, respuesta, categoria, historial)
+        if (not categoria and respuesta.get("tabla_opciones") and historial
+                and tipo_resultado == historial[-1].get("tipo_resultado")):
+            categoria = str(historial[-1].get("categoria") or "")
+        tabla_opciones = respuesta.get("tabla_opciones") or {}
+        columnas_reporte = list(respuesta.get("columnas") or [])
+        filas_reporte = respuesta.get("filas") or []
+        if not filas_reporte and isinstance(tabla_opciones, dict):
+            columnas_reporte = (columnas_reporte
+                                or list(tabla_opciones.get("columnas") or []))
+            filas_reporte = tabla_opciones.get("filas") or []
+        grafico = (respuesta.get("grafico")
+                   or respuesta.get("grafico_datos")
+                   or respuesta.get("datos_grafico") or {})
+        if not isinstance(grafico, dict):
+            grafico = {}
+        tarjetas = respuesta.get("tarjetas") or []
+        totales = respuesta.get("totales") or {}
+        con_datos = bool(filas_reporte or respuesta.get("lista") or totales
+                         or tarjetas or tipo_resultado == "comparacion")
+        _ini = str(respuesta.get("fecha_inicio")
+                   or respuesta.get("inicio_a") or "")
+        _fin = str(respuesta.get("fecha_fin")
+                   or respuesta.get("fin_a") or "")
+        _periodo = str(respuesta.get("periodo")
+                       or respuesta.get("periodo_etiqueta") or "")
+        if not _periodo and respuesta.get("label_a"):
+            _periodo = (f"{respuesta.get('label_a')} vs "
+                        f"{respuesta.get('label_b') or ''}").strip()
+        historial.append({
+            "pregunta": str(pregunta)[:200],
+            "sujeto": sujeto[:80],
+            "categoria": categoria,
+            "tipo_resultado": tipo_resultado,
+            "tipo_respuesta": str(respuesta.get("tipo_respuesta") or ""),
+            "titulo": str(respuesta.get("titulo") or "")[:160],
+            "columnas": [str(c) for c in (respuesta.get("columnas") or [])],
+            "filas": _limpiar(respuesta.get("filas"), 30),
+            "columnas_completas": [str(c) for c in (
+                respuesta.get("columnas_completas")
+                or respuesta.get("columnas") or [])],
+            "filas_completas": _limpiar(
+                respuesta.get("filas_completas") or respuesta.get("filas"), 60),
+            "idclientes": [serialize_cell_value(v) for v in (
+                respuesta.get("idclientes") or [])],
+            "fecha_inicio": _ini,
+            "fecha_fin": _fin,
+            "periodo_etiqueta": str(respuesta.get("periodo_etiqueta") or ""),
+            "periodo": _periodo,
+            "sql": str(respuesta.get("sql") or "")[:2000],
+            "log_id": respuesta.get("log_id"),
+            "con_datos": con_datos,
+            "columnas_reporte": [str(c) for c in columnas_reporte],
+            "filas_reporte": _limpiar(filas_reporte),
+            "totales": _json_seguro(totales),
+            "tarjetas": _json_seguro(tarjetas),
+            "grafico": _json_seguro(grafico),
+            "tabla_opciones": _json_seguro(tabla_opciones),
+            "lista": _json_seguro(respuesta.get("lista") or []),
+            "conclusion": str(respuesta.get("conclusion") or "")[:500],
+        })
+        tema["temas_recientes"] = historial[-5:]
+        upsert_contexto(user.id, None, tema,
+                        contexto.get("pregunta_pendiente"))
+    except Exception as exc:
+        import logging
+        logging.getLogger(__name__).warning(
+            "no se pudo registrar el tema reciente: %s", exc)
+
+
+def resultados_recientes(historial: list, limite: int = 3) -> list:
+    """Últimos resultados CON datos, del más reciente al más antiguo."""
+    vistos = [t for t in reversed(list(historial or []))
+              if isinstance(t, dict) and t.get("con_datos")]
+    return vistos[:limite]
 
 
 def _tema_reciente(historial: list, categorias, palabras=()) -> dict | None:

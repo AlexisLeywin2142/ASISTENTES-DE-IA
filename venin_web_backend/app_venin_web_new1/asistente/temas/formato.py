@@ -299,3 +299,42 @@ def _fallback_texto_natural(pregunta: str, columns: list, rows: list,
         if _per and _per.get("granularidad") == "semana"
         else " ¿Lo quieres ver en tabla, en gráfico o comparado con el periodo anterior?"
     )
+
+
+_RE_OFERTA_DOC = _re.compile(
+    r"\b(?:documento|reporte|pdf|excel)\b", _re.IGNORECASE)
+_TIPOS_SIN_OFERTA_DOC = {
+    "confirmacion_reporte", "reporte_generado", "menu_documentos",
+    "ayuda_edicion", "error_generacion", "lista_plantillas", "verificacion",
+    "vista_previa",
+}
+
+
+def _pregunta_final_con_documento(r: dict) -> str:
+    """Añade la opción de documento a la pregunta final de respuestas con datos."""
+    if not isinstance(r, dict):
+        return ""
+    tipo = str(r.get("tipo_respuesta") or "")
+    if tipo in _TIPOS_SIN_OFERTA_DOC:
+        return ""
+    # Solo datos reales: ni la lista de ejemplos de una ayuda ni un menú
+    # numerado deben ofrecer documento. `_datos_tabla` lo marcan los handlers
+    # que sí muestran registros reales dentro de `tabla_opciones`.
+    tiene_datos = bool(
+        r.get("filas") or r.get("tarjetas") or r.get("totales")
+        or r.get("lista_ranking") or r.get("_datos_tabla")
+        or tipo in ("comparacion", "comparacion_libre")
+    )
+    if not tiene_datos:
+        return ""
+    actual = str(r.get("pregunta") or "").strip()
+    if not actual:
+        return ("¿Lo quieres en tabla, en gráfico o te lo preparo como "
+                "documento (PDF/Excel)?")
+    if _RE_OFERTA_DOC.search(actual):
+        return ""
+    if "?" not in actual and "¿" not in actual:
+        return ""
+    base = actual[:-1].rstrip() if actual.endswith("?") else actual.rstrip()
+    base = base.rstrip(" ,.;")
+    return f"{base}, o te lo preparo como documento (PDF/Excel)?"

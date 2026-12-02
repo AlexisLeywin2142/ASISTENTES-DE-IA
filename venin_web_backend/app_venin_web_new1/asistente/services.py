@@ -136,6 +136,7 @@ from .temas.helpers import (
 from .temas.formato import (
     _resumen_claro_o_total, _limpiar_texto_respuesta,
     _limpiar_titulo_plantilla, _fallback_texto_natural, _desglose_tipo_doc_semana,
+    _pregunta_final_con_documento,
 )
 from .comun.estado import (
     _PENDIENTE_RESULTADO_HANDLER, _PENDIENTE_INTENCION_GRAFICO_HANDLER,
@@ -147,7 +148,7 @@ from .comun.estado import (
     _armar_pendiente_resultado, _guardar_pendiente_resultado,
     _responder_pendiente_resultado,
     _es_respuesta_corta_pendiente, _es_pedido_nuevo_para_pendiente,
-    _tema_reciente,
+    _tema_reciente, registrar_tema_reciente,
 )
 
 _TIPOS_REPORTE = {
@@ -1382,24 +1383,6 @@ def _es_seguimiento_D(texto: str) -> bool:
     t = _qt(texto or "").lower()
     return bool(_RE_D_ONDE.search(t) or _RE_D_COMPROB.search(t)
                 or _RE_D_TIPO_DOC.search(t) or _RE_D_CLIENTE_NUEVO.search(t))
-
-
-def _inferir_categoria_tema(pregunta: str, columnas=None) -> str:
-    """Categoría aproximada para temas que no la trajeron en la respuesta."""
-    t = _qt(pregunta or "").lower()
-    cols = " ".join(str(c) for c in (columnas or [])).lower()
-    texto = f"{t} {cols}"
-    if any(k in texto for k in ("cliente", "ruc", "dni")):
-        return "clientes_nuevos" if "nuevo" in t else "clientes"
-    if any(k in texto for k in ("producto", "articulo", "stock", "inventario")):
-        return "productos"
-    if any(k in texto for k in ("comprobante", "factura", "boleta", "venta")):
-        return "ventas"
-    if any(k in texto for k in ("compra", "proveedor", "pedido")):
-        return "compras"
-    if any(k in texto for k in ("cobranza", "credito", "pago")):
-        return "cobranzas"
-    return ""
 
 
 def _respuesta_seguimiento_D(context: dict, pregunta: str, titulo: str, texto: str,
@@ -2811,7 +2794,7 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
             return _resp_d
 
     # ── Nombres de empresas/clientes/productos/proveedores: lista numerada ───
-    _cat_nombres = _es_pedido_nombres(pregunta)
+    _cat_nombres = _es_pedido_nombres(pregunta, contexto_activo)
     if _cat_nombres and not accion:
         _resp_nom = _respuesta_lista_nombres(
             context, _cat_nombres, pregunta, start_time)
@@ -6420,51 +6403,15 @@ def _formatear_respuesta_estandar(r: dict, pregunta: str = "") -> dict:
     if "?" not in _pregunta_gem and "¿" not in _pregunta_gem:
         _pregunta_gem = ""
     r["pregunta"] = _fmt_sin_markdown(preg or _pregunta_gem or _fmt_pregunta_por_tipo(r))
+    _preg_doc = _pregunta_final_con_documento(r)
+    if _preg_doc:
+        r["pregunta"] = _fmt_sin_markdown(_preg_doc)
     return r
 
 
 def _registrar_tema_reciente(user: User, pregunta: str, respuesta: dict) -> None:
     """Guarda los últimos 5 temas para seguimientos como «esos comprobantes»."""
-    try:
-        if not isinstance(respuesta, dict) or respuesta.get("success") is False:
-            return
-        if not respuesta.get("filas") and not respuesta.get("respuesta"):
-            return
-        _ctx = get_contexto_activo(user.id) or {}
-        _ta = dict(_ctx.get("tema_activo") or {})
-        _hist = [h for h in (_ta.get("temas_recientes") or [])
-                 if isinstance(h, dict) and h.get("pregunta") != pregunta]
-        def _limpiar(filas):
-            return [[serialize_cell_value(v) for v in f]
-                    for f in (filas or [])[:30]]
-        _cat = str(respuesta.get("categoria") or "").strip() or _inferir_categoria_tema(
-            pregunta, respuesta.get("columnas"))
-        _sujeto = (str(respuesta.get("titulo") or "").strip()
-                   or str(respuesta.get("explicacion") or "").strip()
-                   or str(pregunta)[:80])
-        _hist.append({
-            "pregunta": str(pregunta)[:200],
-            "sujeto": _sujeto[:80],
-            "categoria": _cat,
-            "columnas": [str(c) for c in (respuesta.get("columnas") or [])],
-            "filas": _limpiar(respuesta.get("filas")),
-            "columnas_completas": [str(c) for c in (
-                respuesta.get("columnas_completas")
-                or respuesta.get("columnas") or [])],
-            "filas_completas": _limpiar(
-                respuesta.get("filas_completas") or respuesta.get("filas")),
-            "idclientes": [serialize_cell_value(v) for v in (
-                respuesta.get("idclientes") or [])],
-            "fecha_inicio": str(respuesta.get("fecha_inicio") or ""),
-            "fecha_fin": str(respuesta.get("fecha_fin") or ""),
-            "periodo_etiqueta": str(respuesta.get("periodo_etiqueta") or ""),
-            "sql": str(respuesta.get("sql") or "")[:2000],
-            "log_id": respuesta.get("log_id"),
-        })
-        _ta["temas_recientes"] = _hist[-5:]
-        upsert_contexto(user.id, None, _ta, _ctx.get("pregunta_pendiente"))
-    except Exception as _e_hist:
-        logger.warning("no se pudo registrar el tema reciente: %s", _e_hist)
+    registrar_tema_reciente(user, pregunta, respuesta)
 
 
 # ── PDF tipados: listado, comparativo y ranking ──────────────────────────────
@@ -8079,7 +8026,9 @@ def _procesar_edicion_pdf_chat(user: User, pregunta: str,
 
     # Un tema/periodo nuevo se responde como consulta nueva: se sale del modo
     # edición antes de interpretar el mensaje como cambio de título o color.
-    if _es_pedido_nuevo_tras_pdf(texto):
+    # Si estamos esperando el TÍTULO, el texto es el nombre y puede incluir un
+    # mes («Reporte final de noviembre»): no debe descartarse como consulta.
+    if esperando != "titulo" and _es_pedido_nuevo_tras_pdf(texto):
         tema = dict((contexto or {}).get("tema_activo") or {})
         tema.pop("pdf_edit", None)
         upsert_contexto(user.id, None, tema, None)
@@ -8326,6 +8275,14 @@ def procesar_consulta_asistente(user: User, pregunta: str, columnas_config=None,
             if _resp_av is not None:
                 _registrar_tema_reciente(user, pregunta, _resp_av)
                 return _formatear_respuesta_estandar(_resp_av, pregunta)
+        # Cualquier resultado reciente (ventas, comparación, clientes, stock,
+        # compras…) puede pasar a documento. Se comprueba aquí, antes de los
+        # flujos que generaban archivos sin confirmación.
+        _resp_gen = _temas_documentos.procesar_documento_generico(
+            user, pregunta, _ctx_edicion)
+        if _resp_gen is not None:
+            _registrar_tema_reciente(user, pregunta, _resp_gen)
+            return _formatear_respuesta_estandar(_resp_gen, pregunta)
         # Tras una consulta general de ventas, «en pdf» confirma antes de crear
         # el archivo; los flujos tipados anteriores siguen generando directo.
         _resp_conf = _temas_documentos.confirmar_desde_contexto(

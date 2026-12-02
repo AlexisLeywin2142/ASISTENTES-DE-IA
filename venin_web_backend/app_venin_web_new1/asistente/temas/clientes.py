@@ -484,6 +484,10 @@ def _respuesta_lista_nombres(context: dict, categoria: str, pregunta: str,
         _txt += f"\nTotal: **{_total} {_etiqueta}**."
     _resp = _resp_vaga(_txt, _tabla_desde_opciones(_items, intro=""),
                        _opciones_struct(_items, intro=""))
+    # Estas filas son registros reales, no opciones de un menú: sirven para
+    # ofrecer el documento y para convertirlas en PDF/Excel después.
+    _resp["_datos_tabla"] = True
+    _resp["titulo"] = f"Nombres de {_etiqueta}"
     log_query(
         user_id=context["user_id"], username=context["username"],
         sucursal_id=context["sucursal_id"], pregunta=pregunta,

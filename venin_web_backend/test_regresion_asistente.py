@@ -715,6 +715,27 @@ SECUENCIAS = [
      ["cuanto vendimos en noviembre", "y del año pasado", "de otro año"]),
     ("periodo_sin_datos_ventas_enero",
      ["cuanto vendimos en enero"]),
+
+    # ── Documento genérico desde cualquier resultado reciente ───────────────
+    ("doc_generico_typo_comparacion",
+     ["compara noviembre con octubre", "quiero crear un documentp", "1"]),
+    ("doc_generico_referencia_comparacion",
+     ["compara noviembre con octubre", "quiero un documento",
+      "me refiero al de comparacion", "1"]),
+    ("doc_generico_ventas_excel",
+     ["cuanto vendimos en noviembre", "hazme un documento", "2"]),
+    ("doc_generico_clientes_pdf",
+     ["cuantos clientes tengo", "me pasas sus nombres", "pasalo a pdf", "1"]),
+    ("doc_generico_top_productos_pdf",
+     ["productos mas vendidos de noviembre", "quiero el documento", "1"]),
+    ("doc_generico_stock_pdf",
+     ["identifica productos sin stock o con stock bajo", "en pdf", "1"]),
+    ("doc_generico_compras_ambos",
+     ["cuanto compramos en noviembre", "descargalo", "3"]),
+    ("doc_generico_ultimas_excel",
+     ["ultimas 5 ventas", "en excel", "2"]),
+    ("doc_generico_sin_resultado",
+     ["quiero crear un documento"]),
 ]
 
 

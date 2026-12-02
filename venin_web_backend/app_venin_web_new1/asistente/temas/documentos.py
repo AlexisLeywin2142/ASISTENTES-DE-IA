@@ -17,7 +17,7 @@ from ..audit_logger import (
     crear_conversacion, get_log_by_id, log_query, upsert_contexto,
 )
 from ..sql_guard import validate_and_sanitize_sql
-from .helpers import alinear_tabla
+from .helpers import alinear_tabla, serialize_cell_value
 from .marcas import _saldo_expr
 from .periodos import _MESES_NOMBRE, _detectar_periodo_simple, _qt
 from .reportes import _generar_archivos_reporte
@@ -1823,6 +1823,546 @@ def confirmar_desde_contexto(user, texto: str, contexto: dict | None):
     formato = detectar_formato(t)
     _guardar_confirmacion(user, cfg, formato, texto, tema)
     return _respuesta_confirmacion(cfg, formato)
+
+
+_RE_DOC_GENERICO = _re.compile(
+    r"\b(?:documento|documentp|documeto|docuemento|document|reprote|"
+    r"reporte|informe|pdf|pfd|excel|exel)\b", _re.IGNORECASE)
+_RE_VERBO_DOC_GENERICO = _re.compile(
+    r"^(?:pasal[oa]s?|descargal[oa]s?|bajal[oa]s?|exportal[oa]s?|"
+    r"guardal[oa]s?)\b", _re.IGNORECASE)
+_RE_REFERENCIA_DOC = _re.compile(
+    r"\b(?:me\s+refiero|el\s+de|la\s+de|ese|esa|eso|esos|esas|"
+    r"el\s+anterior|la\s+anterior|el\s+[uú]ltimo|la\s+[uú]ltima|"
+    r"anterior|[uú]ltimo|[uú]ltima|gr[aá]fic\w*|comparaci[oó]n|"
+    r"comparativo|clientes?|ventas?|compras?|productos?|stock|"
+    r"inventario|resumen|ranking|top)\b", _re.IGNORECASE)
+# Referencias inequívocas: solo al inicio y con deíctico o artículo. Así
+# «Compras de octubre revisado» o «Comparativo semana 48» se aceptan como
+# nombres del documento y no como un pedido nuevo.
+_RE_REFERENCIA_FUERTE_DOC = _re.compile(
+    r"^\s*(?:me\s+refiero|"
+    r"(?:el|la)\s+(?:de\s+)?(?:anterior|[uú]ltim[oa]|gr[aá]fic\w*|"
+    r"comparaci[oó]n|comparativo|ranking|listado|resumen|stock|"
+    r"inventario|clientes?|ventas?|compras?|productos?)|"
+    r"ese|esa|eso|esos|esas)\b", _re.IGNORECASE)
+_RE_PEDIDO_DOC_EXPLICITO = _re.compile(
+    r"\b(?:documento|documeto|docuemento|document|informe|pdf|pfd|"
+    r"excel|exel)\b", _re.IGNORECASE)
+_RE_CAPACIDADES_DOC = _re.compile(
+    r"\b(?:qu[eé]|cu[aá]les)\s+(?:tipo\s+de\s+)?(?:documentos?|reportes?)\b"
+    r"|\b(?:c[oó]mo)\s+(?:puedo|puedes|hacer|generar|exportar)\b"
+    r"|\bqu[eé]\s+(?:puedes|puede|sabes)\s+hacer\b"
+    r"|\ben\s+qu[eé]\s+formatos\b", _re.IGNORECASE)
+
+
+def _json_leer(valor):
+    if isinstance(valor, str):
+        try:
+            return json.loads(valor)
+        except (TypeError, ValueError):
+            return valor
+    return valor
+
+
+def _es_pedido_documento_generico(texto: str) -> bool:
+    """Pedido de documento que debe resolverse con el último resultado."""
+    t = _normalizar(texto)
+    if not t:
+        return False
+    if _RE_CAPACIDADES_DOC.search(t):
+        # «¿Qué tipo de documentos puedes hacer?» es una ayuda, no un pedido.
+        return False
+    if _RE_FORMATO_SOLO.match(str(texto or "").strip()):
+        return True
+    if _RE_VERBO_DOC_GENERICO.match(t):
+        return True
+    if not _RE_DOC_GENERICO.search(t):
+        return False
+    # Un pedido que nombra un tipo concreto («reporte de ventas», «exporta
+    # clientes»…) sigue el flujo guiado de siempre, aunque falte el periodo.
+    if detectar_tipo(t):
+        return False
+    return True
+
+
+def _entradas_recientes(ta: dict) -> list:
+    from ..comun.estado import resultados_recientes
+    return resultados_recientes((ta or {}).get("temas_recientes"), 3)
+
+
+def _entrada_coincide(entrada: dict, referencia: str) -> bool:
+    tipo = str(entrada.get("tipo_resultado") or "")
+    categoria = str(entrada.get("categoria") or "")
+    texto = " ".join([
+        str(entrada.get("pregunta") or ""), str(entrada.get("titulo") or ""),
+        str(entrada.get("sujeto") or ""), categoria, tipo,
+        " ".join(str(c) for c in (entrada.get("columnas_reporte") or [])),
+    ]).lower()
+    if referencia == "comparacion":
+        return tipo == "comparacion" or "comparaci" in texto
+    if referencia == "clientes":
+        return tipo in ("clientes",) or categoria in ("clientes", "clientes_nuevos")
+    if referencia == "productos":
+        return (tipo in ("productos", "stock", "ranking")
+                or categoria in ("productos", "inventario"))
+    if referencia == "stock":
+        return tipo == "stock" or "stock" in texto
+    if referencia == "compras":
+        return tipo == "compras" or categoria == "compras"
+    if referencia == "ventas":
+        return tipo in ("ventas", "listado") and (
+            "venta" in texto or "factura" in texto or "boleta" in texto)
+    if referencia == "resumen":
+        return tipo == "resumen"
+    if referencia == "ranking":
+        return tipo == "ranking"
+    if referencia == "grafico":
+        grafico = entrada.get("grafico") or {}
+        return bool(isinstance(grafico, dict)
+                    and grafico.get("etiquetas") and grafico.get("valores"))
+    return False
+
+
+def _referencia_documento(texto: str) -> str:
+    t = _normalizar(texto)
+    if "compar" in t:
+        return "comparacion"
+    if "cliente" in t:
+        return "clientes"
+    if any(k in t for k in ("stock", "inventario")):
+        return "stock"
+    if any(k in t for k in ("producto", "articulo", "marca")):
+        return "productos"
+    if "ranking" in t or "top " in t or "mas vendid" in t:
+        return "ranking"
+    if "compra" in t:
+        return "compras"
+    if "venta" in t or "factura" in t or "boleta" in t:
+        return "ventas"
+    if "resumen" in t:
+        return "resumen"
+    if "grafic" in t or "gráfic" in t:
+        return "grafico"
+    return "anterior"
+
+
+def _elegir_entrada(entradas: list, texto: str) -> dict | None:
+    if not entradas:
+        return None
+    referencia = _referencia_documento(texto)
+    if referencia in ("anterior", ""):
+        return entradas[0]
+    for entrada in entradas:
+        if _entrada_coincide(entrada, referencia):
+            return entrada
+    return entradas[0]
+
+
+def _periodo_de_entrada(entrada: dict):
+    ini = str(entrada.get("fecha_inicio") or "")[:10]
+    fin = str(entrada.get("fecha_fin") or "")[:10]
+    if ini and fin:
+        try:
+            d_ini, d_fin = date.fromisoformat(ini), date.fromisoformat(fin)
+            if d_ini <= d_fin:
+                return (d_ini, d_fin,
+                        str(entrada.get("periodo_etiqueta") or ""))
+        except ValueError:
+            pass
+    per = detectar_periodo(str(entrada.get("pregunta") or ""))
+    if per:
+        return per
+    return None
+
+
+_MAPA_COLUMNAS = {
+    "idfactura": "ID factura", "idcompra": "ID compra",
+    "idcliente": "ID cliente", "idarticulo": "ID artículo",
+    "documen": "Comprobante", "tipo_comprobante": "Comprobante",
+    "numero_comprobante": "Número", "num_productos": "Productos",
+    "igv_compra": "IGV", "monto_total": "Monto total",
+    "cantidad_vendida": "Cantidad vendida", "stock_minimo": "Stock mínimo",
+    "precio_venta": "Precio venta", "nivel_stock": "Nivel de stock",
+}
+
+
+def _etiqueta_columna(columna: str) -> str:
+    texto = str(columna or "").strip()
+    clave = texto.lower().replace(" ", "_")
+    if clave in _MAPA_COLUMNAS:
+        return _MAPA_COLUMNAS[clave]
+    if texto.isupper() and "_" in texto:
+        texto = texto.replace("_", " ").capitalize()
+    return texto.replace("_", " ").capitalize()
+
+
+def _formatear_celda(valor, columna: str) -> str:
+    if valor is None or valor == "":
+        return "—"
+    s = str(valor)
+    if _re.match(r"^\d{4}-\d{2}-\d{2}", s):
+        return _fecha_ddmmyyyy(s)
+    col = str(columna or "").lower()
+    if isinstance(valor, (int, float)) and not isinstance(valor, bool):
+        if any(k in col for k in ("total", "monto", "importe", "igv", "precio",
+                                  "venta", "compra", "saldo", "pendiente")):
+            return _fmt_sol(valor)
+        if isinstance(valor, float) and not valor.is_integer():
+            return f"{valor:,.2f}"
+        return f"{valor:,}"
+    return s
+
+
+def _cfg_desde_pdf_tipado(ta: dict, context: dict, entrada: dict):
+    tipo = str(ta.get("pdf_tipo") or "")
+    datos = _json_leer(ta.get("pdf_datos"))
+    if not tipo or not isinstance(datos, dict):
+        return None
+    datos = dict(datos)
+    columnas = list(datos.get("columnas") or [])
+    filas = list(datos.get("filas") or [])
+    if not columnas or not filas:
+        return None
+    nombre = (str(datos.get("titulo") or "").strip()
+              or str(entrada.get("titulo") or "").strip()
+              or "Reporte")
+    cfg = {
+        "clave": str(entrada.get("tipo_resultado") or tipo),
+        "tipo_pdf": tipo,
+        "inicio": str(entrada.get("fecha_inicio") or ""),
+        "fin": str(entrada.get("fecha_fin") or ""),
+        "etiqueta": str(datos.get("periodo") or entrada.get("periodo") or ""),
+        "titulo": nombre,
+        "nombre": nombre,
+        "sucursal": str(datos.get("sucursal")
+                        or context.get("sucursal_nombre") or ""),
+        "periodo": str(datos.get("periodo") or entrada.get("periodo") or ""),
+        "tarjetas": list(datos.get("tarjetas") or []),
+        "columnas": columnas, "filas": filas,
+        "total": datos.get("total"),
+        "conclusion": str(datos.get("conclusion") or ""),
+        "incluir_grafico": bool(datos.get("etiquetas") or datos.get("grafico")),
+        "tipo_grafico": str(datos.get("tipo_grafico") or "barras"),
+        "descripcion_grafico": (
+            "comparación de periodos" if tipo == "comparativo"
+            else "ranking con barras" if tipo == "ranking"
+            else "evolución de los datos"),
+        "datos_pdf": datos,
+    }
+    if datos.get("columnas_todas"):
+        cfg["columnas_todas"] = datos["columnas_todas"]
+    return cfg
+
+
+def _cfg_desde_resumen_alertas(ta: dict, context: dict, entrada: dict):
+    clase = str(ta.get("ra_tipo") or "")
+    if clase not in ("resumen", "alertas"):
+        return None
+    datos = {}
+    for clave in ("titulo", "pregunta", "sucursal", "periodo", "tarjetas",
+                  "puntos", "conclusion", "grafico", "columnas", "filas",
+                  "vencidas", "nota"):
+        valor = ta.get("ra_" + clave)
+        if valor is not None:
+            datos[clave] = _json_leer(valor)
+    if not datos.get("filas") and not datos.get("puntos"):
+        return None
+    columnas = list(datos.get("columnas") or [])
+    filas = list(datos.get("filas") or [])
+    nombre = (str(datos.get("titulo") or "").strip()
+              or str(entrada.get("titulo") or "").strip()
+              or ("Resumen de ventas" if clase == "resumen" else "Alertas"))
+    cfg = {
+        "clave": clase, "tipo_pdf": clase,
+        "inicio": str(entrada.get("fecha_inicio") or ""),
+        "fin": str(entrada.get("fecha_fin") or ""),
+        "etiqueta": str(datos.get("periodo") or ""),
+        "titulo": nombre, "nombre": nombre,
+        "sucursal": str(datos.get("sucursal")
+                        or context.get("sucursal_nombre") or ""),
+        "periodo": str(datos.get("periodo") or ""),
+        "tarjetas": list(datos.get("tarjetas") or []),
+        "columnas": columnas, "filas": filas, "total": None,
+        "conclusion": str(datos.get("conclusion") or ""),
+        "incluir_grafico": bool(datos.get("grafico")),
+        "tipo_grafico": str((datos.get("grafico") or {}).get("tipo")
+                            or "barras"),
+        "descripcion_grafico": (
+            "evolución diaria" if datos.get("grafico")
+            else "sin gráfico"),
+        "datos_pdf": datos,
+    }
+    return cfg
+
+
+def _nombre_por_tipo(tipo: str, entrada: dict) -> str:
+    base = {
+        "ventas": "Reporte de ventas", "compras": "Reporte de compras",
+        "clientes": "Listado de clientes", "productos": "Listado de productos",
+        "stock": "Alertas de stock", "ranking": "Ranking",
+        "resumen": "Resumen de ventas", "cobranzas": "Reporte de cobranzas",
+        "creditos": "Reporte de créditos", "comparacion": "Comparación",
+        "listado": "Reporte",
+    }.get(tipo, "Reporte")
+    periodo = str(entrada.get("periodo") or entrada.get("periodo_etiqueta") or "")
+    if periodo and periodo.lower() not in base.lower():
+        return f"{base} — {periodo}"
+    return base
+
+
+def _cfg_desde_entrada(user, context: dict, ta: dict, entrada: dict):
+    tipo = str(entrada.get("tipo_resultado") or "listado")
+    # La comparación guarda solo las fechas y etiquetas; las series y tarjetas
+    # se calculan aquí con las mismas SELECT reales del PDF comparativo.
+    if tipo == "comparacion":
+        datos = _json_leer(ta.get("pdf_datos"))
+        if not isinstance(datos, dict):
+            datos = {}
+        fechas = {
+            "inicio_a": str(datos.get("inicio_a")
+                            or entrada.get("fecha_inicio") or ""),
+            "fin_a": str(datos.get("fin_a")
+                         or entrada.get("fecha_fin") or ""),
+            "inicio_b": str(datos.get("inicio_b") or ""),
+            "fin_b": str(datos.get("fin_b") or ""),
+            "fin_b_comparado": str(datos.get("fin_b_comparado") or ""),
+            "granularidad": str(datos.get("granularidad") or "mes"),
+            "label_a": str(datos.get("label_a") or "Periodo A"),
+            "label_b": str(datos.get("label_b") or "Periodo B"),
+        }
+        if fechas["inicio_a"] and fechas["fin_a"] and fechas["inicio_b"]:
+            try:
+                from ..services import _payload_comparativo
+                payload = _payload_comparativo(
+                    user, fechas,
+                    str(datos.get("sucursal")
+                        or context.get("sucursal_nombre") or ""),
+                    str(datos.get("pregunta")
+                        or entrada.get("pregunta") or ""))
+            except Exception:
+                logger.exception("comparación a documento: falló el payload")
+                payload = None
+            if (isinstance(payload, dict) and payload.get("columnas")
+                    and payload.get("filas")):
+                ta_full = dict(ta)
+                ta_full["pdf_tipo"] = "comparativo"
+                ta_full["pdf_datos"] = payload
+                cfg = _cfg_desde_pdf_tipado(ta_full, context, entrada)
+                if cfg:
+                    return cfg
+        return None
+    if tipo in ("ventas", "compras"):
+        periodo = _periodo_de_entrada(entrada)
+        if periodo:
+            cfg = _cfg_reporte(
+                tipo, context, periodo[0], periodo[1], periodo[2], 500,
+                pregunta=str(entrada.get("pregunta") or ""))
+            if cfg:
+                return cfg
+    if tipo in ("stock", "resumen"):
+        ra = _cfg_desde_resumen_alertas(ta, context, entrada)
+        if ra:
+            return ra
+    if tipo == "ranking":
+        pdf = _cfg_desde_pdf_tipado(ta, context, entrada)
+        if pdf and pdf.get("tipo_pdf") == "ranking":
+            return pdf
+
+    columnas = [str(c) for c in (entrada.get("columnas_reporte") or
+                                 entrada.get("columnas") or [])]
+    filas = list(entrada.get("filas_reporte") or entrada.get("filas") or [])
+    tabla = entrada.get("tabla_opciones") or {}
+    if isinstance(tabla, dict) and (not filas or not columnas):
+        columnas = columnas or [str(c) for c in (tabla.get("columnas") or [])]
+        filas = filas or list(tabla.get("filas") or [])
+    # La lista de nombres se muestra como opciones de una sola columna.
+    if (columnas and str(columnas[0]).upper().startswith("OPCI")
+            and filas):
+        etiqueta = ("Cliente" if tipo == "clientes"
+                    else "Producto" if tipo == "productos"
+                    else "Proveedor" if tipo == "compras"
+                    else "Nombre")
+        columnas = [etiqueta]
+        filas = [[f[0] if f else ""] for f in filas]
+    if not filas:
+        return None
+    columnas = [_etiqueta_columna(c) for c in columnas]
+    # Quita columnas finales vacías (la tabla de opciones trae una de relleno).
+    while columnas and all(
+            (len(f) < len(columnas)) or str(f[len(columnas) - 1] or "").strip() == ""
+            for f in filas):
+        if len(columnas) == 1:
+            break
+        columnas = columnas[:-1]
+        filas = [f[:len(columnas)] for f in filas]
+
+    filas_excel = []
+    filas_pdf = []
+    for fila in filas:
+        fila = list(fila or [])[:len(columnas)]
+        fila += [""] * (len(columnas) - len(fila))
+        filas_excel.append([serialize_cell_value(v) for v in fila])
+        filas_pdf.append([_formatear_celda(v, columnas[i] if i < len(columnas) else "")
+                          for i, v in enumerate(fila)])
+    tarjetas = list(entrada.get("tarjetas") or [])
+    if not tarjetas:
+        tarjetas = [{"etiqueta": "Registros", "valor": f"{len(filas):,}",
+                     "principal": True, "tono": "azul"}]
+    grafico = entrada.get("grafico") or {}
+    if not isinstance(grafico, dict):
+        grafico = {}
+    if not (grafico.get("etiquetas") and grafico.get("valores")):
+        valores, etiquetas = [], []
+        idx_num = None
+        for i, col in enumerate(columnas):
+            if any(k in col.lower() for k in (
+                    "total", "monto", "importe", "cantidad", "venta",
+                    "compra", "igv")):
+                idx_num = i
+                break
+        if idx_num is not None and len(filas_excel) > 1:
+            for fila in filas_excel:
+                valor = fila[idx_num] if idx_num < len(fila) else 0
+                try:
+                    valores.append(float(valor or 0))
+                except (TypeError, ValueError):
+                    valores.append(0.0)
+                etiquetas.append(str(fila[0])[:24] if fila else "")
+            grafico = {"titulo": "Evolución", "tipo": "barras",
+                       "etiquetas": etiquetas, "valores": valores}
+    if tipo == "ranking" and grafico:
+        grafico.setdefault("tipo", "barras")
+
+    nombre = (str(entrada.get("titulo") or "").strip()
+              or _nombre_por_tipo(tipo, entrada))
+    if str(entrada.get("titulo") or "").strip() and entrada.get("periodo"):
+        nombre = f"{nombre} — {entrada['periodo']}"
+    nombre = nombre[:120]
+    periodo_txt = str(entrada.get("periodo") or entrada.get("periodo_etiqueta") or "")
+    tipo_pdf = "ranking" if tipo == "ranking" else "listado"
+    conclusion = (str(entrada.get("conclusion") or "").strip()
+                  or f"El reporte contiene {len(filas):,} registros reales.")
+    datos_pdf = {
+        "titulo": nombre, "pregunta": str(entrada.get("pregunta") or ""),
+        "sucursal": str(context.get("sucursal_nombre") or ""),
+        "periodo": periodo_txt, "tarjetas": tarjetas,
+        "columnas": columnas, "filas": filas_pdf,
+        "filas_excel": filas_excel,
+        "total": None, "conclusion": conclusion,
+        "grafico": grafico, "sin_grafico": not bool(grafico),
+        "tipo_grafico": str(grafico.get("tipo") or "barras"),
+        "columnas_todas": list(columnas),
+        "filas_pdf_todas": list(filas_pdf),
+        "filas_excel_todas": list(filas_excel),
+    }
+    if tipo_pdf == "ranking" and grafico:
+        datos_pdf["etiquetas"] = list(grafico.get("etiquetas") or [])
+        datos_pdf["valores"] = list(grafico.get("valores") or [])
+        datos_pdf["grafico_titulo"] = str(grafico.get("titulo") or "Ranking")
+    return {
+        "clave": tipo, "tipo_pdf": tipo_pdf,
+        "inicio": str(entrada.get("fecha_inicio") or ""),
+        "fin": str(entrada.get("fecha_fin") or ""),
+        "etiqueta": periodo_txt, "titulo": nombre, "nombre": nombre,
+        "sucursal": str(context.get("sucursal_nombre") or ""),
+        "periodo": periodo_txt, "tarjetas": tarjetas,
+        "columnas": columnas, "filas": filas_excel, "total": None,
+        "conclusion": conclusion, "incluir_grafico": bool(grafico),
+        "tipo_grafico": str(grafico.get("tipo") or "barras"),
+        "descripcion_grafico": str(grafico.get("titulo") or "evolución de los datos"),
+        "datos_pdf": datos_pdf,
+    }
+
+
+def _respuesta_documento_sin_resultado(user, ta: dict) -> dict:
+    cuerpo = (
+        "Todavía no tengo un resultado en pantalla para convertir en documento.\n"
+        "¿De qué quieres el documento?\n\n"
+        "1. Reporte de ventas\n"
+        "2. Reporte de compras\n"
+        "3. Listado de clientes\n"
+        "4. Productos / stock\n"
+        "5. Resumen de ventas"
+    )
+    resp = _resp_vaga(cuerpo)
+    resp.update({
+        "success": True, "tipo_respuesta": "menu_documentos",
+        "respuesta": cuerpo, "titulo": "¿De qué quieres el documento?",
+        "pregunta": "Escribe el número o dime el tema y el periodo.",
+        "mostrar": "texto", "_texto_literal": True,
+        "columnas": [], "filas": [], "total_filas": 0, "totales": {},
+        "puede_generar_reporte": False,
+    })
+    upsert_contexto(
+        user.id,
+        nuevo_turno={"pregunta": "documento sin resultado",
+                     "resumen": "menú de documentos",
+                     "ts": datetime.now().isoformat()},
+        tema_activo={**ta, "doc_menu": True},
+        pregunta_pendiente="doc_elegir_tipo",
+    )
+    return resp
+
+
+def procesar_documento_generico(user, pregunta: str, contexto: dict | None):
+    """Convierte cualquier resultado reciente en documento, con confirmación.
+
+    Se ejecuta antes de los flujos que generaban PDF directo (comparaciones,
+    resumen/alertas) para que todos pasen por el mismo menú 1/2/3.
+    """
+    try:
+        ta = dict((contexto or {}).get("tema_activo") or {})
+        pendiente = str((contexto or {}).get("pregunta_pendiente") or "")
+        texto = str(pregunta or "")
+        entradas = _entradas_recientes(ta)
+        pedido = _es_pedido_documento_generico(texto)
+        es_referencia = bool(_RE_REFERENCIA_DOC.search(_normalizar(texto)))
+        if pendiente == "pdf_editar":
+            # La edición del documento ya generado tiene prioridad: solo una
+            # referencia fuerte a otro resultado la interrumpe.
+            if not _RE_REFERENCIA_FUERTE_DOC.search(_normalizar(texto)):
+                return None
+        elif pendiente in ("doc_confirmar", "doc_nombre", "doc_elegir_tipo",
+                           "doc_datos"):
+            if pendiente == "doc_nombre":
+                # El texto esperado es el NOMBRE del documento; solo cambiaría
+                # de flujo si pide un documento o señala otro resultado.
+                _t = _normalizar(texto)
+                if not (_RE_REFERENCIA_FUERTE_DOC.search(_t)
+                        or _RE_PEDIDO_DOC_EXPLICITO.search(_t)
+                        or _RE_VERBO_DOC_GENERICO.match(_t)):
+                    return None
+            # «1», «2»…, periodos y nombres («Comparativo semana 48»)
+            # pertenecen al flujo de documentos en curso; solo una referencia
+            # inequívoca a otro resultado lo interrumpe.
+            elif not (_RE_REFERENCIA_FUERTE_DOC.search(_normalizar(texto))
+                      and not _re.match(r"^\s*[1-5]\b", texto)):
+                return None
+        elif not pedido:
+            # Sin un pedido explícito de documento, una simple mención del
+            # tema («productos», «ventas») no debe abrir el menú.
+            return None
+
+        if not entradas:
+            return _respuesta_documento_sin_resultado(user, ta)
+
+        entrada = _elegir_entrada(entradas, texto)
+        if not entrada:
+            return _respuesta_documento_sin_resultado(user, ta)
+        from ..services import get_user_context
+        context = get_user_context(user)
+        cfg = _cfg_desde_entrada(user, context, ta, entrada)
+        if not cfg:
+            if pedido:
+                return _respuesta_documento_sin_resultado(user, ta)
+            return None
+        formato = detectar_formato(texto)
+        _guardar_confirmacion(user, cfg, formato, texto, ta)
+        return _respuesta_confirmacion(cfg, formato)
+    except Exception:
+        logger.exception("documento genérico: no se pudo preparar la confirmación")
+        return None
 
 
 def _responder_solo_tipo_doc(context, pregunta, conv, max_rows, start_time):
