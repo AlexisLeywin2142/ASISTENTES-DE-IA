@@ -30,35 +30,45 @@ Carpeta de trabajo: D:\duplicado\serpico\serpico
 - Crear un reporte es conversado: el asistente pregunta en texto (tipo, columnas principales y opcionales existentes, periodo, "¿agrego gráfico de barras, línea o comparación?") y el usuario responde escribiendo.
 - Tolerar faltas de ortografía.
 
-## Dónde está cada tema (asistente/temas/)
+## Dónde está cada tema
+
+**Punto de entrada:** `asistente/services.py` (296 líneas) solo conserva
+`get_user_context`, `procesar_consulta_asistente`, `generar_alertas_proactivas`,
+`_TIPOS_REPORTE`, `logger`, los re-exports `services.<nombre>` y el espejo de
+globals que mantiene compatibles los módulos movidos.
+`asistente/imports_compat.py` guarda el bloque de imports compartido.
 
 | Archivo | Contenido |
 |---|---|
-| `periodos.py` | Detección y resolución de periodos, fechas, trimestres y comparación libre |
-| `grafico.py` | Constantes de cambio de gráfico, tipos, detección de pedido y preparación de series |
-| `intent.py` | Constantes de intención (`_GRAFICO_PALABRAS`, `_REPORTE_KEYWORDS`, etc.) y detección de tipo |
-| `formato.py` | Formateo de texto de respuesta, limpieza, resúmenes y desglose por tipo de doc |
-| `clientes.py` | Detección de consultas de clientes (tengo/nuevos) y resumen detallado |
-| `documentos.py` | Menú de documentos reales y generación directa PDF/Excel con periodo y filtro de sucursal (sin Gemini) |
-| `resumen.py` | Resumen de ventas calculado en Python con datos reales (hoy/semana/mes/semana pasada) |
-| `alertas.py` | Alertas al día de hoy: stock sin mínimo/umbral configurable y facturas vencidas reales |
-| `productos.py` | SQL de stock bajo, top productos, texto natural de stock |
-| `notas_credito.py` | Detección y respuesta de créditos pendientes |
-| `cobranzas.py` | Detección y respuesta de cobranzas |
-| `ventas.py` | Texto natural para ventas agrupadas por vendedor |
-| `comparaciones.py` | Comparación de periodos, series de gráfico de comparación, `_armar_comparacion_reporte` |
-| `reportes.py` | Diseño, modelos (listado/registro/reporte) y generación de archivos PDF/Excel descargables |
-| `helpers.py` | `serialize_cell_value`, extracción de IDs/RUCs y periodo desde estado pendiente |
+| `flujo_principal.py` | `_procesar_consulta_asistente_raw` completa (4 517 líneas), sin cambios de lógica |
+| `comun/utilidades.py` | Auxiliares del orquestador: `_llamar_responder`, `_enriquecer_filas`, `_fallback_tipo`, `_revalidar_y_ejecutar`, `_sanitizar_sql_stock`, `_call_gemini_con_reintento` |
+| `comun/estado.py` | Pendientes, memoria de resultados y `_registrar_tema_reciente` |
+| `temas/seguimiento.py` | Sección D: `_RE_D_*`, `_es_seguimiento_D`, `_respuesta_seguimiento_D`, `_responder_D` y continuaciones "los puedes comparar / pero por día" |
+| `temas/edicion_documento.py` | Edición del PDF/Excel por chat: `_pdf_edit_*`, `_pdf_*`, `_procesar_edicion_pdf_chat`, menús y colores |
+| `temas/periodos.py` | Detección y resolución de periodos, fechas, trimestres y comparación libre |
+| `temas/grafico.py` | Constantes de cambio de gráfico, tipos, detección de pedido y preparación de series |
+| `temas/intent.py` | Constantes de intención (`_GRAFICO_PALABRAS`, `_REPORTE_KEYWORDS`, etc.) y detección de tipo |
+| `temas/formato.py` | Formateo de texto de respuesta, limpieza, resúmenes y desglose por tipo de doc |
+| `temas/clientes.py` | Detección de consultas de clientes (tengo/nuevos) y resumen detallado |
+| `temas/documentos.py` | Menú de documentos reales y generación directa PDF/Excel con periodo y filtro de sucursal (sin Gemini), además de los PDF tipados |
+| `temas/resumen.py` | Resumen de ventas calculado en Python con datos reales (hoy/semana/mes/semana pasada) y resumen anual |
+| `temas/alertas.py` | Alertas al día de hoy: stock sin mínimo/umbral configurable y facturas vencidas reales |
+| `temas/productos.py` | SQL de stock bajo, top productos, texto natural de stock |
+| `temas/notas_credito.py` | Detección y respuesta de créditos pendientes |
+| `temas/cobranzas.py` | Detección y respuesta de cobranzas |
+| `temas/ventas.py` | Texto natural para ventas agrupadas por vendedor y conteo de comprobantes |
+| `temas/comparaciones.py` | Comparación de periodos, series de gráfico de comparación, `_armar_comparacion_reporte` |
+| `temas/reportes.py` | Diseño, modelos (listado/registro/reporte), payloads PDF tipados y generación de archivos descargables |
+| `temas/local.py` | Ayuda, capacidades y detección de pedidos de nombres |
+| `temas/helpers.py` | `serialize_cell_value`, IDs/RUCs y periodo desde pendiente, opciones numeradas, `_OPCIONALES_TABLA` y `_OPTIONAL_COLS` |
+| `temas/vagos.py` | Temas vagos, submenús y detección de tipo de gráfico |
 | `asistente/reportes_pdf/` | Diseño común de PDF (`base.py`: cabecera, píldora, tarjetas, tabla con fila TOTAL, gráficos de barras agrupadas/horizontales, conclusión y pie) y los 5 tipos registrados en `__init__.py`: `listado.py`, `comparativo.py`, `resumen.py`, `ranking.py`, `alertas.py` |
 
 **Nota:** Las consultas SQL de compras y proveedores están en `asistente/tipos/compras.py`.
 
 **PDF tipados:** al mostrar un listado, una comparación o un ranking se guarda el tipo y los datos reales en `tema_activo`; un posterior «en pdf» genera el archivo reutilizando lo ya conversado (sin volver a preguntar y sin datos inventados). Muestras en `docs/muestras/`: `listado_muestra.pdf`, `comparativo_muestra.pdf`, `ranking_muestra.pdf`, además de `resumen_muestra.pdf` y `alertas_muestra.pdf`.
 
-### Qué sigue en services.py (no movible)
-- Orquestador principal: `procesar_consulta_asistente`, `_revalidar_y_ejecutar`, `upsert_contexto`
-- Respuestas directas con DB: `_respuesta_capacidades`, `_respuesta_lista_nombres`, `_respuesta_top_clientes_vago`, `_respuesta_resumen_anual`
-- Lógica de pendiente: `_es_respuesta_corta_pendiente`, `_es_pedido_nuevo_para_pendiente`, `_armar_pendiente_resultado`, `_guardar_pendiente_resultado`, `_responder_pendiente_resultado`
-- Auxiliares del orquestador: `_enriquecer_filas`, `_llamar_responder`, `_fallback_tipo`, `_sanitizar_sql_stock`
-- PDF tipados: `_clasificar_tipo_pdf`, `_preparar_pdf_tipado`, `_generar_pdf_tipado_desde_contexto` y los payloads `_payload_listado`, `_payload_comparativo`, `_payload_ranking`
-- Constantes globales del orquestador (`_AFIRMATIVAS_RESULTADO`, `_VER_RESULTADO_*`, `_REINICIO_CONVERSACION_RE`, etc.)
+### Qué queda en services.py (no movible)
+- `procesar_consulta_asistente`, `get_user_context`, `generar_alertas_proactivas` (los usa `views.py`).
+- `_TIPOS_REPORTE`, `logger`, los re-exports de compatibilidad y `_espejo_globals()`.
+- Cualquier lógica nueva va a `temas/*.py` o `comun/*.py`; nunca a `services.py`.
