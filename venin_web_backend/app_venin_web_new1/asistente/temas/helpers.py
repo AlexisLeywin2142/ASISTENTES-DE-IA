@@ -1,4 +1,6 @@
 """Funciones auxiliares puras: serialización, extracción de pendiente, ranking y tarjetas."""
+from __future__ import annotations
+
 import re as _re_h
 from datetime import datetime, date
 from decimal import Decimal
@@ -349,3 +351,179 @@ def _periodo_del_pendiente(pendiente: dict, tema_activo: dict | None = None,
     if _fin > _hoy:
         _fin = _hoy
     return _ini, _fin, str(_etq)
+
+
+_OPCIONALES_TABLA = {
+    "ventas": {
+        "Vendedor":      "Quién realizó la venta",
+        "RUC cliente":   "Control tributario del comprador",
+        "Forma de pago": "Contado o Crédito",
+        "IGV":           "Impuesto de cada comprobante",
+    },
+    "compras": {
+        "IGV":            "Impuesto de cada compra",
+        "Serie y número": "Identificador del comprobante",
+    },
+    "clientes": {
+        "RUC":        "identificación tributaria",
+        "Dirección":  "ubicación para entregas",
+        "Teléfono":   "contacto",
+    },
+    "inventario": {
+        "Stock mínimo":      "Cantidad mínima requerida",
+        "Último costo":      "Último precio de compra",
+        "Fecha vencimiento": "Fecha de caducidad",
+    },
+}
+
+
+_PREGUNTA_PERIODO = "¿De qué periodo quieres consultar las ventas?"
+
+
+_INTRO_OPCIONES = "Elige una opción escribiendo su número o el texto."
+
+
+def _opciones_struct(items, intro=_INTRO_OPCIONES, pregunta_final=None):
+    """Estructura enviada al frontend para dibujar la lista numerada."""
+    return {
+        "items": list(items),
+        "intro": intro,
+        "pregunta_final": pregunta_final or "",
+    }
+
+
+def _tabla_desde_opciones(items, pregunta_final=None, intro=_INTRO_OPCIONES):
+    """Compatibilidad con la tarjeta de opciones que ya usaba el frontend."""
+    filas = []
+    for item in items:
+        if isinstance(item, (list, tuple)):
+            filas.append([str(item[0]), str(item[1]) if len(item) > 1 else ""])
+        else:
+            filas.append([str(item), ""])
+    tabla = {"columnas": ["OPCIÓN", "QUÉ TE MUESTRO"], "filas": filas}
+    if pregunta_final:
+        tabla["pregunta_final"] = pregunta_final
+    if intro:
+        tabla["intro"] = intro
+    return tabla
+
+
+_OPTIONAL_COLS: dict = {
+    "inventario": [
+        {
+            "key": "linea",
+            "clave_fila": ["idproduct", "codigo"],
+            "sql": (
+                "SELECT a.idproduct, l.nombre "
+                "FROM articulos a LEFT JOIN lineas l ON l.idlinea = a.idclase "
+                "WHERE a.idproduct IN ({ph})"
+            ),
+        },
+        {
+            "key": "subclase",
+            "clave_fila": ["idproduct", "codigo"],
+            "sql": (
+                "SELECT a.idproduct, s.nombre "
+                "FROM articulos a LEFT JOIN subclase s ON s.idsubcla = a.idsubcla "
+                "WHERE a.idproduct IN ({ph})"
+            ),
+        },
+        {
+            "key": "marca",
+            "clave_fila": ["idproduct", "codigo"],
+            "sql": "SELECT idproduct, marca FROM articulos WHERE idproduct IN ({ph})",
+        },
+        {
+            "key": "precio_venta",
+            "clave_fila": ["idproduct", "codigo"],
+            "sql": "SELECT idproduct, valvta FROM articulos WHERE idproduct IN ({ph})",
+        },
+    ],
+    "financiero": [
+        {
+            "key": "igv",
+            "clave_fila": ["idfactura"],
+            "sql": "SELECT idfactura, igvt FROM factura WHERE idfactura IN ({ph})",
+        },
+        {
+            "key": "vendedor",
+            "clave_fila": ["idfactura"],
+            "sql": (
+                "SELECT f.idfactura, p.nombre "
+                "FROM factura f LEFT JOIN personal p ON p.idpersonal = f.idvende "
+                "WHERE f.idfactura IN ({ph})"
+            ),
+        },
+        {
+            "key": "tipo_doc",
+            "clave_fila": ["idfactura"],
+            "sql": "SELECT idfactura, documen FROM factura WHERE idfactura IN ({ph})",
+        },
+    ],
+    "compras": [
+        {
+            "key": "ruc_proveedor",
+            "clave_fila": ["idprovee", "idproveedor"],
+            "sql": "SELECT idprovee, ruc FROM proveedor WHERE idprovee IN ({ph})",
+        },
+        {
+            "key": "telefono_proveedor",
+            "clave_fila": ["idprovee", "idproveedor"],
+            "sql": "SELECT idprovee, telefono FROM proveedor WHERE idprovee IN ({ph})",
+        },
+        {
+            "key": "num_productos",
+            "clave_fila": ["idcompra"],
+            "sql": (
+                "SELECT idcompra, COUNT(*) "
+                "FROM detcompra WHERE idcompra IN ({ph}) GROUP BY idcompra"
+            ),
+        },
+        {
+            "key": "igv_compra",
+            "clave_fila": ["idcompra"],
+            "sql": "SELECT idcompra, igv FROM compras WHERE idcompra IN ({ph})",
+        },
+    ],
+    "clientes": [
+        {
+            "key": "telefono_cliente",
+            "clave_fila": ["idcliente"],
+            "sql": "SELECT idcliente, telefono FROM clientes WHERE idcliente IN ({ph})",
+        },
+        {
+            "key": "direccion_cliente",
+            "clave_fila": ["idcliente"],
+            "sql": "SELECT idcliente, direccion FROM clientes WHERE idcliente IN ({ph})",
+        },
+        {
+            "key": "email_cliente",
+            "clave_fila": ["idcliente"],
+            "sql": "SELECT idcliente, email FROM clientes WHERE idcliente IN ({ph})",
+        },
+        {
+            "key": "ultima_compra",
+            "clave_fila": ["idcliente"],
+            "sql": (
+                "SELECT idcliente, MAX(fecha) "
+                "FROM factura WHERE idcliente IN ({ph}) GROUP BY idcliente"
+            ),
+        },
+        {
+            "key": "num_comprobantes",
+            "clave_fila": ["idcliente"],
+            "sql": (
+                "SELECT idcliente, COUNT(*) "
+                "FROM factura WHERE idcliente IN ({ph}) GROUP BY idcliente"
+            ),
+        },
+        {
+            "key": "total_comprado",
+            "clave_fila": ["idcliente"],
+            "sql": (
+                "SELECT idcliente, SUM(total) "
+                "FROM factura WHERE idcliente IN ({ph}) GROUP BY idcliente"
+            ),
+        },
+    ],
+}

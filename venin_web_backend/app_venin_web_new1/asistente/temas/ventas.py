@@ -1,6 +1,7 @@
 """Funciones de texto y respuesta para ventas por vendedor y por periodo."""
 import json
 import logging
+import re as _re
 import time
 from datetime import date, datetime
 
@@ -533,3 +534,16 @@ def _responder_ventas_vendedor(accion, pregunta_original, _es_reporte_vago):
         "columnas": [], "filas": [], "total_filas": 0, "totales": {},
         "tiene_grafico": False, "tarjetas": [], "log_id": None,
     }
+
+
+_RE_CONSULTA_VENTAS_MES = _re.compile(
+    r"\b(?:vend\w*|ventas?)\b.*\bpor\s+mes\b|\bpor\s+mes\b.*\b(?:vend\w*|ventas?)\b",
+    _re.IGNORECASE,
+)
+
+
+_RE_CONTEO_COMPROBANTES = _re.compile(
+    r"\b(?:cuantas?|cu[Aa]ntos?)\b.*\b(?:facturas?|boletas?)\b|"
+    r"\b(?:facturas?|boletas?)\b.*\bemitimos\b",
+    _re.IGNORECASE,
+)

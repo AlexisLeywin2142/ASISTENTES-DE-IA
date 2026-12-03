@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 # comun/estado.py – Gestión del estado pendiente (último resultado ofrecido)
 # y funciones de seguimiento conversacional.
 # Movido desde services.py en DIVISION FASE 2.
@@ -901,3 +903,8 @@ def _tema_reciente(historial: list, categorias, palabras=()) -> dict | None:
             if any(p in texto for p in palabras):
                 return tema
     return None
+
+
+def _registrar_tema_reciente(user: User, pregunta: str, respuesta: dict) -> None:
+    """Guarda los últimos 5 temas para seguimientos como «esos comprobantes»."""
+    registrar_tema_reciente(user, pregunta, respuesta)

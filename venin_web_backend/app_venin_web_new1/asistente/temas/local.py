@@ -3,6 +3,8 @@
 Constantes y funciones de deteccion pura que se resuelven antes de llamar
 a Gemini: capacidades, listas de nombres y seguimientos. Sin acceso a BD.
 """
+from __future__ import annotations
+
 import re as _re
 
 from .periodos import _qt
@@ -398,8 +400,12 @@ def _area_solo_ayuda(texto: str) -> "str | None":
     return None
 
 
-def _es_pedido_nombres(texto: str) -> "str | None":
-    """Devuelve la categoría cuando se piden NOMBRES (no un ranking)."""
+def _es_pedido_nombres(texto: str, contexto=None) -> "str | None":
+    """Devuelve la categoría cuando se piden NOMBRES (no un ranking).
+
+    `contexto` se acepta por compatibilidad con el orquestador; la detección es
+    solo textual.
+    """
     t = _re.sub(r"\s+", " ", _qt(texto or "").lower())
     # «solo personas» / «solo empresas» como filtro por tipo de documento
     if _re.search(r"\bsolo\s+personas?\b", t):
@@ -454,3 +460,44 @@ def _es_seguimiento_reporte_datos(texto: str) -> bool:
     if not any(k in t for k in ("reporte", "report", "informe", "documento")):
         return False
     return any(k in t for k in ("sus", "su ", "datos", "informacion", "esos", "ello"))
+
+
+def _respuesta_ayuda(area: str | None = None, nombre: str = "") -> dict:
+    """Ayuda general o ayuda de un área, siempre con ejemplos reales y sin datos."""
+    _saludo = f"Hola, {nombre}. " if nombre else ""
+    _nombres = {clave: etiqueta for clave, etiqueta, _ in _AYUDA_AREAS}
+    if area:
+        _etiqueta = _nombres.get(area) or str(area).replace("_", " ").capitalize()
+        _etiqueta_baja = _etiqueta.lower()
+        _detalle = _AYUDA_DETALLE.get(area)
+        if _detalle:
+            _secciones, _ejemplos = _detalle
+        else:
+            _secciones, _ejemplos = (), _AYUDA_PREGUNTAS.get(area, ())
+        _resp = _resp_vaga(
+            _saludo + f"Puedo ayudarte con {_etiqueta_baja}. Estas son las opciones:")
+        _resp["titulo"] = f"¿En qué puedo ayudarte con {_etiqueta_baja}?"
+        _resp["lista"] = [
+            f"**{rotulo}** {detalle}." for rotulo, detalle in _secciones
+        ]
+        _resp["ejemplos"] = list(_ejemplos)
+        _resp["conclusion"] = "**Ejemplos de lo que puedes preguntarme:**"
+        _resp["pregunta"] = "¿Por cuál empezamos?"
+        return _resp
+    _items = [
+        f"**{etiqueta}:** " + ", ".join(f"«{e}»" for e in ejemplos[:2])
+        + ("…" if len(ejemplos) > 2 else ".")
+        for _, etiqueta, ejemplos in _AYUDA_AREAS
+    ]
+    _resp = _resp_vaga(
+        _saludo + "Puedo ayudarte con estas áreas. Elige una y te muestro ejemplos.")
+    _resp["titulo"] = "¿En qué puedo ayudarte?"
+    _resp["lista"] = _items
+    _resp["ejemplos"] = []
+    _resp["pregunta"] = "¿Por cuál empezamos?"
+    return _resp
+
+
+def _respuesta_capacidades(nombre: str = "") -> dict:
+    """Compatibilidad: la ayuda general usa el mismo formato estándar."""
+    return _respuesta_ayuda(None, nombre)

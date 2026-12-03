@@ -1,4 +1,6 @@
 """Funciones de comparación de periodos y series de gráfico de comparación."""
+from __future__ import annotations
+
 import logging
 import re as _re
 import time
@@ -693,3 +695,142 @@ def _responder_tabla_comparacion(context, pregunta, contexto_activo, start_time)
     except Exception as _e_et:
         logger.warning("comparacion en tabla error: %s", _e_et)
         return None
+
+
+def _resp_comparacion_chat(context: dict, pregunta: str, ini_a, fin_a,
+                           ini_b, fin_b, label_a: str, label_b: str,
+                           granularidad: str, start_time: float) -> dict:
+    """Arma la respuesta de comparación en el chat con el corte de días válido."""
+    from datetime import date as _d_chat, timedelta as _td_chat
+    hoy = _d_chat.today()
+    if ini_a < ini_b:
+        # El más reciente se dibuja en naranja; el corte solo aplica al anterior.
+        fin_cmp = None
+    elif granularidad == "semana":
+        fin_cmp = min(fin_b, hoy - _td_chat(days=7))
+    else:
+        fin_cmp = min(fin_a, hoy)
+    def _en_frase_chat(valor: str) -> str:
+        _txt = str(valor or "").strip()
+        if not _txt:
+            return _txt
+        _bajo = _txt.lower()
+        if _bajo.startswith("semana "):
+            return "la " + _bajo
+        if _bajo.startswith("mes "):
+            return "el " + _bajo
+        return _txt[:1].lower() + _txt[1:]
+
+    texto = (
+        f"Aquí tienes la comparación de {_en_frase_chat(label_a)} con "
+        f"{_en_frase_chat(label_b)}, "
+        f"{'día por día' if granularidad in ('dia', 'mes') else 'por semana'}. "
+        "¿Quieres la tabla de variación o preparar el reporte?"
+    )
+    _ta_act = {k: v for k, v in (
+        (get_contexto_activo(context["user_id"]) or {}).get("tema_activo") or {}
+    ).items() if k != "reporte_conv"}
+    _ta_act.update({
+        "es_comparacion": True,
+        "fecha_inicio": str(ini_a), "fecha_fin": str(fin_a),
+        "inicio_b": str(ini_b), "fin_b": str(fin_b),
+        "fin_b_comparado": str(fin_cmp),
+        "label_a": label_a, "label_b": label_b,
+        "granularidad": granularidad,
+        "categoria": _ta_act.get("categoria") or "ventas",
+        "grafico_activo": True,
+    })
+    upsert_contexto(
+        context["user_id"],
+        nuevo_turno={"pregunta": str(pregunta)[:300],
+                     "resumen": texto[:300],
+                     "ts": datetime.now().isoformat()},
+        tema_activo=_ta_act,
+        pregunta_pendiente=None,
+    )
+    return {
+        "success": True,
+        "tipo_respuesta": "comparacion_libre",
+        "respuesta": texto,
+        "mostrar": "tabla_grafico",
+        "mostrar_tabla": True,
+        "inicio_a": str(ini_a), "fin_a": str(fin_a),
+        "inicio_b": str(ini_b), "fin_b": str(fin_b),
+        "fin_b_comparado": str(fin_cmp),
+        "label_a": label_a, "label_b": label_b,
+        "granularidad": granularidad,
+        "comparacion_solicitada": True,
+        "grafico_solicitado": True,
+        "puede_generar_reporte": False,
+        "sugerencia": None,
+        "plantilla_disponible": None,
+        "columnas": [], "filas": [], "total_filas": 0,
+        "totales": {}, "tiene_grafico": True,
+        "log_id": None,
+        "tiempo_ms": round((time.time() - start_time) * 1000, 2),
+        "sucursal": context.get("sucursal_nombre") or "",
+    }
+
+
+def _respuesta_comparar_sobre_resultado(context: dict, pregunta: str,
+                                        tema_activo: dict | None,
+                                        pendiente: dict | None,
+                                        start_time: float) -> dict | None:
+    """Compara el resultado anterior con el periodo anterior inmediato."""
+    t = _qt(pregunta or "").lower()
+    pide_comparar = bool(_RE_COMPARAR_SEGUIMIENTO.search(t))
+    por_dia = bool(_RE_POR_DIA_SEGUIMIENTO.search(t))
+    if not pide_comparar and not por_dia:
+        return None
+    tema = tema_activo or {}
+    # «ventas del mes pasado por dia» es un pedido nuevo, no un seguimiento.
+    if por_dia and not pide_comparar and not (
+            tema.get("es_comparacion") or _RE_INICIO_SEGUIMIENTO.match(t)):
+        return None
+
+    from datetime import date as _d_cmp, timedelta as _td_cmp
+    import calendar as _cal_cmp
+    hoy = _d_cmp.today()
+
+    def _fecha(valor):
+        try:
+            return _d_cmp.fromisoformat(str(valor)[:10])
+        except (TypeError, ValueError):
+            return None
+
+    if tema.get("es_comparacion"):
+        fi, ff = _fecha(tema.get("fecha_inicio")), _fecha(tema.get("fecha_fin"))
+        ib, bf = _fecha(tema.get("inicio_b")), _fecha(tema.get("fin_b"))
+        if fi and ff and ib and bf:
+            _gran_tema = str(tema.get("granularidad") or "mes")
+            # Una semana ya se compara día por día (Lun–Dom): «por día» no la
+            # convierte en una comparación de días del mes.
+            _gran_salida = _gran_tema if _gran_tema == "semana" else (
+                "dia" if por_dia else _gran_tema)
+            return _resp_comparacion_chat(
+                context, pregunta, fi, ff, ib, bf,
+                str(tema.get("label_a") or "Período actual"),
+                str(tema.get("label_b") or "Período anterior"),
+                _gran_salida, start_time)
+
+    pend = pendiente or {}
+    fi, ff = _fecha(pend.get("fecha_inicio")), _fecha(pend.get("fecha_fin"))
+    if not (fi and ff):
+        return None
+    _gran_texto = f"{tema.get('granularidad') or ''} {pend.get('periodo_etiqueta') or ''} {t}"
+    es_semana = "semana" in _gran_texto.lower()
+    if es_semana:
+        ini_b, fin_b = fi - _td_cmp(days=7), ff - _td_cmp(days=7)
+        label_b = "Semana anterior"
+        label_a = "Esta semana"
+    else:
+        anio_b, mes_b = (fi.year - 1, 12) if fi.month == 1 else (fi.year, fi.month - 1)
+        ultimo_b = _cal_cmp.monthrange(anio_b, mes_b)[1]
+        ini_b = _d_cmp(anio_b, mes_b, min(fi.day, ultimo_b))
+        fin_b = _d_cmp(anio_b, mes_b, min(ff.day, ultimo_b))
+        label_b = f"{_MESES_NOMBRE[mes_b - 1].capitalize()} {anio_b}"
+        label_a = str(pend.get("periodo_etiqueta") or "").strip() or "Este mes"
+    _gran_final = "semana" if es_semana else ("dia" if por_dia else "mes")
+    return _resp_comparacion_chat(
+        context, pregunta, fi, ff, ini_b, fin_b, label_a, label_b,
+        _gran_final, start_time)

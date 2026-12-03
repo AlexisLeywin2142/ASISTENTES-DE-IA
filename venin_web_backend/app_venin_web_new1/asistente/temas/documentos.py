@@ -4,6 +4,8 @@ Menú numerado y pedidos directos (tipo + periodo + formato) resueltos en Python
 sin pasar por Gemini. Solo SELECT sobre datos reales y siempre con el alcance de
 la sucursal del usuario (suma de saldos para administradores).
 """
+from __future__ import annotations
+
 import json
 import calendar
 import logging
@@ -2441,3 +2443,224 @@ def _responder_solo_tipo_doc(context, pregunta, conv, max_rows, start_time):
     except Exception as _e_sd:
         logger.warning("Python-first solo_tipo_doc falló, siguiendo flujo normal: %s", _e_sd)
         return None
+
+
+_PDF_TIPOS_TIPADOS = ("listado", "comparativo", "ranking", "resumen",
+                      "alertas", "ventas")
+
+
+_PDF_NOMBRES_TIPO = {
+    "listado": "listado", "comparativo": "comparativo", "ranking": "ranking",
+    "resumen": "resumen", "alertas": "alertas", "ventas": "ventas",
+}
+
+
+def _clasificar_tipo_pdf(pregunta: str, respuesta: dict) -> str:
+    texto = _qt(str(pregunta or "")).lower()
+    respuesta = respuesta or {}
+    if not respuesta.get("success", True):
+        return ""
+    if str(respuesta.get("tipo_respuesta") or "") == "comparacion_libre" and (
+            respuesta.get("inicio_a") or respuesta.get("fecha_inicio")):
+        return "comparativo"
+    if (str(respuesta.get("explicacion") or "").startswith("Resumen mensual")
+            or "Venta neta (sin IGV)" in (respuesta.get("totales") or {})):
+        return "resumen"
+    if not respuesta.get("filas"):
+        return ""
+    ranking_palabras = ("mas vendid", "más vendid", "top ", "los 10",
+                        "mejores", "que mas compran", "que más compran",
+                        "marca mas vendida")
+    if (respuesta.get("lista_ranking")
+            or any(p in texto for p in ranking_palabras)):
+        return "ranking"
+    listado_palabras = ("factura", "boleta", "comprobante", "compra", "cliente",
+                        "registro")
+    disparadores = ("muestrame", "muéstrame", "lista de", "listado de",
+                    "todas las", "todos los", "detalle de", "dame la lista",
+                    "compras del mes")
+    if (any(p in texto for p in listado_palabras)
+            and any(p in texto for p in disparadores)):
+        return "listado"
+    return ""
+
+
+def _sucursal_para_pdf(user: User, respuesta: dict) -> str:
+    return (str(respuesta.get("sucursal") or "")
+            or str((get_user_context(user) or {}).get("sucursal_nombre") or ""))
+
+
+def _preparar_pdf_tipado(user: User, pregunta: str, respuesta: dict) -> dict:
+    """Guarda los datos ya mostrados para un posterior «en pdf»."""
+    if not isinstance(respuesta, dict) or respuesta.get("success") is False:
+        return respuesta
+    tipo = _clasificar_tipo_pdf(pregunta, respuesta)
+    contexto = get_contexto_activo(user.id) or {}
+    tema = dict(contexto.get("tema_activo") or {})
+    if not tipo:
+        if "pdf_tipo" in tema:
+            tema.pop("pdf_tipo", None)
+            tema.pop("pdf_datos", None)
+            upsert_contexto(user.id, None, tema, contexto.get("pregunta_pendiente"))
+        return respuesta
+
+    sucursal = _sucursal_para_pdf(user, respuesta)
+    if tipo == "listado":
+        datos = _payload_listado(pregunta, respuesta, sucursal)
+        if not respuesta.get("tarjetas"):
+            respuesta["tarjetas"] = datos["tarjetas"]
+    elif tipo == "ranking":
+        datos = _payload_ranking(pregunta, respuesta, sucursal)
+    elif tipo == "resumen":
+        datos = _payload_resumen_anual(pregunta, respuesta, sucursal)
+    else:
+        datos = _pdf_fechas_comparativo(respuesta, contexto)
+        datos["sucursal"] = sucursal
+    datos["pregunta"] = str(pregunta or "")
+    tema["pdf_tipo"] = tipo
+    tema["pdf_datos"] = _json_global.dumps(datos, ensure_ascii=False, default=str)
+    upsert_contexto(user.id, None, tema, contexto.get("pregunta_pendiente"))
+    return respuesta
+
+
+def _generar_pdf_tipado_desde_contexto(user: User, pregunta: str, contexto: dict) -> dict | None:
+    """Genera listado/comparativo/ranking reutilizando lo ya conversado."""
+    tema = dict((contexto or {}).get("tema_activo") or {})
+    tipo = str(tema.get("pdf_tipo") or "").lower()
+    if tipo not in _PDF_TIPOS_TIPADOS:
+        return None
+    if not _RE_PDF_RESUMEN.search(str(pregunta or "")):
+        return None
+
+    try:
+        datos = tema.get("pdf_datos")
+        if isinstance(datos, str):
+            datos = _json_global.loads(datos)
+        datos = dict(datos or {})
+        if tipo == "comparativo":
+            datos = _payload_comparativo(
+                user, datos, datos.get("sucursal", ""), datos.get("pregunta", ""))
+        datos["nombre_archivo"] = (
+            f"reporte_{tipo}_{datetime.now():%Y%m%d_%H%M%S}.pdf")
+        from ..reportes_pdf import generar_pdf
+        archivo = generar_pdf(tipo, datos)
+    except Exception as exc:
+        logger.exception("PDF tipado: falló la generación: %s", exc)
+        return _resp_vaga(
+            "No pude generar el PDF en este momento. ¿Lo intentamos de nuevo?")
+
+    texto_ok = (f"Listo. Generé el PDF de {_PDF_NOMBRES_TIPO[tipo]} "
+                "con datos reales de tu sucursal.")
+    tema.pop("pdf_tipo", None)
+    tema.pop("pdf_datos", None)
+    tema = _pdf_edit_iniciar_estado(tema, tipo, datos)
+    upsert_contexto(
+        user.id,
+        nuevo_turno={"pregunta": str(pregunta)[:300], "resumen": texto_ok,
+                     "ts": datetime.now().isoformat()},
+        tema_activo=tema,
+        pregunta_pendiente=_PDF_EDIT_PENDIENTE,
+    )
+    return {
+        "success": True,
+        "tipo_respuesta": "reporte_generado",
+        "respuesta": texto_ok,
+        "mostrar": "texto",
+        "mostrar_tabla": False,
+        "puede_generar_reporte": False,
+        "columnas": [], "filas": [], "total_filas": 0,
+        "totales": {}, "tiene_grafico": False,
+        "pregunta": _PDF_PREGUNTA_EDITAR,
+        "pdf_url": archivo["url"],
+        "pdf_nombre": archivo["filename"],
+    }
+
+
+def _generar_pdf_desde_pendiente(user: User, pregunta: str, contexto: dict) -> dict | None:
+    """Fallback de «en pdf» sobre un resultado ya conversado sin pdf_tipo.
+
+    Cubre el resumen anual y el ranking de clientes que se resolvieron por
+    handlers Python (no pasan por el guardado genérico de PDF tipado).
+    """
+    if not _RE_PDF_RESUMEN.search(str(pregunta or "")):
+        return None
+    tema = dict((contexto or {}).get("tema_activo") or {})
+    pendiente = None
+    raw = (contexto or {}).get("pregunta_pendiente")
+    if raw:
+        try:
+            candidato = _json_global.loads(raw)
+            if (isinstance(candidato, dict)
+                    and candidato.get("handler") == _PENDIENTE_RESULTADO_HANDLER):
+                pendiente = candidato
+        except (TypeError, ValueError):
+            pass
+
+    es_anual = (str(tema.get("granularidad") or "") == "anio"
+                and str(tema.get("categoria") or "") == "financiero")
+    es_clientes = bool(
+        pendiente and str(pendiente.get("categoria") or "") == "clientes"
+        and pendiente.get("columnas") and pendiente.get("filas"))
+
+    if es_anual:
+        tipo = "resumen"
+        respuesta = _respuesta_resumen_anual(
+            get_user_context(user), pregunta, 50, time.time())
+        if not respuesta.get("success"):
+            return None
+        datos = _payload_resumen_anual(
+            pregunta, respuesta, _sucursal_para_pdf(user, respuesta))
+    elif es_clientes:
+        tipo = "ranking"
+        por_cantidad = (str((pendiente.get("filtros") or {}).get("orden") or "")
+                        == "comprobantes")
+        base_pregunta = ("top clientes que hacen más compras" if por_cantidad
+                         else "top clientes que más compraron")
+        respuesta = {
+            "columnas": pendiente.get("columnas") or [],
+            "filas": pendiente.get("filas") or [],
+            "fecha_inicio": pendiente.get("fecha_inicio") or "",
+            "fecha_fin": pendiente.get("fecha_fin") or "",
+            "totales": pendiente.get("totales") or {},
+            "sucursal": str(tema.get("sucursal") or ""),
+        }
+        datos = _payload_ranking(
+            base_pregunta, respuesta, _sucursal_para_pdf(user, respuesta))
+    else:
+        return None
+
+    try:
+        datos["nombre_archivo"] = (
+            f"reporte_{tipo}_{datetime.now():%Y%m%d_%H%M%S}.pdf")
+        from ..reportes_pdf import generar_pdf
+        archivo = generar_pdf(tipo, datos)
+    except Exception as exc:
+        logger.exception("PDF desde pendiente: falló la generación: %s", exc)
+        return _resp_vaga(
+            "No pude generar el PDF en este momento. ¿Lo intentamos de nuevo?")
+
+    texto_ok = (f"Listo. Generé el PDF de {_PDF_NOMBRES_TIPO[tipo]} "
+                "con datos reales de tu sucursal.")
+    tema.pop("pdf_tipo", None)
+    tema.pop("pdf_datos", None)
+    tema = _pdf_edit_iniciar_estado(tema, tipo, datos)
+    upsert_contexto(
+        user.id,
+        nuevo_turno={"pregunta": str(pregunta)[:300], "resumen": texto_ok,
+                     "ts": datetime.now().isoformat()},
+        tema_activo=tema,
+        pregunta_pendiente=_PDF_EDIT_PENDIENTE,
+    )
+    return {
+        "success": True,
+        "tipo_respuesta": "reporte_generado",
+        "respuesta": texto_ok,
+        "mostrar": "texto",
+        "mostrar_tabla": False,
+        "puede_generar_reporte": False,
+        "columnas": [], "filas": [], "total_filas": 0,
+        "totales": {}, "tiene_grafico": False,
+        "pregunta": _PDF_PREGUNTA_EDITAR,
+        "pdf_url": archivo["url"],
+        "pdf_nombre": archivo["filename"],
+    }

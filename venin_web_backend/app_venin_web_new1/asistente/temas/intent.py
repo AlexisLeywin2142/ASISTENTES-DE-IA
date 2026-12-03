@@ -2,6 +2,8 @@
 
 Datos puros: frozensets, tuplas, dicts y regex compilados. Sin logica de ejecucion.
 """
+from __future__ import annotations
+
 import re as _re
 import unicodedata as _unicodedata
 import difflib as _difflib
@@ -421,3 +423,110 @@ def _responder_mostrar_esos(context, pregunta, conv, contexto_activo, max_rows, 
             )
         return None, _override
     return None, None
+
+
+def _respuesta_opciones_vago(grupo: str, periodo: str = ""):
+    """Pregunta + estructura `opciones` para la lista numerada del frontend."""
+    _titulos = {
+        "ventas": "¿Qué quieres saber de las ventas?",
+        "compras": "¿Qué quieres saber de las compras?",
+        "productos": "¿Qué quieres saber de los productos?",
+        "clientes": "¿Qué quieres saber de los clientes?",
+        "proveedores": "¿Qué quieres saber de los proveedores?",
+        "vendedores": "¿Qué quieres saber de los vendedores?",
+        "cobranzas": "¿Qué quieres saber de las cobranzas?",
+        "notas_credito": "¿Qué quieres saber de las notas de crédito?",
+    }
+    _titulo = _titulos.get(grupo, "¿Qué quieres consultar?")
+    if periodo:
+        _titulo = _titulo[:-1] + f" de {periodo}?"
+    _ops = _VAGO_OPCIONES[grupo]
+    _items = [[label, desc] for _, label, desc in _ops]
+    _sin_periodo = _VAGO_SIN_PERIODO.get(grupo, ())
+    if periodo or grupo in ("productos", "clientes", "proveedores") or all(
+            op in _sin_periodo for op, _, _ in _ops):
+        _preg = "¿Qué opción te interesa?"
+    else:
+        _preg = "¿De qué fecha a qué fecha?"
+    tabla = _tabla_desde_opciones(_items, _preg)
+    opciones = _opciones_struct(_items, pregunta_final=_preg)
+    return _titulo, tabla, opciones
+
+
+def _pregunta_periodo_vago(grupo: str, opcion: str):
+    """Menú de periodo que siempre nombra el tema elegido."""
+    return _respuesta_periodo_grafico(grupo)
+
+
+_MOSTRAR_AMBOS_RE = _re.compile(
+    r"\b(?:las\s+dos\s+cosas|los\s+dos(?:\s+(?:juntos?|juntas?))?|"
+    r"ambos(?:\s+(?:juntos?|juntas?))?|todo\s+junto|juntos?|juntas?)\b",
+    _re.IGNORECASE)
+
+
+_GRAFICO_PALABRA_RE = _re.compile(r"\bgrafic[oa]s?\b|\bgr[aá]fic[oa]s?\b", _re.IGNORECASE)
+
+
+_TABLA_PALABRA_RE = _re.compile(r"\btabla(?:s)?\b|\btabal\b", _re.IGNORECASE)
+
+
+_ORDEN_AMBOS_RE = _re.compile(
+    r"\b(?:primero|primeor|primer|antes|luego|despues|despu[eé]s)\b", _re.IGNORECASE)
+
+
+def _detectar_mostrar_ambos(texto: str, tema_activo: dict | None = None) -> "dict | None":
+    """Devuelve {'orden': 'grafico_tabla'|'tabla_grafico'} si pide gráfico + tabla.
+
+    Solo se aplica a un resultado ya mostrado. Si pide «la tabla» cuando hay un
+    gráfico en pantalla, también devuelve ambos (el gráfico se conserva).
+    """
+    t = _qt(texto or "").lower().strip().rstrip(".!?¡¿ ")
+    if not t:
+        return None
+    t = _re.sub(r"\b(?:primeor|primeroo|primerito)\b", "primero", t)
+    t = _re.sub(r"\b(?:tabal|tabl|tablaa)\b", "tabla", t)
+    t = _re.sub(r"\b(?:lel|veo|vel)\b", "ver", t)
+    # El usuario escribe «glafico» (con l) y se lo entiende como «gráfico».
+    t = _re.sub(r"\bglafic\w*\b", "grafico", t)
+    tiene_grafico = bool(_GRAFICO_PALABRA_RE.search(t))
+    tiene_tabla = bool(_TABLA_PALABRA_RE.search(t))
+    if "grafico" in t and "barras" in t and not tiene_tabla:
+        tiene_grafico = True
+
+    if (_MOSTRAR_AMBOS_RE.search(t)
+            or (tiene_grafico and tiene_tabla and (
+                " y " in t or " con " in t or " mas " in t or "ambos" in t))):
+        orden = "grafico_tabla"
+        if _ORDEN_AMBOS_RE.search(t):
+            _pg = _GRAFICO_PALABRA_RE.search(t)
+            _pt = _TABLA_PALABRA_RE.search(t)
+            if _pg and _pt:
+                orden = ("grafico_tabla" if _pg.start() < _pt.start()
+                         else "tabla_grafico")
+        return {"orden": orden}
+
+    # «muéstrame la tabla» sobre un gráfico ya visible → gráfico + tabla.
+    if tiene_tabla and not tiene_grafico and (tema_activo or {}).get("grafico_activo"):
+        if (_VER_RESULTADO_TABLA_RE.match(texto or "")
+                or _SEGUIMIENTO_TABLA_RE.match(t)
+                or t.startswith(("muestrame", "ver ", "quiero ver", "dame", "pon"))):
+            return {"orden": "grafico_tabla"}
+    return None
+
+
+def _es_pregunta_completa_vaga(texto: str, grupo: str = "") -> bool:
+    """Distinguir una pregunta nueva de una respuesta corta al menú vago."""
+    t = _qt(texto or "").lower().strip()
+    if not t:
+        return False
+    if any(k in t for k in ("hazme un reporte", "quiero un reporte",
+                            "genera un reporte", "crear un reporte")):
+        return True
+    if any(k in t for k in ("muéstrame", "muestrame", "dame", "quiero ver",
+                            "detalle de", "listado de", "lista de", "cuanto",
+                            "cómo", "como nos fue", "comparame")):
+        return True
+    if "credito" in t and any(k in t for k in (
+            "pendiente", "por cobrar", "deuda", "deudas")):
+        return True
+    return False

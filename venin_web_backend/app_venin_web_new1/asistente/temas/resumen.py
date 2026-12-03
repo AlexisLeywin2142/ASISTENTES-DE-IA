@@ -3,6 +3,8 @@
 Periodos admitidos: hoy, esta semana, este mes, la semana pasada.
 Siempre con filtro de sucursal y sin fechas futuras.
 """
+from __future__ import annotations
+
 import logging
 import re as _re
 from datetime import date, timedelta
@@ -291,4 +293,281 @@ def calcular(context: dict, pregunta: str) -> dict | None:
         "mejor_dia": mejor_txt,
         "pregunta_final": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior? "
                           "También puedo generarlo en PDF.",
+    }
+
+
+_RE_PDF_RESUMEN = _re.compile(
+    r"\b(?:en\s+pdf|genera(?:r)?\s+(?:el\s+)?(?:reporte|pdf|resumen|alertas?)"
+    r"|reporte\s+en\s+pdf|descarga(?:r)?\s+(?:el\s+)?pdf|en\s+archivo)\b",
+    _re.IGNORECASE,
+)
+
+
+def _procesar_resumen_alertas(user, pregunta: str, context: dict,
+                              contexto_activo: dict, max_rows: int,
+                              start_time: float):
+    """Responde resúmenes y alertas con datos reales; PDF si se pide.
+
+    Se llama ANTES de la maquina de reportes conversada para que 'resumen' no
+    dispare el '¿Quieres el reporte de «tema anterior»?' y para que 'alertas'
+    no pida un periodo (el stock es al dia de hoy).
+    """
+    if not context.get("is_authorized"):
+        return None
+    ta = dict((contexto_activo or {}).get("tema_activo") or {})
+    texto = str(pregunta or "")
+    pendiente = (contexto_activo or {}).get("pregunta_pendiente")
+    quiere_pdf = bool(_RE_PDF_RESUMEN.search(texto))
+
+    # Un turno pendiente de resumen/alertas: "en pdf" genera el archivo con los
+    # mismos datos que ya se mostraron (no se vuelve a consultar nada).
+    if pendiente == "resumen_alertas_pdf" and (
+            quiere_pdf or _re.search(r"\b(?:reporte|pdf|generar|descargar)\b",
+                                     _qt(texto).lower())):
+        clase = str(ta.get("ra_tipo") or "")
+        if clase in ("resumen", "alertas"):
+            try:
+                from ..reportes_pdf import generar_pdf
+                datos = {}
+                for k in ("titulo", "pregunta", "sucursal", "periodo", "tarjetas",
+                          "puntos", "conclusion", "grafico", "columnas", "filas",
+                          "vencidas", "nota"):
+                    valor = ta.get("ra_" + k)
+                    if valor is not None:
+                        try:
+                            datos[k] = (_json_global.loads(valor)
+                                        if isinstance(valor, str) else valor)
+                        except (TypeError, ValueError):
+                            datos[k] = valor
+                datos["nombre_archivo"] = f"reporte_{clase}_{datetime.now():%Y%m%d_%H%M%S}.pdf"
+                archivo = generar_pdf(clase, datos)
+            except Exception as exc:
+                logger.error("resumen/alertas: falló el PDF: %s", exc)
+                return _resp_vaga("No pude generar el PDF en este momento. ¿Lo intentamos de nuevo?")
+            texto_ok = f"Listo. Generé el PDF de {clase} con datos reales de tu sucursal."
+            tema_pdf = {k: v for k, v in ta.items() if not k.startswith("ra_")}
+            tema_pdf = _pdf_edit_iniciar_estado(tema_pdf, clase, datos)
+            upsert_contexto(user.id,
+                            nuevo_turno={"pregunta": texto[:300], "resumen": texto_ok,
+                                         "ts": datetime.now().isoformat()},
+                            tema_activo=tema_pdf,
+                            pregunta_pendiente=_PDF_EDIT_PENDIENTE)
+            return {
+                "success": True, "tipo_respuesta": "reporte_generado",
+                "respuesta": texto_ok, "mostrar": "texto",
+                "mostrar_tabla": False, "puede_generar_reporte": False,
+                "columnas": [], "filas": [], "total_filas": 0,
+                "pregunta": _PDF_PREGUNTA_EDITAR,
+                "pdf_url": archivo["url"], "pdf_nombre": archivo["filename"],
+            }
+
+    # «resumen/ventas del año» lo resuelve el handler anual con SQL mensual real.
+    # Si llegara aquí, _calcular_resumen no reconoce el periodo y respondería
+    # con un menú que no corresponde a lo pedido.
+    if (_es_anio(texto) and not quiere_pdf
+            and pendiente != "resumen_alertas_pdf"):
+        return None
+
+    datos = _calcular_resumen(context, texto)
+    clase = "resumen"
+    if datos is None:
+        datos = _calcular_alertas(context, texto)
+        clase = "alertas"
+    if datos is None:
+        # «resumen + periodo» es siempre un resumen, nunca un reporte pendiente.
+        if _es_resumen(texto):
+            return _resp_vaga(
+                "No reconocí el periodo del resumen. "
+                "¿Quieres el de hoy, el de esta semana o el de este mes?")
+        return None
+
+    if datos.get("error"):
+        return _resp_vaga(datos["error"])
+    if datos.get("sin_datos"):
+        _msg_sd = str(datos["sin_datos"])
+        return {
+            "success": True, "tipo_respuesta": "conversacion",
+            "respuesta": _msg_sd, "mostrar": "texto",
+            "mostrar_tabla": False, "puede_generar_reporte": False,
+            "columnas": [], "filas": [], "total_filas": 0,
+            "pregunta": "",
+            "tarjetas": [], "tiene_grafico": False,
+        }
+
+    if quiere_pdf:
+        try:
+            from ..reportes_pdf import generar_pdf
+            payload = dict(datos)
+            payload["nombre_archivo"] = f"reporte_{clase}_{datetime.now():%Y%m%d_%H%M%S}.pdf"
+            archivo = generar_pdf(clase, payload)
+        except Exception as exc:
+            logger.error("resumen/alertas: falló el PDF directo: %s", exc)
+            return _resp_vaga("No pude generar el PDF en este momento. ¿Lo intentamos de nuevo?")
+        texto_ok = f"Listo. Generé el PDF de {clase} con datos reales de tu sucursal."
+        upsert_contexto(user.id,
+                        nuevo_turno={"pregunta": texto[:300], "resumen": texto_ok,
+                                     "ts": datetime.now().isoformat()},
+                        tema_activo=_pdf_edit_iniciar_estado({}, clase, payload),
+                        pregunta_pendiente=_PDF_EDIT_PENDIENTE)
+        return {
+            "success": True, "tipo_respuesta": "reporte_generado",
+            "respuesta": texto_ok, "mostrar": "texto",
+            "mostrar_tabla": False, "puede_generar_reporte": False,
+            "columnas": [], "filas": [], "total_filas": 0,
+            "pregunta": _PDF_PREGUNTA_EDITAR,
+            "pdf_url": archivo["url"], "pdf_nombre": archivo["filename"],
+        }
+
+    _elapsed = round((time.time() - start_time) * 1000, 2)
+    log_id = log_query(
+        user_id=context["user_id"], username=context["username"],
+        sucursal_id=context["sucursal_id"], pregunta=texto,
+        sql_generado=datos.get("sql", ""), estado="OK",
+        categoria="financiero" if clase == "resumen" else "inventario",
+        filas_devueltas=len(datos.get("filas") or []),
+        tiempo_ejecucion_ms=_elapsed,
+        explicacion=datos["titulo"], resumen=datos["respuesta"][:300],
+    )
+    if log_id and log_id > 0:
+        crear_conversacion(context["user_id"], log_id)
+
+    # Guardar los datos (serializados) para un posible "en pdf" posterior.
+    tema_guardar = {k: v for k, v in ta.items() if not k.startswith("ra_")}
+    tema_guardar["ra_tipo"] = clase
+    claves_pdf = ("titulo", "pregunta", "sucursal", "periodo", "tarjetas",
+                  "puntos", "conclusion", "grafico", "columnas", "filas",
+                  "vencidas", "nota")
+    for k in claves_pdf:
+        if k in datos:
+            tema_guardar["ra_" + k] = _json_global.dumps(datos[k], ensure_ascii=False,
+                                                          default=str)
+    upsert_contexto(
+        user.id,
+        nuevo_turno={"pregunta": texto[:300], "resumen": datos["respuesta"][:300],
+                     "ts": datetime.now().isoformat()},
+        tema_activo=tema_guardar,
+        pregunta_pendiente="resumen_alertas_pdf",
+    )
+
+    _tabla_ra = {"columnas": [], "filas": []}
+    if clase == "alertas" and datos.get("filas"):
+        _tabla_ra = {"columnas": datos["columnas"], "filas": datos["filas"]}
+    respuesta = _resp_vaga(datos["respuesta"], _tabla_ra)
+    respuesta.update({
+        "success": True, "tipo_respuesta": "consulta", "titulo": datos["titulo"],
+        "mostrar": "texto", "mostrar_tabla": bool(_tabla_ra["filas"]),
+        "ofrecer_reporte": False, "puede_generar_reporte": False,
+        "sugerencia": None, "plantilla_disponible": None,
+        "columnas": [], "filas": [], "total_filas": 0, "totales": {},
+        "tiene_grafico": False, "log_id": log_id,
+        "tarjetas": datos["tarjetas"],
+        "pregunta": datos["pregunta_final"],
+        "tiempo_ms": _elapsed, "sucursal": context.get("sucursal_nombre") or "",
+    })
+    return respuesta
+
+
+_MESES_CORTOS = ("Ene", "Feb", "Mar", "Abr", "May", "Jun",
+                 "Jul", "Ago", "Sep", "Oct", "Nov", "Dic")
+
+
+def _respuesta_resumen_anual(context: dict, pregunta: str, max_rows: int,
+                             start_time: float, con_grafico: bool = False) -> dict:
+    """Resumen mensual del año hasta hoy: tabla cronológica + TOTAL GENERAL."""
+    hoy = date.today()
+    anio = _anio_solicitado(pregunta)
+    fin = hoy if anio == hoy.year else date(anio, 12, 31)
+    _suc = ""
+    if not context.get("is_admin") and context.get("sucursal_id"):
+        _suc = f"\n  AND f.idsucursal = {int(context['sucursal_id'])}"
+    sql = "\n".join([
+        "SELECT DATE_FORMAT(f.fecha, '%m') AS mes_num,",
+        "       COUNT(*) AS comprobantes,",
+        "       SUM(f.documen='FAC') AS facturas,",
+        "       SUM(f.documen='BOL') AS boletas,",
+        "       ROUND(SUM(COALESCE(f.valorvta, 0)), 2) AS venta_neta,",
+        "       ROUND(SUM(COALESCE(f.igvt, 0)), 2) AS igv,",
+        "       ROUND(SUM(COALESCE(f.total, 0)), 2) AS total",
+        "FROM factura f",
+        "WHERE f.estado != 'ANU'",
+        "  AND f.documen IN ('FAC', 'BOL')",
+        f"  AND f.fecha BETWEEN '{anio}-01-01' AND '{fin.isoformat()}'",
+        "  AND DATE(f.fecha) <= CURDATE()" + _suc,
+        "GROUP BY DATE_FORMAT(f.fecha, '%m')",
+        "ORDER BY mes_num ASC",
+        f"LIMIT {int(max_rows)}",
+    ])
+    _cols_sql, _filas_sql = _revalidar_y_ejecutar(sql, context, max_rows, pregunta)
+    _por_mes = {}
+    for fila in _filas_sql:
+        try:
+            _mes = int(fila[0])
+        except (TypeError, ValueError):
+            continue
+        _por_mes[_mes] = [float(fila[i] or 0) for i in range(1, 7)]
+
+    columnas = ["Mes", "Comprobantes", "Facturas", "Boletas",
+                "Venta neta (sin IGV)", "IGV", "Total"]
+    _ultimo_mes = fin.month
+    filas = []
+    acumulado = [0.0] * 6
+    for mes in range(1, _ultimo_mes + 1):
+        vals = _por_mes.get(mes, [0.0] * 6)
+        filas.append([_MESES_CORTOS[mes - 1]] + [round(v, 2) for v in vals])
+        acumulado = [a + v for a, v in zip(acumulado, vals)]
+    filas.append(["TOTAL GENERAL"] + [round(v, 2) for v in acumulado])
+    totales = {
+        "Comprobantes": round(acumulado[0], 2),
+        "Facturas": round(acumulado[1], 2),
+        "Boletas": round(acumulado[2], 2),
+        "Venta neta (sin IGV)": round(acumulado[3], 2),
+        "IGV": round(acumulado[4], 2),
+        "Total": round(acumulado[5], 2),
+    }
+
+    def _fmt(v):
+        return f"{v:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
+
+    texto = (
+        f"Ventas de {anio} del 01/01 al {fin.day:02d}/{fin.month:02d}: "
+        f"total {_fmt(acumulado[5])} (neto {_fmt(acumulado[3])}, IGV {_fmt(acumulado[4])}) "
+        f"en {int(acumulado[0])} comprobantes "
+        f"({int(acumulado[1])} facturas y {int(acumulado[2])} boletas). "
+        "¿Lo comparo con el año anterior o prefieres otro periodo?"
+    )
+    _elapsed = round((time.time() - start_time) * 1000, 2)
+    _log = log_query(
+        user_id=context["user_id"], username=context["username"],
+        sucursal_id=context["sucursal_id"], pregunta=pregunta,
+        sql_generado=sql, estado="OK", filas_devueltas=len(filas) - 1,
+        tiempo_ejecucion_ms=_elapsed, categoria="financiero",
+        explicacion=f"Resumen mensual de ventas de {anio} hasta hoy",
+        resumen=texto,
+    )
+    if _log and _log > 0:
+        crear_conversacion(context["user_id"], _log)
+    upsert_contexto(
+        context["user_id"],
+        nuevo_turno={"pregunta": pregunta[:300], "resumen": texto[:300],
+                     "ts": datetime.now().isoformat()},
+        tema_activo={"categoria": "financiero", "sql": sql,
+                     "fecha_inicio": f"{anio}-01-01", "fecha_fin": str(fin),
+                     "periodo_etiqueta": f"año {anio}", "granularidad": "anio",
+                     "columnas": columnas, "filas_devueltas": len(filas) - 1,
+                     "grafico_tipo": "lineas" if con_grafico else "ninguno"},
+        pregunta_pendiente=None,
+    )
+    return {
+        "success": True, "tipo_respuesta": "consulta", "pregunta": pregunta,
+        "respuesta": texto, "explicacion": f"Resumen mensual de ventas de {anio}",
+        "mostrar": "grafico" if con_grafico else "tabla", "mostrar_tabla": True,
+        "ofrecer_reporte": False, "sugerencia": None,
+        "puede_generar_reporte": False, "plantilla_disponible": None,
+        "columnas": columnas, "filas": filas, "total_filas": len(filas) - 1,
+        "totales": totales, "tiene_grafico": con_grafico,
+        "grafico_tipo": "lineas" if con_grafico else "ninguno",
+        "grafico_solicitado": con_grafico, "log_id": _log,
+        "tiempo_ms": _elapsed, "sucursal": context.get("sucursal_nombre") or "",
+        "max_rows_alcanzado": False, "columnas_opcionales": [],
+        "preguntas_relacionadas": [], "opciones": None,
     }

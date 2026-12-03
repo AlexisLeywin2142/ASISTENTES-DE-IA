@@ -4,6 +4,8 @@ Constantes y funciones que deciden si el usuario quiere cambiar el tipo de
 grafico, agregar/quitar comparacion, mostrar tabla, filtrar por tipo de
 documento o comparar con otro periodo, todo SIN nueva consulta a BD.
 """
+from __future__ import annotations
+
 import re as _re
 import json as _json
 import time
@@ -642,3 +644,57 @@ def _responder_cambio_grafico(context, pregunta, start_time, conv, contexto_acti
             logger.warning("Python-first cambio_grafico falló, siguiendo flujo normal: %s", _e_pf)
 
     return None
+
+
+def _es_solo_intencion_grafico(texto: str) -> bool:
+    """Detecta 'quiero/generame un gráfico' sin tema ni periodo todavía.
+
+    Tolera faltas: 'quierp', 'generamente', 'grafico' sin tilde, etc.
+    """
+    t = _qt(texto or "").lower().strip()
+    t = _re.sub(r"^[¿?¡!\s]+|[¿?¡!.\s]+$", "", t)
+    if not t:
+        return False
+    if not any(k in t for k in ("grafic", "barras", "lineas", "lineal")):
+        return False
+    # Si ya llegó un tema o un periodo, ya no es una intención suelta.
+    if _detectar_tema_vago(texto) or _detectar_periodo_simple(texto):
+        return False
+    if any(k in t for k in ("reporte", "informe", "documento", "cuadro", "resena", "resumen")):
+        return False
+    if any(k in t for k in ("tabla", "listado", "detalle", "registro")):
+        return False
+    # Solo abre el menú un pedido NUEVO: «hazme un gráfico», «otro gráfico».
+    # «agrégale un gráfico» / «lo quiero en gráfico» actúan sobre el resultado
+    # actual y se resuelven antes, en _responder_pendiente_resultado().
+    return _es_pedido_nuevo_grafico(texto) or t in ("grafic", "graficos", "grafico")
+
+
+def _respuesta_opciones_grafico(mensaje: str | None = None):
+    """Pregunta + estructura `opciones` con los temas del gráfico.
+
+    Una sola instrucción: va en `intro` y no se repite en `pregunta_final`.
+    """
+    texto = mensaje or "¿De qué tema quieres el gráfico?"
+    items = [label for _, label in _GRAFICO_TEMAS]
+    tabla = _tabla_desde_opciones(items)
+    opciones = _opciones_struct(items)
+    return texto, tabla, opciones
+
+
+def _respuesta_subopciones_grafico(tema: str):
+    """Lista numerada de qué quiere ver del tema elegido."""
+    items = [label for _, label in _GRAFICO_SUBOPCIONES.get(tema, ())]
+    tabla = _tabla_desde_opciones(items)
+    opciones = _opciones_struct(items)
+    titulo = _GRAFICO_SUB_TITULOS.get(tema, f"¿Qué quieres ver de {tema}?")
+    return titulo, tabla, opciones
+
+
+def _respuesta_periodo_grafico(tema: str):
+    """Lista numerada de periodo, con el texto del tema elegido."""
+    items = [etiqueta for etiqueta, _ in _PERIODO_OPCIONES]
+    tabla = _tabla_desde_opciones(items)
+    opciones = _opciones_struct(items)
+    titulo = _GRAFICO_PERIODO_TITULOS.get(tema, _PREGUNTA_PERIODO)
+    return titulo, tabla, opciones

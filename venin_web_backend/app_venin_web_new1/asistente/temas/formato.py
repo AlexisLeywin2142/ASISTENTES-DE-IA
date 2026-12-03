@@ -3,6 +3,8 @@
 Funciones puras que depuran el texto que llega de Gemini o del orquestador
 antes de enviarlo al frontend.
 """
+from __future__ import annotations
+
 import re as _re
 from django.db import connection
 
@@ -338,3 +340,205 @@ def _pregunta_final_con_documento(r: dict) -> str:
     base = actual[:-1].rstrip() if actual.endswith("?") else actual.rstrip()
     base = base.rstrip(" ,.;")
     return f"{base}, o te lo preparo como documento (PDF/Excel)?"
+
+
+def _label_mes_anio(fecha) -> str:
+    from .periodos import _MESES_NOMBRE
+    try:
+        return f"{_MESES_NOMBRE[fecha.month - 1].capitalize()} {fecha.year}"
+    except Exception:
+        return str(fecha)
+
+
+_FMT_TITULO_CAT = {
+    "ventas": "Ventas",
+    "financiero": "Ventas",
+    "compras": "Compras",
+    "inventario": "Inventario",
+    "clientes": "Clientes",
+    "clientes_nuevos": "Clientes nuevos",
+    "productos": "Productos",
+    "proveedores": "Proveedores",
+    "cobranzas": "Cobranzas",
+    "conteo": "Conteo",
+}
+
+
+def _fmt_titulo_respuesta(r: dict, pregunta: str) -> str:
+    _titulo_dado = str(r.get("titulo") or "").strip()
+    if _titulo_dado and _qt(_titulo_dado).lower() != _qt(pregunta or "").lower():
+        return _titulo_dado[:70]
+    tr = str(r.get("tipo_respuesta") or "")
+    if tr == "vista_previa":
+        return "Vista previa del reporte"
+    if tr == "eleccion_tipo":
+        return "Tipo de reporte"
+    if tr in ("comparacion", "comparacion_libre"):
+        return "Comparación de periodos"
+    cat = str(r.get("categoria") or "")
+    if cat in _FMT_TITULO_CAT:
+        return _FMT_TITULO_CAT[cat]
+    _np = _qt(pregunta or "").lower()
+    if any(k in _np for k in ("mas vendidos", "top productos", "productos top")):
+        return "Productos más vendidos"
+    if "semana" in _np:
+        return "Ventas de la semana"
+    if "mes" in _np:
+        return "Ventas del mes"
+    if any(k in _np for k in ("debe", "cobranza", "por cobrar")):
+        return "Cobranzas"
+    if "cliente" in _np:
+        return "Clientes"
+    if "reporte" in _np or "informe" in _np or "registro" in _np:
+        _resto = _np.split(" de ", 1)
+        return ("Reporte de " + _resto[1].split()[0]) if len(_resto) > 1 and _resto[1].split() else "Reporte"
+    if any(k in _np for k in ("muestras", "muestrame", "muestreme")):
+        return "Resultado en tabla"
+    # Los títulos se generan por tipo de resultado: nunca se copia la pregunta.
+    if r.get("grafico_solicitado") and r.get("tiene_grafico"):
+        if (str(r.get("mostrar") or "") == "tabla_grafico"
+                or str(r.get("orden_mostrar") or "")):
+            return "Gráfico y tabla del resultado"
+        return "Gráfico del resultado"
+    if str(r.get("mostrar") or "") in ("tabla", "datos"):
+        return "Resultado en tabla"
+    if str(r.get("tipo_respuesta") or "") == "conversacion":
+        return "¿En qué puedo ayudarte?"
+    base = str(r.get("explicacion") or "").strip()
+    if not base:
+        return "Resultado de tu consulta"
+    palabras = base.split()[:5]
+    return (" ".join(palabras).strip(".,:;!?") or "Resultado de tu consulta")[:60]
+
+
+_FMT_PREGUNTA_RE = _re.compile(r"¿[^\n?]*\?|[^\n.?!]*\?(?=\s|$)")
+
+
+_FMT_NUM_RE = _re.compile(
+    r"(?<![\w*/])((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?!\d|,\d|\.\d|/)"
+)
+
+
+def _fmt_sin_markdown(texto) -> str:
+    """Títulos y preguntas van como texto plano: sin marcas **."""
+    return str(texto or "").replace("**", "").strip()
+
+
+def _fmt_negritas(texto: str) -> str:
+    if not texto or "**" in texto:
+        return texto or ""
+    return _FMT_NUM_RE.sub(r"**\1**", texto).strip()
+
+
+def _fmt_separar_pregunta(texto: str) -> tuple:
+    """Devuelve (cuerpo, última pregunta) sin alterar el texto original."""
+    valor = str(texto or "").strip()
+    if not valor:
+        return "", ""
+    encontradas = [m.group(0).strip() for m in _FMT_PREGUNTA_RE.finditer(valor)]
+    if not encontradas:
+        return valor, ""
+    cuerpo = valor
+    for p in encontradas:
+        cuerpo = cuerpo.replace(p, " ")
+    cuerpo = _re.sub(r"\s+", " ", cuerpo).strip(" .;:")
+    return cuerpo, encontradas[-1]
+
+
+def _fmt_pregunta_por_tipo(r: dict) -> str:
+    tr = str(r.get("tipo_respuesta") or "")
+    if tr == "vista_previa":
+        return "Puedes descargarlo en PDF o Excel desde la vista previa."
+    if tr == "eleccion_tipo":
+        return "¿Qué tipo de reporte quieres?"
+    if tr in ("comparacion", "comparacion_libre"):
+        return "¿Quieres comparar con otro periodo?"
+    return "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?"
+
+
+def _fmt_lista_respuesta(r: dict) -> list:
+    lista = r.get("lista")
+    if isinstance(lista, list) and lista:
+        return [str(x) for x in lista]
+    lr = r.get("lista_ranking")
+    if isinstance(lr, dict):
+        return [
+            " · ".join(str(c) for c in fila)
+            for fila in (lr.get("filas") or [])
+        ]
+    return []
+
+
+def _formatear_respuesta_estandar(r: dict, pregunta: str = "") -> dict:
+    """Añade el formato estándar sin borrar ningún campo existente."""
+    if not isinstance(r, dict):
+        return r
+    if r.get("success") is False:
+        base = str(r.get("error") or "No pude completar la consulta.")
+        cuerpo, preg = _fmt_separar_pregunta(base)
+        r.setdefault("titulo", "No pude completar la consulta")
+        r["titulo"] = _fmt_sin_markdown(r["titulo"])
+        r.setdefault("texto", _fmt_negritas(cuerpo or base))
+        r.setdefault("tarjetas", [])
+        r.setdefault("lista", [])
+        r.setdefault("conclusion", "")
+        _preg_err = str(r.get("pregunta") or "").strip()
+        if "?" not in _preg_err and "¿" not in _preg_err:
+            _preg_err = ""
+        r["pregunta"] = _fmt_sin_markdown(preg or _preg_err or "¿Lo intentamos de nuevo?")
+        return r
+
+    r["titulo"] = (_fmt_sin_markdown(r.get("titulo"))[:70]
+                   or _fmt_sin_markdown(_fmt_titulo_respuesta(r, pregunta))[:70])
+    r["tarjetas"] = r.get("tarjetas") or []
+    r["lista"] = r.get("lista") or _fmt_lista_respuesta(r)
+
+    # Confirmaciones guiadas y mensajes de ayuda: el texto ya viene armado en
+    # varias líneas y con su propia pregunta final; no debe aplanarse.
+    if r.get("_texto_literal"):
+        r["texto"] = _fmt_negritas(str(r.get("respuesta") or ""))
+        r["conclusion"] = str(r.get("conclusion") or "").strip()
+        r["pregunta"] = _fmt_sin_markdown(r.get("pregunta") or "")
+        return r
+
+    # La edición del PDF trae su propia pregunta (con texto después del «?»).
+    # El separador genérico cortaría en el primer signo, así que se conserva.
+    if r.get("_pdf_edit_respuesta"):
+        crudo_edit = str(r.get("respuesta") or "").strip()
+        cuerpo_edit, _ = _fmt_separar_pregunta(crudo_edit)
+        r["texto"] = _fmt_negritas(cuerpo_edit or crudo_edit)
+        r["conclusion"] = ""
+        r["pregunta"] = _fmt_sin_markdown(r.get("pregunta") or "")
+        return r
+
+    # El botón «Comparación» solo aparece si el USUARIO pidió comparar (no cuando
+    # el asistente ofrece la comparación al final de una respuesta).
+    if r.get("comparacion_solicitada") is None:
+        _pn_comp = _normalizar_pregunta(pregunta)
+        r["comparacion_solicitada"] = bool(
+            str(r.get("tipo_respuesta") or "") in ("comparacion", "comparacion_libre")
+            or _re.search(r"\bcompar\w*\b", _pn_comp))
+    if r["comparacion_solicitada"] and r.get("tiene_grafico"):
+        r["grafico_solicitado"] = True
+
+    crudo = str(r.get("respuesta") or r.get("explicacion") or "").strip()
+    cuerpo, preg = _fmt_separar_pregunta(crudo)
+    if not cuerpo and crudo:
+        cuerpo, preg = crudo, ""
+    frases = [f.strip() for f in _re.split(r"(?<=[.!])\s+", cuerpo) if f.strip()]
+    r["texto"] = _fmt_negritas(" ".join(frases[:2]) or cuerpo)
+    _conclusion_detectada = " ".join(frases[2:])
+    # Las listas con viñetas ya las dibuja la interfaz (tablaOpciones/lista);
+    # no deben aplanarse dentro de la conclusión.
+    if "•" in _conclusion_detectada or "\n" in _conclusion_detectada:
+        _conclusion_detectada = ""
+    r["conclusion"] = _fmt_negritas(_conclusion_detectada) or str(
+        r.get("conclusion") or "").strip()
+    _pregunta_gem = str(r.get("pregunta") or "").strip()
+    if "?" not in _pregunta_gem and "¿" not in _pregunta_gem:
+        _pregunta_gem = ""
+    r["pregunta"] = _fmt_sin_markdown(preg or _pregunta_gem or _fmt_pregunta_por_tipo(r))
+    _preg_doc = _pregunta_final_con_documento(r)
+    if _preg_doc:
+        r["pregunta"] = _fmt_sin_markdown(_preg_doc)
+    return r
