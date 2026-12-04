@@ -426,6 +426,8 @@ def _es_pedido_nombres(texto: str, contexto=None) -> "str | None":
         "que mas compraron", "mayor monto",
     )):
         return None
+    if _re.search(r"\bpersonas?\b", t):
+        return "personas"
     if any(k in t for k in ("empresa", "compania")):
         return "empresas"
     if "cliente" in t:

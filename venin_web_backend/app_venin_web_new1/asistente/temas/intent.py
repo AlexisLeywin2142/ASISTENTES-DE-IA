@@ -168,7 +168,9 @@ def _fallback_tipo(pregunta: str, conv: dict = None) -> str:
 # proveedores) se dejan intactos cuando vienen en mayúsculas.
 _VOCAB_NORMALIZACION = frozenset("""
     ventas venta vender vendido vendidos vendio comprar compras compraron compro
+    vendedor vendedores vendedora vendedoras
     clientes cliente nuevo nuevos ganados productos producto inventario stock
+    persona personas nombre nombres apellido apellidos
     comprobantes comprobante facturas factura boletas boleta documento documentos
     grafico graficos graficar tabla tablas comparar comparacion comparativo
     semana semanas mes meses anio año hoy ayer anteayer dia dias diario diarias

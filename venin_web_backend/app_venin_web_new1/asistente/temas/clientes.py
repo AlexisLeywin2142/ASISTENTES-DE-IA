@@ -487,6 +487,9 @@ def _respuesta_lista_nombres(context: dict, categoria: str, pregunta: str,
     # Estas filas son registros reales, no opciones de un menú: sirven para
     # ofrecer el documento y para convertirlas en PDF/Excel después.
     _resp["_datos_tabla"] = True
+    # Una lista de nombres no se compara ni se grafica: solo se ofrece el
+    # documento (o pedir otra cosa).
+    _resp["_solo_lista"] = True
     _resp["titulo"] = f"Nombres de {_etiqueta}"
     log_query(
         user_id=context["user_id"], username=context["username"],
@@ -496,6 +499,81 @@ def _respuesta_lista_nombres(context: dict, categoria: str, pregunta: str,
         tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
     )
     return _resp
+
+
+def _es_lista_detallada_clientes(texto: str) -> bool:
+    """«lista de todos los clientes con sus datos» (nombre, RUC/DNI, etc.)."""
+    t = _qt(texto or "").lower()
+    if "cliente" not in t and "directorio" not in t:
+        return False
+    if any(k in t for k in ("cuantos", "cuantas", "cuántos", "cuántas")):
+        return False
+    _pide_datos = any(k in t for k in (
+        "sus datos", "con datos", "datos", "informacion", "información",
+        "directorio", "ruc", "dni", "telefono", "teléfono", "direccion",
+        "dirección"))
+    _pide_lista = any(k in t for k in (
+        "lista", "listado", "todos", "todas", "directorio"))
+    return bool(_pide_datos and _pide_lista)
+
+
+def _responder_lista_detallada_clientes(context: dict, pregunta: str,
+                                        start_time: float):
+    """Tabla de TODOS los clientes con nombre, RUC/DNI, dirección y teléfono."""
+    if not _es_lista_detallada_clientes(pregunta):
+        return None
+    _where = "WHERE 1=1"
+    _params = []
+    if not context.get("is_admin") and context.get("sucursal_id"):
+        _where += (
+            " AND EXISTS (SELECT 1 FROM factura f WHERE f.idcliente = c.idcliente"
+            " AND f.estado != 'ANU' AND f.documen IN ('FAC','BOL')"
+            " AND f.idsucursal = %s AND DATE(f.fecha) <= CURDATE())"
+        )
+        _params.append(context["sucursal_id"])
+    _sql = "\n".join([
+        "SELECT TRIM(CONCAT_WS(' ', NULLIF(c.nombre,''), NULLIF(c.apellidos,''))) AS cliente,",
+        "  COALESCE(c.ruc,'') AS ruc_dni,",
+        "  COALESCE(c.direccion,'') AS direccion,",
+        "  COALESCE(c.telefono,'') AS telefono",
+        "FROM clientes c " + _where,
+        "ORDER BY cliente LIMIT 500",
+    ])
+    try:
+        with connection.cursor() as _cur:
+            _cur.execute(_sql, _params)
+            _filas = [list(r) for r in _cur.fetchall()]
+    except Exception as _e:
+        logger.error("lista detallada de clientes: falló la consulta: %s", _e)
+        return None
+    _elapsed = round((time.time() - start_time) * 1000, 2)
+    _n = len(_filas)
+    _texto = (
+        f"Estos son los **{_n} clientes** registrados con sus datos "
+        "(nombre, RUC/DNI, dirección y teléfono)."
+    )
+    _log = log_query(
+        user_id=context["user_id"], username=context["username"],
+        sucursal_id=context["sucursal_id"], pregunta=pregunta,
+        sql_generado=_sql, estado="OK", categoria="clientes",
+        filas_devueltas=_n, tiempo_ejecucion_ms=_elapsed, resumen=_texto,
+    )
+    return {
+        "success": True, "tipo_respuesta": "consulta", "pregunta": pregunta,
+        "respuesta": _texto, "explicacion": "Listado de clientes con sus datos",
+        "mostrar": "tabla", "mostrar_tabla": True, "ofrecer_reporte": False,
+        "sugerencia": None, "puede_generar_reporte": False,
+        "plantilla_disponible": None,
+        "columnas": ["Cliente", "RUC/DNI", "Dirección", "Teléfono"],
+        "filas": _filas, "total_filas": _n, "totales": {},
+        "tiene_grafico": False, "grafico_tipo": "ninguno",
+        "grafico_solicitado": False, "log_id": _log, "tiempo_ms": _elapsed,
+        "sucursal": context.get("sucursal_nombre") or "",
+        "max_rows_alcanzado": _n >= 500, "columnas_opcionales": [],
+        "preguntas_relacionadas": [], "opciones": None,
+        "categoria": "clientes", "titulo": "Clientes con sus datos",
+        "_datos_tabla": True, "_solo_lista": True,
+    }
 
 
 def _tabla_detallada_clientes(context: dict, ids, rucs, ini=None, fin=None):

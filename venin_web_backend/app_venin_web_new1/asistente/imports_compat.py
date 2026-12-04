@@ -91,6 +91,7 @@ from .temas.clientes import (
     _respuesta_clientes_tengo, _respuesta_clientes_nuevos,
     _respuesta_top_clientes_vago, _respuesta_lista_nombres,
     _tabla_detallada_clientes, _reporte_desde_pendiente_clientes,
+    _es_lista_detallada_clientes, _responder_lista_detallada_clientes,
 )
 from .temas.productos import (
     _build_stock_bajo_sql, _texto_stock_bajo_natural, _respuesta_top_productos_vago,

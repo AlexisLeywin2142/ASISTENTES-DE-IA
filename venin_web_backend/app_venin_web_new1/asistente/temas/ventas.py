@@ -516,24 +516,15 @@ def _respuesta_vendedor_vago(context: dict, max_rows: int, start_time: float,
     }
 
 
-def _responder_ventas_vendedor(accion, pregunta_original, _es_reporte_vago):
-    """F3: ventas por vendedor (no implementado aún)."""
+def _responder_ventas_vendedor(context, accion, pregunta_original,
+                               _es_reporte_vago, max_rows, start_time):
+    """F3: ventas agrupadas por vendedor con datos reales de la sucursal."""
     if accion or _es_reporte_vago or not _es_vendedor(pregunta_original):
         return None
-    return {
-        "success": True, "tipo_respuesta": "consulta",
-        "respuesta": (
-            "Por ahora no tengo el reporte de ventas por vendedor. "
-            "Puedo mostrarte las ventas por cliente, por producto o por marca. "
-            "¿Cuál prefieres?\n\n"
-            "1. Por cliente\n2. Por producto\n3. Por marca"
-        ),
-        "mostrar": "texto", "mostrar_tabla": False,
-        "ofrecer_reporte": False, "sugerencia": None,
-        "puede_generar_reporte": False, "plantilla_disponible": None,
-        "columnas": [], "filas": [], "total_filas": 0, "totales": {},
-        "tiene_grafico": False, "tarjetas": [], "log_id": None,
-    }
+    from .vagos import _periodo_en_respuesta_vago
+    _periodo = _periodo_en_respuesta_vago(pregunta_original) or ""
+    return _respuesta_vendedor_vago(
+        context, max_rows, start_time, _periodo, pregunta_original)
 
 
 _RE_CONSULTA_VENTAS_MES = _re.compile(

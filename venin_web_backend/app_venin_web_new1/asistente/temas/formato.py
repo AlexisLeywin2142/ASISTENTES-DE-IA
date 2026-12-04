@@ -330,6 +330,11 @@ def _pregunta_final_con_documento(r: dict) -> str:
     if not tiene_datos:
         return ""
     actual = str(r.get("pregunta") or "").strip()
+    if r.get("_solo_lista"):
+        # Una lista de nombres no se grafica ni se compara: solo el documento.
+        if _RE_OFERTA_DOC.search(actual):
+            return ""
+        return "¿Te lo preparo como documento (PDF/Excel)?"
     if not actual:
         return ("¿Lo quieres en tabla, en gráfico o te lo preparo como "
                 "documento (PDF/Excel)?")

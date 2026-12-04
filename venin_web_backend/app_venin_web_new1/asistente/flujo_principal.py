@@ -1035,7 +1035,8 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
         len(_q_norm_seg.split()) <= 6
         or bool(_re.match(r"^(?:y\s+)?(?:del?|en|de\s+el|del\s+año|del\s+ano)\b", _q_norm_seg))
     )
-    if _es_solo_periodo and not accion and not _es_clientes_nuevos(pregunta):
+    if (_es_solo_periodo and not accion and not _es_clientes_nuevos(pregunta)
+            and not _es_vendedor(pregunta)):
         from .temas.periodos import msg_periodo_sin_datos as _msg_psd2
         _ta_seg = (contexto_activo or {}).get("tema_activo") or {}
         _dom_seg = str(_ta_seg.get("categoria") or "ventas").lower()
@@ -1428,6 +1429,11 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
             return _resp_cn
         _txt_cn, _tbl_cn, _ops_cn = _pregunta_periodo_vago("clientes", "nuevos")
         return _resp_vaga(_txt_cn, _tbl_cn, _ops_cn)
+
+    # ── Lista detallada de clientes (nombre, RUC/DNI, dirección, teléfono) ────
+    _r_lista_det = _responder_lista_detallada_clientes(context, pregunta, start_time)
+    if _r_lista_det is not None:
+        return _r_lista_det
 
     # ── Conteo directo de clientes (sin periodo, sin tabla de una fila) ───────
     if _es_clientes_tengo(pregunta) and not accion and not _pend_intencion:
@@ -2005,7 +2011,9 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
         return _r_top_prod
 
     # ── Python-first: ventas por vendedor (F3) ───────────────────────────────
-    _r_vendedor = _responder_ventas_vendedor(accion, pregunta_original, _es_reporte_vago)
+    _r_vendedor = _responder_ventas_vendedor(
+        context, accion, pregunta_original, _es_reporte_vago,
+        max_rows, start_time)
     if _r_vendedor is not None:
         return _r_vendedor
 

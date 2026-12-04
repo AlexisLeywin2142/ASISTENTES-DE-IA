@@ -537,6 +537,49 @@ def _periodo_acumulado(texto: str, ta: dict):
     return None
 
 
+def _msg_dia_sin_ventas(context: dict, inicio: date, fin: date) -> str:
+    """Mensaje honesto cuando se pide un reporte de un día sin ventas."""
+    if inicio != fin:
+        return ""
+    try:
+        _params = [inicio.isoformat()]
+        _filtro = ""
+        if not context.get("is_admin") and context.get("sucursal_id"):
+            _filtro = " AND idsucursal = %s"
+            _params.append(int(context["sucursal_id"]))
+        with connection.cursor() as _cur:
+            _cur.execute(
+                "SELECT COUNT(*) FROM factura WHERE DATE(fecha) = %s"
+                " AND estado != 'ANU'" + _filtro,
+                _params,
+            )
+            _n = int((_cur.fetchone() or [0])[0])
+    except Exception:
+        return ""
+    if _n:
+        return ""
+    _ddmm = inicio.strftime("%d/%m")
+    if inicio == date.today():
+        return (f"Hoy ({_ddmm}) no hay ventas. "
+                "¿Quieres el de ayer o el de este mes?")
+    return (f"El {_ddmm} no hay ventas. "
+            "¿Quieres el de ayer o el de este mes?")
+
+
+def _periodo_cambiado_en_confirmacion(texto: str):
+    """«ahora lo quiero del mes anterior»: nuevo periodo durante la confirmación."""
+    t = _normalizar(texto)
+    if not t or _re.match(r"^\s*[1-5]\b", t):
+        return None
+    if not any(k in t for k in (
+            "ahora", "mejor", "pero", "cambia", "cambiar", "cambialo",
+            "cámbialo", "lo quiero", "quisiera", "hazlo", "hazmelo",
+            "hazmelo", "házmelo", "de nuevo", "otra vez", "en vez",
+            "mejor dicho")):
+        return None
+    return detectar_periodo(texto)
+
+
 def _acumular_y_confirmar(user, texto: str, context: dict, ta: dict,
                           clave: str, formato: str, periodo,
                           max_rows: int, estrategia: str):
@@ -581,6 +624,14 @@ def _acumular_y_confirmar(user, texto: str, context: dict, ta: dict,
             _limpiar_estados_reporte(user.id, ta)
             resp = _resp_vaga(_sin_doc)
             resp.update({"tipo_respuesta": "conversacion", "pregunta": "", "mostrar": "texto"})
+            return resp
+    if clave == "ventas":
+        _msg_dia_vacio = _msg_dia_sin_ventas(context, periodo[0], periodo[1])
+        if _msg_dia_vacio:
+            _limpiar_estados_reporte(user.id, ta)
+            resp = _resp_vaga(_msg_dia_vacio)
+            resp.update({"tipo_respuesta": "conversacion", "pregunta": "",
+                         "mostrar": "texto"})
             return resp
     if clave == "comparacion":
         # Un solo periodo no basta: se pide el segundo con datos reales.
@@ -1013,8 +1064,9 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
         cfg.update({
             "columnas": columnas, "filas": filas_excel,
             "columnas_confirmacion": [
-                "Fecha", "tipo_comprobante", "Serie", "numero", "Proveedor", "Total"],
-            "tarjetas_confirmacion": [{"etiqueta": "registros"}],
+                "Fecha", "Comprobante", "Serie", "Número", "Proveedor", "Total"],
+            "tarjetas_confirmacion": [
+                {"etiqueta": "Total comprado"}, {"etiqueta": "N.° facturas"}],
             "filas_pdf": [f[:6] for f in filas_pdf],
             "columnas_todas": columnas_todas,
             "filas_excel_todas": filas_excel,
@@ -1023,10 +1075,10 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
             "total_todas": ["TOTAL", "", "", "", "", total_compra, sum(
                 float(f[6] or 0) for f in filas_excel)],
             "tarjetas": [
-                {"etiqueta": "Total compras", "valor": _fmt_sol(total_compra),
-                 "detalle": f"{len(filas_excel):,} comprobantes",
+                {"etiqueta": "Total comprado", "valor": _fmt_sol(total_compra),
+                 "detalle": f"{len(filas_excel):,} facturas",
                  "principal": True, "borde": "naranja"},
-                {"etiqueta": "Comprobantes", "valor": f"{len(filas_excel):,}",
+                {"etiqueta": "N.° facturas", "valor": f"{len(filas_excel):,}",
                  "detalle": etq.capitalize(), "tono": "azul"},
             ],
             "conclusion": (f"El reporte contiene {len(filas_excel):,} compras "
@@ -1366,6 +1418,21 @@ def _responder_confirmacion_documento(user, pregunta: str, context: dict,
     if not cfg:
         return None
     formato = str(tema.get("doc_formato") or "")
+
+    if pendiente == _PENDIENTE_CONFIRMAR:
+        _per_nuevo = _periodo_cambiado_en_confirmacion(pregunta)
+        if _per_nuevo:
+            _cfg_new = _cfg_reporte(
+                str(cfg.get("clave") or ""), context,
+                _per_nuevo[0], _per_nuevo[1], _per_nuevo[2], max_rows,
+                str(cfg.get("tipo_grafico") or "barras"), pregunta=pregunta)
+            _cfg_new["nombre"] = str(cfg.get("nombre") or _cfg_new.get("nombre") or "")
+            _cfg_new.setdefault("datos_pdf", {})["titulo"] = _cfg_new["nombre"]
+            if not cfg.get("incluir_grafico", True):
+                _cfg_new["incluir_grafico"] = False
+                _cfg_new["datos_pdf"]["sin_grafico"] = True
+            _guardar_confirmacion(user, _cfg_new, formato, pregunta, tema)
+            return _respuesta_confirmacion(_cfg_new, formato)
 
     if pendiente == _PENDIENTE_NOMBRE:
         nombre = str(pregunta or "").strip().strip('"').strip("'")
@@ -2307,6 +2374,63 @@ def _respuesta_documento_sin_resultado(user, ta: dict) -> dict:
     return resp
 
 
+def _ultimo_turno_cancelar_o_saludo(contexto: dict | None) -> bool:
+    """True si el turno previo fue cancelar/olvidar o un saludo."""
+    tema = (contexto or {}).get("tema_activo") or {}
+    _candidatos = []
+    _recientes = tema.get("temas_recientes") or []
+    if _recientes and isinstance(_recientes[-1], dict):
+        _ult_tema = _recientes[-1]
+        if str(_ult_tema.get("tipo_respuesta") or "") == "cancelado":
+            return True
+        _candidatos.append(str(_ult_tema.get("pregunta") or ""))
+    turnos = (contexto or {}).get("turnos") or []
+    if turnos:
+        _candidatos.append(str((turnos[-1] or {}).get("pregunta") or ""))
+    for _crudo in _candidatos:
+        t = _normalizar(_crudo)
+        if not t:
+            continue
+        if t in ("cancelar", "cancela", "cancelalo", "cancelalo", "olvidalo",
+                 "olvidalo", "olvida", "nada", "no", "no gracias", "dejalo",
+                 "dejalo", "deja", "mejor no"):
+            return True
+        if _re.match(
+                r"^(?:hola|holi|buenas|buenos\s+dias|buen\s+dia|buenas\s+tardes|"
+                r"buenas\s+noches|hey|saludos)\b", t):
+            return True
+    return False
+
+
+def _respuesta_elegir_tema_documento(user, ta: dict, entradas: list) -> dict:
+    """Pregunta de qué resultado se quiere el documento (último tema u otro)."""
+    ultima = (entradas or [{}])[0]
+    label = (str(ultima.get("titulo") or "").strip()
+             or str(ultima.get("sujeto") or "").strip()
+             or str(ultima.get("pregunta") or "").strip()
+             or "el último resultado")
+    cuerpo = f"¿Quieres el documento de **{label}** o de otro tema?"
+    opciones = [f"El documento de {label}", "De otro tema"]
+    resp = _resp_vaga(cuerpo)
+    resp.update({
+        "success": True, "tipo_respuesta": "menu_documentos",
+        "respuesta": cuerpo, "titulo": "¿De qué resultado quieres el documento?",
+        "pregunta": cuerpo, "mostrar": "texto", "_texto_literal": True,
+        "columnas": [], "filas": [], "total_filas": 0, "totales": {},
+        "puede_generar_reporte": False,
+        "lista": opciones, "opciones": opciones,
+    })
+    upsert_contexto(
+        user.id,
+        nuevo_turno={"pregunta": "documento: elegir tema",
+                     "resumen": "elegir tema del documento",
+                     "ts": datetime.now().isoformat()},
+        tema_activo={**ta, "doc_menu": True},
+        pregunta_pendiente="doc_elegir_tema",
+    )
+    return resp
+
+
 def procesar_documento_generico(user, pregunta: str, contexto: dict | None):
     """Convierte cualquier resultado reciente en documento, con confirmación.
 
@@ -2320,7 +2444,13 @@ def procesar_documento_generico(user, pregunta: str, contexto: dict | None):
         entradas = _entradas_recientes(ta)
         pedido = _es_pedido_documento_generico(texto)
         es_referencia = bool(_RE_REFERENCIA_DOC.search(_normalizar(texto)))
-        if pendiente == "pdf_editar":
+        _eligiendo_tema = pendiente == "doc_elegir_tema"
+        if _eligiendo_tema:
+            _t_el = _normalizar(texto)
+            if any(k in _t_el for k in ("otro tema", "otra cosa", "otro",
+                                        "ninguno", "ninguna", "cambiar")):
+                return _respuesta_documento_sin_resultado(user, ta)
+        elif pendiente == "pdf_editar":
             # La edición del documento ya generado tiene prioridad: solo una
             # referencia fuerte a otro resultado la interrumpe.
             if not _RE_REFERENCIA_FUERTE_DOC.search(_normalizar(texto)):
@@ -2341,13 +2471,17 @@ def procesar_documento_generico(user, pregunta: str, contexto: dict | None):
             elif not (_RE_REFERENCIA_FUERTE_DOC.search(_normalizar(texto))
                       and not _re.match(r"^\s*[1-5]\b", texto)):
                 return None
-        elif not pedido:
+        elif not pedido and not _eligiendo_tema:
             # Sin un pedido explícito de documento, una simple mención del
             # tema («productos», «ventas») no debe abrir el menú.
             return None
 
         if not entradas:
             return _respuesta_documento_sin_resultado(user, ta)
+
+        if (not _eligiendo_tema and pedido
+                and _ultimo_turno_cancelar_o_saludo(contexto)):
+            return _respuesta_elegir_tema_documento(user, ta, entradas)
 
         entrada = _elegir_entrada(entradas, texto)
         if not entrada:
