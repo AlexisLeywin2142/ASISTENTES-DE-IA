@@ -581,7 +581,21 @@ def _periodo_cambiado_en_confirmacion(texto: str, cfg: dict | None = None):
             "cámbialo", "lo quiero", "quisiera", "hazlo", "hazmelo",
             "hazmelo", "házmelo", "de nuevo", "otra vez", "en vez",
             "mejor dicho")):
-        return None
+        # Sin palabras de cambio explícito: aceptar si hay un periodo
+        # explícito DISTINTO al del cfg en curso (p. ej. «reporte de ventas
+        # de 2026» tras confirmar un reporte de 2025, o «ventas de noviembre
+        # 2026» mientras se confirma un reporte anual de 2026).
+        _per_dir = detectar_periodo(texto)
+        if not _per_dir:
+            return None
+        try:
+            _ini_cfg = date.fromisoformat(str((cfg or {}).get("inicio") or "")[:10])
+            _fin_cfg = date.fromisoformat(str((cfg or {}).get("fin") or "")[:10])
+        except ValueError:
+            return _per_dir
+        if _per_dir[0] == _ini_cfg and _per_dir[1] == _fin_cfg:
+            return None
+        return _per_dir
     if (cfg and _re.search(r"\bmes\s+(?:anterior|pasado)\b", t)
             and not _re.search(r"\b(?:semana|a[nñ]o|d[ií]a|trimestre)\b", t)):
         try:

@@ -743,6 +743,28 @@ SECUENCIAS = [
      ["ultimas 5 ventas", "en excel", "2"]),
     ("doc_generico_sin_resultado",
      ["quiero crear un documento"]),
+
+    # ── Ajustes: comparación de años, tarjeta de meses, gráfico anual y
+    #    «mes anterior» respecto al mes visto ─────────────────────────────────
+    ("comparacion_anios_mismos_dias",
+     ["compara 2025 con 2026"]),
+    ("comparacion_anios_documento",
+     ["compara 2025 con 2026", "quiero un documento"]),
+    ("comparacion_este_anio_pasado",
+     ["compara este año con el año pasado"]),
+    ("ventas_2025_tarjeta_meses",
+     ["cuanto vendimos en 2025"]),
+    ("reporte_ventas_2025_grafico_mes",
+     ["reporte de ventas de 2025"]),
+    ("reporte_ventas_rango_meses_grafico_mes",
+     ["reporte de ventas de mayo a agosto 2026"]),
+    ("reporte_ventas_2026_cambio_anio",
+     ["reporte de ventas de 2025", "reporte de ventas de 2026"]),
+    ("mes_anterior_al_visto_consulta",
+     ["ventas de noviembre 2026", "ahora lo quiero del mes anterior"]),
+    ("mes_anterior_al_visto_confirmacion",
+     ["reporte de ventas de noviembre 2026",
+      "ahora lo quiero del mes anterior"]),
 ]
 
 
