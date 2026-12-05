@@ -615,6 +615,15 @@ def _payload_comparativo(user: User, fechas: dict, sucursal: str = "",
 
     def _bucket(etiqueta):
         partes = str(etiqueta or "").split("/")
+        if len(partes) == 2:
+            # Serie anual agrupada por mes: "MM/YYYY".
+            try:
+                mes = int(partes[0])
+            except ValueError:
+                return None, ""
+            if not 1 <= mes <= 12:
+                return None, ""
+            return mes, _MESES_CORTOS[mes - 1]
         if len(partes) < 3:
             return None, ""
         try:

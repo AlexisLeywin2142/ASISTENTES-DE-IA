@@ -566,8 +566,13 @@ def _msg_dia_sin_ventas(context: dict, inicio: date, fin: date) -> str:
             "¿Quieres el de ayer o el de este mes?")
 
 
-def _periodo_cambiado_en_confirmacion(texto: str):
-    """«ahora lo quiero del mes anterior»: nuevo periodo durante la confirmación."""
+def _periodo_cambiado_en_confirmacion(texto: str, cfg: dict | None = None):
+    """«ahora lo quiero del mes anterior»: nuevo periodo durante la confirmación.
+
+    Si el reporte en confirmación es de un mes concreto (p. ej. noviembre 2026),
+    «el mes anterior» es el mes previo a ESE mes (octubre 2026), no el anterior
+    a la fecha de hoy.
+    """
     t = _normalizar(texto)
     if not t or _re.match(r"^\s*[1-5]\b", t):
         return None
@@ -577,6 +582,20 @@ def _periodo_cambiado_en_confirmacion(texto: str):
             "hazmelo", "házmelo", "de nuevo", "otra vez", "en vez",
             "mejor dicho")):
         return None
+    if (cfg and _re.search(r"\bmes\s+(?:anterior|pasado)\b", t)
+            and not _re.search(r"\b(?:semana|a[nñ]o|d[ií]a|trimestre)\b", t)):
+        try:
+            ini = date.fromisoformat(str(cfg.get("inicio") or "")[:10])
+            fin = date.fromisoformat(str(cfg.get("fin") or "")[:10])
+        except ValueError:
+            ini = fin = None
+        if (ini and fin and ini.day == 1
+                and ini.year == fin.year and ini.month == fin.month):
+            _m = ini.month - 1 or 12
+            _y = ini.year if ini.month > 1 else ini.year - 1
+            _ult = calendar.monthrange(_y, _m)[1]
+            return (date(_y, _m, 1), date(_y, _m, _ult),
+                    f"{_MESES_NOMBRE[_m - 1].capitalize()} {_y}")
     return detectar_periodo(texto)
 
 
@@ -975,6 +994,23 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
         pct_f = (agg["facturas_total"] / total * 100) if total else 0.0
         pct_b = (agg["boletas_total"] / total * 100) if total else 0.0
         dias = sorted(agg["por_dia"])
+        # Un año (o más de dos meses) se grafica por MES; el detalle diario se
+        # vuelve ilegible y no es lo que se espera de un reporte anual.
+        _meses_rango = (fin.year - inicio.year) * 12 + (fin.month - inicio.month) + 1
+        _por_mes = {}
+        for _d_iso, _v_dia in agg["por_dia"].items():
+            _clave_mes = str(_d_iso)[:7]
+            _por_mes[_clave_mes] = _por_mes.get(_clave_mes, 0.0) + _v_dia
+        _usar_mes = (not un_solo_dia) and _meses_rango > 2
+        _meses_ord = sorted(_por_mes)
+
+        def _etq_mes(_clave_mes):
+            _anio_mes, _num_mes = _clave_mes.split("-")[:2]
+            try:
+                return f"{_MESES_NOMBRE[int(_num_mes) - 1].capitalize()} {_anio_mes}"
+            except (ValueError, IndexError):
+                return _clave_mes
+
         cfg.update({
             "tipo_pdf": "ventas",
             "tarjetas": [
@@ -1013,14 +1049,19 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
                 "Fecha", "Comprobante", "Serie", "Número", "Total"],
             "conclusion": (f"El reporte contiene {len(filas_pdf):,} comprobantes "
                            f"por {_fmt_sol(total)} en el periodo consultado."),
-            "grafico": None if un_solo_dia else {
+            "grafico": None if un_solo_dia else ({
+                "titulo": "Ventas por mes", "tipo": "barras",
+                "etiquetas": [_etq_mes(m) for m in _meses_ord],
+                "valores": [round(_por_mes[m], 2) for m in _meses_ord],
+            } if _usar_mes else {
                 "titulo": "Ventas por día", "tipo": "barras",
                 "etiquetas": [_fecha_ddmmyyyy(d) for d in dias],
                 "valores": [agg["por_dia"][d] for d in dias],
-            },
+            }),
             "descripcion_grafico": (
                 "no aplica para un solo día" if un_solo_dia
-                else "ventas por día (barras)"),
+                else ("ventas por mes (barras)" if _usar_mes
+                      else "ventas por día (barras)")),
         })
     elif clave == "comparacion":
         return cfg
@@ -1420,13 +1461,12 @@ def _responder_confirmacion_documento(user, pregunta: str, context: dict,
     formato = str(tema.get("doc_formato") or "")
 
     if pendiente == _PENDIENTE_CONFIRMAR:
-        _per_nuevo = _periodo_cambiado_en_confirmacion(pregunta)
+        _per_nuevo = _periodo_cambiado_en_confirmacion(pregunta, cfg)
         if _per_nuevo:
             _cfg_new = _cfg_reporte(
                 str(cfg.get("clave") or ""), context,
                 _per_nuevo[0], _per_nuevo[1], _per_nuevo[2], max_rows,
                 str(cfg.get("tipo_grafico") or "barras"), pregunta=pregunta)
-            _cfg_new["nombre"] = str(cfg.get("nombre") or _cfg_new.get("nombre") or "")
             _cfg_new.setdefault("datos_pdf", {})["titulo"] = _cfg_new["nombre"]
             if not cfg.get("incluir_grafico", True):
                 _cfg_new["incluir_grafico"] = False

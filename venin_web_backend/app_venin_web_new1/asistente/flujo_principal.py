@@ -385,10 +385,19 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
             else:
                 _ini_reciente_cl, _fin_reciente_cl = _ib_str, _fb_str
                 _ini_anterior_cl, _fin_anterior_cl = _ia_str, _fa_str
-            _comparar_hasta_cl = (
-                f" ({_ddmm_cl(_ini_reciente_cl)}–{_ddmm_cl(_fin_reciente_cl)} vs "
-                f"{_ddmm_cl(_ini_anterior_cl)}–{_ddmm_cl(_fin_anterior_cl)})"
-            )
+            if (_ini_reciente_cl[:4] != _ini_anterior_cl[:4]
+                    and _ini_reciente_cl[5:] == _ini_anterior_cl[5:]
+                    and _fin_reciente_cl[5:] == _fin_anterior_cl[5:]):
+                # Dos años comparados con el mismo corte: 01/01–05/12 de cada año.
+                _comparar_hasta_cl = (
+                    f" ({_ddmm_cl(_ini_reciente_cl)}–"
+                    f"{_ddmm_cl(_fin_reciente_cl)} de cada año)"
+                )
+            else:
+                _comparar_hasta_cl = (
+                    f" ({_ddmm_cl(_ini_reciente_cl)}–{_ddmm_cl(_fin_reciente_cl)} vs "
+                    f"{_ddmm_cl(_ini_anterior_cl)}–{_ddmm_cl(_fin_anterior_cl)})"
+                )
         if _tot_anterior_cl > 0:
             _resp_txt_cl = (
                 f"{_lbl_reciente_cl} vendió {_fmt_sol(_tot_reciente_cl)}, "
@@ -698,7 +707,8 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
                 f"({_ddmm_cl(_comp_libre['inicio_b'])}\u2013{_ddmm_cl(_comp_libre['fin_b'])})."
             )
 
-        _txt_cmp_cl = _txt_comparando_frase_cl()
+        _txt_cmp_cl = (_comp_libre.get("texto_comparando")
+                       or _txt_comparando_frase_cl())
         # Si el período A es el mes en curso, la comparación usa solo los mismos
         # días del mes anterior (el resto queda como fechas futuras / null).
         try:

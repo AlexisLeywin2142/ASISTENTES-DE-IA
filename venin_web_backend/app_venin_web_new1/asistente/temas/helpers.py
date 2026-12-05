@@ -169,6 +169,15 @@ def _construir_tarjetas(categoria: str, columnas: list,
                       if _idx_total >= 0 and len(f) > _idx_total else 0.0)
             _dias[_clave] = _dias.get(_clave, 0.0) + _monto
 
+        # Filas agrupadas por mes ("Dic 2025", columna «periodo»): la tarjeta
+        # debe contar MESES con ventas, no confundir 12 filas con 12 días.
+        _es_mensual = False
+        if filas:
+            _primera = str(filas[0][0] if filas[0] else "").strip()
+            _es_mensual = bool(
+                _re_h.match(r"^[A-Za-zÁÉÍÓÚáéíóúñ]{3,}\s+\d{4}$", _primera)
+                or any("periodo" in c for c in _cl))
+
         if _idx_total >= 0 and columnas:
             _tv = totales.get(columnas[_idx_total]) or sum(
                 _num(f[_idx_total]) for f in filas if len(f) > _idx_total)
@@ -187,18 +196,34 @@ def _construir_tarjetas(categoria: str, columnas: list,
             _nc = 0
         if _nc:
             tarjetas.append({"etiqueta": "Comprobantes", "valor": _fn(_nc), "tono": "verde"})
-        tarjetas.append({
-            "etiqueta": "Días con ventas",
-            "valor": _fn(len(_dias) if _dias else len(filas)), "tono": "naranja",
-        })
-        if len(_dias) > 1:
-            _mejor = max(_dias.items(), key=lambda kv: kv[1])
-            try:
-                _mejor_txt = date.fromisoformat(_mejor[0]).strftime("%d/%m/%Y")
-            except (TypeError, ValueError):
-                _mejor_txt = _mejor[0]
-            tarjetas.append({"etiqueta": "Mejor día",
-                             "valor": f"{_mejor_txt} · {_fs(_mejor[1])}", "tono": "azul"})
+        if _es_mensual:
+            _meses = {str(f[0]).strip() for f in filas
+                      if f and str(f[0]).strip()}
+            tarjetas.append({"etiqueta": "Meses con ventas",
+                             "valor": _fn(len(_meses)), "tono": "naranja"})
+            if len(filas) > 1 and _idx_total >= 0:
+                _mejor_mes = max(
+                    filas,
+                    key=lambda f: _num(f[_idx_total]) if len(f) > _idx_total else 0)
+                tarjetas.append({
+                    "etiqueta": "Mejor mes",
+                    "valor": (f"{str(_mejor_mes[0]).strip()} · "
+                              f"{_fs(_num(_mejor_mes[_idx_total]))}"),
+                    "tono": "azul",
+                })
+        else:
+            tarjetas.append({
+                "etiqueta": "Días con ventas",
+                "valor": _fn(len(_dias) if _dias else len(filas)), "tono": "naranja",
+            })
+            if len(_dias) > 1:
+                _mejor = max(_dias.items(), key=lambda kv: kv[1])
+                try:
+                    _mejor_txt = date.fromisoformat(_mejor[0]).strftime("%d/%m/%Y")
+                except (TypeError, ValueError):
+                    _mejor_txt = _mejor[0]
+                tarjetas.append({"etiqueta": "Mejor día",
+                                 "valor": f"{_mejor_txt} · {_fs(_mejor[1])}", "tono": "azul"})
 
     elif categoria == "clientes_nuevos":
         # "fecha_primera_compra" también contiene "compra": buscar primero el

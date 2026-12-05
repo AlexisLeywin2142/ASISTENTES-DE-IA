@@ -144,7 +144,7 @@ def _detectar_periodo_simple(pregunta: str):
     from datetime import date as _d, timedelta as _td
     import calendar as _cal
 
-    t = _qt(pregunta or "")
+    t = _qt(pregunta or "").lower()
     # Faltas de ortografía frecuentes en el chat: «estasemana», «estemes».
     t = _re.sub(r"\bestasemana\b", "esta semana", t)
     t = _re.sub(r"\bestemes\b", "este mes", t)
@@ -360,6 +360,24 @@ def _parsear_periodo_libre(texto: str, today=None) -> "dict | None":
                 "label_corto": f"{orig_sn} semana de {mes_nom} {anio}",
                 "granularidad": "semana",
             }, today)
+
+    # "este ano" / "ano actual" / "ano en curso"
+    if _re.search(r"\b(?:este|presente|actual|en\s+curso)\s+a[n\u00f1]o\b", t) \
+            or t.strip() in ("ano actual", "ano en curso"):
+        return _cap_periodo_fin({
+            "inicio": str(_d(today.year, 1, 1)),
+            "fin": str(_d(today.year, 12, 31)),
+            "label": str(today.year), "granularidad": "a\u00f1o",
+        }, today)
+
+    # "ano pasado" / "ano anterior"
+    if _re.search(r"\ba[n\u00f1]o\s+(?:pasado|anterior)\b", t) \
+            or t.strip() in ("pasado", "ano anterior", "ano pasado"):
+        _y_ant = today.year - 1
+        return {
+            "inicio": str(_d(_y_ant, 1, 1)), "fin": str(_d(_y_ant, 12, 31)),
+            "label": str(_y_ant), "granularidad": "a\u00f1o",
+        }
 
     # Ano: "2025" / "2026" / "ano 2025"
     _pat_anio = _re.match(r"^(?:(?:el\s+)?a[n\u00f1]o\s+)?(\d{4})$", t.strip())
@@ -859,14 +877,40 @@ def _detectar_comparacion_libre(pregunta: str, today=None) -> "dict | None":
     if not _per_b:
         return None
 
+    # Comparación entre años: si uno es el año en curso, comparar los MISMOS
+    # días transcurridos (01/01 al día de hoy) en ambos años. Etiquetas "2025"
+    # y "2026" (nunca "del 01/01 al 05/12 (año en curso)").
+    _mismos_dias = ""
+    if (_per_a.get("granularidad") == "año"
+            and _per_b.get("granularidad") == "año"):
+        import calendar as _cal_cmp
+        _y_a = int(_per_a["inicio"][:4])
+        _y_b = int(_per_b["inicio"][:4])
+        if today.year in (_y_a, _y_b):
+            for _per in (_per_a, _per_b):
+                _anio = int(_per["inicio"][:4])
+                _ult = _cal_cmp.monthrange(_anio, today.month)[1]
+                _per["fin"] = str(
+                    _d(_anio, today.month, min(today.day, _ult)))
+                _per["label"] = str(_anio)
+                _per["label_corto"] = str(_anio)
+            _mismos_dias = f"01/01\u2013{today.day:02d}/{today.month:02d}"
+
     _lbl_a = _per_a.get("label_corto") or _per_a["label"]
     _lbl_b = _per_b.get("label_corto") or _per_b["label"]
+    _texto_comparando = ""
+    if _mismos_dias:
+        _texto_comparando = (
+            f"Comparando {_lbl_a} con {_lbl_b} "
+            f"({_mismos_dias} de cada año).")
     return {
         "inicio_a": _per_a["inicio"], "fin_a": _per_a["fin"],
         "label_a": _per_a["label"], "label_corto_a": _lbl_a,
         "inicio_b": _per_b["inicio"], "fin_b": _per_b["fin"],
         "label_b": _per_b["label"], "label_corto_b": _lbl_b,
         "granularidad": _per_a["granularidad"],
+        "mismos_dias": bool(_mismos_dias),
+        "texto_comparando": _texto_comparando,
     }
 
 
@@ -1015,6 +1059,39 @@ _RE_PERIODO_SIMPLE_ULTIMOS = _re.compile(
 )
 
 
+def _mes_anterior_al_visto(contexto_activo, pregunta):
+    """«ahora lo quiero del mes anterior»: mes anterior al ÚLTIMO mes visto.
+
+    Si el resultado en pantalla es un mes concreto (p. ej. noviembre 2026), el
+    «mes anterior» pedido es octubre 2026, no el anterior a la fecha de hoy.
+    Devuelve (inicio, fin, etiqueta) o None para seguir el flujo normal.
+    """
+    t = _qt(str(pregunta or "").lower())
+    if "compar" in t or " vs " in t or "versus" in t:
+        return None
+    if not _re.search(r"\bmes\s+(?:anterior|pasado)\b", t):
+        return None
+    ta = (contexto_activo or {}).get("tema_activo") or {}
+    ini = str(ta.get("fecha_inicio") or "")[:10]
+    fin = str(ta.get("fecha_fin") or "")[:10]
+    if not ini or not fin:
+        return None
+    try:
+        d_ini = date.fromisoformat(ini)
+        d_fin = date.fromisoformat(fin)
+    except ValueError:
+        return None
+    # Solo si el periodo visto es exactamente un mes (día 1 y mismo mes/año).
+    if d_ini.day != 1 or d_ini.year != d_fin.year or d_ini.month != d_fin.month:
+        return None
+    import calendar as _cal_ma
+    _m = d_ini.month - 1 or 12
+    _y = d_ini.year if d_ini.month > 1 else d_ini.year - 1
+    _ult = _cal_ma.monthrange(_y, _m)[1]
+    return (date(_y, _m, 1), date(_y, _m, _ult),
+            f"{_MESES_NOMBRE[_m - 1]} {_y}")
+
+
 def _responder_periodo_simple(context, pregunta, pregunta_original, contexto_activo,
                                accion, max_rows, start_time, _grafico_vago_resuelto):
     """Python-first periodos simples (hoy/semana/mes/mes pasado/meses concretos).
@@ -1036,6 +1113,11 @@ def _responder_periodo_simple(context, pregunta, pregunta_original, contexto_act
     _revalidar_y_ejecutar = _svc._revalidar_y_ejecutar
 
     _per_simple = _detectar_periodo_simple(pregunta)
+    # «ahora lo quiero del mes anterior» se resuelve contra el último mes visto.
+    _per_mes_visto = _mes_anterior_al_visto(contexto_activo, pregunta)
+    if _per_mes_visto:
+        pregunta = f"ventas de {_per_mes_visto[2]}"
+        _per_simple = _detectar_periodo_simple(pregunta)
     _ps_conteo = bool(_RE_CONTEO_VENTAS.match(_qt(pregunta.strip())))
     if not (_per_simple and not accion
             and (_RE_PERIODO_SIMPLE.match(_qt(pregunta.strip())) or _ps_conteo
@@ -1159,6 +1241,7 @@ def _responder_periodo_simple(context, pregunta, pregunta_original, contexto_act
         return {
             "success": True, "tipo_respuesta": "consulta", "pregunta": pregunta,
             "pendiente_resultado": _pend_ps,
+            "titulo": f"Ventas de {_ps_etq}" if _per_mes_visto else "",
             "explicacion": f"Ventas de {_ps_etq} por día", "respuesta": _ps_resp,
             "mostrar": "grafico" if _ps_grafico else "texto",
             "mostrar_tabla": _ps_grafico, "ofrecer_reporte": False,
