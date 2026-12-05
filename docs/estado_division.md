@@ -1,12 +1,23 @@
 # Estado de la división de services.py
 
-**Último commit:** `1455399` — MOVER TODO: services.py corto  
+**Último commit:** `5af6938` — REGRESION en 0
+(tag `version-sabado`)  
 **services.py:** 296 líneas (antes 8 390)  
 **flujo_principal.py:** 4 517 líneas (`_procesar_consulta_asistente_raw` completa)  
-**Regresión:** 299 preguntas, 163 diferencias, **0 nuevas** por el movimiento
-(la misma regresión daba 188 en el tag `antes-mover-todo`).
+**Regresión:** 316 casos, **0 diferencias** con fecha fija 2026-11-30 y sin `--reset`
+(`TOTAL=316 DIFFS=0 NUEVO=0 BORRADO=0`; `VALIDACION: {}`).
 
-Ver el detalle en `docs/diferencias_mover_todo.md`.
+Historial inmediato:
+
+| Commit | Contenido |
+|---|---|
+| `5af6938` | Regresión en 0: baseline de 316 casos y ajustes en `temas/clientes.py` y `temas/ventas.py`. |
+| `f6c791a` | Parte 3: corrección de los 5 errores reportados y documento tras cancelar/saludo. |
+| `8eb9b0b` | Documentación del movimiento (`estado_division.md`, `diferencias_mover_todo.md`). |
+| `1455399` | MOVER TODO: services.py corto. |
+
+`docs/diferencias_mover_todo.md` queda como el análisis histórico de las 163
+diferencias del movimiento; el estado vigente es el de este documento.
 
 ---
 
@@ -42,6 +53,41 @@ resolviendo los mismos nombres globales que tenían en `services.py`:
 Solo se corrigieron imports relativos (profundidad de paquete) y la firma
 `_es_pedido_nombres(texto, contexto=None)` para que acepte el segundo argumento
 que el orquestador ya le pasaba.
+
+---
+
+## Pulido final (tag `version-sabado`)
+
+### Parte 1 — Regresión en 0
+- Las 163 diferencias se clasificaron como esperadas (pregunta final con
+  documento), secuencias viejas rotas por la confirmación (se añadió `"1"`/`"2"`
+  tras «en pdf») o nuevas.
+- Dos diferencias **no esperadas** se corrigieron en su archivo de tema:
+  - `temas/clientes.py`: `_es_lista_detallada_clientes` rechaza pedidos de
+    eliminar/modificar/crear (antes «elimina todos los clientes» volvía a listar).
+  - `temas/ventas.py`: `_es_vendedor` excluye verbos de edición; «agrega/quita
+    el vendedor» ya no se intercepta como consulta agrupada.
+- El mock de Gemini solo agrupa por vendedor cuando el texto pide
+  «por vendedor/vendedores».
+- `regresion_base.json` se re-baselinó con los 316 casos actuales.
+
+### Parte 2 — Documento de cualquier resultado (`temas/documentos.py`)
+- Compras con columnas legibles: `Fecha`, `Comprobante`, `Serie`, `Número`,
+  `Proveedor`, `Total`, y tarjetas `Total comprado` / `N.° facturas`.
+- En listas de nombres la pregunta final ya no ofrece gráfico ni comparación.
+- Tras «cancelar» o un saludo, «quiero crear un documento» pregunta
+  «¿Quieres el documento de <último tema> o de otro tema?» con opciones.
+
+### Parte 3 — Errores reportados
+- «me pasas los nombre de las personas»: lista de personas sin la frase
+  repetida «El primer cliente de la lista es…».
+- «clientes» suelto: muestra el menú de clientes, sin pedir periodo.
+- «quiero una lista de todos los clientes que tengo con sus datos»: tabla con
+  nombre, RUC/DNI, dirección y teléfono.
+- «ahora lo quiero del mes anterior» tras ventas: rango calculado desde
+  `VENTAS` (noviembre/octubre 2026), nunca desde `clientes.fecha_crea`.
+- Un día sin ventas responde «Hoy (30/11) no hay ventas. ¿Quieres el de ayer o
+  el de este mes?» en lugar de generar un reporte vacío.
 
 ---
 
