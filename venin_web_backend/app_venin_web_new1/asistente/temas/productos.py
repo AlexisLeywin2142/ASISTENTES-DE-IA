@@ -81,7 +81,7 @@ def _texto_stock_bajo_natural(columns: list, rows: list) -> str:
         _txt += ": " + ", ".join(_nombres[:4])
         if len(_nombres) > 4:
             _txt += f" y {len(_nombres) - 4} más"
-    return _txt + ". ¿Lo quieres en tabla, en gráfico o comparado con el mes anterior?"
+    return _txt + ". ¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?"
 
 
 def _respuesta_top_productos_vago(context: dict, max_rows: int,
@@ -134,7 +134,7 @@ def _respuesta_top_productos_vago(context: dict, max_rows: int,
         f"Los productos más vendidos en {_etq.lower()}{_hasta}: "
         + f"**{len(_filas_tp)} producto{'s' if len(_filas_tp) != 1 else ''}** con ventas. "
         + (_nota_tp + " " if _nota_tp else "")
-        + "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior?"
+        + "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?"
     )
     _lista_ranking_tp = _construir_lista_ranking(
         f"Productos más vendidos — {_etq}",

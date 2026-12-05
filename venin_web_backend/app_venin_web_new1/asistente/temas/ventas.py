@@ -320,8 +320,14 @@ def _respuesta_ventas_por_mes(context: dict, user_id: int, pregunta: str,
     total = round(sum(v[1] for _, v in meses), 2)
     comprobantes = sum(v[0] for _, v in meses)
     if meses:
-        mejor = max(meses, key=lambda x: x[1][1])
-        peor = min(meses, key=lambda x: x[1][1])
+        # Bug4: excluir el mes en curso (incompleto) del ranking mejor/peor
+        _hoy_vpm = date.today()
+        _meses_mm = [
+            (m, v) for m, v in meses
+            if not (anio == _hoy_vpm.year and m == _hoy_vpm.month)
+        ] or meses
+        mejor = max(_meses_mm, key=lambda x: x[1][1])
+        peor = min(_meses_mm, key=lambda x: x[1][1])
         mejor_txt = f"{_MESES_NOMBRE[mejor[0]-1].capitalize()} — {_fmt_sol(mejor[1][1])}"
         peor_txt = f"{_MESES_NOMBRE[peor[0]-1].capitalize()} — {_fmt_sol(peor[1][1])}"
     else:

@@ -459,7 +459,7 @@ def _respuesta_marcas(context: dict, pregunta: str, start_time: float,
                 f"{_nombre_display(_mejor[0])}, con "
                 f"**S/ {float(_mejor[1] or 0):,.2f}** vendidos "
                 f"({float(_mejor[2] or 0):,.0f} unidades) en {_suc_txt}. "
-                "¿Quieres ver sus productos o compararla con el mes anterior?")
+                "¿Quieres ver sus productos o compararla con el periodo anterior?")
         _titulo, _cols, _cat = ("Marca más vendida",
                                 ["Marca", "Total vendido", "Unidades"], "top_marca")
         _filas_mostrar = _filas[:5]
@@ -496,7 +496,7 @@ def _respuesta_marcas(context: dict, pregunta: str, start_time: float,
         _unidades_v = sum(float(f[1] or 0) for f in _filas)
         _txt = (f"Vendimos **S/ {_total_v:,.2f}** de {_display} {_rango} "
                 f"en {_suc_txt}, en {len(_filas)} productos. "
-                "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior?")
+                "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?")
         _titulo, _cols, _cat = (f"Ventas de {_display}",
                                 ["Producto", "Cantidad", "Total"], "ventas_marca")
         _filas_mostrar = _filas

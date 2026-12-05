@@ -353,8 +353,8 @@ def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float
         f"Desde el 01/07/2026 hasta hoy, los {_encabezado} son:"
         if _es_historial else f"Los {_encabezado} en {_etq}{_hasta} son:"
     )
-    _pag = ("¿Lo quieres en tabla o comparado con el mes anterior?" if con_grafico
-            else "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior?")
+    _pag = ("¿Lo quieres en tabla o comparado con el periodo anterior?" if con_grafico
+            else "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?")
     _total_monto = sum(float(f[3] or 0) for f in _filas)
     _total_compras = sum(int(f[2] or 0) for f in _filas)
     _txt = (

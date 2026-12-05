@@ -765,6 +765,23 @@ SECUENCIAS = [
     ("mes_anterior_al_visto_confirmacion",
      ["reporte de ventas de noviembre 2026",
       "ahora lo quiero del mes anterior"]),
+
+    # ── Bugs corregidos (diciembre 2026 / sesión de prueba) ──────────────────
+    # Bug1: «comparado con X del año pasado» → debe ir a año-1, no mes anterior
+    ("bug1_comparar_mes_anio_pasado",
+     ["cuanto vendimos en octubre", "y comparado con octubre del año pasado"]),
+    # Bug1b: «el mismo mes del año pasado»
+    ("bug1_mismo_mes_anio_pasado",
+     ["cuanto vendimos en octubre", "y el mismo mes del año pasado"]),
+    # Bug2: tarjetas de compras anuales usan columna de dinero, no de cantidad
+    ("bug2_compras_anuales_tarjetas",
+     ["cuanto compramos en 2025"]),
+    # Bug4: peor mes no incluye el mes en curso (noviembre, fecha fija 30/11)
+    ("bug4_peor_mes_excluye_mes_en_curso",
+     ["ventas por mes de 2026"]),
+    # Bug5: «últimos N meses» — ventana exacta desde hoy N meses atrás
+    ("bug5_ultimos_3_meses_exacto",
+     ["cuanto vendimos los ultimos 3 meses"]),
 ]
 
 

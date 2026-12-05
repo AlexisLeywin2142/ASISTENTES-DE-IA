@@ -1044,7 +1044,7 @@
     "titulo": "Productos más vendidos",
     "texto": "Los productos más vendidos en noviembre 2026 (hasta 30/11): **10 productos** con ventas",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior, o te lo preparo como documento (PDF/Excel)?",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Productos vendidos",
@@ -1266,7 +1266,7 @@
     "titulo": "Ventas de SIKA",
     "texto": "Vendimos **S/ 1,962.34** de SIKA del 01/11 al 30/11 (este mes) en Sucursal Yura, en 5 productos",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior, o te lo preparo como documento (PDF/Excel)?",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
@@ -1335,7 +1335,7 @@
     "titulo": "Marca más vendida",
     "texto": "La marca más vendida del 01/11 al 30/11 (este mes) es CHEMA, con **S/ 2,284.48** vendidos (19 unidades) en Sucursal Yura",
     "conclusion": "",
-    "pregunta": "¿Quieres ver sus productos o compararla con el mes anterior, o te lo preparo como documento (PDF/Excel)?",
+    "pregunta": "¿Quieres ver sus productos o compararla con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
@@ -1464,7 +1464,7 @@
       },
       {
         "etiqueta": "N.° facturas",
-        "valor": "50",
+        "valor": "116",
         "tono": "verde"
       }
     ],
@@ -1504,7 +1504,7 @@
       },
       {
         "etiqueta": "N.° facturas",
-        "valor": "50",
+        "valor": "116",
         "tono": "verde"
       }
     ],
@@ -2985,7 +2985,7 @@
     "titulo": "Productos más vendidos",
     "texto": "Los productos más vendidos en este mes (hasta 30/11): **20 productos** con ventas",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior, o te lo preparo como documento (PDF/Excel)?",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Productos vendidos",
@@ -3174,7 +3174,7 @@
     "titulo": "Marca más vendida",
     "texto": "La marca más vendida del 01/11 al 30/11 (este mes) es CHEMA, con **S/ 2,284.48** vendidos (19 unidades) en Sucursal Yura",
     "conclusion": "",
-    "pregunta": "¿Quieres ver sus productos o compararla con el mes anterior, o te lo preparo como documento (PDF/Excel)?",
+    "pregunta": "¿Quieres ver sus productos o compararla con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
@@ -3302,7 +3302,7 @@
     "titulo": "Productos más vendidos",
     "texto": "Los productos más vendidos en este mes (hasta 30/11): **10 productos** con ventas",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior, o te lo preparo como documento (PDF/Excel)?",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Productos vendidos",
@@ -5447,7 +5447,7 @@
     "titulo": "Clientes",
     "texto": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son: • **10 clientes** con compras • **S/ 12,561.34** en total • **14 compras** realizadas",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior, o te lo preparo como documento (PDF/Excel)?",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Cliente N.º 1",
@@ -5546,7 +5546,7 @@
     "titulo": "Productos más vendidos",
     "texto": "Los productos más vendidos en este mes (hasta 30/11): **10 productos** con ventas",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior, o te lo preparo como documento (PDF/Excel)?",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Productos vendidos",
@@ -5842,7 +5842,7 @@
     "titulo": "Productos más vendidos",
     "texto": "Los productos más vendidos en este mes (hasta 30/11): **10 productos** con ventas",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior, o te lo preparo como documento (PDF/Excel)?",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Productos vendidos",
@@ -5966,7 +5966,7 @@
     "titulo": "Clientes",
     "texto": "Los clientes que más compraron en año 2026 (hasta 30/11) son: • **10 clientes** con compras • **S/ 61,010.47** en total • **74 compras** realizadas",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior, o te lo preparo como documento (PDF/Excel)?",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Cliente N.º 1",
@@ -6166,7 +6166,7 @@
     "titulo": "Clientes",
     "texto": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son: • **10 clientes** con compras • **S/ 12,561.34** en total • **14 compras** realizadas",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior, o te lo preparo como documento (PDF/Excel)?",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Cliente N.º 1",
@@ -6398,7 +6398,7 @@
     "titulo": "Productos más vendidos",
     "texto": "Los productos más vendidos en este mes (hasta 30/11): **10 productos** con ventas",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior, o te lo preparo como documento (PDF/Excel)?",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Productos vendidos",
@@ -6613,7 +6613,7 @@
     "titulo": "Productos más vendidos",
     "texto": "Los productos más vendidos en este mes (hasta 30/11): **10 productos** con ventas",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior, o te lo preparo como documento (PDF/Excel)?",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Productos vendidos",
@@ -9358,7 +9358,7 @@
     "titulo": "Productos más vendidos",
     "texto": "Los productos más vendidos en noviembre 2026 (hasta 30/11): **10 productos** con ventas",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior, o te lo preparo como documento (PDF/Excel)?",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Productos vendidos",
@@ -9548,7 +9548,7 @@
       },
       {
         "etiqueta": "N.° facturas",
-        "valor": "50",
+        "valor": "116",
         "tono": "verde"
       }
     ],
@@ -10080,5 +10080,351 @@
     "lista": [],
     "tiene_respuesta": true,
     "respuesta_inicio": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla"
+  },
+  "bug1_comparar_mes_anio_pasado__0__cuanto vendimos en octubre": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "excel_nombre": "",
+    "pdf_nombre": "",
+    "abre_visor": false,
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 25,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [
+      "documen",
+      "fecha",
+      "idfactura",
+      "numero",
+      "serie",
+      "total"
+    ],
+    "titulo": "Ventas octubre 2026",
+    "texto": "Periodo del 01/10 al 31/10. Resultado del periodo solicitado disponible.",
+    "conclusion": "",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
+    "tarjetas": [
+      {
+        "etiqueta": "Total vendido",
+        "valor": "S/ 12,957.48",
+        "tono": "azul"
+      },
+      {
+        "etiqueta": "Comprobantes",
+        "valor": "25",
+        "tono": "verde"
+      },
+      {
+        "etiqueta": "Días con ventas",
+        "valor": "18",
+        "tono": "naranja"
+      },
+      {
+        "etiqueta": "Mejor día",
+        "valor": "15/10/2026 · S/ 1,726.34",
+        "tono": "azul"
+      }
+    ],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Periodo del 01/10 al 31/10. Resultado del periodo solicitado disponible."
+  },
+  "bug1_comparar_mes_anio_pasado__1__y comparado con octubre del año pasado": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "excel_nombre": "",
+    "pdf_nombre": "",
+    "abre_visor": false,
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 25,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [
+      "documen",
+      "fecha",
+      "idfactura",
+      "numero",
+      "serie",
+      "total"
+    ],
+    "titulo": "Ventas octubre 2026",
+    "texto": "Periodo del 01/10 al 31/10. Resultado del periodo solicitado disponible.",
+    "conclusion": "",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
+    "tarjetas": [
+      {
+        "etiqueta": "Total vendido",
+        "valor": "S/ 12,957.48",
+        "tono": "azul"
+      },
+      {
+        "etiqueta": "Comprobantes",
+        "valor": "25",
+        "tono": "verde"
+      },
+      {
+        "etiqueta": "Días con ventas",
+        "valor": "18",
+        "tono": "naranja"
+      },
+      {
+        "etiqueta": "Mejor día",
+        "valor": "15/10/2026 · S/ 1,726.34",
+        "tono": "azul"
+      }
+    ],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Periodo del 01/10 al 31/10. Resultado del periodo solicitado disponible."
+  },
+  "bug1_mismo_mes_anio_pasado__0__cuanto vendimos en octubre": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "excel_nombre": "",
+    "pdf_nombre": "",
+    "abre_visor": false,
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 25,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [
+      "documen",
+      "fecha",
+      "idfactura",
+      "numero",
+      "serie",
+      "total"
+    ],
+    "titulo": "Ventas octubre 2026",
+    "texto": "Periodo del 01/10 al 31/10. Resultado del periodo solicitado disponible.",
+    "conclusion": "",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
+    "tarjetas": [
+      {
+        "etiqueta": "Total vendido",
+        "valor": "S/ 12,957.48",
+        "tono": "azul"
+      },
+      {
+        "etiqueta": "Comprobantes",
+        "valor": "25",
+        "tono": "verde"
+      },
+      {
+        "etiqueta": "Días con ventas",
+        "valor": "18",
+        "tono": "naranja"
+      },
+      {
+        "etiqueta": "Mejor día",
+        "valor": "15/10/2026 · S/ 1,726.34",
+        "tono": "azul"
+      }
+    ],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Periodo del 01/10 al 31/10. Resultado del periodo solicitado disponible."
+  },
+  "bug1_mismo_mes_anio_pasado__1__y el mismo mes del año pasado": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "excel_nombre": "",
+    "pdf_nombre": "",
+    "abre_visor": false,
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 23,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [
+      "documen",
+      "fecha",
+      "idfactura",
+      "numero",
+      "serie",
+      "total"
+    ],
+    "titulo": "Ventas del mes",
+    "texto": "Resultado del periodo solicitado disponible.",
+    "conclusion": "",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
+    "tarjetas": [
+      {
+        "etiqueta": "Total vendido",
+        "valor": "S/ 13,830.94",
+        "tono": "azul"
+      },
+      {
+        "etiqueta": "Comprobantes",
+        "valor": "23",
+        "tono": "verde"
+      },
+      {
+        "etiqueta": "Días con ventas",
+        "valor": "16",
+        "tono": "naranja"
+      },
+      {
+        "etiqueta": "Mejor día",
+        "valor": "15/11/2026 · S/ 2,605.44",
+        "tono": "azul"
+      }
+    ],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Resultado del periodo solicitado disponible."
+  },
+  "bug2_compras_anuales_tarjetas__0__cuanto compramos en 2025": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "excel_nombre": "",
+    "pdf_nombre": "",
+    "abre_visor": false,
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 50,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [
+      "idcompra",
+      "idsucursal",
+      "igv_compra",
+      "num_productos",
+      "total"
+    ],
+    "titulo": "Compras este mes",
+    "texto": "Resultado del periodo solicitado disponible.",
+    "conclusion": "",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
+    "tarjetas": [
+      {
+        "etiqueta": "Total comprado",
+        "valor": "S/ 233,430.13",
+        "tono": "azul"
+      },
+      {
+        "etiqueta": "N.° facturas",
+        "valor": "116",
+        "tono": "verde"
+      }
+    ],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Resultado del periodo solicitado disponible."
+  },
+  "bug4_peor_mes_excluye_mes_en_curso__0__ventas por mes de 2026": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "excel_nombre": "",
+    "pdf_nombre": "",
+    "abre_visor": false,
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [],
+    "titulo": "Ventas por mes — 2026",
+    "texto": "Ventas de **2026** del 01/01 al 30/11/2026: total S/ **150,798.31** en **208** comprobantes.",
+    "conclusion": "",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
+    "tarjetas": [
+      {
+        "etiqueta": "Total del año",
+        "valor": "S/ 150,798.31",
+        "tono": "azul",
+        "principal": true
+      },
+      {
+        "etiqueta": "Mejor mes",
+        "valor": "Marzo — S/ 18,112.76",
+        "tono": "verde"
+      },
+      {
+        "etiqueta": "Peor mes",
+        "valor": "Septiembre — S/ 6,935.56",
+        "tono": "naranja"
+      }
+    ],
+    "lista": [
+      "Enero 2026 — S/ 16,815.71 (19 comprobantes)",
+      "Febrero 2026 — S/ 12,934.93 (16 comprobantes)",
+      "Marzo 2026 — S/ 18,112.76 (21 comprobantes)",
+      "Abril 2026 — S/ 15,364.89 (23 comprobantes)",
+      "Mayo 2026 — S/ 12,845.72 (18 comprobantes)",
+      "Junio 2026 — S/ 16,327.78 (20 comprobantes)",
+      "Julio 2026 — S/ 13,625.92 (18 comprobantes)",
+      "Agosto 2026 — S/ 11,199.37 (19 comprobantes)",
+      "Septiembre 2026 — S/ 6,935.56 (14 comprobantes)",
+      "Octubre 2026 — S/ 12,610.07 (21 comprobantes)",
+      "Noviembre 2026 — S/ 14,025.60 (19 comprobantes)"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Ventas de 2026 del 01/01 al 30/11/2026: total S/ 150,798.31 en 208 comprobantes."
+  },
+  "bug5_ultimos_3_meses_exacto__0__cuanto vendimos los ultimos 3 meses": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "excel_nombre": "",
+    "pdf_nombre": "",
+    "abre_visor": false,
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 45,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [
+      "boletas",
+      "comprobantes",
+      "dia",
+      "facturas",
+      "total_vendido"
+    ],
+    "titulo": "Ventas del mes",
+    "texto": "Vendimos S/ **34,476.29** en **55** comprobantes",
+    "conclusion": "",
+    "pregunta": "¿Lo quieres ver en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
+    "tarjetas": [
+      {
+        "etiqueta": "Total vendido",
+        "valor": "S/ 34,476.29",
+        "tono": "azul"
+      },
+      {
+        "etiqueta": "Comprobantes",
+        "valor": "55",
+        "tono": "verde"
+      },
+      {
+        "etiqueta": "Días con ventas",
+        "valor": "45",
+        "tono": "naranja"
+      },
+      {
+        "etiqueta": "Mejor día",
+        "valor": "15/11/2026 · S/ 2,605.44",
+        "tono": "azul"
+      }
+    ],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Vendimos S/ 34,476.29 en 55 comprobantes. ¿Lo quieres ver en tabla, en gráfico o"
   }
 }

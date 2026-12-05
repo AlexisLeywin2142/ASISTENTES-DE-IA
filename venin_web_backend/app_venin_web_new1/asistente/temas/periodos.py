@@ -196,6 +196,21 @@ def _detectar_periodo_simple(pregunta: str):
         return (_ini7, hoy,
                 f"últimos 7 días ({_ini7.strftime('%d/%m')}–{hoy.strftime('%d/%m')})",
                 "semana")
+    # Bug5: «últimos N meses» — ventana deslizante exacta desde hoy N meses atrás
+    _m_nmeses = _re.search(r"\b[uú]ltimos?\s+(\d+)\s+meses?\b", t)
+    if _m_nmeses:
+        _n_nm = int(_m_nmeses.group(1))
+        if 1 <= _n_nm <= 24:
+            _m_i = hoy.month - _n_nm
+            _y_i = hoy.year
+            while _m_i <= 0:
+                _m_i += 12
+                _y_i -= 1
+            _max_d_nm = _cal.monthrange(_y_i, _m_i)[1]
+            _ini_nm = _d(_y_i, _m_i, min(hoy.day, _max_d_nm))
+            return (_ini_nm, hoy,
+                    f"últimos {_n_nm} meses ({_ini_nm.strftime('%d/%m')}–{hoy.strftime('%d/%m')})",
+                    "mes")
     if any(k in t for k in ("semana pasada", "semana anterior")):
         _lunes_ant = hoy - _td(days=hoy.weekday() + 7)
         _domingo_ant = _lunes_ant + _td(days=6)
@@ -216,6 +231,12 @@ def _detectar_periodo_simple(pregunta: str):
                 "mes pasado", "mes")
     if any(k in t for k in ("año pasado", "ano pasado", "anio pasado", "el año pasado", "el ano pasado")):
         _y = hoy.year - 1
+        # Bug1: «diciembre del año pasado» → mes específico en año anterior
+        for _mn1, _mn1_num in _MESES_ESP.items():
+            if _re.search(rf"\b{_re.escape(_mn1)}\b", t):
+                _fin1 = _cal.monthrange(_y, _mn1_num)[1]
+                return (_d(_y, _mn1_num, 1), _d(_y, _mn1_num, _fin1),
+                        f"{_mn1} {_y}", "mes")
         return _d(_y, 1, 1), _d(_y, 12, 31), str(_y), "anio"
     if any(k in t for k in ("este año", "este ano", "este anio", "año actual", "ano actual",
                             "todo el año", "todo el ano", "todo este año", "todo este ano")):
@@ -300,6 +321,25 @@ def _parsear_periodo_libre(texto: str, today=None) -> "dict | None":
             "granularidad": "semana",
         }
 
+    # Bug5: «últimos N meses» — ventana deslizante exacta desde hoy N meses atrás
+    _m_nm_pl = _re.search(r"\b[uú]ltimos?\s+(\d+)\s+meses?\b", t)
+    if _m_nm_pl:
+        _n_pl = int(_m_nm_pl.group(1))
+        if 1 <= _n_pl <= 24:
+            _m_pl_i = today.month - _n_pl
+            _y_pl_i = today.year
+            while _m_pl_i <= 0:
+                _m_pl_i += 12
+                _y_pl_i -= 1
+            _max_pl = _cal.monthrange(_y_pl_i, _m_pl_i)[1]
+            _ini_pl = _d(_y_pl_i, _m_pl_i, min(today.day, _max_pl))
+            return {
+                "inicio": str(_ini_pl), "fin": str(today),
+                "label": f"últimos {_n_pl} meses ({_ini_pl.strftime('%d/%m')}\u2013{today.strftime('%d/%m')})",
+                "label_corto": f"Últimos {_n_pl} meses",
+                "granularidad": "mes",
+            }
+
     # "esta semana"
     if "esta semana" in t or "semana actual" in t:
         wd = today.weekday()
@@ -374,6 +414,17 @@ def _parsear_periodo_libre(texto: str, today=None) -> "dict | None":
     if _re.search(r"\ba[n\u00f1]o\s+(?:pasado|anterior)\b", t) \
             or t.strip() in ("pasado", "ano anterior", "ano pasado"):
         _y_ant = today.year - 1
+        # Bug1: «diciembre del año pasado» → mes específico en año anterior
+        for _mn_ap, _mn_ap_num in _MESES_ESP.items():
+            if _re.search(rf"\b{_re.escape(_mn_ap)}\b", t):
+                _ult_ap = _cal.monthrange(_y_ant, _mn_ap_num)[1]
+                return {
+                    "inicio": str(_d(_y_ant, _mn_ap_num, 1)),
+                    "fin": str(_d(_y_ant, _mn_ap_num, _ult_ap)),
+                    "label": f"{_mn_ap} {_y_ant}",
+                    "label_corto": f"{_mn_ap} {_y_ant}",
+                    "granularidad": "mes",
+                }
         return {
             "inicio": str(_d(_y_ant, 1, 1)), "fin": str(_d(_y_ant, 12, 31)),
             "label": str(_y_ant), "granularidad": "a\u00f1o",
@@ -1055,7 +1106,7 @@ _RE_CONTEO_VENTAS = _re.compile(
 )
 # «cuánto vendimos los últimos 7 días», «últimos 3 días», etc.
 _RE_PERIODO_SIMPLE_ULTIMOS = _re.compile(
-    r"\b[uú]ltimos?\s+\d+\s+d[ií]as?\b", _re.IGNORECASE,
+    r"\b[uú]ltimos?\s+\d+\s+(?:d[ií]as?|meses?)\b", _re.IGNORECASE,
 )
 
 

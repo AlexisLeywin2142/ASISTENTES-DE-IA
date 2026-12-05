@@ -866,8 +866,28 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
                                      == "anio"
                                      or str(_ta_comp.get("periodo_etiqueta") or "")
                                      .lower().startswith(("año", "ano")))
-                    if (_per_b and "pasado" not in _pv
-                            and "anterior" not in _pv and not _es_anio_comp):
+                    # Bug1: «el mismo mes del año pasado» → mismo mes, año-1
+                    _es_mismo_mes_ap = bool(
+                        _re.search(r"\bmismo\s+mes\b", _pv)
+                        and any(k in _pv for k in ("ano pasado", "año pasado",
+                                                    "ano anterior", "año anterior")))
+                    # Bug1: mes explícito («diciembre del año pasado») →
+                    # _per_b ya contiene el mes correcto en año-1 tras la corrección
+                    # en periodos.py; usarlo aunque "pasado" esté en el texto.
+                    _pv_mes_explicito = any(
+                        _re.search(rf"\b{_mn_ex}\b", _pv)
+                        for _mn_ex in (
+                            "enero", "febrero", "marzo", "abril", "mayo", "junio",
+                            "julio", "agosto", "septiembre", "octubre", "noviembre",
+                            "diciembre", "ene", "feb", "mar", "abr", "may", "jun",
+                            "jul", "ago", "sep", "oct", "nov", "dic"))
+
+                    if _es_mismo_mes_ap:
+                        _ib_comp = _fi_comp.replace(year=_fi_comp.year - 1)
+                        _bf_comp = _ff_comp.replace(year=_ff_comp.year - 1)
+                    elif (_per_b and not _es_anio_comp
+                            and ("pasado" not in _pv and "anterior" not in _pv
+                                 or (_pv_mes_explicito and _per_b[3] == "mes"))):
                         _ib_comp, _bf_comp = _per_b[0], _per_b[1]
                     elif _es_anio_comp:
                         _ib_comp = _fi_comp.replace(year=_fi_comp.year - 1)

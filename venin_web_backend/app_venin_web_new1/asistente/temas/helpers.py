@@ -252,21 +252,34 @@ def _construir_tarjetas(categoria: str, columnas: list,
             tarjetas.append({"etiqueta": "Total por cobrar", "valor": _fs(_d), "tono": "naranja"})
 
     elif categoria == "compras":
-        # Prefer exact "total" column over "subtotal"
-        _idx_tot = next((i for i, c in enumerate(_cl) if c == "total"), -1)
-        if _idx_tot < 0:
-            _idx_tot = next((i for i, c in enumerate(_cl)
-                             if "total" in c and "sub" not in c), -1)
-        if _idx_tot < 0:
-            _idx_tot = next((i for i, c in enumerate(_cl) if "total" in c), -1)
-        _idx_prov = next((i for i, c in enumerate(_cl)
-                          if any(k in c for k in ("proveedor", "razon", "nombre"))), -1)
-        if _idx_tot >= 0:
-            _tc = totales.get(columnas[_idx_tot]) if columnas else None
+        # Bug2: detectar correctamente columna de DINERO vs columna de CANTIDAD
+        # Buscar columna de cantidad/conteo primero
+        _idx_cant_c = next((i for i, c in enumerate(_cl)
+                            if any(k in c for k in ("cantidad", "num_", "nro",
+                                                    "n_compras", "num_compras"))), -1)
+        # Columna de dinero: monto/importe primero, luego total compuesto, luego bare "total"
+        _idx_monto_c = next((i for i, c in enumerate(_cl)
+                             if any(k in c for k in ("monto", "importe"))), -1)
+        if _idx_monto_c < 0:
+            _idx_monto_c = next((i for i, c in enumerate(_cl)
+                                 if "total" in c and "sub" not in c and c != "total"), -1)
+        _idx_tot_bare = next((i for i, c in enumerate(_cl) if c == "total"), -1)
+        if _idx_monto_c < 0:
+            _idx_monto_c = _idx_tot_bare if _idx_tot_bare >= 0 else next(
+                (i for i, c in enumerate(_cl) if "total" in c), -1)
+        # Si bare "total" NO es la columna de dinero, puede ser conteo
+        if _idx_cant_c < 0 and _idx_monto_c != _idx_tot_bare and _idx_tot_bare >= 0:
+            _idx_cant_c = _idx_tot_bare
+        if _idx_monto_c >= 0:
+            _tc = totales.get(columnas[_idx_monto_c]) if columnas else None
             if _tc is None:
-                _tc = sum(_num(f[_idx_tot]) for f in filas if len(f) > _idx_tot)
+                _tc = sum(_num(f[_idx_monto_c]) for f in filas if len(f) > _idx_monto_c)
             tarjetas.append({"etiqueta": "Total comprado", "valor": _fs(_tc), "tono": "azul"})
-        tarjetas.append({"etiqueta": "N.\u00b0 facturas", "valor": _fn(len(filas)), "tono": "verde"})
+        if _idx_cant_c >= 0:
+            _nc_c = int(sum(_num(f[_idx_cant_c]) for f in filas if len(f) > _idx_cant_c))
+            tarjetas.append({"etiqueta": "N.\u00b0 facturas", "valor": _fn(_nc_c), "tono": "verde"})
+        else:
+            tarjetas.append({"etiqueta": "N.\u00b0 facturas", "valor": _fn(len(filas)), "tono": "verde"})
 
     return tarjetas
 
