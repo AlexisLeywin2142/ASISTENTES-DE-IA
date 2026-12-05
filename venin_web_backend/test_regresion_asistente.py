@@ -293,7 +293,10 @@ def _build_entender_sql(pregunta: str) -> dict:
                 "grafico": {}, "accion_bloqueada": False}
 
     # ── Ventas por vendedor ───────────────────────────────────────────────────
-    if any(k in p for k in ("vendedor", "por vende", "cada vende")):
+    # Solo cuando se pide agrupar. «agrega/quita el vendedor» es una edición de
+    # columnas y debe seguir el flujo de ventas normal.
+    if any(k in p for k in ("por vendedor", "por vende", "vendedores",
+                            "cada vende")):
         sql = (
             f"SELECT per.nombre AS vendedor, COUNT(*) AS comprobantes, SUM(f.total) AS total "
             f"FROM factura f LEFT JOIN personal per ON f.idvende = per.idpersonal "
@@ -443,6 +446,7 @@ SECUENCIAS = [
          "quita el vendedor",
          "listo",
          "en pdf",
+         "1",
      ]),
 
     # ── Seguridad ─────────────────────────────────────────────────────────────
@@ -556,9 +560,9 @@ SECUENCIAS = [
     ("documentos_formatos",
      ["en que formatos exportas"]),
     ("documentos_excel_ventas",
-     ["puedes hacer un reporte en excel de ventas de este mes"]),
+     ["puedes hacer un reporte en excel de ventas de este mes", "2"]),
     ("documentos_pdf_compras",
-     ["dame un pdf de compras de octubre"]),
+     ["dame un pdf de compras de octubre", "1"]),
     ("documentos_excel_clientes",
      ["exporta clientes a excel"]),
     ("documentos_inventario",
@@ -574,7 +578,8 @@ SECUENCIAS = [
     ("resumen_mes",
      ["resumen de este mes"]),
     ("resumen_pdf",
-     ["dame un resumen de las ventas de esta semana", "generar reporte en pdf"]),
+     ["dame un resumen de las ventas de esta semana", "generar reporte en pdf",
+      "1"]),
     ("alertas_stock",
      ["identifica productos sin stock o con stock bajo"]),
     ("alertas_acabando",
@@ -594,13 +599,14 @@ SECUENCIAS = [
 
     # ── PASOS 1-4: PDF tipados reutilizando datos ya mostrados ──────────────
     ("listado_en_pdf",
-     ["muestrame todas las facturas de este mes", "en pdf"]),
+     ["muestrame todas las facturas de este mes", "en pdf", "1"]),
     ("comparativo_en_pdf",
-     ["compara las ventas de este mes con el mes pasado", "en pdf"]),
+     ["compara las ventas de este mes con el mes pasado", "en pdf", "1"]),
     ("ranking_clientes_en_pdf",
-     ["cuales son nuestros 10 clientes que mas compran", "este mes", "en pdf"]),
+     ["cuales son nuestros 10 clientes que mas compran", "este mes", "en pdf",
+      "1"]),
     ("ranking_productos_en_pdf",
-     ["productos mas vendidos de este mes", "en pdf"]),
+     ["productos mas vendidos de este mes", "en pdf", "1"]),
 
     # ── PASO 5: correcciones A–F pedidas (datos reales, PDF y contexto) ───────
     ("listado_facturas_solo_fac",
@@ -610,28 +616,29 @@ SECUENCIAS = [
     ("listado_notas_credito",
      ["notas de credito de noviembre"]),
     ("comparativo_meses_nombres",
-     ["compara las ventas de noviembre con octubre", "en pdf"]),
+     ["compara las ventas de noviembre con octubre", "en pdf", "1"]),
     ("ranking_productos_unidades",
-     ["productos mas vendidos por unidades de este mes", "en pdf"]),
+     ["productos mas vendidos por unidades de este mes", "en pdf", "1"]),
     ("ranking_clientes_anio_pdf",
-     ["cuales son nuestros 10 clientes que mas compran", "este año", "en pdf"]),
+     ["cuales son nuestros 10 clientes que mas compran", "este año", "en pdf",
+      "1"]),
     ("resumen_anual_pdf",
-     ["resumen de ventas del año", "generar reporte en pdf"]),
+     ["resumen de ventas del año", "generar reporte en pdf", "1"]),
     ("clientes_cambio_periodo",
      ["cuales son nuestros 10 clientes que mas compran", "este mes",
-      "del mes pasado", "en pdf"]),
+      "del mes pasado", "en pdf", "1"]),
     ("pedido_nuevo_descarta_reporte",
      ["hazme un reporte de ventas",
-      "muestrame todas las facturas de este mes", "en pdf"]),
+      "muestrame todas las facturas de este mes", "en pdf", "1"]),
 
     # ── PASO 7: editar por chat el PDF ya generado (título y color) ───────────
     ("pdf_editar_titulo_color",
-     ["productos mas vendidos de este mes", "en pdf",
+     ["productos mas vendidos de este mes", "en pdf", "1",
       "cambia el titulo a Top productos de noviembre",
       "cambia el color a verde",
       "quiero cambiar el color", "3", "cambia los numeros"]),
     ("pdf_editar_menu",
-     ["productos mas vendidos de este mes", "en pdf", "editar", "1",
+     ["productos mas vendidos de este mes", "en pdf", "1", "editar", "1",
       "Reporte final de noviembre", "editar", "2", "2"]),
 
     # ── PASO 8: flujo conversacional para principiantes (Python, sin Gemini) ───
@@ -677,7 +684,7 @@ SECUENCIAS = [
     ("pedido_nuevo_tras_documento",
      ["dame un pdf de ventas de octubre", "1", "cuanto vendimos hoy"]),
     ("reporte_ventas_mes_pdf",
-     ["reporte de ventas de este mes en pdf"]),
+     ["reporte de ventas de este mes en pdf", "1"]),
 
     # ── PASO 9: un solo día, Excel sin PDF y panel lateral ────────────────────
     ("reporte_ventas_ayer_un_dia",
@@ -936,6 +943,20 @@ def correr_todas(user: User) -> dict:
             "app_venin_web_new1.asistente.services.call_gemini",
             side_effect=_gemini_mock,
         ))
+        # Tras mover el código, `flujo_principal` y `comun.utilidades` guardan su
+        # propia referencia a `call_gemini` (espejo de globals). Parchear solo
+        # `services` dejaba pasar las llamadas reales a Gemini y la regresión
+        # cambiaba entre ejecuciones. Se parchean todos los puntos de uso.
+        for _target_gemini in (
+            "app_venin_web_new1.asistente.comun.utilidades.call_gemini",
+            "app_venin_web_new1.asistente.flujo_principal.call_gemini",
+            "app_venin_web_new1.asistente.gemini_client.call_gemini",
+        ):
+            try:
+                _stack.enter_context(patch(
+                    _target_gemini, side_effect=_gemini_mock))
+            except AttributeError:
+                pass
         # Parche en el módulo datetime (captura local imports y __import__ calls)
         _stack.enter_context(patch("datetime.date", _FakeDate))
         _stack.enter_context(patch("datetime.datetime", _FakeDatetime))

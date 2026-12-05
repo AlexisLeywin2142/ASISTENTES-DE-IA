@@ -506,6 +506,13 @@ def _es_lista_detallada_clientes(texto: str) -> bool:
     t = _qt(texto or "").lower()
     if "cliente" not in t and "directorio" not in t:
         return False
+    # Nunca debe activarse en pedidos de modificación/eliminación: esos casos
+    # los bloquea el guard de solo lectura antes de llegar aquí.
+    if any(k in t for k in (
+            "elimina", "eliminar", "borra", "borrar", "delete", "drop",
+            "insert", "update", "actualiza", "actualizar", "modifica",
+            "modificar", "truncat", "crea ", "crear ", "registra ")):
+        return False
     if any(k in t for k in ("cuantos", "cuantas", "cuántos", "cuántas")):
         return False
     _pide_datos = any(k in t for k in (

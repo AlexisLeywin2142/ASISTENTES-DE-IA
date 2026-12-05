@@ -418,6 +418,12 @@ def _respuesta_conteo_comprobantes(context: dict, user_id: int, pregunta: str,
 def _es_vendedor(texto: str) -> bool:
     """Detecta pedidos de ventas agrupadas por vendedor/personal."""
     t = _qt(texto or "").lower()
+    # «agrega/quita el vendedor» es una edición de columnas del reporte, no una
+    # consulta agrupada por vendedor.
+    if any(k in t for k in (
+            "agrega", "a\u00f1ade", "anade", "quita", "quitale", "elimina",
+            "sin el vendedor", "sin vendedor", "columna", "forma de pago")):
+        return False
     return any(k in t for k in (
         "por vendedor", "vendedores", "vendedor", "por personal",
         "cada vendedor", "segun vendedor",
