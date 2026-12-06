@@ -175,11 +175,16 @@ def _llamar_responder(pregunta: str, columns: list, rows: list, totales: dict) -
             return None, None, None, None, None, None
         # Issue 8b: clean "55.0 unidades" → "55 unidades" in response text
         texto = _re.sub(r'(\d+)\.0(\s)', r'\1\2', texto)
+        _titulo_raw = (resp.get("titulo") or "").strip()
+        # Quitar preposiciones colgantes que Gemini deja al truncar a 6 palabras
+        _titulo_raw = _re.sub(
+            r'\s+(?:por|de|en|a|al|del|con|y|o|e)\s*$',
+            '', _titulo_raw, flags=_re.IGNORECASE)
         return (
             texto,
             bool(resp.get("mostrar_tabla", False)),
             bool(resp.get("ofrecer_reporte", False)),
-            (resp.get("titulo") or "").strip() or None,
+            _titulo_raw or None,
             (resp.get("conclusion") or "").strip() or None,
             (resp.get("pregunta") or "").strip() or None,
         )

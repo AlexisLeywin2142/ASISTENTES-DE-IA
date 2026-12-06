@@ -484,6 +484,10 @@
                                     {{ msg.tablaLibreVisible ? 'Ocultar tabla' : 'Mostrar tabla' }}
                                 </button>
                             </div>
+                            <!-- Nota mes en curso: ventas del año pasado en días restantes -->
+                            <div *ngIf="msg.comparacionDatos?.hoyDia && msg['notaMesEnCurso']" class="comparacion-nota-mes">
+                                {{ msg['notaMesEnCurso'] }}
+                            </div>
                             <table *ngIf="msg.tablaLibreVisible && msg.comparacionDatos?.tablaVariacion" class="tabla-libre-mini">
                                 <thead>
                                     <tr>

@@ -162,6 +162,8 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
                 _params_cl[_clave_fin] = str(_hoy_cl)
         _fa_str = _params_cl["fin_a"]
         _fb_str = _params_cl["fin_b"]
+        _fb_original_cl = _fb_str  # fin_b antes de alineación (mes completo)
+        _mes_en_curso_cl = False
         if _gran_cl == "mes" and _fa_str[:7] == str(_hoy_cl)[:7]:
             _corte_dia_cl = int(_fa_str[8:10])
         # Mes en curso vs mes completo: comparar hasta el mismo día.
@@ -181,6 +183,7 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
                     _fb_str = str(_fb_d)
                     _params_cl["fin_b"] = _fb_str
                     _corte_dia_cl = _fa_d.day
+                    _mes_en_curso_cl = True
                 elif _b_parcial and not _a_parcial:
                     _fa_d = _fa_d.replace(day=min(_fb_d.day, _ult_a))
                     _fa_str = str(_fa_d)
@@ -228,6 +231,14 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
                     return int(_s.split("/")[0]) if "/" in _s else None
                 _rows_a = [r for r in _rows_a if (_dia_cl(r) or 0) <= _corte_dia_cl]
                 _rows_b = [r for r in _rows_b if (_dia_cl(r) or 0) <= _corte_dia_cl]
+            # Mes en curso vs año anterior: consulta adicional del mes completo
+            _cols_b_full, _rows_b_full, _total_b_resto_cl = None, [], 0.0
+            if _mes_en_curso_cl and not _params_cl.get("solo_dias"):
+                _cols_b_full, _rows_b_full = _run_cl(_ib_str, _fb_original_cl)
+                _total_b_resto_cl = round(sum(
+                    float(r[1] or 0) for r in _rows_b_full
+                    if (_dia_cl(r) or 0) > _corte_dia_cl
+                ), 2)
         except Exception as _e_cl:
             logger.exception("comparar_libre SQL error: %s", _e_cl)
             return {"success": False, "error": "Error al consultar los períodos.", "status_code": 500}
@@ -443,7 +454,13 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
                     f"+{_fmt_sol(_max_dv_cl)} a favor de "
                     f"{_en_frase_label_cl(_lbl_favor_cl)}."
                 )
-        _resp_txt_cl += "\n¿Lo quieres en línea, en tabla o te lo preparo como reporte?"
+        if _mes_en_curso_cl and not _params_cl.get("solo_dias"):
+            _resp_txt_cl += (
+                f"\n¿Quieres ver solo los días comparados (1 al {_corte_dia_cl})"
+                f" o lo prefieres en línea, en tabla o como reporte?"
+            )
+        else:
+            _resp_txt_cl += "\n¿Lo quieres en línea, en tabla o te lo preparo como reporte?"
         # Tarjetas con el MISMO sentido que el texto y la fila TOTAL: primero el
         # período más reciente, luego el anterior; diferencia = reciente - anterior
         # y variación % calculada sobre el anterior (no sobre el reciente).
@@ -458,6 +475,16 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
                     break
             return (_txt[:1].upper() + _txt[1:]) if _txt else str(valor or "")
 
+        _devolver_mes_completo = (
+            _mes_en_curso_cl and not _params_cl.get("solo_dias") and _cols_b_full
+        )
+        # Persistir mes_en_curso para que _responder_solo_dias_comparados lo lea.
+        if _devolver_mes_completo:
+            _ta_mec = (get_contexto_activo(context["user_id"]) or {}).get("tema_activo") or {}
+            _ta_mec = {k: v for k, v in _ta_mec.items() if k != "reporte_conv"}
+            _ta_mec["mes_en_curso"] = True
+            upsert_contexto(context["user_id"], nuevo_turno=None,
+                            tema_activo=_ta_mec, pregunta_pendiente=None)
         return {
             "success": True,
             "tipo_respuesta": "comparacion_libre",
@@ -467,6 +494,14 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
             "inicio_b": _ib_str, "fin_b": _fb_str,
             "granularidad": _gran_cl,
             "respuesta_texto": _resp_txt_cl,
+            "mes_en_curso": bool(_devolver_mes_completo),
+            "hoy_dia": _corte_dia_cl if _devolver_mes_completo else None,
+            "total_resto_anterior": _total_b_resto_cl if _devolver_mes_completo else None,
+            "fin_b_completo": _fb_original_cl if _devolver_mes_completo else None,
+            "periodo_b_completo": (
+                {"columnas": _cols_b_full, "filas": _rows_b_full}
+                if _devolver_mes_completo else None
+            ),
             "tarjetas": [
                 {"etiqueta": _nombre_tarjeta_cl(_lbl_reciente_cl),
                  "valor": _fmt_sol(_tot_reciente_cl), "tono": "azul"},
@@ -3284,6 +3319,10 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
     if _r_et is not None:
         return _r_et
 
+    # ── F13b: "solo los días comparados" (Opción A del gráfico mes en curso) ─
+    _r_sd = _responder_solo_dias_comparados(context, pregunta, contexto_activo, start_time)
+    if _r_sd is not None:
+        return _r_sd
 
     # ── Python-first: "muéstrame esos" / "esos" (F14) ───────────────────────
     _r_me, _override_me = _responder_mostrar_esos(

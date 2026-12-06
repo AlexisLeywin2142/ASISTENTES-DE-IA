@@ -888,6 +888,12 @@ def _detectar_comparacion_libre(pregunta: str, today=None) -> "dict | None":
         if _m:
             partes = (_m.group(1).strip(), _m.group(2).strip())
 
+    # «cuanto vendimos en 2025 comparado con 2026» / «2025 comparado con 2026»
+    if not partes:
+        _m = _re2.search(r"(.+?)\s+comparad[ao]\s+con\s+(.+)$", t)
+        if _m:
+            partes = (_m.group(1).strip(), _m.group(2).strip())
+
     if not partes:
         _m = _re2.search(r"(.+?)\s+(?:vs\.?|versus)\s+(.+)", t)
         if _m:
@@ -909,7 +915,7 @@ def _detectar_comparacion_libre(pregunta: str, today=None) -> "dict | None":
         x = _re2.sub(
             r"^(?:ventas?|compras?|clientes?|productos?|inventario|"
             r"cobranzas?|creditos?|pagos?)\s+(?:de\s+|del\s+)"
-            r"(?=(?:ene|feb|mar|abr|may|jun|jul|ago|sep|set|oct|nov|dic))",
+            r"(?=(?:ene|feb|mar|abr|may|jun|jul|ago|sep|set|oct|nov|dic|\d{4}))",
             "", x, flags=_re2.IGNORECASE)
         x = _re2.sub(
             r"^(?:mes|semana)\s+de\s+(?=(?:ene|feb|mar|abr|may|jun|jul|ago|"

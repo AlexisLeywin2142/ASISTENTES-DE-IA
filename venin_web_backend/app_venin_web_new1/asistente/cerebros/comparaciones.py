@@ -18,6 +18,17 @@ from .grafico import _RE_COMPARAR_CON, _MOSTRAR_ESOS_RE
 
 logger = logging.getLogger(__name__)
 
+# Detecta "solo los días comparados" (Opción A del gráfico mes en curso)
+_RE_SOLO_DIAS_CMP = _re.compile(
+    r"\b("
+    r"solo\s+(?:los\s+)?d[ií]as?\s+comparados?"
+    r"|quiero\s+(?:ver\s+)?solo\s+(?:los\s+)?d[ií]as?"
+    r"|mu[eé]strame?\s+solo\s+(?:los\s+)?d[ií]as?\s+comparados?"
+    r"|solo\s+(?:los\s+)?comparados?"
+    r")\b",
+    _re.IGNORECASE
+)
+
 
 def _es_diseno_comparacion(diseno: dict | None) -> bool:
     """True cuando el diseño guardado corresponde al reporte de comparación."""
@@ -105,6 +116,8 @@ def _construir_serie_grafico(columnas, filas, context, tipo_reporte,
                 _mes_ant = _fi_dt.month - 1 or 12
                 _anio_ant = _fi_dt.year if _fi_dt.month > 1 else _fi_dt.year - 1
                 _ult_dia_ant = _cal_cmp.monthrange(_anio_ant, _mes_ant)[1]
+                # Recortar al día de hoy: no mostrar días futuros en el eje X
+                _ff_dt = min(_ff_dt, date.today())
                 _n_dias = (_ff_dt - _fi_dt).days + 1
                 _pares = [
                     (_fi_dt + _td_cmp(days=i),
@@ -212,6 +225,97 @@ def _armar_comparacion_reporte(tema: dict, context: dict) -> dict:
             filas = cur.fetchall()
         return {int(f[0]): round(float(f[1] or 0), 2) for f in filas if f[0]}
 
+    _fmt = lambda n: f"S/ {n:,.2f}"
+
+    def _variacion(va, vb):
+        if va == 0 and vb == 0:
+            return "—", "—"
+        d = round(va - vb, 2)
+        f = "▲ " if d >= 0 else "▼ "
+        if vb == 0:
+            return f + _fmt(abs(d)), "nuevo"
+        p = round(abs(d) / vb * 100, 1)
+        return f + _fmt(abs(d)), f + f"{p:.1f} %"
+
+    sucursal = context.get("sucursal_nombre") or "Todas las sucursales"
+
+    # ── Comparación anual: agrupación mensual (12 puntos) ────────────────────
+    if tema.get("granularidad") == "año":
+        _MESES_ES_CORTOS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun",
+                            "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
+
+        def _totales_por_mes(fi, ff):
+            _sql_m = "\n".join([
+                "SELECT MONTH(f.fecha) AS mes, SUM(f.total) AS total_vendido",
+                "FROM factura f",
+                "WHERE f.estado != 'ANU' AND f.documen IN ('FAC', 'BOL')",
+                "  AND f.fecha BETWEEN %s AND %s",
+            ])
+            _par_m = [str(fi), str(ff)]
+            if not context.get("is_admin") and context.get("sucursal_id"):
+                _sql_m += "\n  AND f.idsucursal = %s"
+                _par_m.append(context["sucursal_id"])
+            _sql_m += "\nGROUP BY MONTH(f.fecha) ORDER BY mes"
+            with connection.cursor() as _cur_m:
+                _cur_m.execute(_sql_m, _par_m)
+                return {int(r[0]): round(float(r[1] or 0), 2)
+                        for r in _cur_m.fetchall() if r[0]}
+
+        _año_a, _año_b = fi_a.year, fi_b.year
+        map_a = _totales_por_mes(fi_a, ff_a)
+        map_b = _totales_por_mes(fi_b, ff_b)
+        # Si alguno de los años es el año actual, mostrar solo hasta el mes en curso
+        _n_meses = min(ff_a.month, 12) if hoy.year in (_año_a, _año_b) else 12
+        meses_range = list(range(1, _n_meses + 1))
+        labels  = list(_MESES_ES_CORTOS[:_n_meses])
+        if hoy.year in (_año_a, _año_b):
+            labels[-1] = labels[-1] + f" (hasta el {hoy.day:02d}/{hoy.month:02d})"
+        actual   = [round(map_a.get(m, 0.0), 2) for m in meses_range]
+        anterior = [round(map_b.get(m, 0.0), 2) for m in meses_range]
+        total_a = round(sum(actual), 2)
+        total_b = round(sum(anterior), 2)
+        diff = round(total_a - total_b, 2)
+        pct = round(abs(diff) / total_b * 100, 1) if total_b > 0 else 0.0
+        titulo = f"Comparación de ventas {_año_a} vs {_año_b} – {sucursal}"
+        if hoy.year in (_año_a, _año_b):
+            titulo += f" (hasta {hoy.strftime('%m/%Y')})"
+        resumen = (
+            f"Comparando {_año_a} vs {_año_b} ({_n_meses} meses): "
+            f"{_año_a} S/ {total_a:,.2f} y {_año_b} S/ {total_b:,.2f}; "
+            f"diferencia de S/ {abs(diff):,.2f} ({pct:.1f} %)."
+        )
+        columnas = ["Mes", str(_año_a), str(_año_b), "Variación S/", "Variación %"]
+        filas = []
+        for i, lbl in enumerate(labels):
+            va, vb = actual[i], anterior[i]
+            ds, ps = _variacion(va, vb)
+            filas.append([lbl, _fmt(va), _fmt(vb), ds, ps])
+        d_total, p_total = _variacion(total_a, total_b)
+        filas.append(["TOTAL", _fmt(total_a), _fmt(total_b), d_total, p_total])
+        comparacion = {
+            "labels": labels,
+            "labels_display": labels,
+            "actual": actual,
+            "anterior": anterior,
+            "fechas_actual": labels,
+            "fechas_anterior": labels,
+            "label_a": str(_año_a),
+            "label_b": str(_año_b),
+            "total_actual": total_a,
+            "total_anterior": total_b,
+            "tabla_variacion": {"columnas": columnas, "filas": filas},
+        }
+        return {
+            "titulo": titulo,
+            "resumen": resumen,
+            "columnas": columnas,
+            "filas": filas,
+            "comparacion": comparacion,
+            "inicio": str(fi_a),
+            "fin": str(ff_a),
+        }
+
+    # ── Comparación mensual: agrupación diaria (hasta dia_tope) ──────────────
     map_a = _totales_por_dia(fi_a, ff_a)
     map_b = _totales_por_dia(fi_b, ff_b)
     labels = [str(d) for d in range(1, dia_tope + 1)]
@@ -226,7 +330,6 @@ def _armar_comparacion_reporte(tema: dict, context: dict) -> dict:
     meses_b  = nombre_b.lower()
     corte_a = f"{ff_a.day:02d}/{ff_a.month:02d}"
     corte_b = f"{ff_b.day:02d}/{ff_b.month:02d}"
-    sucursal = context.get("sucursal_nombre") or "Todas las sucursales"
     # Texto cronológico: primero el mes anterior y luego el mes consultado.
     titulo = (f"Comparación de ventas: {meses_b} (al {corte_b}) vs "
               f"{meses_a} (al {corte_a}) – {sucursal}")
@@ -235,17 +338,6 @@ def _armar_comparacion_reporte(tema: dict, context: dict) -> dict:
     resumen = (f"Comparando del 1 al {dia_tope} de cada mes: "
                f"{meses_b} S/ {total_b:,.2f} y {meses_a} S/ {total_a:,.2f}; "
                f"diferencia de S/ {abs(diff):,.2f} ({pct:.1f} %).")
-    _fmt = lambda n: f"S/ {n:,.2f}"
-
-    def _variacion(va, vb):
-        if va == 0 and vb == 0:
-            return "—", "—"
-        d = round(va - vb, 2)
-        f = "▲ " if d >= 0 else "▼ "
-        if vb == 0:
-            return f + _fmt(abs(d)), "nuevo"
-        p = round(abs(d) / vb * 100, 1)
-        return f + _fmt(abs(d)), f + f"{p:.1f} %"
 
     columnas = [f"Día", f"{nombre_a} {fi_a.year}", f"{nombre_b} {fi_b.year}",
                 "Variación S/", "Variación %"]
@@ -481,6 +573,16 @@ def _responder_comparar_con(context, pregunta, contexto_activo, start_time):
         tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
     )
     # Guardar comparación en tema_activo para "en lineal"/"en tabla" posteriores
+    try:
+        from datetime import date as _d_mec
+        _hoy_mec = _d_mec.today()
+        _mes_en_curso_cc = (
+            bool(_ta_fi_cc)
+            and _d_mec.fromisoformat(_ta_fi_cc[:10]).year == _hoy_mec.year
+            and _d_mec.fromisoformat(_ta_fi_cc[:10]).month == _hoy_mec.month
+        )
+    except Exception:
+        _mes_en_curso_cc = False
     _ctx_tema_cc = {
         "es_comparacion": True,
         "fecha_inicio":   _ta_fi_cc,
@@ -497,6 +599,7 @@ def _responder_comparar_con(context, pregunta, contexto_activo, start_time):
         "categoria":      (_ta_cc.get("categoria") or "ventas"),
         "columnas":       [],
         "filtros_activos": (_ta_cc.get("filtros_activos") or {}),
+        "mes_en_curso":   _mes_en_curso_cc,
     }
     upsert_contexto(
         context["user_id"],
@@ -834,3 +937,60 @@ def _respuesta_comparar_sobre_resultado(context: dict, pregunta: str,
     return _resp_comparacion_chat(
         context, pregunta, fi, ff, ini_b, fin_b, label_a, label_b,
         _gran_final, start_time)
+
+
+def _responder_solo_dias_comparados(context, pregunta, contexto_activo, start_time):
+    """Opción A: re-muestra la comparación recortada al período comparable.
+
+    Se activa cuando el usuario responde "sí" o "solo los días comparados"
+    después de ver el gráfico de mes en curso con el eje completo (Opción B).
+    """
+    t = _qt(pregunta or "").lower().strip()
+    _es_solo_dias = bool(_RE_SOLO_DIAS_CMP.search(t))
+    _es_afirmativa = bool(_re.match(r'^s[ií][\s,.!]*$', t))
+    if not _es_solo_dias and not _es_afirmativa:
+        return None
+    tema = (contexto_activo or {}).get("tema_activo") or {}
+    if not tema.get("mes_en_curso"):
+        return None
+    _ia = str(tema.get("fecha_inicio") or "")
+    _fa = str(tema.get("fecha_fin") or "")
+    _ib = str(tema.get("inicio_b") or "")
+    # fin_b_comparado tiene el corte alineado; fin_b puede ser el mes completo
+    _fb = str(tema.get("fin_b_comparado") or tema.get("fin_b") or "")
+    if not all([_ia, _fa, _ib, _fb]):
+        return None
+
+    from datetime import date as _d_sd
+    import calendar as _cal_sd
+
+    def _fecha_sd(s):
+        try:
+            return _d_sd.fromisoformat(s[:10])
+        except (TypeError, ValueError):
+            return None
+
+    fi = _fecha_sd(_ia)
+    ff = _fecha_sd(_fa)
+    ib = _fecha_sd(_ib)
+    fb = _fecha_sd(_fb)
+    if not all([fi, ff, ib, fb]):
+        return None
+
+    # Si fin_b no estaba alineado (mes completo), alinear al mismo día que fin_a
+    if fb.day > ff.day:
+        _ult_b_sd = _cal_sd.monthrange(ib.year, ib.month)[1]
+        try:
+            fb = fb.replace(day=min(ff.day, _ult_b_sd))
+        except ValueError:
+            pass
+
+    label_a = str(tema.get("label_a") or "Período actual")
+    label_b = str(tema.get("label_b") or "Período anterior")
+    gran = str(tema.get("granularidad") or "dia")
+    result = _resp_comparacion_chat(
+        context, pregunta, fi, ff, ib, fb, label_a, label_b, gran, start_time
+    )
+    if result is not None:
+        result["solo_dias"] = True  # indica al frontend que pase solo_dias=true
+    return result

@@ -155,6 +155,7 @@ class MensajeChat {
     esLibre?: boolean;
     tipoGrafico?: string;
     tablaVariacion?: { columnas: string[]; filas: any[][] } | null;
+    hoyDia?: number | null;
   } | null;
   comparacionCargando: boolean;
   comparacionError: string | null;
@@ -1872,6 +1873,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
         msg.tablaLibreVisible = true;
       }
       msg.comparacionLibre        = true;
+      (msg as any).soloDias       = (r as any).solo_dias === true;
       msg.comparacionLibreInicio  = r.inicio_a  || null;
       msg.comparacionLibreFin     = r.fin_a     || null;
       msg.comparacionLibreInicioB = r.inicio_b  || null;
@@ -2868,11 +2870,42 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       yAxes: [{ ticks: { beginAtZero: true, callback: yFmt } }],
       xAxes: [{ ticks: { maxRotation: 45, autoSkip: true, maxTicksLimit: 15 } }]
     };
+    // Línea vertical roja "Hoy" para gráfico de mes en curso (Opción B)
+    const _hoyDiaIdx = (comp && comp.hoyDia != null) ? (comp.hoyDia - 1) : -1;
+    const _plugins = _hoyDiaIdx >= 0 ? [{
+      afterDraw: (chart: any) => {
+        const meta0 = chart.getDatasetMeta(0);
+        if (!meta0 || !meta0.data || !meta0.data[_hoyDiaIdx]) { return; }
+        const _x    = meta0.data[_hoyDiaIdx]._model.x;
+        const _top  = chart.chartArea.top;
+        const _bot  = chart.chartArea.bottom;
+        const _ctx  = chart.ctx;
+        _ctx.save();
+        _ctx.beginPath();
+        _ctx.moveTo(_x, _top);
+        _ctx.lineTo(_x, _bot);
+        _ctx.lineWidth = 2;
+        _ctx.strokeStyle = '#e53e3e';
+        _ctx.setLineDash([6, 3]);
+        _ctx.stroke();
+        _ctx.setLineDash([]);
+        const _hd  = comp!.hoyDia!;
+        const _iso = msg.comparacionLibreFinBComparado || msg.comparacionLibreFin || '';
+        const _mm  = _iso.substring(5, 7);
+        const _dd  = String(_hd).padStart(2, '0');
+        _ctx.fillStyle  = '#e53e3e';
+        _ctx.font       = 'bold 11px Arial';
+        _ctx.textAlign  = 'center';
+        _ctx.fillText('Hoy (' + _dd + '/' + _mm + ')', _x, _top - 4);
+        _ctx.restore();
+      }
+    }] : [];
     this.ngZone.runOutsideAngular(() => {
       (canvas as any)._chartInst = new C(canvas, {
         type: (comp && comp.esLibre) ? (comp.tipoGrafico || 'bar')
           : ((esPuntos && !comp) ? 'line' : d.tipo),
         data: { labels: comp ? comp.labelsDisplay : d.labels, datasets },
+        plugins: _plugins,
         options: {
           responsive: true,
           maintainAspectRatio: false,
@@ -2967,6 +3000,11 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
         if (finDt.getFullYear() === py && finDt.getMonth() + 1 === pm) {
           maxDays = finDt.getDate();
         }
+      }
+      // Cap to today if comparing the current month (no future days)
+      const _today = new Date();
+      if (py === _today.getFullYear() && pm === _today.getMonth() + 1) {
+        maxDays = Math.min(maxDays, _today.getDate());
       }
       for (let day = 1; day <= maxDays; day++) {
         labelsDisplay.push(String(day));
@@ -3116,6 +3154,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       granularidad: msg.comparacionLibreGranularidad || 'mes',
       label_a:     msg.comparacionLibreLabelA || 'Período A',
       label_b:     msg.comparacionLibreLabelB || 'Período B',
+      solo_dias:   (msg as any).soloDias === true,
     });
     this.http.post<any>(
       this.data.api.apiUrl + 'asistente/consultar/',
@@ -3151,7 +3190,33 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
           if (r.fin_a)    { msg.comparacionLibreFin = r.fin_a; }
           if (r.inicio_b) { msg.comparacionLibreInicioB = r.inicio_b; }
           if (r.fin_b)    { msg.comparacionLibreFinB = r.fin_b; }
-          this._buildComparacionDatosLibre(msg, r.granularidad, r.periodo_a, r.periodo_b);
+          if (r.mes_en_curso && r.periodo_b_completo && r.fin_b_completo) {
+            // Opción B: eje completo (1–31). finBComparado = corte alineado a hoy;
+            // finB = fin del mes completo; periodoB_full = datos del mes entero.
+            msg.comparacionLibreFinBComparado = r.fin_b;
+            msg.comparacionLibreFinB          = r.fin_b_completo;
+            (msg as any).hoyDia             = r.hoy_dia  || null;
+            (msg as any).totalRestoAnterior = r.total_resto_anterior || 0;
+            this._buildComparacionDatosLibre(msg, r.granularidad, r.periodo_a, r.periodo_b_completo);
+            if (msg.comparacionDatos) {
+              msg.comparacionDatos.hoyDia = r.hoy_dia || null;
+              const restoN = Number(r.total_resto_anterior || 0);
+              const restoFmt = 'S/ ' + restoN.toLocaleString('es-PE',
+                { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+              const hd      = r.hoy_dia as number;
+              const fbStr   = String(r.fin_b_completo || '');
+              const fbDay   = Number(fbStr.substring(8, 10));
+              const fbMonth = Number(fbStr.substring(5, 7));
+              const desdeDd = String(hd + 1).padStart(2, '0');
+              const hastaDd = String(fbDay).padStart(2, '0');
+              const mmStr   = String(fbMonth).padStart(2, '0');
+              (msg as any).notaMesEnCurso = restoN > 0
+                ? `El año pasado, del ${desdeDd}/${mmStr} al ${hastaDd}/${mmStr} se vendió ${restoFmt} más.`
+                : `El año pasado, del ${desdeDd}/${mmStr} al ${hastaDd}/${mmStr} no hubo ventas adicionales.`;
+            }
+          } else {
+            this._buildComparacionDatosLibre(msg, r.granularidad, r.periodo_a, r.periodo_b);
+          }
           msg.tablaLibreVisible = true;
           if (Array.isArray(r.tarjetas)) { msg.tarjetas = r.tarjetas; }
           // La petición «comparar_libre» devuelve el texto con datos reales.

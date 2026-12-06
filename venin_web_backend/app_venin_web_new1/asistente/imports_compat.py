@@ -118,6 +118,7 @@ from .cerebros.comparaciones import (
     _es_diseno_comparacion, _filas_comparacion_desde_diseno,
     _construir_serie_grafico, _armar_comparacion_reporte,
     _responder_comparar_con, _responder_tabla_comparacion,
+    _responder_solo_dias_comparados,
 )
 from .cerebros.reportes import (
     _aplicar_diseno_a_datos, _generar_archivos_reporte,
