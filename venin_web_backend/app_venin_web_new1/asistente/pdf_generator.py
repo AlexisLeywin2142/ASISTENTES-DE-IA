@@ -52,7 +52,7 @@ def generar_pdf_reporte(pregunta: str, explicacion: str, columnas: list, filas: 
     if "Solo tienes acceso" in titulo and _aviso in titulo:
         titulo = titulo.split(_aviso, 1)[1].strip() or titulo
     # El "Periodo" se toma del propio texto cuando viene en la explicación.
-    from .temas.periodos import _detectar_periodo_simple
+    from .cerebros.periodos import _detectar_periodo_simple
     _per = _detectar_periodo_simple(pregunta or "")
     periodo = str(_per[2]) if _per else ""
     story = _base.cabecera(sucursal, periodo, None, "Consulta", titulo,

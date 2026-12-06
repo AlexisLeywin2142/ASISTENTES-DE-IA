@@ -1,6 +1,6 @@
 """Asistente conversacional: orquestador y punto de entrada.
 
-El flujo principal vive en `flujo_principal.py` y cada tema en `temas/`.
+El flujo principal vive en `flujo_principal.py` y cada tema en `cerebros/`.
 Este módulo conserva solo las funciones públicas que usa `views.py`, los
 re-exports de compatibilidad (`services.<nombre>`) y el espejo de globals que
 permite a los módulos movidos seguir resolviendo los nombres de siempre.
@@ -20,7 +20,7 @@ from django.contrib.auth.models import User
 from django.db import connection
 from app_venin_web_new1.models import Personal
 
-from .temas.periodos import (
+from .cerebros.periodos import (
     _RE_PERIODO_SIMPLE, _RE_CONTEO_VENTAS, _RE_PERIODO_SIMPLE_ULTIMOS,
     _responder_periodo_simple,
 )
@@ -240,19 +240,19 @@ import importlib as _importlib
 _REEXPORTS = {
     'comun.estado': ('_registrar_tema_reciente',),
     'comun.utilidades': ('_call_gemini_con_reintento', '_enriquecer_filas', '_fallback_tipo', '_llamar_responder', '_revalidar_y_ejecutar', '_sanitizar_sql_stock'),
-    'flujo_principal': ('_procesar_consulta_asistente_raw',),
-    'temas.comparaciones': ('_resp_comparacion_chat', '_respuesta_comparar_sobre_resultado'),
-    'temas.documentos': ('_PDF_NOMBRES_TIPO', '_PDF_TIPOS_TIPADOS', '_clasificar_tipo_pdf', '_generar_pdf_desde_pendiente', '_generar_pdf_tipado_desde_contexto', '_preparar_pdf_tipado', '_sucursal_para_pdf'),
-    'temas.edicion_documento': ('_COLORES_HEX_PDF', '_COL_EDIT_ALIAS', '_COL_EDIT_SUGERIDAS', '_RE_COMO_EDITAR_DOC', '_col_canon', '_col_norm', '_cols_disponibles_msg', '_es_pedido_nuevo_tras_pdf', '_pdf_columnas', '_pdf_cortar', '_pdf_edit_aplicar_cambio_columnas', '_pdf_edit_color_explicito', '_pdf_edit_cols_reales', '_pdf_edit_datos_por_columnas', '_pdf_edit_detectar_cambio_columnas', '_pdf_edit_extraer_titulo', '_pdf_edit_guardar_estado', '_pdf_edit_iniciar_estado', '_pdf_edit_leer_estado', '_pdf_edit_menu_color', '_pdf_edit_ordenar', '_pdf_edit_regenerar', '_pdf_edit_resolver_color', '_pdf_enriquecer_comprobantes', '_pdf_es_cantidad', '_pdf_es_moneda', '_pdf_etiqueta_columna', '_pdf_etiqueta_periodo', '_pdf_fecha_ddmmyyyy', '_pdf_indice', '_pdf_money', '_pdf_num', '_pdf_periodo', '_pdf_periodo_desde_pregunta', '_pdf_periodo_rango', '_pdf_rango_fechas', '_pdf_tipo_comprobante', '_pdf_txt', '_procesar_edicion_pdf_chat', '_resp_edicion_texto', '_responder_edicion_pdf', '_respuesta_como_editar_documento', '_slug_documento', '_PDF_EDIT_PENDIENTE', '_PDF_PREGUNTA_EDITAR', '_PDF_MENU_GENERAL', '_PDF_SOLO_TITULO_COLOR', '_PDF_MENU_EDITAR', '_PDF_OPCIONES_COLOR', '_PDF_TIPOS_TITULO_COLOR', '_PDF_MONEDA_CLAVES', '_PDF_CANTIDAD_CLAVES', '_RE_NUEVO_PEDIDO_TRAS_PDF', '_RE_EDICION_PDF_CHAT'),
-    'temas.formato': ('_FMT_NUM_RE', '_FMT_PREGUNTA_RE', '_FMT_TITULO_CAT', '_fmt_lista_respuesta', '_fmt_negritas', '_fmt_pregunta_por_tipo', '_fmt_separar_pregunta', '_fmt_sin_markdown', '_fmt_titulo_respuesta', '_formatear_respuesta_estandar', '_label_mes_anio'),
-    'temas.grafico': ('_es_solo_intencion_grafico', '_respuesta_opciones_grafico', '_respuesta_periodo_grafico', '_respuesta_subopciones_grafico'),
-    'temas.helpers': ('_INTRO_OPCIONES', '_OPCIONALES_TABLA', '_OPTIONAL_COLS', '_PREGUNTA_PERIODO', '_opciones_struct', '_tabla_desde_opciones'),
-    'temas.intent': ('_GRAFICO_PALABRA_RE', '_MOSTRAR_AMBOS_RE', '_ORDEN_AMBOS_RE', '_TABLA_PALABRA_RE', '_detectar_mostrar_ambos', '_es_pregunta_completa_vaga', '_pregunta_periodo_vago', '_respuesta_opciones_vago'),
-    'temas.local': ('_respuesta_ayuda', '_respuesta_capacidades'),
-    'temas.reportes': ('_payload_comparativo', '_payload_listado', '_payload_ranking', '_payload_resumen_anual', '_pdf_fechas_comparativo', '_pdf_flechas'),
-    'temas.resumen': ('_MESES_CORTOS', '_RE_PDF_RESUMEN', '_procesar_resumen_alertas', '_respuesta_resumen_anual'),
-    'temas.seguimiento': ('_RE_D_CLIENTE_NUEVO', '_RE_D_COMPROB', '_RE_D_ONDE', '_RE_D_TIPO_DOC', '_es_seguimiento_D', '_responder_D', '_respuesta_seguimiento_D', '_RE_COMPARAR_SEGUIMIENTO', '_RE_POR_DIA_SEGUIMIENTO', '_RE_INICIO_SEGUIMIENTO', '_RE_COMPARACION_CONTINUACION'),
-    'temas.ventas': ('_RE_CONSULTA_VENTAS_MES', '_RE_CONTEO_COMPROBANTES'),
+    'cerebros.flujo_principal': ('_procesar_consulta_asistente_raw',),
+    'cerebros.comparaciones': ('_resp_comparacion_chat', '_respuesta_comparar_sobre_resultado'),
+    'cerebros.documentos': ('_PDF_NOMBRES_TIPO', '_PDF_TIPOS_TIPADOS', '_clasificar_tipo_pdf', '_generar_pdf_desde_pendiente', '_generar_pdf_tipado_desde_contexto', '_preparar_pdf_tipado', '_sucursal_para_pdf'),
+    'cerebros.edicion_documento': ('_COLORES_HEX_PDF', '_COL_EDIT_ALIAS', '_COL_EDIT_SUGERIDAS', '_RE_COMO_EDITAR_DOC', '_col_canon', '_col_norm', '_cols_disponibles_msg', '_es_pedido_nuevo_tras_pdf', '_pdf_columnas', '_pdf_cortar', '_pdf_edit_aplicar_cambio_columnas', '_pdf_edit_color_explicito', '_pdf_edit_cols_reales', '_pdf_edit_datos_por_columnas', '_pdf_edit_detectar_cambio_columnas', '_pdf_edit_extraer_titulo', '_pdf_edit_guardar_estado', '_pdf_edit_iniciar_estado', '_pdf_edit_leer_estado', '_pdf_edit_menu_color', '_pdf_edit_ordenar', '_pdf_edit_regenerar', '_pdf_edit_resolver_color', '_pdf_enriquecer_comprobantes', '_pdf_es_cantidad', '_pdf_es_moneda', '_pdf_etiqueta_columna', '_pdf_etiqueta_periodo', '_pdf_fecha_ddmmyyyy', '_pdf_indice', '_pdf_money', '_pdf_num', '_pdf_periodo', '_pdf_periodo_desde_pregunta', '_pdf_periodo_rango', '_pdf_rango_fechas', '_pdf_tipo_comprobante', '_pdf_txt', '_procesar_edicion_pdf_chat', '_resp_edicion_texto', '_responder_edicion_pdf', '_respuesta_como_editar_documento', '_slug_documento', '_PDF_EDIT_PENDIENTE', '_PDF_PREGUNTA_EDITAR', '_PDF_MENU_GENERAL', '_PDF_SOLO_TITULO_COLOR', '_PDF_MENU_EDITAR', '_PDF_OPCIONES_COLOR', '_PDF_TIPOS_TITULO_COLOR', '_PDF_MONEDA_CLAVES', '_PDF_CANTIDAD_CLAVES', '_RE_NUEVO_PEDIDO_TRAS_PDF', '_RE_EDICION_PDF_CHAT'),
+    'cerebros.formato': ('_FMT_NUM_RE', '_FMT_PREGUNTA_RE', '_FMT_TITULO_CAT', '_fmt_lista_respuesta', '_fmt_negritas', '_fmt_pregunta_por_tipo', '_fmt_separar_pregunta', '_fmt_sin_markdown', '_fmt_titulo_respuesta', '_formatear_respuesta_estandar', '_label_mes_anio'),
+    'cerebros.grafico': ('_es_solo_intencion_grafico', '_respuesta_opciones_grafico', '_respuesta_periodo_grafico', '_respuesta_subopciones_grafico'),
+    'cerebros.helpers': ('_INTRO_OPCIONES', '_OPCIONALES_TABLA', '_OPTIONAL_COLS', '_PREGUNTA_PERIODO', '_opciones_struct', '_tabla_desde_opciones'),
+    'cerebros.intent': ('_GRAFICO_PALABRA_RE', '_MOSTRAR_AMBOS_RE', '_ORDEN_AMBOS_RE', '_TABLA_PALABRA_RE', '_detectar_mostrar_ambos', '_es_pregunta_completa_vaga', '_pregunta_periodo_vago', '_respuesta_opciones_vago'),
+    'cerebros.local': ('_respuesta_ayuda', '_respuesta_capacidades'),
+    'cerebros.reportes': ('_payload_comparativo', '_payload_listado', '_payload_ranking', '_payload_resumen_anual', '_pdf_fechas_comparativo', '_pdf_flechas'),
+    'cerebros.resumen': ('_MESES_CORTOS', '_RE_PDF_RESUMEN', '_procesar_resumen_alertas', '_respuesta_resumen_anual'),
+    'cerebros.seguimiento': ('_RE_D_CLIENTE_NUEVO', '_RE_D_COMPROB', '_RE_D_ONDE', '_RE_D_TIPO_DOC', '_es_seguimiento_D', '_responder_D', '_respuesta_seguimiento_D', '_RE_COMPARAR_SEGUIMIENTO', '_RE_POR_DIA_SEGUIMIENTO', '_RE_INICIO_SEGUIMIENTO', '_RE_COMPARACION_CONTINUACION'),
+    'cerebros.ventas': ('_RE_CONSULTA_VENTAS_MES', '_RE_CONTEO_COMPROBANTES'),
 }
 
 for _modulo, _nombres in _REEXPORTS.items():
@@ -269,18 +269,18 @@ def _espejo_globals() -> None:
     destinos = (
         "comun.utilidades",
         "comun.estado",
-        "temas.seguimiento",
-        "temas.edicion_documento",
-        "temas.comparaciones",
-        "temas.documentos",
-        "temas.formato",
-        "temas.grafico",
-        "temas.helpers",
-        "temas.intent",
-        "temas.local",
-        "temas.reportes",
-        "temas.resumen",
-        "flujo_principal",
+        "cerebros.seguimiento",
+        "cerebros.edicion_documento",
+        "cerebros.comparaciones",
+        "cerebros.documentos",
+        "cerebros.formato",
+        "cerebros.grafico",
+        "cerebros.helpers",
+        "cerebros.intent",
+        "cerebros.local",
+        "cerebros.reportes",
+        "cerebros.resumen",
+        "cerebros.flujo_principal",
     )
     fuente = dict(globals())
     for nombre in destinos:

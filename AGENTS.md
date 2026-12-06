@@ -13,7 +13,7 @@ Carpeta de trabajo: D:\duplicado\serpico\serpico
 - No lanzar agentes en segundo plano. Leer solo las funciones necesarias y editar directo.
 - Al terminar cada tarea: verificar que compila (`npx tsc --noEmit -p tsconfig.app.json` en venin_web_frontend y `python -m py_compile` de los .py cambiados) y dar un resumen corto: archivos cambiados, qué se hizo y qué falta.
 - Probar de verdad (test client de Django con force_login, sin contraseñas), no "mentalmente".
-- **PROHIBIDO agregar lógica nueva a `services.py`**. Toda lógica nueva va en su archivo de tema (`asistente/temas/*.py`). services.py es solo el orquestador.
+- **PROHIBIDO agregar lógica nueva a `services.py`**. Toda lógica nueva va en su archivo de tema (`asistente/cerebros/*.py`). services.py es solo el orquestador.
 
 ## Se mantiene (no eliminar ni rediseñar)
 - Diseño de las tablas, gráficos de línea y de comparación, edición del gráfico (Gráfico ▼) y de columnas (Columnas ▼), vista previa del reporte y descargas PDF/Excel.
@@ -40,35 +40,36 @@ globals que mantiene compatibles los módulos movidos.
 
 | Archivo | Contenido |
 |---|---|
-| `flujo_principal.py` | `_procesar_consulta_asistente_raw` completa (4 517 líneas), sin cambios de lógica |
+| `cerebros/flujo_principal.py` | Router principal: `_procesar_consulta_asistente_raw` completa (4 517 líneas), sin cambios de lógica |
 | `comun/utilidades.py` | Auxiliares del orquestador: `_llamar_responder`, `_enriquecer_filas`, `_fallback_tipo`, `_revalidar_y_ejecutar`, `_sanitizar_sql_stock`, `_call_gemini_con_reintento` |
 | `comun/estado.py` | Pendientes, memoria de resultados y `_registrar_tema_reciente` |
-| `temas/seguimiento.py` | Sección D: `_RE_D_*`, `_es_seguimiento_D`, `_respuesta_seguimiento_D`, `_responder_D` y continuaciones "los puedes comparar / pero por día" |
-| `temas/edicion_documento.py` | Edición del PDF/Excel por chat: `_pdf_edit_*`, `_pdf_*`, `_procesar_edicion_pdf_chat`, menús y colores |
-| `temas/periodos.py` | Detección y resolución de periodos, fechas, trimestres y comparación libre |
-| `temas/grafico.py` | Constantes de cambio de gráfico, tipos, detección de pedido y preparación de series |
-| `temas/intent.py` | Constantes de intención (`_GRAFICO_PALABRAS`, `_REPORTE_KEYWORDS`, etc.) y detección de tipo |
-| `temas/formato.py` | Formateo de texto de respuesta, limpieza, resúmenes y desglose por tipo de doc |
-| `temas/clientes.py` | Detección de consultas de clientes (tengo/nuevos) y resumen detallado |
-| `temas/documentos.py` | Menú de documentos reales y generación directa PDF/Excel con periodo y filtro de sucursal (sin Gemini), además de los PDF tipados |
-| `temas/resumen.py` | Resumen de ventas calculado en Python con datos reales (hoy/semana/mes/semana pasada) y resumen anual |
-| `temas/alertas.py` | Alertas al día de hoy: stock sin mínimo/umbral configurable y facturas vencidas reales |
-| `temas/productos.py` | SQL de stock bajo, top productos, texto natural de stock |
-| `temas/notas_credito.py` | Detección y respuesta de créditos pendientes |
-| `temas/cobranzas.py` | Detección y respuesta de cobranzas |
-| `temas/ventas.py` | Texto natural para ventas agrupadas por vendedor y conteo de comprobantes |
-| `temas/comparaciones.py` | Comparación de periodos, series de gráfico de comparación, `_armar_comparacion_reporte` |
-| `temas/reportes.py` | Diseño, modelos (listado/registro/reporte), payloads PDF tipados y generación de archivos descargables |
-| `temas/local.py` | Ayuda, capacidades y detección de pedidos de nombres |
-| `temas/helpers.py` | `serialize_cell_value`, IDs/RUCs y periodo desde pendiente, opciones numeradas, `_OPCIONALES_TABLA` y `_OPTIONAL_COLS` |
-| `temas/vagos.py` | Temas vagos, submenús y detección de tipo de gráfico |
+| `cerebros/seguimiento.py` | Sección D: `_RE_D_*`, `_es_seguimiento_D`, `_respuesta_seguimiento_D`, `_responder_D` y continuaciones "los puedes comparar / pero por día" |
+| `cerebros/edicion_documento.py` | Edición del PDF/Excel por chat: `_pdf_edit_*`, `_pdf_*`, `_procesar_edicion_pdf_chat`, menús y colores |
+| `cerebros/periodos.py` | Detección y resolución de periodos, fechas, trimestres y comparación libre |
+| `cerebros/grafico.py` | Constantes de cambio de gráfico, tipos, detección de pedido y preparación de series |
+| `cerebros/intent.py` | Constantes de intención (`_GRAFICO_PALABRAS`, `_REPORTE_KEYWORDS`, etc.) y detección de tipo |
+| `cerebros/formato.py` | Formateo de texto de respuesta, limpieza, resúmenes y desglose por tipo de doc |
+| `cerebros/clientes.py` | Detección de consultas de clientes (tengo/nuevos) y resumen detallado |
+| `cerebros/documentos.py` | Menú de documentos reales y generación directa PDF/Excel con periodo y filtro de sucursal (sin Gemini), además de los PDF tipados |
+| `cerebros/resumen.py` | Resumen de ventas calculado en Python con datos reales (hoy/semana/mes/semana pasada) y resumen anual |
+| `cerebros/alertas.py` | Alertas al día de hoy: stock sin mínimo/umbral configurable y facturas vencidas reales |
+| `cerebros/productos.py` | SQL de stock bajo, top productos, texto natural de stock |
+| `cerebros/notas_credito.py` | Detección y respuesta de créditos pendientes |
+| `cerebros/cobranzas.py` | Detección y respuesta de cobranzas |
+| `cerebros/ventas.py` | Texto natural para ventas agrupadas por vendedor y conteo de comprobantes |
+| `cerebros/comparaciones.py` | Comparación de periodos, series de gráfico de comparación, `_armar_comparacion_reporte` |
+| `cerebros/reportes.py` | Diseño, modelos (listado/registro/reporte), payloads PDF tipados y generación de archivos descargables |
+| `cerebros/local.py` | Ayuda, capacidades y detección de pedidos de nombres |
+| `cerebros/helpers.py` | `serialize_cell_value`, IDs/RUCs y periodo desde pendiente, opciones numeradas, `_OPCIONALES_TABLA` y `_OPTIONAL_COLS` |
+| `cerebros/vagos.py` | Temas vagos, submenús y detección de tipo de gráfico |
 | `asistente/reportes_pdf/` | Diseño común de PDF (`base.py`: cabecera, píldora, tarjetas, tabla con fila TOTAL, gráficos de barras agrupadas/horizontales, conclusión y pie) y los 5 tipos registrados en `__init__.py`: `listado.py`, `comparativo.py`, `resumen.py`, `ranking.py`, `alertas.py` |
 
 **Nota:** Las consultas SQL de compras y proveedores están en `asistente/tipos/compras.py`.
+**Guía detallada de cerebros/:** ver `asistente/cerebros/LEEME.md`.
 
 **PDF tipados:** al mostrar un listado, una comparación o un ranking se guarda el tipo y los datos reales en `tema_activo`; un posterior «en pdf» genera el archivo reutilizando lo ya conversado (sin volver a preguntar y sin datos inventados). Muestras en `docs/muestras/`: `listado_muestra.pdf`, `comparativo_muestra.pdf`, `ranking_muestra.pdf`, además de `resumen_muestra.pdf` y `alertas_muestra.pdf`.
 
 ### Qué queda en services.py (no movible)
 - `procesar_consulta_asistente`, `get_user_context`, `generar_alertas_proactivas` (los usa `views.py`).
 - `_TIPOS_REPORTE`, `logger`, los re-exports de compatibilidad y `_espejo_globals()`.
-- Cualquier lógica nueva va a `temas/*.py` o `comun/*.py`; nunca a `services.py`.
+- Cualquier lógica nueva va a `cerebros/*.py` o `comun/*.py`; nunca a `services.py`.

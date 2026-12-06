@@ -10,21 +10,21 @@ import time
 from datetime import date, datetime
 
 from ..audit_logger import get_contexto_activo, upsert_contexto
-from ..temas.periodos import (
+from ..cerebros.periodos import (
     _qt, _numero_opcion, _periodo_desde_opcion,
     _es_anio, _anio_solicitado, _rango_desde_etiqueta,
     _detectar_periodo_simple,
 )
-from ..temas.vagos import (
+from ..cerebros.vagos import (
     _GRAFICO_PALABRAS, _detectar_tema_vago,
     _periodo_en_respuesta_vago, _detectar_tipo_grafico,
 )
-from ..temas.grafico import (
+from ..cerebros.grafico import (
     _pide_agregar_grafico, _MOSTRAR_ESOS_RE,
     _tipo_cambio_grafico, _preparar_serie_grafico,
 )
-from ..temas.intent import _AFIRMATIVAS_VISTAPREVIA, _REPORTE_KEYWORDS
-from ..temas.helpers import (
+from ..cerebros.intent import _AFIRMATIVAS_VISTAPREVIA, _REPORTE_KEYWORDS
+from ..cerebros.helpers import (
     serialize_cell_value, _ids_y_rucs_desde_pendiente, _periodo_del_pendiente,
 )
 
@@ -155,7 +155,7 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
     ejecuta una consulta nueva sobre los mismos clientes.
     """
     # Lazy imports para evitar importación circular con services.py
-    from ..temas.clientes import (
+    from ..cerebros.clientes import (
         _respuesta_top_clientes_vago,
         _reporte_desde_pendiente_clientes,
         _tabla_detallada_clientes,
@@ -276,7 +276,7 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
                         continue
         if _rango_per and _ids:
             _ini_per, _fin_per, _etq_per = _rango_per
-            from ..temas.periodos import msg_periodo_sin_datos as _msg_psd_per
+            from ..cerebros.periodos import msg_periodo_sin_datos as _msg_psd_per
             _sin_per = _msg_psd_per(context, "ventas", _ini_per, _fin_per)
             if _sin_per:
                 return {
@@ -463,7 +463,7 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
                 context, _ids_det, _rucs_det, _ini_det, _fin_det)
             if not filas_out:
                 return None
-            from ..temas.clientes import _resumen_detallado_clientes
+            from ..cerebros.clientes import _resumen_detallado_clientes
             texto = (_resumen_detallado_clientes(filas_out, _etq_det)
                      + "\n¿Los quieres en gráfico o comparados con el periodo anterior?")
         else:

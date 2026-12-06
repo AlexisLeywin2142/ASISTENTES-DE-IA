@@ -51,22 +51,22 @@ class _FakeDatetime(_dt_mod.datetime):
 # Módulos con 'date' importado a nivel módulo que necesitan el parche
 _MODS_DATE = [
     "app_venin_web_new1.asistente.services",
-    "app_venin_web_new1.asistente.temas.alertas",
-    "app_venin_web_new1.asistente.temas.clientes",
-    "app_venin_web_new1.asistente.temas.comparaciones",
-    "app_venin_web_new1.asistente.temas.documentos",
-    "app_venin_web_new1.asistente.temas.helpers",
-    "app_venin_web_new1.asistente.temas.periodos",
-    "app_venin_web_new1.asistente.temas.productos",
-    "app_venin_web_new1.asistente.temas.resumen",
-    "app_venin_web_new1.asistente.temas.ventas",
+    "app_venin_web_new1.asistente.cerebros.alertas",
+    "app_venin_web_new1.asistente.cerebros.clientes",
+    "app_venin_web_new1.asistente.cerebros.comparaciones",
+    "app_venin_web_new1.asistente.cerebros.documentos",
+    "app_venin_web_new1.asistente.cerebros.helpers",
+    "app_venin_web_new1.asistente.cerebros.periodos",
+    "app_venin_web_new1.asistente.cerebros.productos",
+    "app_venin_web_new1.asistente.cerebros.resumen",
+    "app_venin_web_new1.asistente.cerebros.ventas",
 ]
 # Módulos que además importan 'datetime' a nivel módulo
 _MODS_DATETIME = [
     "app_venin_web_new1.asistente.services",
-    "app_venin_web_new1.asistente.temas.clientes",
-    "app_venin_web_new1.asistente.temas.documentos",
-    "app_venin_web_new1.asistente.temas.ventas",
+    "app_venin_web_new1.asistente.cerebros.clientes",
+    "app_venin_web_new1.asistente.cerebros.documentos",
+    "app_venin_web_new1.asistente.cerebros.ventas",
 ]
 
 # ID de sucursal del usuario de test; se fija en setup_usuario()
