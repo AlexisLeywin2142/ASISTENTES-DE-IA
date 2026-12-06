@@ -68,8 +68,18 @@ from app_venin_web_new1.models import (  # noqa: E402
 SEED = "SEED-HIST2025"
 DESDE = date(2025, 1, 1)
 CORTE = date(2026, 7, 31)          # límite del seed normal (fase 1)
-CORTE_COMPLETAR = date(2026, 12, 4)  # límite del seed completar (fase 2)
+CORTE_COMPLETAR = date(2026, 12, 30)  # límite del seed completar (fase 2)
 FIN_VERIFICACION = date(2026, 11, 30)
+
+# Totales vendidos ago-dic 2025 (consultados en BD) para calcular el objetivo del boost
+TOTAL_2025_AGO_DIC = {
+    8:  Decimal("141606.39"),
+    9:  Decimal("158337.27"),
+    10: Decimal("181098.15"),
+    11: Decimal("166447.61"),
+    12: Decimal("257194.32"),
+}
+CRECIMIENTO_OBJETIVO = Decimal("1.10")  # objetivo: ~10 % encima de 2025 (rango 5-15 %)
 CENTAVOS = Decimal("0.01")
 MIL = Decimal("0.001")
 IGV = Decimal("18.00")
@@ -222,6 +232,34 @@ def dias_con_datos_reales(anio, mes):
               AND (referencia IS NULL OR referencia NOT LIKE %s)
             """,
             [inicio, fin, "SEED-HIST2025%"],
+        )
+        return {row[0] for row in cur.fetchall()}
+
+
+def dias_con_cualquier_venta(anio, mes):
+    """Días del mes con CUALQUIER venta (real o seed). Se usa en --completar para
+    no duplicar seed en meses ago-nov que ya fueron sembrados parcialmente."""
+    inicio = date(anio, mes, 1).isoformat()
+    fin = fin_mes(anio, mes).isoformat()
+    with connection.cursor() as cur:
+        cur.execute(
+            "SELECT DISTINCT DAY(fecha) FROM factura "
+            "WHERE fecha BETWEEN %s AND %s AND documen != 'NCR'",
+            [inicio, fin],
+        )
+        return {row[0] for row in cur.fetchall()}
+
+
+def dias_con_null_ref(anio, mes):
+    """Días del mes con facturas de referencia NULL (seed previo no rastreado).
+    El modo --boost salta solo estos días para no alterar datos no gestionados."""
+    inicio = date(anio, mes, 1).isoformat()
+    fin = fin_mes(anio, mes).isoformat()
+    with connection.cursor() as cur:
+        cur.execute(
+            "SELECT DISTINCT DAY(fecha) FROM factura "
+            "WHERE fecha BETWEEN %s AND %s AND documen != 'NCR' AND referencia IS NULL",
+            [inicio, fin],
         )
         return {row[0] for row in cur.fetchall()}
 
@@ -576,12 +614,21 @@ def max_contadores_series():
 
 
 def construir_plan_completar(catalogo):
-    """Construye el plan para ago-dic 2026 con rng independiente y contadores reales."""
+    """Construye el plan para ago-dic 2026 con rng independiente y contadores reales.
+
+    Ago-nov: salta todos los días con actividad (no duplica seed ya existente).
+    Dic: salta solo días con referencia NULL para sembrar dic 5-30 correctamente.
+    """
     rng = random.Random(20260801)
     contadores = max_contadores_series()
     plan = []
     for anio, mes in meses_completar():
-        reales = dias_con_datos_reales(anio, mes)
+        if mes < 12:
+            # Ago-nov ya tienen seed; ocupar todos los días activos evita duplicados
+            reales = dias_con_cualquier_venta(anio, mes)
+        else:
+            # Dic: solo saltar días con referencia NULL para poder sembrar dic 5-30
+            reales = dias_con_datos_reales(anio, mes)
         plan.append(plan_mes(rng, anio, mes, catalogo, contadores, reales, corte=CORTE_COMPLETAR))
     return plan
 
@@ -608,8 +655,8 @@ def insertar_plan_completar(plan):
     for numero_mes, mes_data in enumerate(plan, start=1):
         etiqueta = f"{mes_data['anio']}-{mes_data['mes']:02d}"
         total_ventas = sum(len(d["ventas"]) for d in mes_data["sucursales"].values())
-        if mes_tiene_seed(mes_data["anio"], mes_data["mes"]):
-            print(f"[{numero_mes:02d}/{len(plan)}] {etiqueta}: ya tiene seed → omitido.")
+        if total_ventas == 0:
+            print(f"[{numero_mes:02d}/{len(plan)}] {etiqueta}: sin ventas nuevas (todos los días ocupados).")
             continue
         print(
             f"[{numero_mes:02d}/{len(plan)}] Insertando {etiqueta} ({total_ventas} ventas)...",
@@ -720,6 +767,154 @@ def mostrar_simulacion(filas):
           f"días activos (prom/mes/suc): "
           f"{sum(f['dias_activos'] for f in filas)/max(1,len(filas)):.1f}")
     print("Series de venta:", SERIES_VENTA, "| NCR:", SERIE_NCR, "| compras:", SERIE_COMPRA)
+
+
+def plan_mes_boost(rng, anio, mes, catalogo, contadores, dias_null, brecha):
+    """Genera ventas extra para un mes hasta cubrir `brecha` (en soles).
+    Salta solo días con referencia NULL. Permite agregar a días ya con seed."""
+    sucursales = catalogo["sucursales"]
+    datos = {sid: {"ventas": [], "compras": [], "ncr": [], "cobranzas": []}
+             for sid in sucursales}
+    ventas_mes = []
+    generado = Decimal("0")
+
+    dias_del_mes = monthrange(anio, mes)[1]
+    dias_disp = [
+        d for d in range(1, dias_del_mes + 1)
+        if d not in dias_null
+        and date(anio, mes, d).weekday() < 6
+        and date(anio, mes, d) <= CORTE_COMPLETAR
+    ]
+    # Mezclar con rng reproducible para distribuir uniformemente
+    rng_local = random.Random(anio * 100 + mes + 7)
+    rng_local.shuffle(dias_disp)
+
+    for dia in dias_disp:
+        if generado >= brecha:
+            break
+        for sid in sucursales:
+            n_comp = min(rng.randint(4, 10), COMP_MAX_DIA)
+            # Más ventas grandes para recuperar volumen más rápido
+            tipos = rng.choices(["media", "grande"], weights=[55, 45], k=n_comp)
+            for i, tipo in enumerate(tipos):
+                if generado >= brecha:
+                    break
+                documen = "FAC" if rng.random() < 0.55 else "BOL"
+                # Offset alto (2000+) para no colisionar refs con seed previo
+                venta = nueva_venta(rng, anio, mes, dia, sid,
+                                    2000 + len(ventas_mes), documen, catalogo, tipo)
+                datos[sid]["ventas"].append(venta)
+                ventas_mes.append(venta)
+                generado += venta["total"]
+
+    for venta in sorted(ventas_mes, key=lambda v: (v["fecha"], v["ref"])):
+        clave = (venta["documen"], venta["serie"])
+        contadores[clave] = contadores.get(clave, 0) + 1
+        venta["numero"] = f"{contadores[clave]:08d}"
+
+    return {"anio": anio, "mes": mes, "sucursales": datos}
+
+
+def construir_plan_boost(catalogo):
+    """Construye el plan de boost para ago-dic 2026 hasta alcanzar 10 % sobre 2025."""
+    rng = random.Random(20261205)
+    contadores = max_contadores_series()
+    plan = []
+    for mes in range(8, 13):
+        anio = 2026
+        actual = (
+            Factura.objects.exclude(documen="NCR")
+            .filter(fecha__year=anio, fecha__month=mes)
+            .aggregate(s=Sum("total"))["s"] or Decimal("0")
+        )
+        target = TOTAL_2025_AGO_DIC[mes] * CRECIMIENTO_OBJETIVO
+        brecha = target - actual
+        if brecha <= 0:
+            print(f"  {anio}-{mes:02d}: ya en objetivo "
+                  f"(actual={fmt_sol(actual)}, target={fmt_sol(target)})")
+            continue
+        print(f"  {anio}-{mes:02d}: actual={fmt_sol(actual)}, "
+              f"target={fmt_sol(target)}, brecha={fmt_sol(brecha)}")
+        dias_null = dias_con_null_ref(anio, mes)
+        mes_plan = plan_mes_boost(rng, anio, mes, catalogo, contadores, dias_null, brecha)
+        plan.append(mes_plan)
+    return plan
+
+
+def insertar_plan_boost(plan):
+    """Inserta el plan de boost y appende los IDs al JSON existente."""
+    if IDS_JSON.exists():
+        track = json.loads(IDS_JSON.read_text(encoding="utf-8"))
+        for k in ("factura_venta", "factura_ncr", "detfactu", "compras",
+                  "detcompra", "ingreso", "detcajaing"):
+            if k not in track:
+                track[k] = []
+    else:
+        track = {
+            "seed": SEED,
+            "generado": datetime.now().isoformat(timespec="seconds"),
+            "rango": [DESDE.isoformat(), CORTE_COMPLETAR.isoformat()],
+            "factura_venta": [], "factura_ncr": [], "detfactu": [],
+            "compras": [], "detcompra": [], "ingreso": [], "detcajaing": [],
+        }
+    track["boost_generado"] = datetime.now().isoformat(timespec="seconds")
+
+    for numero_mes, mes_data in enumerate(plan, start=1):
+        etiqueta = f"{mes_data['anio']}-{mes_data['mes']:02d}"
+        total_ventas = sum(len(d["ventas"]) for d in mes_data["sucursales"].values())
+        if total_ventas == 0:
+            print(f"[{numero_mes:02d}/{len(plan)}] {etiqueta}: sin ventas nuevas.")
+            continue
+        print(
+            f"[{numero_mes:02d}/{len(plan)}] Boost {etiqueta} ({total_ventas} ventas)...",
+            end=" ", flush=True,
+        )
+        refs = {}
+        nuevo = {k: [] for k in ("factura_venta", "factura_ncr", "detfactu",
+                                  "compras", "detcompra", "ingreso", "detcajaing")}
+        try:
+            with transaction.atomic():
+                for sid, datos in mes_data["sucursales"].items():
+                    for venta in datos["ventas"]:
+                        insertar_venta(venta, nuevo, refs)
+                    for ncr in datos["ncr"]:
+                        insertar_ncr(ncr, nuevo, refs)
+                    for cobranza in datos["cobranzas"]:
+                        insertar_cobranza(cobranza, nuevo, refs)
+                    for compra in datos["compras"]:
+                        insertar_compra(compra, nuevo)
+        except Exception as exc:
+            print("ERROR")
+            print(f"Rollback del mes {etiqueta}: {type(exc).__name__}: {exc}")
+            raise
+        for clave, valores in nuevo.items():
+            track[clave].extend(valores)
+        guardar_ids(track)
+        print(
+            f"OK ventas={len(nuevo['factura_venta'])} NC={len(nuevo['factura_ncr'])} "
+            f"compras={len(nuevo['compras'])} cobros={len(nuevo['ingreso'])}"
+        )
+
+    print("IDs guardados en:", IDS_JSON)
+    return track
+
+
+def resumen_comparativo():
+    """Tabla comparativa ago-dic: 2025 vs 2026 (días activos, ventas, total, Δ%)."""
+    print(f"\n{'Mes':7}  {'V-2025':>6}  {'Dias-25':>7}  {'Total 2025':>15}  "
+          f"{'V-2026':>6}  {'Dias-26':>7}  {'Total 2026':>15}  {'vs 2025':>8}")
+    print("-" * 80)
+    for mes in range(8, 13):
+        v25 = Factura.objects.exclude(documen="NCR").filter(fecha__year=2025, fecha__month=mes)
+        v26 = Factura.objects.exclude(documen="NCR").filter(fecha__year=2026, fecha__month=mes)
+        t25 = v25.aggregate(s=Sum("total"))["s"] or Decimal("0")
+        t26 = v26.aggregate(s=Sum("total"))["s"] or Decimal("0")
+        d25 = v25.values("fecha__day").distinct().count()
+        d26 = v26.values("fecha__day").distinct().count()
+        pct = ((t26 / t25) - 1) * 100 if t25 else Decimal("0")
+        signo = "+" if pct >= 0 else ""
+        print(f"2025/26-{mes:02d}  {v25.count():>5}  {d25:>4}  {fmt_sol(t25):>14}  "
+              f"{v26.count():>5}  {d26:>4}  {fmt_sol(t26):>14}  {signo}{pct:.1f}%")
 
 
 def ya_existe_seed():
@@ -1056,11 +1251,31 @@ def main():
     parser.add_argument(
         "--completar",
         action="store_true",
-        help="Llena los días vacíos de ago-dic 2026 (salta días con datos reales)",
+        help="Llena dic 2026 hasta el 30/12 (ago-nov: salta todos los días activos)",
+    )
+    parser.add_argument(
+        "--boost",
+        action="store_true",
+        help="Rellena la brecha ago-dic 2026 hasta ~10 %% encima de 2025",
     )
     args = parser.parse_args()
 
     catalogo = cargar_catalogos()
+
+    if args.boost:
+        print("\n=== Calculando brecha ago-dic 2026 vs objetivo (+10 %% sobre 2025) ===")
+        plan = construir_plan_boost(catalogo)
+        filas = resumen_plan(plan)
+        mostrar_simulacion(filas)
+        if args.simular:
+            print("\nModo simulación --boost: no se insertó nada.")
+            return
+        print("\n=== Inserción real (boost ago-dic 2026) ===")
+        insertar_plan_boost(plan)
+        resumen_comparativo()
+        validar_seed(corte=CORTE_COMPLETAR)
+        print("\nLISTO: boost ago-dic 2026 insertado.")
+        return
 
     if args.completar:
         plan = construir_plan_completar(catalogo)
@@ -1069,11 +1284,11 @@ def main():
         if args.simular:
             print("\nModo simulación --completar: no se insertó nada.")
             return
-        print("\n=== Inserción real (completar ago-dic 2026) ===")
+        print("\n=== Inserción real (completar dic 2026 hasta 30/12) ===")
         insertar_plan_completar(plan)
         resumen_bd_completar()
         validar_seed(corte=CORTE_COMPLETAR)
-        print("\nLISTO: completar ago-dic 2026 insertado.")
+        print("\nLISTO: completar dic 2026 insertado.")
         return
 
     plan = construir_plan(catalogo)
