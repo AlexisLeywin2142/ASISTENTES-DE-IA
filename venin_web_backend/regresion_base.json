@@ -10397,7 +10397,7 @@
       "facturas",
       "total_vendido"
     ],
-    "titulo": "Ventas del mes",
+    "titulo": "Ventas de últimos 3 meses (30/08–30/11)",
     "texto": "Vendimos S/ **34,476.29** en **55** comprobantes",
     "conclusion": "",
     "pregunta": "¿Lo quieres ver en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",

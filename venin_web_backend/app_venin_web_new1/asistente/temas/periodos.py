@@ -1292,7 +1292,10 @@ def _responder_periodo_simple(context, pregunta, pregunta_original, contexto_act
         return {
             "success": True, "tipo_respuesta": "consulta", "pregunta": pregunta,
             "pendiente_resultado": _pend_ps,
-            "titulo": f"Ventas de {_ps_etq}" if _per_mes_visto else "",
+            "titulo": (f"Ventas de {_ps_etq}"
+                       if (_per_mes_visto or _ps_etq.lower().startswith("ultimos")
+                           or _ps_etq.lower().startswith("\u00faltimos"))
+                       else ""),
             "explicacion": f"Ventas de {_ps_etq} por día", "respuesta": _ps_resp,
             "mostrar": "grafico" if _ps_grafico else "texto",
             "mostrar_tabla": _ps_grafico, "ofrecer_reporte": False,
