@@ -25,7 +25,9 @@ Reglas:
 - Series de venta nuevas para no chocar correlativos con las actuales
   (FF01/BB01/FF02/BB02 ya están en uso): FH01/BH01 (Yura) y FH02/BH02 (Lima).
 - Notas de crédito con serie FC01.
-- Nada posterior al 31/07/2026 (desde agosto ya hay datos reales).
+- Nada posterior al 31/07/2026 en el modo normal.
+- Modo --completar: llena los días vacíos de agosto a diciembre 2026
+  (solo salta los DÍAS que ya tienen datos reales, no el mes completo).
 """
 
 import argparse
@@ -65,7 +67,8 @@ from app_venin_web_new1.models import (  # noqa: E402
 
 SEED = "SEED-HIST2025"
 DESDE = date(2025, 1, 1)
-CORTE = date(2026, 7, 31)
+CORTE = date(2026, 7, 31)          # límite del seed normal (fase 1)
+CORTE_COMPLETAR = date(2026, 12, 4)  # límite del seed completar (fase 2)
 FIN_VERIFICACION = date(2026, 11, 30)
 CENTAVOS = Decimal("0.01")
 MIL = Decimal("0.001")
@@ -358,7 +361,7 @@ def nueva_compra(rng, anio, mes, sucursal_id, indice, catalogo):
     }
 
 
-def plan_mes(rng, anio, mes, catalogo, contadores, dias_reales):
+def plan_mes(rng, anio, mes, catalogo, contadores, dias_reales, corte=None):
     """
     Genera el plan día a día:
     - Lun-Vie: 87% activos × factor_estacionalidad
@@ -366,7 +369,9 @@ def plan_mes(rng, anio, mes, catalogo, contadores, dias_reales):
     - Dom:    10% activos (esporádico)
     - Comprobantes por día activo: 2-10 (antes del factor), tipo chica/media/grande
     - Crecimiento interanual aplicado en 2026
+    - corte: fecha límite (default: CORTE global)
     """
+    corte_ef = corte if corte is not None else CORTE
     factor_est = ESTACIONALIDAD[mes]
     factor_crecimiento = rng.uniform(CRECIMIENTO_MIN, CRECIMIENTO_MAX) if anio == 2026 else 1.0
     factor_total = factor_est * factor_crecimiento
@@ -380,7 +385,7 @@ def plan_mes(rng, anio, mes, catalogo, contadores, dias_reales):
 
     for dia in range(1, dias_del_mes + 1):
         d = date(anio, mes, dia)
-        if d > CORTE:
+        if d > corte_ef:
             break
         if dia in dias_reales:
             continue
@@ -458,7 +463,7 @@ def plan_mes(rng, anio, mes, catalogo, contadores, dias_reales):
         impneto = d2(cantidad * valorunit)
         igvi = d2(impneto * TASA_IGV)
         impnetoct = d2(impneto + igvi)
-        fecha_ncr = min(venta["fecha"] + timedelta(days=rng.randint(0, 10)), fin_mes(anio, mes), CORTE)
+        fecha_ncr = min(venta["fecha"] + timedelta(days=rng.randint(0, 10)), fin_mes(anio, mes), corte_ef)
         ncr = {
             "ref": f"ncr-{venta['ref']}",
             "origen_ref": venta["ref"],
@@ -502,7 +507,7 @@ def plan_mes(rng, anio, mes, catalogo, contadores, dias_reales):
         if apagar <= 0:
             continue
         nuevo_saldo = d2(saldo_anterior - apagar)
-        tope = min(fin_mes_siguiente(anio, mes), CORTE)
+        tope = min(fin_mes_siguiente(anio, mes), corte_ef)
         fecha_cobro = min(venta["fecha"] + timedelta(days=rng.randint(3, 20)), tope)
         fecha_cobro = max(fecha_cobro, venta["fecha"])
         if nuevo_saldo == 0:
@@ -527,6 +532,139 @@ def construir_plan(catalogo):
         reales = dias_con_datos_reales(anio, mes)
         plan.append(plan_mes(rng, anio, mes, catalogo, contadores, reales))
     return plan
+
+
+# ── Funciones para el modo --completar (ago-dic 2026) ──────────────────────────
+
+def meses_completar():
+    """Meses agosto-diciembre 2026 para el modo --completar."""
+    return [(2026, m) for m in range(8, 13) if date(2026, m, 1) <= CORTE_COMPLETAR]
+
+
+def mes_tiene_seed(anio, mes):
+    """¿Ya hay registros seed en este mes?"""
+    return Factura.objects.filter(
+        referencia__startswith=SEED,
+        fecha__year=anio,
+        fecha__month=mes,
+    ).exists()
+
+
+def max_contadores_series():
+    """Lee el MAX(numero) actual por serie para continuar la numeración sin duplicados."""
+    contadores = {}
+    with connection.cursor() as cur:
+        cur.execute(
+            """
+            SELECT documen, serie, MAX(CAST(numero AS UNSIGNED))
+            FROM factura
+            WHERE serie IN ('FH01','BH01','FH02','BH02','FC01')
+            GROUP BY documen, serie
+            """
+        )
+        for documen, serie, max_num in cur.fetchall():
+            if documen == "NCR":
+                contadores[(serie, "NCR")] = int(max_num or 0)
+            else:
+                contadores[(documen, serie)] = int(max_num or 0)
+        cur.execute(
+            "SELECT MAX(CAST(numero AS UNSIGNED)) FROM compras WHERE serie = 'CH01'"
+        )
+        row = cur.fetchone()
+        contadores[("CH01", "COMPRA")] = int(row[0] or 0) if row else 0
+    return contadores
+
+
+def construir_plan_completar(catalogo):
+    """Construye el plan para ago-dic 2026 con rng independiente y contadores reales."""
+    rng = random.Random(20260801)
+    contadores = max_contadores_series()
+    plan = []
+    for anio, mes in meses_completar():
+        reales = dias_con_datos_reales(anio, mes)
+        plan.append(plan_mes(rng, anio, mes, catalogo, contadores, reales, corte=CORTE_COMPLETAR))
+    return plan
+
+
+def insertar_plan_completar(plan):
+    """Inserta el plan de ago-dic 2026 y appende los IDs al JSON existente."""
+    if IDS_JSON.exists():
+        track = json.loads(IDS_JSON.read_text(encoding="utf-8"))
+        for k in ("factura_venta", "factura_ncr", "detfactu", "compras",
+                  "detcompra", "ingreso", "detcajaing"):
+            if k not in track:
+                track[k] = []
+    else:
+        track = {
+            "seed": SEED,
+            "generado": datetime.now().isoformat(timespec="seconds"),
+            "rango": [DESDE.isoformat(), CORTE_COMPLETAR.isoformat()],
+            "factura_venta": [], "factura_ncr": [], "detfactu": [],
+            "compras": [], "detcompra": [], "ingreso": [], "detcajaing": [],
+        }
+    track["completar_generado"] = datetime.now().isoformat(timespec="seconds")
+    track["rango_completar"] = [date(2026, 8, 1).isoformat(), CORTE_COMPLETAR.isoformat()]
+
+    for numero_mes, mes_data in enumerate(plan, start=1):
+        etiqueta = f"{mes_data['anio']}-{mes_data['mes']:02d}"
+        total_ventas = sum(len(d["ventas"]) for d in mes_data["sucursales"].values())
+        if mes_tiene_seed(mes_data["anio"], mes_data["mes"]):
+            print(f"[{numero_mes:02d}/{len(plan)}] {etiqueta}: ya tiene seed → omitido.")
+            continue
+        print(
+            f"[{numero_mes:02d}/{len(plan)}] Insertando {etiqueta} ({total_ventas} ventas)...",
+            end=" ", flush=True,
+        )
+        refs = {}
+        nuevo = {k: [] for k in ("factura_venta", "factura_ncr", "detfactu",
+                                  "compras", "detcompra", "ingreso", "detcajaing")}
+        try:
+            with transaction.atomic():
+                for sid, datos in mes_data["sucursales"].items():
+                    for venta in datos["ventas"]:
+                        insertar_venta(venta, nuevo, refs)
+                    for ncr in datos["ncr"]:
+                        insertar_ncr(ncr, nuevo, refs)
+                    for cobranza in datos["cobranzas"]:
+                        insertar_cobranza(cobranza, nuevo, refs)
+                    for compra in datos["compras"]:
+                        insertar_compra(compra, nuevo)
+        except Exception as exc:
+            print("ERROR")
+            print(f"Rollback del mes {etiqueta}: {type(exc).__name__}: {exc}")
+            print("Los meses anteriores ya confirmados se conservan en el JSON.")
+            raise
+        for clave, valores in nuevo.items():
+            track[clave].extend(valores)
+        guardar_ids(track)
+        print(
+            f"OK ventas={len(nuevo['factura_venta'])} NC={len(nuevo['factura_ncr'])} "
+            f"compras={len(nuevo['compras'])} cobros={len(nuevo['ingreso'])}"
+        )
+
+    print("IDs guardados en:", IDS_JSON)
+    return track
+
+
+def resumen_bd_completar():
+    """Muestra tabla mensual ago-dic 2026 con días activos, ventas y total."""
+    print("\n=== Ago-Dic 2026: días activos, ventas, total ===")
+    print(f"{'Mes':7}  {'Días':>5}  {'Ventas':>7}  {'Total ventas':>15}  "
+          f"{'Reales':>6}  {'Seed':>5}")
+    for anio, mes in meses_completar():
+        ventas_todas = Factura.objects.exclude(documen="NCR").filter(
+            fecha__year=anio, fecha__month=mes
+        )
+        ventas_seed = ventas_todas.filter(referencia__startswith=SEED)
+        dias_set = set(
+            ventas_todas.values_list("fecha__day", flat=True).distinct()
+        )
+        t_v = ventas_todas.aggregate(s=Sum("total"))["s"] or 0
+        print(
+            f"{anio}-{mes:02d}  {len(dias_set):>5}  {ventas_todas.count():>7}  "
+            f"{fmt_sol(t_v):>15}  {ventas_todas.count() - ventas_seed.count():>6}  "
+            f"{ventas_seed.count():>5}"
+        )
 
 
 def resumen_plan(plan):
@@ -872,16 +1010,17 @@ def resumen_bd():
     print(f"\nTotal ventas seed: {fmt_sol(total_venta_global)}")
 
 
-def validar_seed():
+def validar_seed(corte=None):
+    corte_val = corte if corte is not None else CORTE
     print("\n=== Validaciones ===")
     ventas = Factura.objects.filter(referencia__startswith=SEED).exclude(documen="NCR")
     notas = Factura.objects.filter(documen="NCR", referencia__startswith=SEED)
     compras = Compras.objects.filter(observa__startswith=SEED)
     cobros = Ingreso.objects.filter(concepto__startswith=SEED)
 
-    if ventas.filter(fecha__gt=CORTE).exists():
-        raise RuntimeError(f"Hay ventas del seed posteriores al {CORTE}")
-    print(f"Fechas: ninguna posterior al {CORTE}")
+    if ventas.filter(fecha__gt=corte_val).exists():
+        raise RuntimeError(f"Hay ventas del seed posteriores al {corte_val}")
+    print(f"Fechas: ninguna posterior al {corte_val}")
 
     pares = list(Factura.objects.values_list("documen", "serie", "numero"))
     if len(pares) != len(set(pares)):
@@ -912,11 +1051,31 @@ def validar_seed():
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Seed histórico 2025-01 a 2026-07")
+    parser = argparse.ArgumentParser(description="Seed histórico 2025-01 a 2026-12")
     parser.add_argument("--simular", action="store_true", help="No inserta; solo muestra el plan")
+    parser.add_argument(
+        "--completar",
+        action="store_true",
+        help="Llena los días vacíos de ago-dic 2026 (salta días con datos reales)",
+    )
     args = parser.parse_args()
 
     catalogo = cargar_catalogos()
+
+    if args.completar:
+        plan = construir_plan_completar(catalogo)
+        filas = resumen_plan(plan)
+        mostrar_simulacion(filas)
+        if args.simular:
+            print("\nModo simulación --completar: no se insertó nada.")
+            return
+        print("\n=== Inserción real (completar ago-dic 2026) ===")
+        insertar_plan_completar(plan)
+        resumen_bd_completar()
+        validar_seed(corte=CORTE_COMPLETAR)
+        print("\nLISTO: completar ago-dic 2026 insertado.")
+        return
+
     plan = construir_plan(catalogo)
     filas = resumen_plan(plan)
     mostrar_simulacion(filas)
