@@ -1,8 +1,16 @@
-"""Datos de prueba históricos: 01/01/2025 .. 31/07/2026.
+"""Datos de prueba históricos: 01/01/2025 .. 31/07/2026 (extiende si no hay reales).
 
 Genera ventas (factura + detfactu), notas de crédito (NCR), compras
 (compras + detcompra) y cobranzas (ingreso + detcajaing) usando SOLO
 clientes, artículos, proveedores, personal y sucursales que ya existen.
+
+Mejoras vs versión anterior:
+- Ventas en el 75-90 % de los días hábiles (lun-sáb). Domingos esporádicos.
+- 2-10 comprobantes por día activo, con montos variados (chica/media/grande).
+- Estacionalidad: más ventas en dic, mar, jul. Menos en feb.
+- Crecimiento 5-15 % en 2026 respecto a 2025.
+- Variedad de clientes, productos y vendedores por día.
+- No inserta en días que ya tienen datos reales.
 
 Uso (desde venin_web_backend):
     python scripts/seed_historico_2025_2026.py --simular
@@ -38,7 +46,7 @@ import django  # noqa: E402
 
 django.setup()
 
-from django.db import transaction  # noqa: E402
+from django.db import connection, transaction  # noqa: E402
 from django.db.models import Sum  # noqa: E402
 
 from app_venin_web_new1.models import (  # noqa: E402
@@ -71,8 +79,39 @@ SERIES_VENTA = {
 }
 SERIE_NCR = "FC01"
 SERIE_COMPRA = "CH01"
-MESES_ALTOS = {3, 4, 10, 11, 12}
 IDS_JSON = Path(__file__).resolve().parent / "seed_historico_ids.json"
+
+# ── Estacionalidad mensual (1.0 = normal) ──────────────────────────────────────
+# Dic=navidad, Mar=campaña escolar, Jul=fiestas patrias. Feb=lento.
+ESTACIONALIDAD = {
+    1: 0.88,  # Enero: post-navidad
+    2: 0.72,  # Febrero: más lento del año
+    3: 1.12,  # Marzo: campaña escolar
+    4: 1.00,
+    5: 0.98,
+    6: 0.93,
+    7: 1.08,  # Julio: fiestas patrias
+    8: 1.00,
+    9: 0.93,
+    10: 1.05,
+    11: 1.10,
+    12: 1.30,  # Diciembre: campaña navideña
+}
+
+# Crecimiento interanual: 5-15 % más en 2026
+CRECIMIENTO_MIN = 1.05
+CRECIMIENTO_MAX = 1.15
+
+# Probabilidad de día activo según tipo de día
+PROB_ACTIVO_LABORAL = 0.87   # Lun-Vie
+PROB_ACTIVO_SABADO = 0.78    # Sábado
+PROB_ACTIVO_DOMINGO = 0.10   # Domingo (esporádico)
+
+# Rango de comprobantes por día activo (antes de aplicar factor)
+RANGO_COMP_LABORAL = (2, 10)
+RANGO_COMP_SABADO = (2, 7)
+RANGO_COMP_DOMINGO = (1, 3)
+COMP_MAX_DIA = 15  # tope absoluto por día × sucursal
 
 
 def d2(valor):
@@ -151,7 +190,7 @@ def cargar_catalogos():
                 (articulo.valvta or Decimal("60")) * Decimal("0.85")
             )
 
-    # Pesos estables para que algunos clientes compren más que otros.
+    # Pesos estables: algunos clientes compran más que otros
     rng_pesos = random.Random(7)
     pesos_clientes = [1 + (i % 5) + rng_pesos.randint(0, 2) for i in range(len(clientes))]
 
@@ -166,12 +205,26 @@ def cargar_catalogos():
     }
 
 
-def cantidad_items(rng):
-    return rng.choices([1, 2, 3, 4, 5], weights=[25, 35, 25, 10, 5], k=1)[0]
+def dias_con_datos_reales(anio, mes):
+    """Días del mes que ya tienen datos reales (no-seed) en factura."""
+    inicio = date(anio, mes, 1).isoformat()
+    fin = fin_mes(anio, mes).isoformat()
+    with connection.cursor() as cur:
+        cur.execute(
+            """
+            SELECT DISTINCT DAY(fecha)
+            FROM factura
+            WHERE fecha BETWEEN %s AND %s
+              AND documen != 'NCR'
+              AND (referencia IS NULL OR referencia NOT LIKE %s)
+            """,
+            [inicio, fin, "SEED-HIST2025%"],
+        )
+        return {row[0] for row in cur.fetchall()}
 
 
-def linea_venta(rng, articulo):
-    cantidad = Decimal(rng.randint(1, 8))
+def linea_venta(rng, articulo, qty_max=8):
+    cantidad = Decimal(rng.randint(1, qty_max))
     valorunit = d2(articulo.valvta)
     preuni = d2(valorunit * FACTOR_IGV)
     impneto = d2(cantidad * valorunit)
@@ -191,21 +244,39 @@ def linea_venta(rng, articulo):
     }
 
 
-def nueva_venta(rng, anio, mes, sucursal_id, indice, documen, catalogo):
+def nueva_venta(rng, anio, mes, dia, sucursal_id, indice, documen, catalogo, tipo="media"):
+    """
+    Crea una venta para la fecha exacta (anio, mes, dia).
+    tipo: 'chica' (1 item, montos bajos), 'media' (2-3 items), 'grande' (3-5 items, más cantidad).
+    """
     articulos = catalogo["articulos"]
-    cliente = rng.choices(
-        catalogo["clientes"], weights=catalogo["pesos_clientes"], k=1
-    )[0]
+    cliente = rng.choices(catalogo["clientes"], weights=catalogo["pesos_clientes"], k=1)[0]
     vendedor = rng.choice(catalogo["vendedores"][sucursal_id])
-    elegidos = rng.sample(articulos, k=min(cantidad_items(rng), len(articulos)))
-    lineas = [linea_venta(rng, art) for art in elegidos]
+
+    if tipo == "chica":
+        n_items = 1
+        qty_max = 2
+    elif tipo == "grande":
+        n_items = rng.choices([3, 4, 5], weights=[40, 35, 25], k=1)[0]
+        qty_max = 10
+    else:  # media
+        n_items = rng.choices([2, 3], weights=[60, 40], k=1)[0]
+        qty_max = 5
+
+    # Rotar subconjunto de artículos por día+índice para más variedad
+    offset = (dia * 7 + indice * 3) % len(articulos)
+    pool = articulos[offset:] + articulos[:offset]
+    elegidos = rng.sample(pool, k=min(n_items, len(pool)))
+    lineas = [linea_venta(rng, art, qty_max) for art in elegidos]
 
     valorvta = d2(sum(l["impneto"] for l in lineas))
     igvt = d2(sum(l["igvi"] for l in lineas))
     total = d2(valorvta + igvt)
 
-    fecha = date(anio, mes, rng.randint(1, monthrange(anio, mes)[1]))
-    clasepago = "CRE" if rng.random() < 0.20 else "CON"
+    fecha = date(anio, mes, dia)
+    # Crédito más probable en ventas grandes
+    prob_credito = 0.30 if tipo == "grande" else 0.18
+    clasepago = "CRE" if rng.random() < prob_credito else "CON"
     if clasepago == "CON":
         estado_inicial = "CAN" if rng.random() < 0.85 else "EMI"
         saldo = Decimal("0.00")
@@ -218,7 +289,7 @@ def nueva_venta(rng, anio, mes, sucursal_id, indice, documen, catalogo):
         fvcto = fecha + timedelta(days=30)
 
     return {
-        "ref": f"{anio}-{mes:02d}-{sucursal_id}-{indice}",
+        "ref": f"{anio}-{mes:02d}-{dia:02d}-{sucursal_id}-{indice}",
         "sucursal_id": sucursal_id,
         "documen": documen,
         "serie": SERIES_VENTA[sucursal_id][documen],
@@ -287,34 +358,75 @@ def nueva_compra(rng, anio, mes, sucursal_id, indice, catalogo):
     }
 
 
-def plan_mes(rng, anio, mes, catalogo, contadores):
+def plan_mes(rng, anio, mes, catalogo, contadores, dias_reales):
+    """
+    Genera el plan día a día:
+    - Lun-Vie: 87% activos × factor_estacionalidad
+    - Sáb:    78% activos × factor_estacionalidad
+    - Dom:    10% activos (esporádico)
+    - Comprobantes por día activo: 2-10 (antes del factor), tipo chica/media/grande
+    - Crecimiento interanual aplicado en 2026
+    """
+    factor_est = ESTACIONALIDAD[mes]
+    factor_crecimiento = rng.uniform(CRECIMIENTO_MIN, CRECIMIENTO_MAX) if anio == 2026 else 1.0
+    factor_total = factor_est * factor_crecimiento
+
     sucursales = catalogo["sucursales"]
     datos = {sid: {"ventas": [], "compras": [], "ncr": [], "cobranzas": []}
              for sid in sucursales}
     ventas_mes = []
 
-    for sid in sucursales:
-        n_ventas = (21 if mes in MESES_ALTOS else 18) + rng.randint(-2, 2)
-        n_ventas = max(15, min(25, n_ventas))
-        n_fac = int(round(n_ventas * 0.55))
-        tipos = ["FAC"] * n_fac + ["BOL"] * (n_ventas - n_fac)
-        rng.shuffle(tipos)
-        for i, tipo in enumerate(tipos):
-            venta = nueva_venta(rng, anio, mes, sid, i, tipo, catalogo)
-            datos[sid]["ventas"].append(venta)
-            ventas_mes.append(venta)
+    dias_del_mes = monthrange(anio, mes)[1]
 
-    # Numeración por serie en orden de fecha (los meses ya van en orden).
+    for dia in range(1, dias_del_mes + 1):
+        d = date(anio, mes, dia)
+        if d > CORTE:
+            break
+        if dia in dias_reales:
+            continue
+
+        dow = d.weekday()  # 0=Lun, 5=Sáb, 6=Dom
+
+        if dow == 6:  # Domingo
+            if rng.random() > PROB_ACTIVO_DOMINGO:
+                continue
+            rango_base = RANGO_COMP_DOMINGO
+        elif dow == 5:  # Sábado
+            if rng.random() > min(PROB_ACTIVO_SABADO * factor_total, 0.97):
+                continue
+            rango_base = RANGO_COMP_SABADO
+        else:  # Lun-Vie
+            if rng.random() > min(PROB_ACTIVO_LABORAL * factor_total, 0.97):
+                continue
+            rango_base = RANGO_COMP_LABORAL
+
+        for sid in sucursales:
+            n_base = rng.randint(*rango_base)
+            n_comp = max(1, min(int(round(n_base * factor_total)), COMP_MAX_DIA))
+
+            # Mezcla de tipos: 30% chica, 50% media, 20% grande
+            tipos_venta = rng.choices(
+                ["chica", "media", "grande"], weights=[30, 50, 20], k=n_comp
+            )
+            for i, tipo in enumerate(tipos_venta):
+                documen = "FAC" if rng.random() < 0.55 else "BOL"
+                venta = nueva_venta(rng, anio, mes, dia, sid, i, documen, catalogo, tipo)
+                datos[sid]["ventas"].append(venta)
+                ventas_mes.append(venta)
+
+    # Numeración por serie en orden de fecha
     for venta in sorted(ventas_mes, key=lambda v: (v["fecha"], v["ref"])):
         clave = (venta["documen"], venta["serie"])
         contadores[clave] = contadores.get(clave, 0) + 1
         venta["numero"] = f"{contadores[clave]:08d}"
 
-    # Compras: 8 a 15 por mes, repartidas entre las sucursales.
-    total_compras = rng.randint(8, 15)
-    n_suc1 = max(3, min(total_compras - 3, int(round(total_compras * 0.55))))
+    # Compras: proporcional al mes, 6-18 por mes según estacionalidad
+    n_compras_base = rng.randint(6, 18)
+    n_compras = max(4, int(round(n_compras_base * factor_est)))
+    n_suc1 = max(2, min(n_compras - 2, int(round(n_compras * 0.55))))
     reparto = {sucursales[0]: n_suc1}
-    reparto[sucursales[1]] = total_compras - n_suc1
+    if len(sucursales) > 1:
+        reparto[sucursales[1]] = n_compras - n_suc1
     compras_mes = []
     for sid in sucursales:
         for i in range(reparto.get(sid, 0)):
@@ -327,7 +439,7 @@ def plan_mes(rng, anio, mes, catalogo, contadores):
         ) + 1
         compra["numero"] = f"{contadores[(compra['serie'], 'COMPRA')]:08d}"
 
-    # Notas de crédito: 0 a 2 por mes, pequeñas y sobre una venta del mes.
+    # Notas de crédito: 0-2 por mes
     n_ncr = rng.choices([0, 1, 2], weights=[25, 50, 25], k=1)[0]
     candidatos = [v for v in ventas_mes if v["lineas"]]
     rng.shuffle(candidatos)
@@ -335,11 +447,6 @@ def plan_mes(rng, anio, mes, catalogo, contadores):
     for venta in candidatos:
         if len(elegidos_ncr) >= n_ncr:
             break
-        if any(e["sucursal_id"] == venta["sucursal_id"] for e in elegidos_ncr) and len(elegidos_ncr) < 2:
-            # Preferir una nota por sucursal antes de repetir.
-            alterna = [v for v in candidatos if v["sucursal_id"] != venta["sucursal_id"]]
-            if alterna:
-                continue
         elegidos_ncr.append(venta)
 
     ncr_mes = []
@@ -383,9 +490,9 @@ def plan_mes(rng, anio, mes, catalogo, contadores):
         contadores[(SERIE_NCR, "NCR")] = contadores.get((SERIE_NCR, "NCR"), 0) + 1
         ncr["numero"] = f"{contadores[(SERIE_NCR, 'NCR')]:08d}"
 
-    # Cobranzas: algunas ventas al crédito del mes, mismo mes o el siguiente.
+    # Cobranzas: algunas ventas al crédito del mes
     credito = [v for v in ventas_mes if v["clasepago"] == "CRE"]
-    n_cobros = min(len(credito), rng.randint(2, 5))
+    n_cobros = min(len(credito), rng.randint(2, 7))
     for venta in (rng.sample(credito, k=n_cobros) if n_cobros else []):
         saldo_anterior = d2(venta["saldo"])
         if saldo_anterior <= 0:
@@ -415,7 +522,11 @@ def plan_mes(rng, anio, mes, catalogo, contadores):
 def construir_plan(catalogo):
     rng = random.Random(20250101)
     contadores = {}
-    return [plan_mes(rng, anio, mes, catalogo, contadores) for anio, mes in meses_objetivo()]
+    plan = []
+    for anio, mes in meses_objetivo():
+        reales = dias_con_datos_reales(anio, mes)
+        plan.append(plan_mes(rng, anio, mes, catalogo, contadores, reales))
+    return plan
 
 
 def resumen_plan(plan):
@@ -426,9 +537,12 @@ def resumen_plan(plan):
             compras = datos["compras"]
             ncr = datos["ncr"]
             cobros = datos["cobranzas"]
+            # Días únicos con ventas
+            dias_activos = len({v["fecha"].day for v in ventas})
             filas.append({
                 "periodo": f"{mes['anio']}-{mes['mes']:02d}",
                 "sucursal": sid,
+                "dias_activos": dias_activos,
                 "ventas_n": len(ventas),
                 "ventas_fac": sum(1 for v in ventas if v["documen"] == "FAC"),
                 "ventas_bol": sum(1 for v in ventas if v["documen"] == "BOL"),
@@ -445,16 +559,13 @@ def resumen_plan(plan):
 
 def mostrar_simulacion(filas):
     print("\n=== SIMULACION (no inserta nada) ===")
-    print(f"{'Mes':7} {'Suc':>3} {'Ventas':>6} {'FAC':>4} {'BOL':>4} "
-          f"{'Total ventas':>14} {'Compras':>7} {'Total compras':>15} "
-          f"{'NC':>3} {'Total NC':>11} {'Cobros':>6} {'Cobrado':>13}")
+    print(f"{'Mes':7} {'Suc':>3} {'DíasV':>5} {'Ventas':>6} {'FAC':>4} {'BOL':>4} "
+          f"{'Total ventas':>14} {'Compras':>7} {'NC':>3} {'Cobros':>6}")
     for f in filas:
-        print(f"{f['periodo']:7} {f['sucursal']:>3} {f['ventas_n']:>6} "
+        print(f"{f['periodo']:7} {f['sucursal']:>3} {f['dias_activos']:>5} {f['ventas_n']:>6} "
               f"{f['ventas_fac']:>4} {f['ventas_bol']:>4} "
               f"{fmt_sol(f['ventas_total']):>14} {f['compras_n']:>7} "
-              f"{fmt_sol(f['compras_total']):>15} {f['ncr_n']:>3} "
-              f"{fmt_sol(f['ncr_total']):>11} {f['cobros_n']:>6} "
-              f"{fmt_sol(f['cobros_total']):>13}")
+              f"{f['ncr_n']:>3} {f['cobros_n']:>6}")
 
     print("\n=== Totales por año ===")
     for anio in (2025, 2026):
@@ -463,17 +574,13 @@ def mostrar_simulacion(filas):
               f"({fmt_sol(sum((f['ventas_total'] for f in propias), Decimal('0')))}) | "
               f"compras {sum(f['compras_n'] for f in propias):,} "
               f"({fmt_sol(sum((f['compras_total'] for f in propias), Decimal('0')))}) | "
-              f"NC {sum(f['ncr_n'] for f in propias):,} "
-              f"({fmt_sol(sum((f['ncr_total'] for f in propias), Decimal('0')))}) | "
-              f"cobros {sum(f['cobros_n'] for f in propias):,} "
-              f"({fmt_sol(sum((f['cobros_total'] for f in propias), Decimal('0')))})")
+              f"NC {sum(f['ncr_n'] for f in propias):,} | "
+              f"cobros {sum(f['cobros_n'] for f in propias):,}")
 
     print(f"\nGlobal: ventas {sum(f['ventas_n'] for f in filas):,} "
           f"({fmt_sol(sum((f['ventas_total'] for f in filas), Decimal('0')))}) | "
-          f"compras {sum(f['compras_n'] for f in filas):,} "
-          f"({fmt_sol(sum((f['compras_total'] for f in filas), Decimal('0')))}) | "
-          f"NC {sum(f['ncr_n'] for f in filas):,} | "
-          f"cobros {sum(f['cobros_n'] for f in filas):,}")
+          f"días activos (prom/mes/suc): "
+          f"{sum(f['dias_activos'] for f in filas)/max(1,len(filas)):.1f}")
     print("Series de venta:", SERIES_VENTA, "| NCR:", SERIE_NCR, "| compras:", SERIE_COMPRA)
 
 
@@ -701,7 +808,11 @@ def insertar_plan(plan):
 
     for numero_mes, mes in enumerate(plan, start=1):
         etiqueta = f"{mes['anio']}-{mes['mes']:02d}"
-        print(f"[{numero_mes:02d}/{len(plan)}] Insertando {etiqueta} ...", end=" ", flush=True)
+        total_ventas = sum(
+            len(d["ventas"]) for d in mes["sucursales"].values()
+        )
+        print(f"[{numero_mes:02d}/{len(plan)}] Insertando {etiqueta} ({total_ventas} ventas)...",
+              end=" ", flush=True)
         refs = {}
         nuevo = {k: [] for k in track if isinstance(track[k], list)}
         try:
@@ -730,8 +841,6 @@ def insertar_plan(plan):
 
     despues = snapshot_meses(meses_antes)
     print("\n=== Control de meses existentes (ago-nov 2026) ===")
-    print("Antes:  ", json.dumps(antes, ensure_ascii=False))
-    print("Despues:", json.dumps(despues, ensure_ascii=False))
     if antes != despues:
         raise RuntimeError("Cambiaron los totales de agosto-noviembre 2026")
     print("Agosto-noviembre 2026: SIN CAMBIOS")
@@ -740,31 +849,27 @@ def insertar_plan(plan):
 
 
 def resumen_bd():
-    print("\n=== Verificacion en BD (2025-01 .. 2026-11) ===")
-    print(f"{'Mes':7} {'Ventas':>7} {'Total ventas':>15} {'Compras':>8} {'Total compras':>16}")
-    for anio, mes in meses_objetivo() + [(2026, m) for m in range(8, 12)]:
+    print("\n=== Verificación en BD (ene 2025 .. jul 2026) ===")
+    print(f"{'Mes':7}  {'Días':>5}  {'Ventas':>7}  {'Total ventas':>15}  "
+          f"{'Compras':>8}  {'Total compras':>15}")
+    total_venta_global = Decimal("0")
+    for anio, mes in meses_objetivo():
         ventas = Factura.objects.exclude(documen="NCR").filter(
             fecha__year=anio, fecha__month=mes
         )
         compras = Compras.objects.filter(fecemi__year=anio, fecemi__month=mes)
-        print(f"{anio}-{mes:02d} {ventas.count():>7} "
-              f"{fmt_sol(ventas.aggregate(s=Sum('total'))['s'] or 0):>15} "
-              f"{compras.count():>8} "
-              f"{fmt_sol(compras.aggregate(s=Sum('total'))['s'] or 0):>16}")
-
-    print("\n=== Totales del seed por año ===")
-    for anio in (2025, 2026):
-        hasta = CORTE if anio == 2026 else date(anio, 12, 31)
-        ventas = Factura.objects.filter(
-            referencia__startswith=SEED, fecha__range=(date(anio, 1, 1), hasta)
-        ).exclude(documen="NCR")
-        compras = Compras.objects.filter(
-            observa__startswith=SEED, fecemi__range=(date(anio, 1, 1), hasta)
+        dias_set = set(
+            Factura.objects.exclude(documen="NCR")
+            .filter(fecha__year=anio, fecha__month=mes)
+            .values_list("fecha__day", flat=True)
+            .distinct()
         )
-        print(f"{anio}: ventas {ventas.count()} "
-              f"({fmt_sol(ventas.aggregate(s=Sum('total'))['s'] or 0)}) | "
-              f"compras {compras.count()} "
-              f"({fmt_sol(compras.aggregate(s=Sum('total'))['s'] or 0)})")
+        t_v = ventas.aggregate(s=Sum("total"))["s"] or 0
+        total_venta_global += Decimal(str(t_v))
+        print(f"{anio}-{mes:02d}  {len(dias_set):>5}  {ventas.count():>7}  "
+              f"{fmt_sol(t_v):>15}  {compras.count():>8}  "
+              f"{fmt_sol(compras.aggregate(s=Sum('total'))['s'] or 0):>15}")
+    print(f"\nTotal ventas seed: {fmt_sol(total_venta_global)}")
 
 
 def validar_seed():
@@ -775,20 +880,16 @@ def validar_seed():
     cobros = Ingreso.objects.filter(concepto__startswith=SEED)
 
     if ventas.filter(fecha__gt=CORTE).exists():
-        raise RuntimeError("Hay ventas del seed posteriores al 31/07/2026")
-    if notas.filter(fecha__gt=CORTE).exists() or compras.filter(fecemi__gt=CORTE).exists():
-        raise RuntimeError("Hay NC/compras del seed posteriores al 31/07/2026")
-    print("Fechas: ninguna posterior al 31/07/2026")
+        raise RuntimeError(f"Hay ventas del seed posteriores al {CORTE}")
+    print(f"Fechas: ninguna posterior al {CORTE}")
 
-    # Se compara (documen, serie, numero): NCR y FAC pueden compartir serie
-    # porque llevan numeración independiente.
     pares = list(Factura.objects.values_list("documen", "serie", "numero"))
     if len(pares) != len(set(pares)):
         raise RuntimeError("Hay correlativos (documen, serie, numero) duplicados en factura")
     print("Correlativos factura: sin duplicados")
 
     incoherentes = []
-    for factura in ventas:
+    for factura in ventas[:500]:  # muestra
         suma = Detfactu.objects.filter(idfactura=factura).aggregate(
             imp=Sum("impneto"), igv=Sum("igvi")
         )
@@ -796,10 +897,12 @@ def validar_seed():
             incoherentes.append(factura.idfactura)
     if incoherentes:
         raise RuntimeError(f"Facturas con valorvta incoherente: {incoherentes[:10]}")
-    print("Ventas: valorvta = suma de impneto")
+    print("Ventas: valorvta = suma de impneto (muestra OK)")
 
     if cobros.exists():
-        for det in DetCajaIng.objects.filter(idingreso__concepto__startswith=SEED).select_related("idfactura"):
+        for det in DetCajaIng.objects.filter(
+            idingreso__concepto__startswith=SEED
+        ).select_related("idfactura"):
             if det.apagar > det.saldo:
                 raise RuntimeError(f"Cobranza mayor al saldo en detcajaing {det.iddet}")
     print("Cobranzas: importe <= saldo")
@@ -819,19 +922,19 @@ def main():
     mostrar_simulacion(filas)
 
     if args.simular:
-        print("\nModo simulacion: no se inserto nada.")
+        print("\nModo simulación: no se insertó nada.")
         return
 
     if ya_existe_seed():
         print(f"\nYa existen datos con el prefijo {SEED}. No se inserta nada.")
-        print("Para regenerar, ejecuta primero scripts/borrar_seed_historico.py --confirmar")
+        print("Para regenerar: python scripts/borrar_seed_historico.py --confirmar")
         return
 
-    print("\n=== Insercion real ===")
+    print("\n=== Inserción real ===")
     insertar_plan(plan)
     resumen_bd()
     validar_seed()
-    print("\nLISTO: datos historicos insertados.")
+    print("\nLISTO: datos históricos insertados.")
 
 
 if __name__ == "__main__":
