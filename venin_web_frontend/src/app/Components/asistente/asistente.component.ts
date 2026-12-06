@@ -3319,10 +3319,21 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     } else if (granularidad === 'año') {
       const [yA] = inicioActual.split('-').map(Number);
       const [yB] = inicioAnterior.split('-').map(Number);
+      // Si el periodo comparado termina a mitad de mes, etiquetar ese mes (ej. "Dic (hasta el 06/12)").
+      const _finRef = finActual || finAnterior || '';
+      const [_fy, _fm, _fd] = _finRef ? _finRef.split('-').map(Number) : [0, 0, 0];
+      const _finRefDia = _fd;
+      const _finRefMes = _fm;
+      const _finRefUltimoDia = (_fy && _fm) ? new Date(_fy, _fm, 0).getDate() : 0;
+      const _mesParcial = (_finRefDia > 0 && _finRefUltimoDia > 0 && _finRefDia < _finRefUltimoDia) ? _finRefMes : 0;
       for (let m = 1; m <= 12; m++) {
         const kA = String(m).padStart(2, '0') + '/' + yA;
         const kB = String(m).padStart(2, '0') + '/' + yB;
-        labelsDisplay.push(MESES[m - 1]);
+        let _labelMes = MESES[m - 1];
+        if (_mesParcial && m === _mesParcial) {
+          _labelMes = MESES[m - 1] + ' (hasta el ' + String(_finRefDia).padStart(2, '0') + '/' + String(_finRefMes).padStart(2, '0') + ')';
+        }
+        labelsDisplay.push(_labelMes);
         const okA = enPeriodo(isoFecha(new Date(yA, m - 1, 1)), inicioActual, finActual);
         const okB = enPeriodo(isoFecha(new Date(yB, m - 1, 1)), inicioAnterior, finAnterior);
         fechasActual.push(kA);   valoresActual.push(okA ? (mapActual.get(kA) !== undefined ? mapActual.get(kA) : 0) : null);

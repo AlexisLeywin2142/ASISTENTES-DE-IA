@@ -21,10 +21,10 @@ logger = logging.getLogger(__name__)
 # Detecta "solo los días comparados" (Opción A del gráfico mes en curso)
 _RE_SOLO_DIAS_CMP = _re.compile(
     r"\b("
-    r"solo\s+(?:los\s+)?d[ií]as?\s+comparados?"
-    r"|quiero\s+(?:ver\s+)?solo\s+(?:los\s+)?d[ií]as?"
-    r"|mu[eé]strame?\s+solo\s+(?:los\s+)?d[ií]as?\s+comparados?"
-    r"|solo\s+(?:los\s+)?comparados?"
+    r"solo\s+(?:los\s+)?d[ií]as?\s+comparad[oa]s?"
+    r"|quiero\s+(?:ver\s+)?solo\s+(?:los\s+)?d[ií]as?(?:\s+comparad[oa]s?)?"
+    r"|mu[eé]strame?\s+solo\s+(?:los\s+)?d[ií]as?\s+comparad[oa]s?"
+    r"|solo\s+(?:los\s+)?comparad[oa]s?"
     r")\b",
     _re.IGNORECASE
 )
@@ -824,11 +824,37 @@ def _resp_comparacion_chat(context: dict, pregunta: str, ini_a, fin_a,
             return "el " + _bajo
         return _txt[:1].lower() + _txt[1:]
 
+    # Mes en curso (Opción B): A es el mes actual parcial y B es un mes completo.
+    _mes_en_curso_resp = False
+    _corte_dia_resp = None
+    try:
+        import calendar as _cal_chat
+        _hoy_chat = _d_chat.today()
+        _ult_a_chat = _cal_chat.monthrange(ini_a.year, ini_a.month)[1]
+        _ult_b_chat = _cal_chat.monthrange(ini_b.year, ini_b.month)[1]
+        _mes_en_curso_resp = (
+            granularidad == "mes"
+            and ini_a.year == _hoy_chat.year and ini_a.month == _hoy_chat.month
+            and ini_a.day == 1 and fin_a.day < _ult_a_chat
+            and ini_b.day == 1 and fin_b.day == _ult_b_chat
+        )
+        if _mes_en_curso_resp:
+            _corte_dia_resp = fin_a.day
+    except Exception:
+        _mes_en_curso_resp = False
+        _corte_dia_resp = None
+
+    _pregunta_final = "¿Quieres la tabla de variación o preparar el reporte?"
+    if _mes_en_curso_resp and _corte_dia_resp:
+        _pregunta_final = (
+            f"¿Quieres ver solo los días comparados (1 al {_corte_dia_resp})"
+            f" o lo prefieres en línea, en tabla o como reporte?"
+        )
     texto = (
         f"Aquí tienes la comparación de {_en_frase_chat(label_a)} con "
         f"{_en_frase_chat(label_b)}, "
         f"{'día por día' if granularidad in ('dia', 'mes') else 'por semana'}. "
-        "¿Quieres la tabla de variación o preparar el reporte?"
+        f"{_pregunta_final}"
     )
     _ta_act = {k: v for k, v in (
         (get_contexto_activo(context["user_id"]) or {}).get("tema_activo") or {}
@@ -842,6 +868,7 @@ def _resp_comparacion_chat(context: dict, pregunta: str, ini_a, fin_a,
         "granularidad": granularidad,
         "categoria": _ta_act.get("categoria") or "ventas",
         "grafico_activo": True,
+        "mes_en_curso": bool(_mes_en_curso_resp),
     })
     upsert_contexto(
         context["user_id"],
@@ -886,6 +913,12 @@ def _respuesta_comparar_sobre_resultado(context: dict, pregunta: str,
     if not pide_comparar and not por_dia:
         return None
     tema = tema_activo or {}
+    # "solo los dias comparados" / "si" en contexto de mes_en_curso (Opción B):
+    # lo maneja _responder_solo_dias_comparados para no rehacer la comparación completa.
+    if tema.get("mes_en_curso") and (
+            _RE_SOLO_DIAS_CMP.search(t)
+            or _re.match(r'^s[ií][\s,.!]*$', t)):
+        return None
     # «ventas del mes pasado por dia» es un pedido nuevo, no un seguimiento.
     if por_dia and not pide_comparar and not (
             tema.get("es_comparacion") or _RE_INICIO_SEGUIMIENTO.match(t)):

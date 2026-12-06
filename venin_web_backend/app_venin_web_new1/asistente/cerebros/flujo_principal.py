@@ -1187,6 +1187,10 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
                       or ("reporte" in _tn_cmp and any(
                           k in _tn_cmp for k in ("ese", "esta", "con", "así", "asi")))
                       or (_tn_cmp.startswith("quiero") and "reporte" in _tn_cmp))
+        # Mes en curso (Opción B): "sí" debe ir a "solo los días comparados" (F13b),
+        # no abrir la vista previa del reporte.
+        if _es_si_cmp and _ta_cmp_early.get("mes_en_curso") and not _re.search(r"\breporte\b", _tn_cmp):
+            _es_si_cmp = False
         if _es_si_cmp:
             try:
                 _cmp_datos = _armar_comparacion_reporte(_ta_cmp_early, context)

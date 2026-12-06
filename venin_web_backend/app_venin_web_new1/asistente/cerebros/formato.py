@@ -104,6 +104,21 @@ def _limpiar_titulo_plantilla(titulo: str) -> str:
     return _SUCURSAL_NOTICE_RE.sub('', titulo).strip() or titulo
 
 
+def _limpiar_titulo_truncado(titulo: str) -> str:
+    """Quita preposiciones/artículos colgantes cuando Gemini trunca el título."""
+    if not titulo:
+        return titulo
+    t = str(titulo).strip()
+    for _ in range(3):
+        nuevo = _re.sub(
+            r'\s+(?:por|de|en|a|al|del|con|y|o|e|el|la|los|las|un|una)\s*$',
+            '', t, flags=_re.IGNORECASE).strip()
+        if nuevo == t:
+            break
+        t = nuevo
+    return t
+
+
 def _desglose_tipo_doc_semana(context: dict, hoy=None):
     """Desglose de facturas/boletas de la semana en curso hasta hoy.
 
@@ -413,7 +428,8 @@ def _fmt_titulo_respuesta(r: dict, pregunta: str) -> str:
     if not base:
         return "Resultado de tu consulta"
     palabras = base.split()[:5]
-    return (" ".join(palabras).strip(".,:;!?") or "Resultado de tu consulta")[:60]
+    titulo = (" ".join(palabras).strip(".,:;!?") or "Resultado de tu consulta")[:60]
+    return _limpiar_titulo_truncado(titulo)
 
 
 _FMT_PREGUNTA_RE = _re.compile(r"¿[^\n?]*\?|[^\n.?!]*\?(?=\s|$)")
@@ -493,8 +509,9 @@ def _formatear_respuesta_estandar(r: dict, pregunta: str = "") -> dict:
         r["pregunta"] = _fmt_sin_markdown(preg or _preg_err or "¿Lo intentamos de nuevo?")
         return r
 
-    r["titulo"] = (_fmt_sin_markdown(r.get("titulo"))[:70]
-                   or _fmt_sin_markdown(_fmt_titulo_respuesta(r, pregunta))[:70])
+    _titulo_raw = (_fmt_sin_markdown(r.get("titulo"))[:70]
+                    or _fmt_sin_markdown(_fmt_titulo_respuesta(r, pregunta))[:70])
+    r["titulo"] = _limpiar_titulo_truncado(_titulo_raw) or _titulo_raw
     r["tarjetas"] = r.get("tarjetas") or []
     r["lista"] = r.get("lista") or _fmt_lista_respuesta(r)
 
