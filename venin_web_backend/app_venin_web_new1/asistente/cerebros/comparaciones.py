@@ -812,7 +812,15 @@ def _resp_comparacion_chat(context: dict, pregunta: str, ini_a, fin_a,
     elif granularidad == "semana":
         fin_cmp = min(fin_b, hoy - _td_chat(days=7))
     else:
-        fin_cmp = min(fin_a, hoy)
+        # Corte comparable en el periodo B: mismo día que el corte de A (evita mezclar años).
+        _corte_ref = min(fin_a, hoy)
+        try:
+            import calendar as _cal_cmp
+            _ult_b_cmp = _cal_cmp.monthrange(ini_b.year, ini_b.month)[1]
+            fin_cmp = ini_b.replace(day=min(_corte_ref.day, _ult_b_cmp))
+            fin_cmp = min(fin_cmp, fin_b)
+        except Exception:
+            fin_cmp = min(fin_b, _corte_ref)
     def _en_frase_chat(valor: str) -> str:
         _txt = str(valor or "").strip()
         if not _txt:

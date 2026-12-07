@@ -1885,6 +1885,12 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       // «Aquí tienes el gráfico y la tabla…» es texto final: compararLibre()
       // no debe sobrescribirlo con el resumen de datos que trae la 2.ª petición.
       (msg as any).textoDefinitivo = (r as any).texto_definitivo === true;
+      // Asegurar que la pregunta final del backend se muestre (el texto corto no la incluye).
+      if (msg.preguntaFinal && msg.textoEstructurado
+          && !msg.textoEstructurado.includes(msg.preguntaFinal.slice(0, 25))) {
+        msg.textoEstructurado = (msg.textoEstructurado.trim() + ' ' + msg.preguntaFinal).trim();
+        msg.preguntaFinal = '';
+      }
       // Minimal graficoDatos so the chart canvas is rendered
       const _tipoMapCL: {[k: string]: string} = {barras: 'bar', lineas: 'line', apiladas: 'bar', barras_h: 'horizontalBar'};
       const _tipoChartCL = _tipoMapCL[r.grafico_tipo] || 'bar';
@@ -3228,6 +3234,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
             msg.texto = r.respuesta_texto;
             msg.textoEstructurado = r.respuesta_texto;
             msg.preguntaFinal = '';   // el texto ya termina con UNA pregunta útil
+            this._prepararMensaje(msg);
           }
           this._scheduleChart(msg);
         } else {
@@ -3346,7 +3353,17 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       const [yB, mB] = inicioAnterior.split('-').map(Number);
       const lastA  = new Date(yA, mA, 0).getDate();
       const lastB  = new Date(yB, mB, 0).getDate();
-      const maxDays = Math.max(lastA, lastB);
+      const maxDaysFull = Math.max(lastA, lastB);
+      let maxDays = maxDaysFull;
+      // Opcion A (solo dias comparados) o comparaciones parciales: no mostrar dias vacios al final.
+      // Opcion B usa finBComparado + finB completo para mostrar el mes entero.
+      const _esOpcionB = !!(msg as any).comparacionLibreFinBComparado && !(msg as any).soloDias;
+      if (!_esOpcionB) {
+        const limA = finActual ? Math.min(Number(finActual.slice(8, 10)) || lastA, lastA) : lastA;
+        const limB = finAnterior ? Math.min(Number(finAnterior.slice(8, 10)) || lastB, lastB) : lastB;
+        const lim = Math.max(limA, limB);
+        if (lim > 0 && lim < maxDaysFull) { maxDays = lim; }
+      }
       for (let day = 1; day <= maxDays; day++) {
         labelsDisplay.push(String(day));
         if (day <= lastA) {

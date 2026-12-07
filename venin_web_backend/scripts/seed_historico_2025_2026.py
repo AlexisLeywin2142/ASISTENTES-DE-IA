@@ -250,6 +250,24 @@ def dias_con_cualquier_venta(anio, mes):
         return {row[0] for row in cur.fetchall()}
 
 
+def dias_con_venta_por_sucursal(anio, mes):
+    """Días del mes con CUALQUIER venta, desglosados por sucursal.
+    Retorna {idsucursal: set_of_days}. Usado en --completar para dic,
+    donde una sucursal puede tener un día y otra no."""
+    inicio = date(anio, mes, 1).isoformat()
+    fin = fin_mes(anio, mes).isoformat()
+    with connection.cursor() as cur:
+        cur.execute(
+            "SELECT idsucursal, DAY(fecha) FROM factura "
+            "WHERE fecha BETWEEN %s AND %s AND documen != 'NCR'",
+            [inicio, fin],
+        )
+        result = {}
+        for sid, dia in cur.fetchall():
+            result.setdefault(sid, set()).add(dia)
+    return result
+
+
 def dias_con_null_ref(anio, mes):
     """Días del mes con facturas de referencia NULL (seed previo no rastreado).
     El modo --boost salta solo estos días para no alterar datos no gestionados."""
@@ -399,7 +417,8 @@ def nueva_compra(rng, anio, mes, sucursal_id, indice, catalogo):
     }
 
 
-def plan_mes(rng, anio, mes, catalogo, contadores, dias_reales, corte=None):
+def plan_mes(rng, anio, mes, catalogo, contadores, dias_reales, corte=None,
+             target_por_sucursal=None):
     """
     Genera el plan día a día:
     - Lun-Vie: 87% activos × factor_estacionalidad
@@ -408,6 +427,8 @@ def plan_mes(rng, anio, mes, catalogo, contadores, dias_reales, corte=None):
     - Comprobantes por día activo: 2-10 (antes del factor), tipo chica/media/grande
     - Crecimiento interanual aplicado en 2026
     - corte: fecha límite (default: CORTE global)
+    - target_por_sucursal: {sid: float} — si se pasa, detiene la generación por sucursal
+      cuando el total acumulado alcanza el target.
     """
     corte_ef = corte if corte is not None else CORTE
     factor_est = ESTACIONALIDAD[mes]
@@ -418,6 +439,7 @@ def plan_mes(rng, anio, mes, catalogo, contadores, dias_reales, corte=None):
     datos = {sid: {"ventas": [], "compras": [], "ncr": [], "cobranzas": []}
              for sid in sucursales}
     ventas_mes = []
+    acum_suc = {sid: 0.0 for sid in sucursales} if target_por_sucursal else None
 
     dias_del_mes = monthrange(anio, mes)[1]
 
@@ -425,7 +447,7 @@ def plan_mes(rng, anio, mes, catalogo, contadores, dias_reales, corte=None):
         d = date(anio, mes, dia)
         if d > corte_ef:
             break
-        if dia in dias_reales:
+        if isinstance(dias_reales, set) and dia in dias_reales:
             continue
 
         dow = d.weekday()  # 0=Lun, 5=Sáb, 6=Dom
@@ -444,6 +466,10 @@ def plan_mes(rng, anio, mes, catalogo, contadores, dias_reales, corte=None):
             rango_base = RANGO_COMP_LABORAL
 
         for sid in sucursales:
+            if isinstance(dias_reales, dict) and dia in dias_reales.get(sid, set()):
+                continue
+            if acum_suc is not None and acum_suc[sid] >= target_por_sucursal.get(sid, float("inf")):
+                continue
             n_base = rng.randint(*rango_base)
             n_comp = max(1, min(int(round(n_base * factor_total)), COMP_MAX_DIA))
 
@@ -456,6 +482,8 @@ def plan_mes(rng, anio, mes, catalogo, contadores, dias_reales, corte=None):
                 venta = nueva_venta(rng, anio, mes, dia, sid, i, documen, catalogo, tipo)
                 datos[sid]["ventas"].append(venta)
                 ventas_mes.append(venta)
+                if acum_suc is not None:
+                    acum_suc[sid] += float(venta["total"])
 
     # Numeración por serie en orden de fecha
     for venta in sorted(ventas_mes, key=lambda v: (v["fecha"], v["ref"])):
@@ -627,8 +655,8 @@ def construir_plan_completar(catalogo):
             # Ago-nov ya tienen seed; ocupar todos los días activos evita duplicados
             reales = dias_con_cualquier_venta(anio, mes)
         else:
-            # Dic: solo saltar días con referencia NULL para poder sembrar dic 5-30
-            reales = dias_con_datos_reales(anio, mes)
+            # Dic: check por sucursal — días ocupados en Lima no bloquean a Yura
+            reales = dias_con_venta_por_sucursal(anio, mes)
         plan.append(plan_mes(rng, anio, mes, catalogo, contadores, reales, corte=CORTE_COMPLETAR))
     return plan
 
@@ -1245,6 +1273,86 @@ def validar_seed(corte=None):
           "| Compras seed:", compras.count(), "| Cobros seed:", cobros.count())
 
 
+def reseed_enero_2026(catalogo):
+    """Borra seed enero 2026 y lo re-genera apuntando a +8% sobre enero 2025 por sucursal."""
+    # 1. Base enero 2025 por sucursal
+    with connection.cursor() as cur:
+        cur.execute(
+            "SELECT idsucursal, COALESCE(SUM(total), 0) FROM factura "
+            "WHERE YEAR(fecha)=2025 AND MONTH(fecha)=1 AND documen != 'NCR' "
+            "GROUP BY idsucursal"
+        )
+        base_2025 = {int(row[0]): float(row[1]) for row in cur.fetchall()}
+
+    targets = {sid: tot * 1.08 for sid, tot in base_2025.items()}
+    print("Targets enero 2026 por sucursal:")
+    for sid, t in targets.items():
+        print(f"  Sucursal {sid}: base 2025 S/ {base_2025[sid]:,.2f} -> target S/ {t:,.2f}")
+
+    # 2. Borrar seed enero 2026 (ventas + NCR)
+    ids_borrar = list(
+        Factura.objects.filter(
+            fecha__year=2026, fecha__month=1, referencia__startswith=SEED
+        ).values_list("idfactura", flat=True)
+    )
+    if ids_borrar:
+        det_caja = DetCajaIng.objects.filter(idfactura__in=ids_borrar)
+        ingreso_ids = list(det_caja.values_list("idingreso", flat=True).distinct())
+        det_caja.delete()
+        Ingreso.objects.filter(idingreso__in=ingreso_ids).delete()
+        Detfactu.objects.filter(idfactura__in=ids_borrar).delete()
+        Factura.objects.filter(idfactura__in=ids_borrar).delete()
+        print(f"Borradas {len(ids_borrar)} facturas seed enero 2026.")
+    else:
+        print("No hay seed enero 2026 para borrar.")
+
+    # 3. Re-generar con cap de total por sucursal.
+    # El estado del RNG al entrar a enero 2026 en construir_plan es random.Random(20250101)
+    # sin cambios: los 12 meses de 2025 saltan todos los días (datos reales) y no llaman a rng.
+    rng = random.Random(20250101)
+    contadores = max_contadores_series()
+    plan = [plan_mes(
+        rng, 2026, 1, catalogo, contadores,
+        dias_reales=set(),
+        corte=date(2026, 1, 31),
+        target_por_sucursal=targets,
+    )]
+
+    # 4. Insertar (loop directo, sin el snapshot-check de ago-nov)
+    track = {
+        "seed": SEED, "generado": datetime.now().isoformat(timespec="seconds"),
+        "rango": [date(2026, 1, 1).isoformat(), date(2026, 1, 31).isoformat()],
+        "factura_venta": [], "factura_ncr": [], "detfactu": [],
+        "compras": [], "detcompra": [], "ingreso": [], "detcajaing": [],
+    }
+    mes_data = plan[0]
+    total_ventas = sum(len(d["ventas"]) for d in mes_data["sucursales"].values())
+    print(f"Insertando 2026-01 ({total_ventas} ventas)...", end=" ", flush=True)
+    refs = {}
+    nuevo = {k: [] for k in track if isinstance(track[k], list)}
+    with transaction.atomic():
+        for sid, datos in mes_data["sucursales"].items():
+            for venta in datos["ventas"]:
+                insertar_venta(venta, nuevo, refs)
+            for ncr in datos["ncr"]:
+                insertar_ncr(ncr, nuevo, refs)
+            for cobranza in datos["cobranzas"]:
+                insertar_cobranza(cobranza, nuevo, refs)
+    print(f"OK ventas={len(nuevo['factura_venta'])} cobros={len(nuevo['ingreso'])}")
+
+    # 5. Verificar resultado
+    total_26 = (
+        Factura.objects.filter(fecha__year=2026, fecha__month=1)
+        .exclude(documen="NCR")
+        .aggregate(s=Sum("total"))["s"] or 0
+    )
+    total_25 = sum(base_2025.values())
+    pct = ((float(total_26) / total_25) - 1) * 100 if total_25 else 0
+    print(
+        f"\nEnero: 2025 S/ {total_25:,.2f} -> 2026 S/ {float(total_26):,.2f} ({pct:+.1f}%)"
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description="Seed histórico 2025-01 a 2026-12")
     parser.add_argument("--simular", action="store_true", help="No inserta; solo muestra el plan")
@@ -1257,6 +1365,12 @@ def main():
         "--boost",
         action="store_true",
         help="Rellena la brecha ago-dic 2026 hasta ~10 %% encima de 2025",
+    )
+    parser.add_argument(
+        "--reseed-enero",
+        action="store_true",
+        dest="reseed_enero",
+        help="Borra seed enero 2026 y lo re-siembra apuntando a +8%% sobre enero 2025",
     )
     args = parser.parse_args()
 
@@ -1289,6 +1403,10 @@ def main():
         resumen_bd_completar()
         validar_seed(corte=CORTE_COMPLETAR)
         print("\nLISTO: completar dic 2026 insertado.")
+        return
+
+    if args.reseed_enero:
+        reseed_enero_2026(catalogo)
         return
 
     plan = construir_plan(catalogo)
