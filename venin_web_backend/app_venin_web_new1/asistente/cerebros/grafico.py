@@ -522,10 +522,19 @@ def _responder_cambio_grafico(context, pregunta, start_time, conv, contexto_acti
                 "barras": "barras", "barras_h": "barras horizontales",
                 "lineas": "líneas", "apiladas": "barras apiladas",
             }.get(_new_tipo_cg, _new_tipo_cg)
-            _resp_cg = (
-                "Aquí tienes la comparación en gráfico."
-                "\n¿Lo preparo como reporte o lo quieres en barras?"
-            )
+            _solo_dias_cg = bool(_ta_cg.get("solo_dias"))
+            _mes_en_curso_cg = bool(_ta_cg.get("mes_en_curso"))
+            if _mes_en_curso_cg and not _solo_dias_cg:
+                _corte_cg = None
+                try:
+                    _corte_cg = int(str(_ta_cg.get("fin_b_comparado") or _ta_cg.get("fecha_fin") or "")[8:10]) or None
+                except Exception:
+                    _corte_cg = None
+                _preg_cg = (f"¿Quieres ver solo los días comparados (1 al {_corte_cg}) o lo prefieres en barras, en tabla o como reporte?"
+                            if _corte_cg else "¿Lo prefieres en barras, en tabla o como reporte?")
+            else:
+                _preg_cg = "¿Lo prefieres en barras, en tabla o como reporte?"
+            _resp_cg = f"Aquí tienes la comparación en {_tipo_txt_cg}. {_preg_cg}"
             log_query(
                 user_id=context["user_id"],
                 username=context["username"],
@@ -536,17 +545,22 @@ def _responder_cambio_grafico(context, pregunta, start_time, conv, contexto_acti
                 sql_generado="",
                 tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
             )
+            _ta_keep = dict(_ta_cg)
+            _ta_keep["grafico_tipo"] = _new_tipo_cg
+            _ta_keep["grafico_activo"] = True
             upsert_contexto(
                 context["user_id"],
                 nuevo_turno={"pregunta": pregunta[:300], "resumen": _resp_cg[:300],
                              "ts": datetime.now().isoformat()},
-                tema_activo=None,
+                tema_activo=_ta_keep,
                 pregunta_pendiente=None,
             )
             return {
                 "success": True,
                 "tipo_respuesta": "comparacion_libre",
                 "respuesta": _resp_cg,
+                "texto": f"Aquí tienes la comparación en {_tipo_txt_cg}.",
+                "pregunta": _preg_cg,
                 "grafico_tipo":   _new_tipo_cg,
                 "inicio_a":      _ta_cg.get("fecha_inicio"),
                 "fin_a":         _ta_cg.get("fecha_fin"),
@@ -558,6 +572,8 @@ def _responder_cambio_grafico(context, pregunta, start_time, conv, contexto_acti
                 "label_b":       _lbl_b_cg,
                 "label_largo_b": _ta_cg.get("label_largo_b") or _lbl_b_cg,
                 "granularidad":  _ta_cg.get("granularidad") or "mes",
+                "solo_dias": _solo_dias_cg,
+                "mes_en_curso": _mes_en_curso_cg,
                 "puede_generar_reporte": False,
                 "sugerencia":    None,
                 "plantilla_disponible": None,

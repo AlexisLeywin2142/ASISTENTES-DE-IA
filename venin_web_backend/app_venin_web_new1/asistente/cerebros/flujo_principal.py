@@ -1558,8 +1558,10 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
         not _tipo_cambio and _pide_agregar_grafico(pregunta))
     if _agregar_grafico_sin_tipo:
         _tipo_cambio = "lineas"
+    _ta_cmp_act = ((contexto_activo or {}).get("tema_activo") or {})
     if (_tipo_cambio and not accion and not _pend_intencion
-            and not _es_anio(pregunta) and not _es_clientes_nuevos(pregunta)):
+            and not _es_anio(pregunta) and not _es_clientes_nuevos(pregunta)
+            and not _ta_cmp_act.get("es_comparacion")):
         _conv_cg = get_conversacion_activa(context["user_id"])
         if _conv_cg and _conv_cg.get("sql_generado"):
             try:

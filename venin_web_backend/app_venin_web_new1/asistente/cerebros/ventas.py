@@ -351,6 +351,27 @@ def _respuesta_ventas_por_mes(context: dict, user_id: int, pregunta: str,
     ]
     respuesta = _base_respuesta_ventas(
         context, texto, pregunta, inicio, fin, f"año {anio}")
+    # Gráfico si el usuario lo pidió (p. ej. "por mes en grafico de lineas")
+    _pide_graf = False
+    _tipo_graf = "lineas"
+    try:
+        from .grafico import _CAMBIO_GRAFICO_RE as _cgre
+        _t = str(pregunta or "")
+        _m = _cgre.search(_t)
+        if _m:
+            _pide_graf = True
+            _raw = (_m.group(2) or "").lower().strip()
+            _tipo_graf = "lineas" if ("linea" in _raw or "lineal" in _raw) else ("barras_h" if "horizontal" in _raw else "barras")
+        elif bool(__import__('re').search(r"\b(gr[aá]fic|barras?|l[ií]neas?|lineal)\b", _t.lower())):
+            _pide_graf = True
+            _tl = _t.lower()
+            _tipo_graf = "lineas" if ("linea" in _tl or "línea" in _tl or "lineal" in _tl) else "barras"
+    except Exception:
+        _pide_graf = False
+    _chart_cols, _chart_rows = [], []
+    if _pide_graf and meses:
+        _chart_cols = ["Mes", "Total vendido"]
+        _chart_rows = [[_MESES_NOMBRE[m-1].capitalize()[:3], round(v[1], 2)] for m, v in meses]
     respuesta.update({
         "titulo": titulo,
         "lista": lista,
@@ -362,6 +383,20 @@ def _respuesta_ventas_por_mes(context: dict, user_id: int, pregunta: str,
         ],
         "tiempo_ms": round((time.time() - start_time) * 1000, 2),
     })
+    if _pide_graf and _chart_rows:
+        respuesta.update({
+            "mostrar": "grafico",
+            "mostrar_tabla": False,
+            "columnas": _chart_cols,
+            "filas": _chart_rows,
+            "total_filas": len(_chart_rows),
+            "tiene_grafico": True,
+            "grafico_solicitado": True,
+            "grafico_tipo": _tipo_graf,
+            "grafico_etiqueta": "Mes",
+            "grafico_valor": "Total vendido",
+            "pregunta": "¿Lo quieres en tabla, comparado con el periodo anterior o te lo preparo como documento (PDF/Excel)?",
+        })
     _elapsed = respuesta["tiempo_ms"]
     try:
         log_id = log_query(

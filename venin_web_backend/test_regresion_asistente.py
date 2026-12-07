@@ -782,6 +782,18 @@ SECUENCIAS = [
     # Bug5: «últimos N meses» — ventana exacta desde hoy N meses atrás
     ("bug5_ultimos_3_meses_exacto",
      ["cuanto vendimos los ultimos 3 meses"]),
+    # FIX 06/12/2026: cambio de tipo en comparacion activa conserva ambas series
+    ("comparacion_opcion_b_en_linea",
+     ["como nos fue este mes", "y comparado con diciembre del año pasado", "en línea"]),
+    ("comparacion_opcion_b_en_linea_solo_dias",
+     ["como nos fue este mes", "y comparado con diciembre del año pasado", "en línea", "solo los días comparados"]),
+    ("comparacion_anual_en_lineas",
+     ["compara las ventas de 2025 con 2026", "en líneas"]),
+    ("comparacion_anual_en_barras",
+     ["compara las ventas de 2025 con 2026", "en líneas", "en barras"]),
+    # FIX 06/12/2026: ventas por mes con grafico de lineas
+    ("ventas_por_mes_2026_grafico_lineas",
+     ["ventas de 2026 por mes en grafico de lineas"]),
 ]
 
 
