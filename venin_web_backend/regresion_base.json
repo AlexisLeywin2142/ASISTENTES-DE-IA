@@ -14,7 +14,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Ventas de la semana",
-    "texto": "La semana recién empieza (lunes 30/11), aún no hay ventas registradas. La semana pasada (23/11–29/11) vendimos **S/ 4,475.86**",
+    "texto": "La semana recién empieza (lunes 30/11), aún no hay ventas registradas. La semana pasada (23/11–29/11) vendimos **S/ 12,575.62**",
     "conclusion": "",
     "pregunta": "¿Quieres verlo en tabla o comparar con periodos anteriores?",
     "tarjetas": [],
@@ -30,7 +30,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 17,
+    "nro_filas": 27,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -42,35 +42,35 @@
       "facturas",
       "total_vendido"
     ],
-    "titulo": "Ventas de octubre 2026 por",
-    "texto": "Periodo del 01/10 al 31/10. Vendimos S/ **12,610.07** en **21** comprobantes",
+    "titulo": "Ventas de octubre 2026",
+    "texto": "Periodo del 01/10 al 31/10. Vendimos S/ **105,507.01** en **136** comprobantes",
     "conclusion": "",
     "pregunta": "¿Lo quieres ver en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 12,610.07",
+        "valor": "S/ 105,507.01",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "21",
+        "valor": "136",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "17",
+        "valor": "27",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/10/2026 · S/ 1,726.34",
+        "valor": "13/10/2026 · S/ 13,726.47",
         "tono": "azul"
       }
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Periodo del 01/10 al 31/10. Vendimos S/ 12,610.07 en 21 comprobantes. ¿Lo quiere"
+    "respuesta_inicio": "Periodo del 01/10 al 31/10. Vendimos S/ 105,507.01 en 136 comprobantes. ¿Lo quie"
   },
   "ultimas_5_ventas__0__ultimas 5 ventas": {
     "success": true,
@@ -109,7 +109,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 1,
+    "nro_filas": 3,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -120,18 +120,18 @@
       "vendedor"
     ],
     "titulo": "Ventas por vendedor — octubre 2026",
-    "texto": "En Octubre (01/10 al 31/10), el vendedor admin registró **21** comprobantes por S/ **12,610.07**",
+    "texto": "En Octubre (01/10 al 31/10), se registraron **136** comprobantes por S/ **105,507.01**. Los vendedores con ventas son: admin (S/ **42,603.42**), Juan (S/ **32,818.52**), Alexander (S/ **30,085.07**)",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 12,610.07",
+        "valor": "S/ 105,507.01",
         "tono": "azul"
       },
       {
         "etiqueta": "Vendedores",
-        "valor": "1",
+        "valor": "3",
         "tono": "verde"
       },
       {
@@ -142,7 +142,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "En Octubre (01/10 al 31/10), el vendedor admin registró 21 comprobantes por S/ 1"
+    "respuesta_inicio": "En Octubre (01/10 al 31/10), se registraron 136 comprobantes por S/ 105,507.01. "
   },
   "credito_pendiente__0__ventas al credito pendientes de cobro": {
     "success": true,
@@ -152,7 +152,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 93,
+    "nro_filas": 500,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -164,29 +164,29 @@
       "total"
     ],
     "titulo": "Ventas al crédito pendientes",
-    "texto": "Hay **93** ventas al crédito por cobrar por S/ **61,631.59**. La más antigua es del 06/01 de COMERCIAL FERRETERA UNION E.I.R.L",
+    "texto": "Hay **663** ventas al crédito por cobrar por S/ **515,621.48**. La más antigua es del 02/01 de MULTISERVICIOS FENIX S.R.L",
     "conclusion": "",
     "pregunta": "¿Las quieres ver en tabla, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total pendiente",
-        "valor": "S/ 61,631.59",
+        "valor": "S/ 515,621.48",
         "tono": "rojo"
       },
       {
         "etiqueta": "N.° comprobantes",
-        "valor": "93",
+        "valor": "663",
         "tono": "naranja"
       },
       {
         "etiqueta": "Clientes",
-        "valor": "38",
+        "valor": "50",
         "tono": "azul"
       }
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hay 93 ventas al crédito por cobrar por S/ 61,631.59. La más antigua es del 06/0"
+    "respuesta_inicio": "Hay 663 ventas al crédito por cobrar por S/ 515,621.48. La más antigua es del 02"
   },
   "ventas_diciembre__0__ventas de diciembre": {
     "success": true,
@@ -219,7 +219,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 42,
+    "nro_filas": 69,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -231,35 +231,35 @@
       "facturas",
       "total_vendido"
     ],
-    "titulo": "Ventas de agosto a octubre",
-    "texto": "Periodo del 01/08 al 31/10. Vendimos S/ **30,745.00** en **54** comprobantes",
+    "titulo": "Ventas de agosto a octubre 2026",
+    "texto": "Periodo del 01/08 al 31/10. Vendimos S/ **282,498.54** en **338** comprobantes",
     "conclusion": "",
     "pregunta": "¿Lo quieres ver en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 30,745.00",
+        "valor": "S/ 282,498.54",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "54",
+        "valor": "338",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "42",
+        "valor": "69",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "19/08/2026 · S/ 2,177.10",
+        "valor": "29/09/2026 · S/ 18,557.16",
         "tono": "azul"
       }
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Periodo del 01/08 al 31/10. Vendimos S/ 30,745.00 en 54 comprobantes. ¿Lo quiere"
+    "respuesta_inicio": "Periodo del 01/08 al 31/10. Vendimos S/ 282,498.54 en 338 comprobantes. ¿Lo quie"
   },
   "resumen_anual__0__quiero del todo el anos": {
     "success": true,
@@ -284,13 +284,13 @@
       "Venta neta (sin IGV)"
     ],
     "titulo": "Resultado en tabla",
-    "texto": "Ventas de **2026** del 01/01 al 30/11: total 150.798,**31** (neto 127.795,**20**, IGV 23.003,**11**) en **208** comprobantes (**110** facturas y **98** boletas)",
+    "texto": "Ventas de **2026** del 01/01 al 30/11: total 995.220,**39** (neto 843.407,**00**, IGV 151.813,**39**) en **1390** comprobantes (**775** facturas y **615** boletas)",
     "conclusion": "",
     "pregunta": "¿Lo comparo con el año anterior o prefieres otro periodo, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Ventas de 2026 del 01/01 al 30/11: total 150.798,31 (neto 127.795,20, IGV 23.003"
+    "respuesta_inicio": "Ventas de 2026 del 01/01 al 30/11: total 995.220,39 (neto 843.407,00, IGV 151.81"
   },
   "menu_ventas_1_3__0__ventas": {
     "success": true,
@@ -478,7 +478,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -498,22 +498,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 13,830.94",
+        "valor": "S/ 35,162.71",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "23",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "12",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "19/11/2026 · S/ 13,350.29",
         "tono": "azul"
       }
     ],
@@ -593,7 +593,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 16,
+    "nro_filas": 25,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -605,35 +605,35 @@
       "facturas",
       "total_vendido"
     ],
-    "titulo": "Ventas de noviembre 2026 por",
-    "texto": "Este mes del 01/11 al 30/11 (mes en curso) vendimos S/ **14,025.60** en **19** comprobantes",
+    "titulo": "Ventas de noviembre 2026",
+    "texto": "Este mes del 01/11 al 30/11 (mes en curso) vendimos S/ **100,650.82** en **114** comprobantes",
     "conclusion": "",
     "pregunta": "¿Lo quieres ver en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 14,025.60",
+        "valor": "S/ 100,650.82",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "19",
+        "valor": "114",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "25",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "02/11/2026 · S/ 21,926.99",
         "tono": "azul"
       }
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Este mes del 01/11 al 30/11 (mes en curso) vendimos S/ 14,025.60 en 19 comproban"
+    "respuesta_inicio": "Este mes del 01/11 al 30/11 (mes en curso) vendimos S/ 100,650.82 en 114 comprob"
   },
   "memoria_noviembre__1__en grafico": {
     "success": true,
@@ -643,7 +643,7 @@
     "abre_visor": false,
     "mostrar": "grafico",
     "solo_lectura": null,
-    "nro_filas": 16,
+    "nro_filas": 25,
     "tipo_grafico": "",
     "tiene_grafico": true,
     "tiene_tabla": false,
@@ -669,7 +669,7 @@
     "abre_visor": false,
     "mostrar": "grafico",
     "solo_lectura": null,
-    "nro_filas": 16,
+    "nro_filas": 25,
     "tipo_grafico": "",
     "tiene_grafico": true,
     "tiene_tabla": false,
@@ -695,7 +695,7 @@
     "abre_visor": false,
     "mostrar": "tabla_grafico",
     "solo_lectura": null,
-    "nro_filas": 16,
+    "nro_filas": 25,
     "tipo_grafico": "",
     "tiene_grafico": true,
     "tiene_tabla": true,
@@ -779,13 +779,13 @@
       "Total de clientes"
     ],
     "titulo": "Clientes",
-    "texto": "Tienes **49 clientes** con compras en tu sucursal (Sucursal Yura)",
+    "texto": "Tienes **50 clientes** con compras en tu sucursal (Sucursal Yura)",
     "conclusion": "",
     "pregunta": "¿Quieres ver el listado o los que más compraron, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Tienes **49 clientes** con compras en tu sucursal (Sucursal Yura). ¿Quieres ver "
+    "respuesta_inicio": "Tienes **50 clientes** con compras en tu sucursal (Sucursal Yura). ¿Quieres ver "
   },
   "empresas_nombres_datos__0__cuantas empresas trabajan con nosotros": {
     "success": true,
@@ -843,7 +843,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -863,22 +863,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 13,830.94",
+        "valor": "S/ 35,162.71",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "23",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "12",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "19/11/2026 · S/ 13,350.29",
         "tono": "azul"
       }
     ],
@@ -894,7 +894,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -914,22 +914,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 13,830.94",
+        "valor": "S/ 35,162.71",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "23",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "12",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "19/11/2026 · S/ 13,350.29",
         "tono": "azul"
       }
     ],
@@ -1005,7 +1005,7 @@
     "tiene_tabla_opciones": true,
     "columnas": [],
     "titulo": "Alertas de stock y cobranzas",
-    "texto": "Al 30/11/2026 hay **1 producto con stock bajo** y **50 facturas vencidas** por **S/ 37,958.22**. Considero stock bajo cuando un producto está cerca de su stock mínimo (hasta 1.5 veces el mínimo) o menos de 11 unidades si no tiene mínimo registrado.",
+    "texto": "Al 30/11/2026 hay **1 producto con stock bajo** y **50 facturas vencidas** por **S/ 38,990.50**. Considero stock bajo cuando un producto está cerca de su stock mínimo (hasta 1.5 veces el mínimo) o menos de 11 unidades si no tiene mínimo registrado.",
     "conclusion": "",
     "pregunta": "¿Quieres verlo en tabla, en PDF o solo los productos más críticos?",
     "tarjetas": [
@@ -1053,26 +1053,26 @@
       },
       {
         "etiqueta": "Unidades vendidas",
-        "valor": "90",
+        "valor": "362",
         "tono": "verde"
       },
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 8,612.82",
+        "valor": "S/ 34,977.34",
         "tono": "azul"
       }
     ],
     "lista": [
-      "1 · MAPEI PRIMER G X 5LT IMPRIMANTE PARA PORCELLANATO · 13 · S/ 1,104.48",
-      "2 · CEMENTO YURA TIPO HE X 42.5KG ALTA RESISTENCIA INICIAL · 12 · S/ 488.52",
-      "3 · WEBER COLA PORCELANATO FLEX X 25KG ADHESIVO · 10 · S/ 967.60",
-      "4 · TUBERIA PVC SAP 3/4 X 5MT PAVCO · 10 · S/ 151.04",
-      "5 · MASTEREMACO S 5400 X 25KG MORTERO REPARACION ESTRUCTURAL · 9 · S/ 1,571.76",
-      "6 · CHEMA GROUT X 25KG MORTERO EPOXICO ANCLAJE · 9 · S/ 1,465.56",
-      "7 · EUCLID EUCO SPEED X 25KG ACELERANTE DE FRAGUADO · 8 · S/ 1,113.92",
-      "8 · ARENA FINA X M3 · 7 · S/ 454.30",
-      "9 · SIKAMUR INVISEAL X 20KG IMPERMEABILIZANTE CRISTALINO · 6 · S/ 814.20",
-      "10 · CHEMAPLAST PARED X 25KG MASILLA PARA INTERIORES · 6 · S/ 481.44"
+      "1 · PINTURA ANTICORROSIVA ROJO ANYPSA X 4GLN · 45 · S/ 4,513.50",
+      "2 · MASTEREMACO S 5400 X 25KG MORTERO REPARACION ESTRUCTURAL · 43 · S/ 7,509.52",
+      "3 · WEBER TEC CAPA GRUESA X 25KG IMPERMEABILIZANTE · 39 · S/ 4,509.96",
+      "4 · FIERRO 5/8\" CORRUGADO ACEROS AREQUIPA X 9MT · 36 · S/ 3,279.58",
+      "5 · CEMENTO PACASMAYO EXTRAFORTE X 42.5KG PORTLAND · 36 · S/ 1,180.82",
+      "6 · MAPEI PRIMER G X 5LT IMPRIMANTE PARA PORCELLANATO · 35 · S/ 2,973.60",
+      "7 · TUBERIA PVC SAP 3/4 X 5MT PAVCO · 34 · S/ 513.44",
+      "8 · EUCLID EUCO SPEED X 25KG ACELERANTE DE FRAGUADO · 33 · S/ 4,594.92",
+      "9 · FIERRO 3/8\" CORRUGADO ACEROS AREQUIPA X 9MT · 31 · S/ 1,016.80",
+      "10 · CHEMA GROUT X 25KG MORTERO EPOXICO ANCLAJE · 30 · S/ 4,885.20"
     ],
     "tiene_respuesta": true,
     "respuesta_inicio": "Los productos más vendidos en noviembre 2026 (hasta 30/11): **10 productos** con"
@@ -1253,7 +1253,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 5,
+    "nro_filas": 8,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -1264,29 +1264,29 @@
       "Total"
     ],
     "titulo": "Ventas de SIKA",
-    "texto": "Vendimos **S/ 1,962.34** de SIKA del 01/11 al 30/11 (este mes) en Sucursal Yura, en 5 productos",
+    "texto": "Vendimos **S/ 10,673.10** de SIKA del 01/11 al 30/11 (este mes) en Sucursal Yura, en 8 productos",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 1,962.34",
+        "valor": "S/ 10,673.10",
         "tono": "azul"
       },
       {
         "etiqueta": "Unidades",
-        "valor": "19",
+        "valor": "92",
         "tono": "verde"
       },
       {
         "etiqueta": "Productos",
-        "valor": "5",
+        "valor": "8",
         "tono": "naranja"
       }
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Vendimos **S/ 1,962.34** de SIKA del 01/11 al 30/11 (este mes) en Sucursal Yura,"
+    "respuesta_inicio": "Vendimos **S/ 10,673.10** de SIKA del 01/11 al 30/11 (este mes) en Sucursal Yura"
   },
   "marcas_stock__0__stock de sika": {
     "success": true,
@@ -1333,35 +1333,35 @@
       "Unidades"
     ],
     "titulo": "Marca más vendida",
-    "texto": "La marca más vendida del 01/11 al 30/11 (este mes) es CHEMA, con **S/ 2,284.48** vendidos (19 unidades) en Sucursal Yura",
+    "texto": "La marca más vendida del 01/11 al 30/11 (este mes) es CHEMA, con **S/ 15,782.50** vendidos (148 unidades) en Sucursal Yura",
     "conclusion": "",
     "pregunta": "¿Quieres ver sus productos o compararla con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 2,284.48",
+        "valor": "S/ 15,782.50",
         "tono": "azul"
       },
       {
         "etiqueta": "Unidades",
-        "valor": "19",
+        "valor": "148",
         "tono": "verde"
       },
       {
         "etiqueta": "Productos",
-        "valor": "4",
+        "valor": "7",
         "tono": "naranja"
       }
     ],
     "lista": [
-      "1 · CHEMA · S/ 2,284.48 · 19",
-      "2 · EUCLID · S/ 2,134.62 · 18",
-      "3 · SIKA · S/ 1,962.34 · 19",
-      "4 · MASTER BUILDERS · S/ 1,766.46 · 10",
-      "5 · WEBER · S/ 1,545.80 · 15"
+      "1 · CHEMA · S/ 15,782.50 · 148",
+      "2 · MASTER BUILDERS · S/ 15,286.90 · 106",
+      "3 · SIKA · S/ 10,673.10 · 92",
+      "4 · MAPEI · S/ 9,986.34 · 108",
+      "5 · WEBER · S/ 9,507.26 · 84"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "La marca más vendida del 01/11 al 30/11 (este mes) es CHEMA, con **S/ 2,284.48**"
+    "respuesta_inicio": "La marca más vendida del 01/11 al 30/11 (este mes) es CHEMA, con **S/ 15,782.50*"
   },
   "marcas_desconocida__0__productos de la marca xyz": {
     "success": true,
@@ -1459,12 +1459,12 @@
     "tarjetas": [
       {
         "etiqueta": "Total comprado",
-        "valor": "S/ 233,430.13",
+        "valor": "S/ 246,334.11",
         "tono": "azul"
       },
       {
         "etiqueta": "N.° facturas",
-        "valor": "116",
+        "valor": "117",
         "tono": "verde"
       }
     ],
@@ -1499,12 +1499,12 @@
     "tarjetas": [
       {
         "etiqueta": "Total comprado",
-        "valor": "S/ 233,430.13",
+        "valor": "S/ 246,334.11",
         "tono": "azul"
       },
       {
         "etiqueta": "N.° facturas",
-        "valor": "116",
+        "valor": "117",
         "tono": "verde"
       }
     ],
@@ -1520,7 +1520,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 2,
+    "nro_filas": 8,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -1533,29 +1533,29 @@
       "total_cobrado"
     ],
     "titulo": "Cobranzas de este mes",
-    "texto": "Cobramos S/ **1,792.77** en este mes (hasta 30/11), en **2** cobranzas de **2** clientes",
+    "texto": "Cobramos S/ **6,080.48** en este mes (hasta 30/11), en **8** cobranzas de **7** clientes",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total cobrado",
-        "valor": "S/ 1,792.77",
+        "valor": "S/ 6,080.48",
         "tono": "azul"
       },
       {
         "etiqueta": "N.° cobranzas",
-        "valor": "2",
+        "valor": "8",
         "tono": "verde"
       },
       {
         "etiqueta": "Clientes",
-        "valor": "2",
+        "valor": "7",
         "tono": "naranja"
       }
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Cobramos S/ 1,792.77 en este mes (hasta 30/11), en 2 cobranzas de 2 clientes. ¿L"
+    "respuesta_inicio": "Cobramos S/ 6,080.48 en este mes (hasta 30/11), en 8 cobranzas de 7 clientes. ¿L"
   },
   "deudores__0__quien nos debe": {
     "success": true,
@@ -1565,7 +1565,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 93,
+    "nro_filas": 500,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -1577,29 +1577,29 @@
       "total"
     ],
     "titulo": "Ventas al crédito pendientes",
-    "texto": "Hay **93** ventas al crédito por cobrar por S/ **61,631.59**. La más antigua es del 06/01 de COMERCIAL FERRETERA UNION E.I.R.L",
+    "texto": "Hay **663** ventas al crédito por cobrar por S/ **515,621.48**. La más antigua es del 02/01 de MULTISERVICIOS FENIX S.R.L",
     "conclusion": "",
     "pregunta": "¿Las quieres ver en tabla, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total pendiente",
-        "valor": "S/ 61,631.59",
+        "valor": "S/ 515,621.48",
         "tono": "rojo"
       },
       {
         "etiqueta": "N.° comprobantes",
-        "valor": "93",
+        "valor": "663",
         "tono": "naranja"
       },
       {
         "etiqueta": "Clientes",
-        "valor": "38",
+        "valor": "50",
         "tono": "azul"
       }
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hay 93 ventas al crédito por cobrar por S/ 61,631.59. La más antigua es del 06/0"
+    "respuesta_inicio": "Hay 663 ventas al crédito por cobrar por S/ 515,621.48. La más antigua es del 02"
   },
   "notas_credito__0__notas de credito de noviembre": {
     "success": true,
@@ -1609,7 +1609,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 5,
+    "nro_filas": 7,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -1622,29 +1622,29 @@
       "total"
     ],
     "titulo": "Notas de crédito — noviembre 2026",
-    "texto": "En noviembre 2026 se emitieron 5 notas de crédito por un total de **S/ 613.64**",
+    "texto": "En noviembre 2026 se emitieron 7 notas de crédito por un total de **S/ 665.56**",
     "conclusion": "",
     "pregunta": "¿Las quieres ver en tabla, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total NC",
-        "valor": "S/ 613.64",
+        "valor": "S/ 665.56",
         "tono": "rojo"
       },
       {
         "etiqueta": "N.° notas",
-        "valor": "5",
+        "valor": "7",
         "tono": "naranja"
       },
       {
         "etiqueta": "Clientes",
-        "valor": "5",
+        "valor": "7",
         "tono": "azul"
       }
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "En noviembre 2026 se emitieron 5 notas de crédito por un total de **S/ 613.64**."
+    "respuesta_inicio": "En noviembre 2026 se emitieron 7 notas de crédito por un total de **S/ 665.56**."
   },
   "reporte_conversado__0__hazme un reporte de ventas": {
     "success": true,
@@ -1677,7 +1677,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -1697,22 +1697,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 13,830.94",
+        "valor": "S/ 35,162.71",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "23",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "12",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "19/11/2026 · S/ 13,350.29",
         "tono": "azul"
       }
     ],
@@ -1728,7 +1728,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -1748,22 +1748,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 13,830.94",
+        "valor": "S/ 35,162.71",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "23",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "12",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "19/11/2026 · S/ 13,350.29",
         "tono": "azul"
       }
     ],
@@ -1779,7 +1779,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -1799,22 +1799,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 13,830.94",
+        "valor": "S/ 35,162.71",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "23",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "12",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "19/11/2026 · S/ 13,350.29",
         "tono": "azul"
       }
     ],
@@ -1830,7 +1830,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -1850,22 +1850,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 13,830.94",
+        "valor": "S/ 35,162.71",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "23",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "12",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "19/11/2026 · S/ 13,350.29",
         "tono": "azul"
       }
     ],
@@ -1881,7 +1881,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -1901,22 +1901,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 13,830.94",
+        "valor": "S/ 35,162.71",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "23",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "12",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "19/11/2026 · S/ 13,350.29",
         "tono": "azul"
       }
     ],
@@ -1932,7 +1932,7 @@
     "abre_visor": false,
     "mostrar": "tabla",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": true,
@@ -1969,7 +1969,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Reporte de ventas",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** registros\n2. **Tabla:** id factura, serie, numero, fecha, total, comprobante (23 filas)\n3. **Gráfico:** Evolución\n\nNombre sugerido: **Reporte de ventas**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** registros\n2. **Tabla:** id factura, serie, numero, fecha, total, comprobante (50 filas)\n3. **Gráfico:** Evolución\n\nNombre sugerido: **Reporte de ventas**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -2054,7 +2054,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -2067,29 +2067,29 @@
       "serie",
       "total"
     ],
-    "titulo": "Solo tienes acceso a la",
+    "titulo": "Solo tienes acceso",
     "texto": "Solo tienes acceso a la Sucursal Yura. Te muestro sus datos.",
     "conclusion": "Resultado del periodo solicitado disponible.",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 13,830.94",
+        "valor": "S/ 35,162.71",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "23",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "12",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "19/11/2026 · S/ 13,350.29",
         "tono": "azul"
       }
     ],
@@ -2199,7 +2199,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -2219,22 +2219,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 13,830.94",
+        "valor": "S/ 35,162.71",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "23",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "12",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "19/11/2026 · S/ 13,350.29",
         "tono": "azul"
       }
     ],
@@ -2320,7 +2320,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Ventas de la semana",
-    "texto": "La semana recién empieza (lunes 30/11), aún no hay ventas registradas. La semana pasada (23/11–29/11) vendimos **S/ 4,475.86**",
+    "texto": "La semana recién empieza (lunes 30/11), aún no hay ventas registradas. La semana pasada (23/11–29/11) vendimos **S/ 12,575.62**",
     "conclusion": "",
     "pregunta": "¿Quieres verlo en tabla o comparar con periodos anteriores?",
     "tarjetas": [],
@@ -2336,7 +2336,7 @@
     "abre_visor": false,
     "mostrar": "grafico",
     "solo_lectura": null,
-    "nro_filas": 16,
+    "nro_filas": 12,
     "tipo_grafico": "",
     "tiene_grafico": true,
     "tiene_tabla": false,
@@ -2362,7 +2362,7 @@
     "abre_visor": false,
     "mostrar": "tabla",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": true,
@@ -2376,13 +2376,13 @@
       "total"
     ],
     "titulo": "Resultado en tabla",
-    "texto": "Aquí tienes los **23** registros de Ventas este mes",
+    "texto": "Aquí tienes los **50** registros de Ventas este mes",
     "conclusion": "",
     "pregunta": "¿Lo quieres en gráfico o te lo preparo como reporte?",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Aquí tienes los 23 registros de Ventas este mes. ¿Lo quieres en gráfico o te lo "
+    "respuesta_inicio": "Aquí tienes los 50 registros de Ventas este mes. ¿Lo quieres en gráfico o te lo "
   },
   "ventas_conteo_seguimientos__0__ahora dime cuantas venta hicimos esta se": {
     "success": true,
@@ -2399,7 +2399,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Ventas de la semana",
-    "texto": "La semana recién empieza (lunes 30/11), aún no hay ventas registradas. La semana pasada (23/11–29/11) vendimos **S/ 4,475.86**",
+    "texto": "La semana recién empieza (lunes 30/11), aún no hay ventas registradas. La semana pasada (23/11–29/11) vendimos **S/ 12,575.62**",
     "conclusion": "",
     "pregunta": "¿Quieres verlo en tabla o comparar con periodos anteriores?",
     "tarjetas": [],
@@ -2415,7 +2415,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 16,
+    "nro_filas": 25,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -2427,35 +2427,35 @@
       "facturas",
       "total_vendido"
     ],
-    "titulo": "Ventas del mes",
-    "texto": "Hicimos **19 ventas** del 01/11/2026 al 30/11/2026, repartidas en **16 días con ventas**, por un total de **S/ 14,025.60**",
+    "titulo": "Ventas de este mes",
+    "texto": "Hicimos **114 ventas** del 01/11/2026 al 30/11/2026, repartidas en **25 días con ventas**, por un total de **S/ 100,650.82**",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 14,025.60",
+        "valor": "S/ 100,650.82",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "19",
+        "valor": "114",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "25",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "02/11/2026 · S/ 21,926.99",
         "tono": "azul"
       }
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hicimos **19 ventas** del 01/11/2026 al 30/11/2026, repartidas en **16 días con "
+    "respuesta_inicio": "Hicimos **114 ventas** del 01/11/2026 al 30/11/2026, repartidas en **25 días con"
   },
   "ventas_conteo_seguimientos__2__ahora lo quiero con graficos": {
     "success": true,
@@ -2465,7 +2465,7 @@
     "abre_visor": false,
     "mostrar": "grafico",
     "solo_lectura": null,
-    "nro_filas": 16,
+    "nro_filas": 25,
     "tipo_grafico": "",
     "tiene_grafico": true,
     "tiene_tabla": false,
@@ -2491,7 +2491,7 @@
     "abre_visor": false,
     "mostrar": "tabla_grafico",
     "solo_lectura": null,
-    "nro_filas": 16,
+    "nro_filas": 25,
     "tipo_grafico": "",
     "tiene_grafico": true,
     "tiene_tabla": true,
@@ -2551,7 +2551,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 1,
+    "nro_filas": 3,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -2562,18 +2562,18 @@
       "vendedor"
     ],
     "titulo": "Ventas por vendedor — este mes",
-    "texto": "En Noviembre (01/11 al 30/11), el vendedor admin registró **19** comprobantes por S/ **14,025.60**",
+    "texto": "En Noviembre (01/11 al 30/11), se registraron **114** comprobantes por S/ **100,650.82**. Los vendedores con ventas son: admin (S/ **35,296.64**), Alexander (S/ **33,335.59**), Juan (S/ **32,018.59**)",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el mes anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 14,025.60",
+        "valor": "S/ 100,650.82",
         "tono": "azul"
       },
       {
         "etiqueta": "Vendedores",
-        "valor": "1",
+        "valor": "3",
         "tono": "verde"
       },
       {
@@ -2584,7 +2584,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "En Noviembre (01/11 al 30/11), el vendedor admin registró 19 comprobantes por S/"
+    "respuesta_inicio": "En Noviembre (01/11 al 30/11), se registraron 114 comprobantes por S/ 100,650.82"
   },
   "ventas_credito_si__0__ventas al credito pendientes de cobro": {
     "success": true,
@@ -2594,7 +2594,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 93,
+    "nro_filas": 500,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -2606,29 +2606,29 @@
       "total"
     ],
     "titulo": "Ventas al crédito pendientes",
-    "texto": "Hay **93** ventas al crédito por cobrar por S/ **61,631.59**. La más antigua es del 06/01 de COMERCIAL FERRETERA UNION E.I.R.L",
+    "texto": "Hay **663** ventas al crédito por cobrar por S/ **515,621.48**. La más antigua es del 02/01 de MULTISERVICIOS FENIX S.R.L",
     "conclusion": "",
     "pregunta": "¿Las quieres ver en tabla, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total pendiente",
-        "valor": "S/ 61,631.59",
+        "valor": "S/ 515,621.48",
         "tono": "rojo"
       },
       {
         "etiqueta": "N.° comprobantes",
-        "valor": "93",
+        "valor": "663",
         "tono": "naranja"
       },
       {
         "etiqueta": "Clientes",
-        "valor": "38",
+        "valor": "50",
         "tono": "azul"
       }
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hay 93 ventas al crédito por cobrar por S/ 61,631.59. La más antigua es del 06/0"
+    "respuesta_inicio": "Hay 663 ventas al crédito por cobrar por S/ 515,621.48. La más antigua es del 02"
   },
   "ventas_credito_si__1__si": {
     "success": true,
@@ -2638,7 +2638,7 @@
     "abre_visor": false,
     "mostrar": "tabla",
     "solo_lectura": null,
-    "nro_filas": 93,
+    "nro_filas": 500,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": true,
@@ -2650,13 +2650,13 @@
       "total"
     ],
     "titulo": "Resultado en tabla",
-    "texto": "Aquí tienes la tabla de las ventas al crédito por cobrar (**93** filas)",
+    "texto": "Aquí tienes la tabla de las ventas al crédito por cobrar (**663** filas)",
     "conclusion": "",
     "pregunta": "¿Lo quieres en gráfico o comparado con el mes anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Aquí tienes la tabla de las ventas al crédito por cobrar (93 filas). ¿Lo quieres"
+    "respuesta_inicio": "Aquí tienes la tabla de las ventas al crédito por cobrar (663 filas). ¿Lo quiere"
   },
   "comparacion_setiembre_noviembre__0__quiero compara el mes de setiembre con n": {
     "success": true,
@@ -2758,7 +2758,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 16,
+    "nro_filas": 25,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -2770,35 +2770,35 @@
       "facturas",
       "total_vendido"
     ],
-    "titulo": "Ventas de noviembre 2026 por",
-    "texto": "Este mes del 01/11 al 30/11 (mes en curso) vendimos S/ **14,025.60** en **19** comprobantes",
+    "titulo": "Ventas de noviembre 2026",
+    "texto": "Este mes del 01/11 al 30/11 (mes en curso) vendimos S/ **100,650.82** en **114** comprobantes",
     "conclusion": "",
     "pregunta": "¿Lo quieres ver en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 14,025.60",
+        "valor": "S/ 100,650.82",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "19",
+        "valor": "114",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "25",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "02/11/2026 · S/ 21,926.99",
         "tono": "azul"
       }
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Este mes del 01/11 al 30/11 (mes en curso) vendimos S/ 14,025.60 en 19 comproban"
+    "respuesta_inicio": "Este mes del 01/11 al 30/11 (mes en curso) vendimos S/ 100,650.82 en 114 comprob"
   },
   "comparacion_noviembre_anterior__1__y ahora los puedes comparar con el mes a": {
     "success": true,
@@ -2854,7 +2854,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -2874,22 +2874,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 13,830.94",
+        "valor": "S/ 35,162.71",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "23",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "12",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "19/11/2026 · S/ 13,350.29",
         "tono": "azul"
       }
     ],
@@ -2905,7 +2905,7 @@
     "abre_visor": false,
     "mostrar": "tabla",
     "solo_lectura": null,
-    "nro_filas": 19,
+    "nro_filas": 49,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": true,
@@ -2918,13 +2918,13 @@
       "Total"
     ],
     "titulo": "Comprobantes de esas ventas",
-    "texto": "Aquí tienes los 19 comprobantes de esas ventas, por **S/ 13,830.94**",
+    "texto": "Aquí tienes los 49 comprobantes de esas ventas, por **S/ 35,162.71**",
     "conclusion": "",
     "pregunta": "¿Quieres que te diga cuáles son facturas y cuáles boletas, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Aquí tienes los 19 comprobantes de esas ventas, por **S/ 13,830.94**. ¿Quieres q"
+    "respuesta_inicio": "Aquí tienes los 49 comprobantes de esas ventas, por **S/ 35,162.71**. ¿Quieres q"
   },
   "productos_top_detalle__3__dime si eso comporbante son factura o bo": {
     "success": true,
@@ -2945,24 +2945,24 @@
       "Total"
     ],
     "titulo": "Facturas y boletas de esas ventas",
-    "texto": "De esos 19 comprobantes, **8 son facturas** y **7 son boletas**",
+    "texto": "De esos 49 comprobantes, **26 son facturas** y **21 son boletas**",
     "conclusion": "",
     "pregunta": "¿Quieres el listado separado por tipo, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Facturas",
-        "valor": "8 · S/ 8,762.21",
+        "valor": "26 · S/ 23,313.39",
         "tono": "azul"
       },
       {
         "etiqueta": "Boletas",
-        "valor": "7 · S/ 4,455.09",
+        "valor": "21 · S/ 11,797.40",
         "tono": "naranja"
       }
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "De esos 19 comprobantes, **8 son facturas** y **7 son boletas**. ¿Quieres el lis"
+    "respuesta_inicio": "De esos 49 comprobantes, **26 son facturas** y **21 son boletas**. ¿Quieres el l"
   },
   "productos_top_20__0__dime los 20 productod mas vendidos": {
     "success": true,
@@ -2994,36 +2994,36 @@
       },
       {
         "etiqueta": "Unidades vendidas",
-        "valor": "137",
+        "valor": "632",
         "tono": "verde"
       },
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 12,083.79",
+        "valor": "S/ 54,987.19",
         "tono": "azul"
       }
     ],
     "lista": [
-      "1 · MAPEI PRIMER G X 5LT IMPRIMANTE PARA PORCELLANATO · 13 · S/ 1,104.48",
-      "2 · CEMENTO YURA TIPO HE X 42.5KG ALTA RESISTENCIA INICIAL · 12 · S/ 488.52",
-      "3 · WEBER COLA PORCELANATO FLEX X 25KG ADHESIVO · 10 · S/ 967.60",
-      "4 · TUBERIA PVC SAP 3/4 X 5MT PAVCO · 10 · S/ 151.04",
-      "5 · MASTEREMACO S 5400 X 25KG MORTERO REPARACION ESTRUCTURAL · 9 · S/ 1,571.76",
-      "6 · CHEMA GROUT X 25KG MORTERO EPOXICO ANCLAJE · 9 · S/ 1,465.56",
-      "7 · EUCLID EUCO SPEED X 25KG ACELERANTE DE FRAGUADO · 8 · S/ 1,113.92",
-      "8 · ARENA FINA X M3 · 7 · S/ 454.30",
-      "9 · SIKAMUR INVISEAL X 20KG IMPERMEABILIZANTE CRISTALINO · 6 · S/ 814.20",
-      "10 · CHEMAPLAST PARED X 25KG MASILLA PARA INTERIORES · 6 · S/ 481.44",
-      "11 · WEBER TEC CAPA GRUESA X 25KG IMPERMEABILIZANTE · 5 · S/ 578.20",
-      "12 · EUCLID EUCO 37 X 20LT CURADOR MEMBRANA CONCRETO · 5 · S/ 560.50",
-      "13 · EUCLID DURALPREP AC X 4LT PUENTE ADHERENCIA · 5 · S/ 460.20",
-      "14 · FIERRO 5/8\" CORRUGADO ACEROS AREQUIPA X 9MT · 5 · S/ 455.48",
-      "15 · SIKABOND T2 X 750ML ADHESIVO ELASTICO POLIURETANO · 5 · S/ 365.80",
-      "16 · CEMENTO PACASMAYO EXTRAFORTE X 42.5KG PORTLAND · 5 · S/ 164.02",
-      "17 · BADILEJO N6 ACERO BELLOTA · 5 · S/ 91.45",
-      "18 · SIKA ANTISOL S X 20KG CURADOR DE CONCRETO · 4 · S/ 462.56",
-      "19 · BARNIZ MARINO MONTANA X 1GLN · 4 · S/ 181.72",
-      "20 · CEMENTO YURA TIPO HS X 42.5KG ALTA RESISTENCIA SULFATOS · 4 · S/ 151.04"
+      "1 · PINTURA ANTICORROSIVA ROJO ANYPSA X 4GLN · 45 · S/ 4,513.50",
+      "2 · MASTEREMACO S 5400 X 25KG MORTERO REPARACION ESTRUCTURAL · 43 · S/ 7,509.52",
+      "3 · WEBER TEC CAPA GRUESA X 25KG IMPERMEABILIZANTE · 39 · S/ 4,509.96",
+      "4 · FIERRO 5/8\" CORRUGADO ACEROS AREQUIPA X 9MT · 36 · S/ 3,279.58",
+      "5 · CEMENTO PACASMAYO EXTRAFORTE X 42.5KG PORTLAND · 36 · S/ 1,180.82",
+      "6 · MAPEI PRIMER G X 5LT IMPRIMANTE PARA PORCELLANATO · 35 · S/ 2,973.60",
+      "7 · TUBERIA PVC SAP 3/4 X 5MT PAVCO · 34 · S/ 513.44",
+      "8 · EUCLID EUCO SPEED X 25KG ACELERANTE DE FRAGUADO · 33 · S/ 4,594.92",
+      "9 · FIERRO 3/8\" CORRUGADO ACEROS AREQUIPA X 9MT · 31 · S/ 1,016.80",
+      "10 · CHEMA GROUT X 25KG MORTERO EPOXICO ANCLAJE · 30 · S/ 4,885.20",
+      "11 · FIERRO 1/4\" CORRUGADO ACEROS AREQUIPA X 9MT · 30 · S/ 442.50",
+      "12 · SIKAMUR INVISEAL X 20KG IMPERMEABILIZANTE CRISTALINO · 28 · S/ 3,799.60",
+      "13 · MASTERFIBER CF 100 X 1KG FIBRA POLIPROPILENO CONCRETO · 28 · S/ 1,585.92",
+      "14 · CHEMA BLOCK X 25KG IMPERMEABILIZANTE PARA BLOQUES · 27 · S/ 3,026.70",
+      "15 · CHEMA BETON X 20KG IMPERMEABILIZANTE RIGIDO · 27 · S/ 2,931.12",
+      "16 · PALANA TIPO CUCHARA N5 BELLOTA · 27 · S/ 892.08",
+      "17 · CLAVO CON CABEZA 3 PULGADAS ACEROS AREQUIPA X 1KG · 27 · S/ 207.09",
+      "18 · MAPEI KERAFLEX MAXI S1 X 25KG ADHESIVO PORCELANATO · 26 · S/ 2,699.84",
+      "19 · WEBER FLOOR X 25KG AUTONIVELANTE PARA PISO · 25 · S/ 3,097.50",
+      "20 · MAPEI ULTRACOLOR PLUS FA X 5KG FRAGUA FLEXIBLE · 25 · S/ 1,327.50"
     ],
     "tiene_respuesta": true,
     "respuesta_inicio": "Los productos más vendidos en este mes (hasta 30/11): **20 productos** con venta"
@@ -3172,35 +3172,35 @@
       "Unidades"
     ],
     "titulo": "Marca más vendida",
-    "texto": "La marca más vendida del 01/11 al 30/11 (este mes) es CHEMA, con **S/ 2,284.48** vendidos (19 unidades) en Sucursal Yura",
+    "texto": "La marca más vendida del 01/11 al 30/11 (este mes) es CHEMA, con **S/ 15,782.50** vendidos (148 unidades) en Sucursal Yura",
     "conclusion": "",
     "pregunta": "¿Quieres ver sus productos o compararla con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 2,284.48",
+        "valor": "S/ 15,782.50",
         "tono": "azul"
       },
       {
         "etiqueta": "Unidades",
-        "valor": "19",
+        "valor": "148",
         "tono": "verde"
       },
       {
         "etiqueta": "Productos",
-        "valor": "4",
+        "valor": "7",
         "tono": "naranja"
       }
     ],
     "lista": [
-      "1 · CHEMA · S/ 2,284.48 · 19",
-      "2 · EUCLID · S/ 2,134.62 · 18",
-      "3 · SIKA · S/ 1,962.34 · 19",
-      "4 · MASTER BUILDERS · S/ 1,766.46 · 10",
-      "5 · WEBER · S/ 1,545.80 · 15"
+      "1 · CHEMA · S/ 15,782.50 · 148",
+      "2 · MASTER BUILDERS · S/ 15,286.90 · 106",
+      "3 · SIKA · S/ 10,673.10 · 92",
+      "4 · MAPEI · S/ 9,986.34 · 108",
+      "5 · WEBER · S/ 9,507.26 · 84"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "La marca más vendida del 01/11 al 30/11 (este mes) es CHEMA, con **S/ 2,284.48**"
+    "respuesta_inicio": "La marca más vendida del 01/11 al 30/11 (este mes) es CHEMA, con **S/ 15,782.50*"
   },
   "marcas_top_grafico__1__en grafico": {
     "success": true,
@@ -3311,26 +3311,26 @@
       },
       {
         "etiqueta": "Unidades vendidas",
-        "valor": "90",
+        "valor": "362",
         "tono": "verde"
       },
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 8,612.82",
+        "valor": "S/ 34,977.34",
         "tono": "azul"
       }
     ],
     "lista": [
-      "1 · MAPEI PRIMER G X 5LT IMPRIMANTE PARA PORCELLANATO · 13 · S/ 1,104.48",
-      "2 · CEMENTO YURA TIPO HE X 42.5KG ALTA RESISTENCIA INICIAL · 12 · S/ 488.52",
-      "3 · WEBER COLA PORCELANATO FLEX X 25KG ADHESIVO · 10 · S/ 967.60",
-      "4 · TUBERIA PVC SAP 3/4 X 5MT PAVCO · 10 · S/ 151.04",
-      "5 · MASTEREMACO S 5400 X 25KG MORTERO REPARACION ESTRUCTURAL · 9 · S/ 1,571.76",
-      "6 · CHEMA GROUT X 25KG MORTERO EPOXICO ANCLAJE · 9 · S/ 1,465.56",
-      "7 · EUCLID EUCO SPEED X 25KG ACELERANTE DE FRAGUADO · 8 · S/ 1,113.92",
-      "8 · ARENA FINA X M3 · 7 · S/ 454.30",
-      "9 · SIKAMUR INVISEAL X 20KG IMPERMEABILIZANTE CRISTALINO · 6 · S/ 814.20",
-      "10 · CHEMAPLAST PARED X 25KG MASILLA PARA INTERIORES · 6 · S/ 481.44"
+      "1 · PINTURA ANTICORROSIVA ROJO ANYPSA X 4GLN · 45 · S/ 4,513.50",
+      "2 · MASTEREMACO S 5400 X 25KG MORTERO REPARACION ESTRUCTURAL · 43 · S/ 7,509.52",
+      "3 · WEBER TEC CAPA GRUESA X 25KG IMPERMEABILIZANTE · 39 · S/ 4,509.96",
+      "4 · FIERRO 5/8\" CORRUGADO ACEROS AREQUIPA X 9MT · 36 · S/ 3,279.58",
+      "5 · CEMENTO PACASMAYO EXTRAFORTE X 42.5KG PORTLAND · 36 · S/ 1,180.82",
+      "6 · MAPEI PRIMER G X 5LT IMPRIMANTE PARA PORCELLANATO · 35 · S/ 2,973.60",
+      "7 · TUBERIA PVC SAP 3/4 X 5MT PAVCO · 34 · S/ 513.44",
+      "8 · EUCLID EUCO SPEED X 25KG ACELERANTE DE FRAGUADO · 33 · S/ 4,594.92",
+      "9 · FIERRO 3/8\" CORRUGADO ACEROS AREQUIPA X 9MT · 31 · S/ 1,016.80",
+      "10 · CHEMA GROUT X 25KG MORTERO EPOXICO ANCLAJE · 30 · S/ 4,885.20"
     ],
     "tiene_respuesta": true,
     "respuesta_inicio": "Los productos más vendidos en este mes (hasta 30/11): **10 productos** con venta"
@@ -3379,13 +3379,13 @@
       "Total de clientes"
     ],
     "titulo": "Total de clientes",
-    "texto": "Tienes **49 clientes** con compras en tu sucursal (Sucursal Yura)",
+    "texto": "Tienes **50 clientes** con compras en tu sucursal (Sucursal Yura)",
     "conclusion": "",
     "pregunta": "¿Quieres ver el listado o los que más compraron, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Tienes **49 clientes** con compras en tu sucursal (Sucursal Yura). ¿Quieres ver "
+    "respuesta_inicio": "Tienes **50 clientes** con compras en tu sucursal (Sucursal Yura). ¿Quieres ver "
   },
   "clientes_empresas_rank_detalle__1__me pasas su nombres de todos las empresa": {
     "success": true,
@@ -3418,7 +3418,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -3438,22 +3438,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 13,830.94",
+        "valor": "S/ 35,162.71",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "23",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "12",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "19/11/2026 · S/ 13,350.29",
         "tono": "azul"
       }
     ],
@@ -3524,13 +3524,13 @@
       "Total de clientes"
     ],
     "titulo": "Clientes",
-    "texto": "Tienes **49 clientes** con compras en tu sucursal (Sucursal Yura)",
+    "texto": "Tienes **50 clientes** con compras en tu sucursal (Sucursal Yura)",
     "conclusion": "",
     "pregunta": "¿Quieres ver el listado o los que más compraron, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Tienes **49 clientes** con compras en tu sucursal (Sucursal Yura). ¿Quieres ver "
+    "respuesta_inicio": "Tienes **50 clientes** con compras en tu sucursal (Sucursal Yura). ¿Quieres ver "
   },
   "clientes_gane__0__cuantos cliente gane": {
     "success": true,
@@ -3648,7 +3648,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -3668,22 +3668,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 13,830.94",
+        "valor": "S/ 35,162.71",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "23",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "12",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "19/11/2026 · S/ 13,350.29",
         "tono": "azul"
       }
     ],
@@ -3807,7 +3807,7 @@
     "abre_visor": false,
     "mostrar": "grafico",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": true,
     "tiene_tabla": false,
@@ -3827,22 +3827,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 13,830.94",
+        "valor": "S/ 35,162.71",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "23",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "12",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "19/11/2026 · S/ 13,350.29",
         "tono": "azul"
       }
     ],
@@ -3858,7 +3858,7 @@
     "abre_visor": false,
     "mostrar": "tabla_grafico",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": true,
     "tiene_tabla": true,
@@ -3888,7 +3888,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -3908,22 +3908,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 13,830.94",
+        "valor": "S/ 35,162.71",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "23",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "12",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "19/11/2026 · S/ 13,350.29",
         "tono": "azul"
       }
     ],
@@ -3962,7 +3962,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -3982,22 +3982,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 13,830.94",
+        "valor": "S/ 35,162.71",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "23",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "12",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "19/11/2026 · S/ 13,350.29",
         "tono": "azul"
       }
     ],
@@ -4013,7 +4013,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -4033,22 +4033,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 13,830.94",
+        "valor": "S/ 35,162.71",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "23",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "12",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "19/11/2026 · S/ 13,350.29",
         "tono": "azul"
       }
     ],
@@ -4064,7 +4064,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -4084,22 +4084,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 13,830.94",
+        "valor": "S/ 35,162.71",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "23",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "12",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "19/11/2026 · S/ 13,350.29",
         "tono": "azul"
       }
     ],
@@ -4115,7 +4115,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -4135,22 +4135,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 13,830.94",
+        "valor": "S/ 35,162.71",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "23",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "12",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "19/11/2026 · S/ 13,350.29",
         "tono": "azul"
       }
     ],
@@ -4166,7 +4166,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -4186,22 +4186,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 13,830.94",
+        "valor": "S/ 35,162.71",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "23",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "12",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "19/11/2026 · S/ 13,350.29",
         "tono": "azul"
       }
     ],
@@ -4217,7 +4217,7 @@
     "abre_visor": false,
     "mostrar": "tabla",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": true,
@@ -4254,7 +4254,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Reporte de ventas",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** registros\n2. **Tabla:** id factura, serie, numero, fecha, total, comprobante (23 filas)\n3. **Gráfico:** Evolución\n\nNombre sugerido: **Reporte de ventas**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** registros\n2. **Tabla:** id factura, serie, numero, fecha, total, comprobante (50 filas)\n3. **Gráfico:** Evolución\n\nNombre sugerido: **Reporte de ventas**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF\n2. Generar en Excel (lo que pediste)\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -4316,7 +4316,7 @@
     "abre_visor": false,
     "mostrar": "tabla",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": true,
@@ -4369,7 +4369,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 38,
+    "nro_filas": 56,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -4381,35 +4381,35 @@
       "facturas",
       "total_vendido"
     ],
-    "titulo": "Ventas de enero a marzo",
-    "texto": "Periodo del 01/01 al 31/03. Vendimos S/ **47,863.40** en **56** comprobantes",
+    "titulo": "Ventas de enero a marzo 2026",
+    "texto": "Periodo del 01/01 al 31/03. Vendimos S/ **225,196.78** en **327** comprobantes",
     "conclusion": "",
     "pregunta": "¿Lo quieres ver en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 47,863.40",
+        "valor": "S/ 225,196.78",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "56",
+        "valor": "327",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "38",
+        "valor": "56",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "20/03/2026 · S/ 3,461.65",
+        "valor": "21/01/2026 · S/ 9,832.00",
         "tono": "azul"
       }
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Periodo del 01/01 al 31/03. Vendimos S/ 47,863.40 en 56 comprobantes. ¿Lo quiere"
+    "respuesta_inicio": "Periodo del 01/01 al 31/03. Vendimos S/ 225,196.78 en 327 comprobantes. ¿Lo quie"
   },
   "documentos_menu__0__que tipo de documentos puedes hacer": {
     "success": true,
@@ -4558,7 +4558,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — noviembre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (19 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (114 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF\n2. Generar en Excel (lo que pediste)\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -4604,7 +4604,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de compras — octubre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total comprado, n.° facturas\n2. **Tabla:** fecha, comprobante, serie, número, proveedor, total (12 filas)\n3. **Gráfico:** compras por día (barras)\n\nNombre sugerido: **Reporte de Compras — 01/10 al 31/10/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total comprado, n.° facturas\n2. **Tabla:** fecha, comprobante, serie, número, proveedor, total (25 filas)\n3. **Gráfico:** compras por día (barras)\n\nNombre sugerido: **Reporte de Compras — 01/10 al 31/10/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -4752,7 +4752,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Resumen de ventas — esta semana",
-    "texto": "La semana recién empieza (lunes 30/11) y aún no hay ventas registradas. La semana pasada (23/11–29/11) vendimos **S/ 4,475.86**",
+    "texto": "La semana recién empieza (lunes 30/11) y aún no hay ventas registradas. La semana pasada (23/11–29/11) vendimos **S/ 12,575.62**",
     "conclusion": "",
     "pregunta": "¿Quieres verlo en tabla o comparar con periodos anteriores, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -4838,38 +4838,38 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Resumen de ventas — este mes",
-    "texto": "Del 01/11 al 30/11 vendimos **S/ 14,025.60** (subió 19.4% vs periodo anterior) en **19 comprobantes** (10 facturas y 9 boletas), con ticket promedio **S/ 738.19** y **19 clientes atendidos**. El mejor día fue 15/11 · S/ 2,605.44.",
+    "texto": "Del 01/11 al 30/11 vendimos **S/ 100,650.82** (bajó 3.8% vs periodo anterior) en **114 comprobantes** (61 facturas y 53 boletas), con ticket promedio **S/ 882.90** y **99 clientes atendidos**. El mejor día fue 02/11 · S/ 21,926.99.",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior? También puedo generarlo en PDF.",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 14,025.60",
-        "detalle": "Subió 19.4%",
+        "valor": "S/ 100,650.82",
+        "detalle": "Bajó 3.8%",
         "principal": true
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "19",
-        "detalle": "10 FAC / 9 BOL"
+        "valor": "114",
+        "detalle": "61 FAC / 53 BOL"
       },
       {
         "etiqueta": "Ticket promedio",
-        "valor": "S/ 738.19"
+        "valor": "S/ 882.90"
       },
       {
         "etiqueta": "Clientes atendidos",
-        "valor": "19"
+        "valor": "99"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11",
-        "detalle": "S/ 2,605.44"
+        "valor": "02/11",
+        "detalle": "S/ 21,926.99"
       }
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Del 01/11 al 30/11 vendimos **S/ 14,025.60** (subió 19.4% vs periodo anterior) e"
+    "respuesta_inicio": "Del 01/11 al 30/11 vendimos **S/ 100,650.82** (bajó 3.8% vs periodo anterior) en"
   },
   "resumen_pdf__0__dame un resumen de las ventas de esta se": {
     "success": true,
@@ -4886,7 +4886,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Resumen de ventas — esta semana",
-    "texto": "La semana recién empieza (lunes 30/11) y aún no hay ventas registradas. La semana pasada (23/11–29/11) vendimos **S/ 4,475.86**",
+    "texto": "La semana recién empieza (lunes 30/11) y aún no hay ventas registradas. La semana pasada (23/11–29/11) vendimos **S/ 12,575.62**",
     "conclusion": "",
     "pregunta": "¿Quieres verlo en tabla o comparar con periodos anteriores, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -4975,7 +4975,7 @@
     "tiene_tabla_opciones": true,
     "columnas": [],
     "titulo": "Alertas de stock y cobranzas",
-    "texto": "Al 30/11/2026 hay **1 producto con stock bajo** y **50 facturas vencidas** por **S/ 37,958.22**. Considero stock bajo cuando un producto está cerca de su stock mínimo (hasta 1.5 veces el mínimo) o menos de 11 unidades si no tiene mínimo registrado.",
+    "texto": "Al 30/11/2026 hay **1 producto con stock bajo** y **50 facturas vencidas** por **S/ 38,990.50**. Considero stock bajo cuando un producto está cerca de su stock mínimo (hasta 1.5 veces el mínimo) o menos de 11 unidades si no tiene mínimo registrado.",
     "conclusion": "",
     "pregunta": "¿Quieres verlo en tabla, en PDF o solo los productos más críticos?",
     "tarjetas": [
@@ -5008,7 +5008,7 @@
     "tiene_tabla_opciones": true,
     "columnas": [],
     "titulo": "Alertas de stock y cobranzas",
-    "texto": "Al 30/11/2026 hay **1 producto con stock bajo** y **50 facturas vencidas** por **S/ 37,958.22**. Considero stock bajo cuando un producto está cerca de su stock mínimo (hasta 1.5 veces el mínimo) o menos de 11 unidades si no tiene mínimo registrado.",
+    "texto": "Al 30/11/2026 hay **1 producto con stock bajo** y **50 facturas vencidas** por **S/ 38,990.50**. Considero stock bajo cuando un producto está cerca de su stock mínimo (hasta 1.5 veces el mínimo) o menos de 11 unidades si no tiene mínimo registrado.",
     "conclusion": "",
     "pregunta": "¿Quieres verlo en tabla, en PDF o solo los productos más críticos?",
     "tarjetas": [
@@ -5041,7 +5041,7 @@
     "tiene_tabla_opciones": true,
     "columnas": [],
     "titulo": "Alertas de stock y cobranzas",
-    "texto": "Al 30/11/2026 hay **1 producto con stock bajo** y **50 facturas vencidas** por **S/ 37,958.22**. Considero stock bajo cuando un producto está cerca de su stock mínimo (hasta 1.5 veces el mínimo) o menos de 11 unidades si no tiene mínimo registrado.",
+    "texto": "Al 30/11/2026 hay **1 producto con stock bajo** y **50 facturas vencidas** por **S/ 38,990.50**. Considero stock bajo cuando un producto está cerca de su stock mínimo (hasta 1.5 veces el mínimo) o menos de 11 unidades si no tiene mínimo registrado.",
     "conclusion": "",
     "pregunta": "¿Quieres verlo en tabla, en PDF o solo los productos más críticos?",
     "tarjetas": [
@@ -5074,14 +5074,14 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Resumen de ventas — ayer",
-    "texto": "Ayer (29/11) vendimos **S/ 808.30** en **1 comprobante** (1 factura), con ticket promedio **S/ 808.30** y **1 cliente atendido**. El día anterior no hubo ventas para comparar.",
+    "texto": "Ayer (29/11) vendimos **S/ 808.30** en **1 comprobante** (1 factura), con ticket promedio **S/ 808.30** y **1 cliente atendido**. Bajó 89.8% frente al día anterior.",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior? También puedo generarlo en PDF.",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
         "valor": "S/ 808.30",
-        "detalle": "Sin comparación: periodo anterior sin ventas",
+        "detalle": "Bajó 89.8%",
         "principal": true
       },
       {
@@ -5117,38 +5117,38 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Resumen de ventas — semana pasada",
-    "texto": "Del 23/11 al 29/11 vendimos **S/ 4,475.86** (subió 162.2% vs periodo anterior) en **6 comprobantes** (5 facturas y 1 boleta), con ticket promedio **S/ 745.98** y **6 clientes atendidos**. El mejor día fue 23/11 · S/ 1,119.35.",
+    "texto": "Del 23/11 al 29/11 vendimos **S/ 12,575.62** (bajó 60.1% vs periodo anterior) en **20 comprobantes** (13 facturas y 7 boletas), con ticket promedio **S/ 628.78** y **18 clientes atendidos**. El mejor día fue 28/11 · S/ 7,893.26.",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior? También puedo generarlo en PDF.",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 4,475.86",
-        "detalle": "Subió 162.2%",
+        "valor": "S/ 12,575.62",
+        "detalle": "Bajó 60.1%",
         "principal": true
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "6",
-        "detalle": "5 FAC / 1 BOL"
+        "valor": "20",
+        "detalle": "13 FAC / 7 BOL"
       },
       {
         "etiqueta": "Ticket promedio",
-        "valor": "S/ 745.98"
+        "valor": "S/ 628.78"
       },
       {
         "etiqueta": "Clientes atendidos",
-        "valor": "6"
+        "valor": "18"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "23/11",
-        "detalle": "S/ 1,119.35"
+        "valor": "28/11",
+        "detalle": "S/ 7,893.26"
       }
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Del 23/11 al 29/11 vendimos **S/ 4,475.86** (subió 162.2% vs periodo anterior) e"
+    "respuesta_inicio": "Del 23/11 al 29/11 vendimos **S/ 12,575.62** (bajó 60.1% vs periodo anterior) en"
   },
   "resumen_mes_pasado__0__resumen del mes pasado": {
     "success": true,
@@ -5165,38 +5165,38 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Resumen de ventas — mes pasado",
-    "texto": "Del 01/10 al 31/10 vendimos **S/ 12,610.07** (subió 81.8% vs periodo anterior) en **21 comprobantes** (10 facturas y 11 boletas), con ticket promedio **S/ 600.48** y **21 clientes atendidos**. El mejor día fue 15/10 · S/ 1,726.34.",
+    "texto": "Del 01/10 al 31/10 vendimos **S/ 105,507.01** (subió 3.8% vs periodo anterior) en **136 comprobantes** (77 facturas y 59 boletas), con ticket promedio **S/ 775.79** y **113 clientes atendidos**. El mejor día fue 13/10 · S/ 13,726.47.",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior? También puedo generarlo en PDF.",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 12,610.07",
-        "detalle": "Subió 81.8%",
+        "valor": "S/ 105,507.01",
+        "detalle": "Subió 3.8%",
         "principal": true
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "21",
-        "detalle": "10 FAC / 11 BOL"
+        "valor": "136",
+        "detalle": "77 FAC / 59 BOL"
       },
       {
         "etiqueta": "Ticket promedio",
-        "valor": "S/ 600.48"
+        "valor": "S/ 775.79"
       },
       {
         "etiqueta": "Clientes atendidos",
-        "valor": "21"
+        "valor": "113"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/10",
-        "detalle": "S/ 1,726.34"
+        "valor": "13/10",
+        "detalle": "S/ 13,726.47"
       }
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Del 01/10 al 31/10 vendimos **S/ 12,610.07** (subió 81.8% vs periodo anterior) e"
+    "respuesta_inicio": "Del 01/10 al 31/10 vendimos **S/ 105,507.01** (subió 3.8% vs periodo anterior) e"
   },
   "resumen_octubre__0__resumen de octubre": {
     "success": true,
@@ -5213,38 +5213,38 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Resumen de ventas — octubre 2026",
-    "texto": "Del 01/10 al 31/10 vendimos **S/ 12,610.07** (subió 81.8% vs periodo anterior) en **21 comprobantes** (10 facturas y 11 boletas), con ticket promedio **S/ 600.48** y **21 clientes atendidos**. El mejor día fue 15/10 · S/ 1,726.34.",
+    "texto": "Del 01/10 al 31/10 vendimos **S/ 105,507.01** (subió 3.8% vs periodo anterior) en **136 comprobantes** (77 facturas y 59 boletas), con ticket promedio **S/ 775.79** y **113 clientes atendidos**. El mejor día fue 13/10 · S/ 13,726.47.",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior? También puedo generarlo en PDF.",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 12,610.07",
-        "detalle": "Subió 81.8%",
+        "valor": "S/ 105,507.01",
+        "detalle": "Subió 3.8%",
         "principal": true
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "21",
-        "detalle": "10 FAC / 11 BOL"
+        "valor": "136",
+        "detalle": "77 FAC / 59 BOL"
       },
       {
         "etiqueta": "Ticket promedio",
-        "valor": "S/ 600.48"
+        "valor": "S/ 775.79"
       },
       {
         "etiqueta": "Clientes atendidos",
-        "valor": "21"
+        "valor": "113"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/10",
-        "detalle": "S/ 1,726.34"
+        "valor": "13/10",
+        "detalle": "S/ 13,726.47"
       }
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Del 01/10 al 31/10 vendimos **S/ 12,610.07** (subió 81.8% vs periodo anterior) e"
+    "respuesta_inicio": "Del 01/10 al 31/10 vendimos **S/ 105,507.01** (subió 3.8% vs periodo anterior) e"
   },
   "listado_en_pdf__0__muestrame todas las facturas de este mes": {
     "success": true,
@@ -5254,7 +5254,7 @@
     "abre_visor": false,
     "mostrar": "tabla",
     "solo_lectura": null,
-    "nro_filas": 9,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": true,
@@ -5274,12 +5274,12 @@
     "tarjetas": [
       {
         "etiqueta": "Total",
-        "valor": "S/ 8,261.42",
+        "valor": "S/ 47,176.18",
         "principal": true
       },
       {
         "etiqueta": "Cantidad",
-        "valor": "9",
+        "valor": "50",
         "tono": "azul"
       }
     ],
@@ -5302,7 +5302,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — noviembre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (19 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (114 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -5445,36 +5445,36 @@
       "total_comprado"
     ],
     "titulo": "Clientes",
-    "texto": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son: • **10 clientes** con compras • **S/ 12,561.34** en total • **14 compras** realizadas",
+    "texto": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son: • **10 clientes** con compras • **S/ 54,421.83** en total • **46 compras** realizadas",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Cliente N.º 1",
-        "valor": "CONSTRUCTORA VOLC…",
-        "detalle": "S/ 1,815.55",
+        "valor": "EDGAR HIPOLITO LA…",
+        "detalle": "S/ 8,059.40",
         "principal": true
       },
       {
         "etiqueta": "Total",
-        "valor": "S/ 12,561.34"
+        "valor": "S/ 54,421.83"
       },
       {
         "etiqueta": "Compras",
-        "valor": "14"
+        "valor": "46"
       }
     ],
     "lista": [
-      "1 · CONSTRUCTORA VOLCANES DEL SUR S.A. · 2 · S/ 1,815.55",
-      "2 · CONSTRUCTORA MISTI S.A.C. · 2 · S/ 1,716.90",
-      "3 · INMOBILIARIA LOS ANDES S.R.L. · 1 · S/ 1,545.80",
-      "4 · GRUPO INMOBILIARIO CHILI S.A.C. · 2 · S/ 1,402.55",
-      "5 · GLORIA PATRICIA APAZA MAMANI · 1 · S/ 1,162.30",
-      "6 · SOLUCIONES TECNICAS AQP S.A.C. · 1 · S/ 1,105.66",
-      "7 · PROYECTOS Y OBRAS CIVILES S.A.C. · 1 · S/ 1,059.64",
-      "8 · LUCIA BEATRIZ HUANCA TICONA · 1 · S/ 1,031.32",
-      "9 · CONSTRUCTORA HORIZONTE E.I.R.L. · 2 · S/ 913.32",
-      "10 · CORPORACION IMPERIAL S.A. · 1 · S/ 808.30"
+      "1 · EDGAR HIPOLITO LARICO MAMANI · 6 · S/ 8,059.40",
+      "2 · TECNICAS CONSTRUCTIVAS S.A.C. · 9 · S/ 7,118.70",
+      "3 · CONSTRUCTORA MISTI S.A.C. · 5 · S/ 6,740.63",
+      "4 · EMPRESA DE SERVICIOS AREQUIPA S.A.C. · 4 · S/ 5,852.33",
+      "5 · SILVIA MILAGROS CATACORA PUMA · 3 · S/ 5,531.84",
+      "6 · NADIA ISABEL YUCRA QUISPE · 3 · S/ 5,238.02",
+      "7 · LUCIA BEATRIZ HUANCA TICONA · 3 · S/ 4,469.96",
+      "8 · CONSTRUCTORA HORIZONTE E.I.R.L. · 4 · S/ 4,417.92",
+      "9 · ANA MARIA GUTIERREZ FLORES · 6 · S/ 3,872.52",
+      "10 · PEDRO PABLO MEDINA QUISPE · 3 · S/ 3,120.51"
     ],
     "tiene_respuesta": true,
     "respuesta_inicio": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son:\n• **10 clien"
@@ -5494,7 +5494,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — noviembre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (19 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (114 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -5555,26 +5555,26 @@
       },
       {
         "etiqueta": "Unidades vendidas",
-        "valor": "90",
+        "valor": "362",
         "tono": "verde"
       },
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 8,612.82",
+        "valor": "S/ 34,977.34",
         "tono": "azul"
       }
     ],
     "lista": [
-      "1 · MAPEI PRIMER G X 5LT IMPRIMANTE PARA PORCELLANATO · 13 · S/ 1,104.48",
-      "2 · CEMENTO YURA TIPO HE X 42.5KG ALTA RESISTENCIA INICIAL · 12 · S/ 488.52",
-      "3 · WEBER COLA PORCELANATO FLEX X 25KG ADHESIVO · 10 · S/ 967.60",
-      "4 · TUBERIA PVC SAP 3/4 X 5MT PAVCO · 10 · S/ 151.04",
-      "5 · MASTEREMACO S 5400 X 25KG MORTERO REPARACION ESTRUCTURAL · 9 · S/ 1,571.76",
-      "6 · CHEMA GROUT X 25KG MORTERO EPOXICO ANCLAJE · 9 · S/ 1,465.56",
-      "7 · EUCLID EUCO SPEED X 25KG ACELERANTE DE FRAGUADO · 8 · S/ 1,113.92",
-      "8 · ARENA FINA X M3 · 7 · S/ 454.30",
-      "9 · SIKAMUR INVISEAL X 20KG IMPERMEABILIZANTE CRISTALINO · 6 · S/ 814.20",
-      "10 · CHEMAPLAST PARED X 25KG MASILLA PARA INTERIORES · 6 · S/ 481.44"
+      "1 · PINTURA ANTICORROSIVA ROJO ANYPSA X 4GLN · 45 · S/ 4,513.50",
+      "2 · MASTEREMACO S 5400 X 25KG MORTERO REPARACION ESTRUCTURAL · 43 · S/ 7,509.52",
+      "3 · WEBER TEC CAPA GRUESA X 25KG IMPERMEABILIZANTE · 39 · S/ 4,509.96",
+      "4 · FIERRO 5/8\" CORRUGADO ACEROS AREQUIPA X 9MT · 36 · S/ 3,279.58",
+      "5 · CEMENTO PACASMAYO EXTRAFORTE X 42.5KG PORTLAND · 36 · S/ 1,180.82",
+      "6 · MAPEI PRIMER G X 5LT IMPRIMANTE PARA PORCELLANATO · 35 · S/ 2,973.60",
+      "7 · TUBERIA PVC SAP 3/4 X 5MT PAVCO · 34 · S/ 513.44",
+      "8 · EUCLID EUCO SPEED X 25KG ACELERANTE DE FRAGUADO · 33 · S/ 4,594.92",
+      "9 · FIERRO 3/8\" CORRUGADO ACEROS AREQUIPA X 9MT · 31 · S/ 1,016.80",
+      "10 · CHEMA GROUT X 25KG MORTERO EPOXICO ANCLAJE · 30 · S/ 4,885.20"
     ],
     "tiene_respuesta": true,
     "respuesta_inicio": "Los productos más vendidos en este mes (hasta 30/11): **10 productos** con venta"
@@ -5633,7 +5633,7 @@
     "abre_visor": false,
     "mostrar": "tabla",
     "solo_lectura": null,
-    "nro_filas": 9,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": true,
@@ -5653,12 +5653,12 @@
     "tarjetas": [
       {
         "etiqueta": "Total",
-        "valor": "S/ 8,261.42",
+        "valor": "S/ 47,176.18",
         "principal": true
       },
       {
         "etiqueta": "Cantidad",
-        "valor": "9",
+        "valor": "50",
         "tono": "azul"
       }
     ],
@@ -5674,7 +5674,7 @@
     "abre_visor": false,
     "mostrar": "tabla",
     "solo_lectura": null,
-    "nro_filas": 9,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": true,
@@ -5694,12 +5694,12 @@
     "tarjetas": [
       {
         "etiqueta": "Total",
-        "valor": "S/ 4,955.88",
+        "valor": "S/ 34,761.73",
         "principal": true
       },
       {
         "etiqueta": "Cantidad",
-        "valor": "9",
+        "valor": "50",
         "tono": "azul"
       }
     ],
@@ -5715,7 +5715,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 5,
+    "nro_filas": 7,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -5728,29 +5728,29 @@
       "total"
     ],
     "titulo": "Notas de crédito — noviembre 2026",
-    "texto": "En noviembre 2026 se emitieron 5 notas de crédito por un total de **S/ 613.64**",
+    "texto": "En noviembre 2026 se emitieron 7 notas de crédito por un total de **S/ 665.56**",
     "conclusion": "",
     "pregunta": "¿Las quieres ver en tabla, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total NC",
-        "valor": "S/ 613.64",
+        "valor": "S/ 665.56",
         "tono": "rojo"
       },
       {
         "etiqueta": "N.° notas",
-        "valor": "5",
+        "valor": "7",
         "tono": "naranja"
       },
       {
         "etiqueta": "Clientes",
-        "valor": "5",
+        "valor": "7",
         "tono": "azul"
       }
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "En noviembre 2026 se emitieron 5 notas de crédito por un total de **S/ 613.64**."
+    "respuesta_inicio": "En noviembre 2026 se emitieron 7 notas de crédito por un total de **S/ 665.56**."
   },
   "comparativo_meses_nombres__0__compara las ventas de noviembre con octu": {
     "success": true,
@@ -5851,26 +5851,26 @@
       },
       {
         "etiqueta": "Unidades vendidas",
-        "valor": "90",
+        "valor": "362",
         "tono": "verde"
       },
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 8,612.82",
+        "valor": "S/ 34,977.34",
         "tono": "azul"
       }
     ],
     "lista": [
-      "1 · MAPEI PRIMER G X 5LT IMPRIMANTE PARA PORCELLANATO · 13 · S/ 1,104.48",
-      "2 · CEMENTO YURA TIPO HE X 42.5KG ALTA RESISTENCIA INICIAL · 12 · S/ 488.52",
-      "3 · WEBER COLA PORCELANATO FLEX X 25KG ADHESIVO · 10 · S/ 967.60",
-      "4 · TUBERIA PVC SAP 3/4 X 5MT PAVCO · 10 · S/ 151.04",
-      "5 · MASTEREMACO S 5400 X 25KG MORTERO REPARACION ESTRUCTURAL · 9 · S/ 1,571.76",
-      "6 · CHEMA GROUT X 25KG MORTERO EPOXICO ANCLAJE · 9 · S/ 1,465.56",
-      "7 · EUCLID EUCO SPEED X 25KG ACELERANTE DE FRAGUADO · 8 · S/ 1,113.92",
-      "8 · ARENA FINA X M3 · 7 · S/ 454.30",
-      "9 · SIKAMUR INVISEAL X 20KG IMPERMEABILIZANTE CRISTALINO · 6 · S/ 814.20",
-      "10 · CHEMAPLAST PARED X 25KG MASILLA PARA INTERIORES · 6 · S/ 481.44"
+      "1 · PINTURA ANTICORROSIVA ROJO ANYPSA X 4GLN · 45 · S/ 4,513.50",
+      "2 · MASTEREMACO S 5400 X 25KG MORTERO REPARACION ESTRUCTURAL · 43 · S/ 7,509.52",
+      "3 · WEBER TEC CAPA GRUESA X 25KG IMPERMEABILIZANTE · 39 · S/ 4,509.96",
+      "4 · FIERRO 5/8\" CORRUGADO ACEROS AREQUIPA X 9MT · 36 · S/ 3,279.58",
+      "5 · CEMENTO PACASMAYO EXTRAFORTE X 42.5KG PORTLAND · 36 · S/ 1,180.82",
+      "6 · MAPEI PRIMER G X 5LT IMPRIMANTE PARA PORCELLANATO · 35 · S/ 2,973.60",
+      "7 · TUBERIA PVC SAP 3/4 X 5MT PAVCO · 34 · S/ 513.44",
+      "8 · EUCLID EUCO SPEED X 25KG ACELERANTE DE FRAGUADO · 33 · S/ 4,594.92",
+      "9 · FIERRO 3/8\" CORRUGADO ACEROS AREQUIPA X 9MT · 31 · S/ 1,016.80",
+      "10 · CHEMA GROUT X 25KG MORTERO EPOXICO ANCLAJE · 30 · S/ 4,885.20"
     ],
     "tiene_respuesta": true,
     "respuesta_inicio": "Los productos más vendidos en este mes (hasta 30/11): **10 productos** con venta"
@@ -5964,36 +5964,36 @@
       "total_comprado"
     ],
     "titulo": "Clientes",
-    "texto": "Los clientes que más compraron en año 2026 (hasta 30/11) son: • **10 clientes** con compras • **S/ 61,010.47** en total • **74 compras** realizadas",
+    "texto": "Los clientes que más compraron en año 2026 (hasta 30/11) son: • **10 clientes** con compras • **S/ 334,392.55** en total • **450 compras** realizadas",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Cliente N.º 1",
-        "valor": "EDGAR HIPOLITO LA…",
-        "detalle": "S/ 8,497.65",
+        "valor": "TECNICAS CONSTRUC…",
+        "detalle": "S/ 43,824.15",
         "principal": true
       },
       {
         "etiqueta": "Total",
-        "valor": "S/ 61,010.47"
+        "valor": "S/ 334,392.55"
       },
       {
         "etiqueta": "Compras",
-        "valor": "74"
+        "valor": "450"
       }
     ],
     "lista": [
-      "1 · EDGAR HIPOLITO LARICO MAMANI · 8 · S/ 8,497.65",
-      "2 · CORPORACION IMPERIAL S.A. · 9 · S/ 8,415.05",
-      "3 · PROYECTOS Y OBRAS CIVILES S.A.C. · 9 · S/ 7,016.04",
-      "4 · CONSTRUCTORA HORIZONTE E.I.R.L. · 9 · S/ 6,812.02",
-      "5 · INMOBILIARIA LOS ANDES S.R.L. · 7 · S/ 6,007.03",
-      "6 · EMPRESA DE SERVICIOS AREQUIPA S.A.C. · 10 · S/ 5,129.11",
-      "7 · CONSTRUCTORA VOLCANES DEL SUR S.A. · 6 · S/ 5,059.95",
-      "8 · ABASTECIMIENTOS INDUSTRIALES AQP SAC · 4 · S/ 4,958.95",
-      "9 · DIANA CAROLINA RAMOS CCALLA · 6 · S/ 4,573.56",
-      "10 · ELIZABETH TORRES HUANCA · 6 · S/ 4,541.11"
+      "1 · TECNICAS CONSTRUCTIVAS S.A.C. · 52 · S/ 43,824.15",
+      "2 · EMPRESA DE SERVICIOS AREQUIPA S.A.C. · 50 · S/ 38,615.63",
+      "3 · EDGAR HIPOLITO LARICO MAMANI · 46 · S/ 35,353.98",
+      "4 · CONSTRUCTORA HORIZONTE E.I.R.L. · 37 · S/ 34,290.44",
+      "5 · DIANA CAROLINA RAMOS CCALLA · 44 · S/ 32,511.73",
+      "6 · CONSTRUCTORA MISTI S.A.C. · 42 · S/ 31,436.14",
+      "7 · JOSE LUIS LLANOS VERA · 48 · S/ 30,400.45",
+      "8 · INMOBILIARIA LOS ANDES S.R.L. · 42 · S/ 29,885.27",
+      "9 · CONSTRUCTORA ALTO CAYMA S.A.C. · 48 · S/ 29,068.01",
+      "10 · ANA MARIA GUTIERREZ FLORES · 41 · S/ 29,006.75"
     ],
     "tiene_respuesta": true,
     "respuesta_inicio": "Los clientes que más compraron en año 2026 (hasta 30/11) son:\n• **10 clientes** "
@@ -6013,7 +6013,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — año 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (208 filas)\n3. **Gráfico:** ventas por mes (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/01 al 30/11/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (500 filas)\n3. **Gráfico:** ventas por mes (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/01 al 30/11/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -6067,13 +6067,13 @@
       "Venta neta (sin IGV)"
     ],
     "titulo": "Resultado en tabla",
-    "texto": "Ventas de **2026** del 01/01 al 30/11: total 150.798,**31** (neto 127.795,**20**, IGV 23.003,**11**) en **208** comprobantes (**110** facturas y **98** boletas)",
+    "texto": "Ventas de **2026** del 01/01 al 30/11: total 995.220,**39** (neto 843.407,**00**, IGV 151.813,**39**) en **1390** comprobantes (**775** facturas y **615** boletas)",
     "conclusion": "",
     "pregunta": "¿Lo comparo con el año anterior o prefieres otro periodo, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Ventas de 2026 del 01/01 al 30/11: total 150.798,31 (neto 127.795,20, IGV 23.003"
+    "respuesta_inicio": "Ventas de 2026 del 01/01 al 30/11: total 995.220,39 (neto 843.407,00, IGV 151.81"
   },
   "resumen_anual_pdf__1__generar reporte en pdf": {
     "success": true,
@@ -6164,36 +6164,36 @@
       "total_comprado"
     ],
     "titulo": "Clientes",
-    "texto": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son: • **10 clientes** con compras • **S/ 12,561.34** en total • **14 compras** realizadas",
+    "texto": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son: • **10 clientes** con compras • **S/ 54,421.83** en total • **46 compras** realizadas",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Cliente N.º 1",
-        "valor": "CONSTRUCTORA VOLC…",
-        "detalle": "S/ 1,815.55",
+        "valor": "EDGAR HIPOLITO LA…",
+        "detalle": "S/ 8,059.40",
         "principal": true
       },
       {
         "etiqueta": "Total",
-        "valor": "S/ 12,561.34"
+        "valor": "S/ 54,421.83"
       },
       {
         "etiqueta": "Compras",
-        "valor": "14"
+        "valor": "46"
       }
     ],
     "lista": [
-      "1 · CONSTRUCTORA VOLCANES DEL SUR S.A. · 2 · S/ 1,815.55",
-      "2 · CONSTRUCTORA MISTI S.A.C. · 2 · S/ 1,716.90",
-      "3 · INMOBILIARIA LOS ANDES S.R.L. · 1 · S/ 1,545.80",
-      "4 · GRUPO INMOBILIARIO CHILI S.A.C. · 2 · S/ 1,402.55",
-      "5 · GLORIA PATRICIA APAZA MAMANI · 1 · S/ 1,162.30",
-      "6 · SOLUCIONES TECNICAS AQP S.A.C. · 1 · S/ 1,105.66",
-      "7 · PROYECTOS Y OBRAS CIVILES S.A.C. · 1 · S/ 1,059.64",
-      "8 · LUCIA BEATRIZ HUANCA TICONA · 1 · S/ 1,031.32",
-      "9 · CONSTRUCTORA HORIZONTE E.I.R.L. · 2 · S/ 913.32",
-      "10 · CORPORACION IMPERIAL S.A. · 1 · S/ 808.30"
+      "1 · EDGAR HIPOLITO LARICO MAMANI · 6 · S/ 8,059.40",
+      "2 · TECNICAS CONSTRUCTIVAS S.A.C. · 9 · S/ 7,118.70",
+      "3 · CONSTRUCTORA MISTI S.A.C. · 5 · S/ 6,740.63",
+      "4 · EMPRESA DE SERVICIOS AREQUIPA S.A.C. · 4 · S/ 5,852.33",
+      "5 · SILVIA MILAGROS CATACORA PUMA · 3 · S/ 5,531.84",
+      "6 · NADIA ISABEL YUCRA QUISPE · 3 · S/ 5,238.02",
+      "7 · LUCIA BEATRIZ HUANCA TICONA · 3 · S/ 4,469.96",
+      "8 · CONSTRUCTORA HORIZONTE E.I.R.L. · 4 · S/ 4,417.92",
+      "9 · ANA MARIA GUTIERREZ FLORES · 6 · S/ 3,872.52",
+      "10 · PEDRO PABLO MEDINA QUISPE · 3 · S/ 3,120.51"
     ],
     "tiene_respuesta": true,
     "respuesta_inicio": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son:\n• **10 clien"
@@ -6236,7 +6236,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — noviembre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (19 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (114 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -6298,7 +6298,7 @@
     "abre_visor": false,
     "mostrar": "tabla",
     "solo_lectura": null,
-    "nro_filas": 9,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": true,
@@ -6318,12 +6318,12 @@
     "tarjetas": [
       {
         "etiqueta": "Total",
-        "valor": "S/ 8,261.42",
+        "valor": "S/ 47,176.18",
         "principal": true
       },
       {
         "etiqueta": "Cantidad",
-        "valor": "9",
+        "valor": "50",
         "tono": "azul"
       }
     ],
@@ -6346,7 +6346,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — noviembre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (19 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (114 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -6407,26 +6407,26 @@
       },
       {
         "etiqueta": "Unidades vendidas",
-        "valor": "90",
+        "valor": "362",
         "tono": "verde"
       },
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 8,612.82",
+        "valor": "S/ 34,977.34",
         "tono": "azul"
       }
     ],
     "lista": [
-      "1 · MAPEI PRIMER G X 5LT IMPRIMANTE PARA PORCELLANATO · 13 · S/ 1,104.48",
-      "2 · CEMENTO YURA TIPO HE X 42.5KG ALTA RESISTENCIA INICIAL · 12 · S/ 488.52",
-      "3 · WEBER COLA PORCELANATO FLEX X 25KG ADHESIVO · 10 · S/ 967.60",
-      "4 · TUBERIA PVC SAP 3/4 X 5MT PAVCO · 10 · S/ 151.04",
-      "5 · MASTEREMACO S 5400 X 25KG MORTERO REPARACION ESTRUCTURAL · 9 · S/ 1,571.76",
-      "6 · CHEMA GROUT X 25KG MORTERO EPOXICO ANCLAJE · 9 · S/ 1,465.56",
-      "7 · EUCLID EUCO SPEED X 25KG ACELERANTE DE FRAGUADO · 8 · S/ 1,113.92",
-      "8 · ARENA FINA X M3 · 7 · S/ 454.30",
-      "9 · SIKAMUR INVISEAL X 20KG IMPERMEABILIZANTE CRISTALINO · 6 · S/ 814.20",
-      "10 · CHEMAPLAST PARED X 25KG MASILLA PARA INTERIORES · 6 · S/ 481.44"
+      "1 · PINTURA ANTICORROSIVA ROJO ANYPSA X 4GLN · 45 · S/ 4,513.50",
+      "2 · MASTEREMACO S 5400 X 25KG MORTERO REPARACION ESTRUCTURAL · 43 · S/ 7,509.52",
+      "3 · WEBER TEC CAPA GRUESA X 25KG IMPERMEABILIZANTE · 39 · S/ 4,509.96",
+      "4 · FIERRO 5/8\" CORRUGADO ACEROS AREQUIPA X 9MT · 36 · S/ 3,279.58",
+      "5 · CEMENTO PACASMAYO EXTRAFORTE X 42.5KG PORTLAND · 36 · S/ 1,180.82",
+      "6 · MAPEI PRIMER G X 5LT IMPRIMANTE PARA PORCELLANATO · 35 · S/ 2,973.60",
+      "7 · TUBERIA PVC SAP 3/4 X 5MT PAVCO · 34 · S/ 513.44",
+      "8 · EUCLID EUCO SPEED X 25KG ACELERANTE DE FRAGUADO · 33 · S/ 4,594.92",
+      "9 · FIERRO 3/8\" CORRUGADO ACEROS AREQUIPA X 9MT · 31 · S/ 1,016.80",
+      "10 · CHEMA GROUT X 25KG MORTERO EPOXICO ANCLAJE · 30 · S/ 4,885.20"
     ],
     "tiene_respuesta": true,
     "respuesta_inicio": "Los productos más vendidos en este mes (hasta 30/11): **10 productos** con venta"
@@ -6622,26 +6622,26 @@
       },
       {
         "etiqueta": "Unidades vendidas",
-        "valor": "90",
+        "valor": "362",
         "tono": "verde"
       },
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 8,612.82",
+        "valor": "S/ 34,977.34",
         "tono": "azul"
       }
     ],
     "lista": [
-      "1 · MAPEI PRIMER G X 5LT IMPRIMANTE PARA PORCELLANATO · 13 · S/ 1,104.48",
-      "2 · CEMENTO YURA TIPO HE X 42.5KG ALTA RESISTENCIA INICIAL · 12 · S/ 488.52",
-      "3 · WEBER COLA PORCELANATO FLEX X 25KG ADHESIVO · 10 · S/ 967.60",
-      "4 · TUBERIA PVC SAP 3/4 X 5MT PAVCO · 10 · S/ 151.04",
-      "5 · MASTEREMACO S 5400 X 25KG MORTERO REPARACION ESTRUCTURAL · 9 · S/ 1,571.76",
-      "6 · CHEMA GROUT X 25KG MORTERO EPOXICO ANCLAJE · 9 · S/ 1,465.56",
-      "7 · EUCLID EUCO SPEED X 25KG ACELERANTE DE FRAGUADO · 8 · S/ 1,113.92",
-      "8 · ARENA FINA X M3 · 7 · S/ 454.30",
-      "9 · SIKAMUR INVISEAL X 20KG IMPERMEABILIZANTE CRISTALINO · 6 · S/ 814.20",
-      "10 · CHEMAPLAST PARED X 25KG MASILLA PARA INTERIORES · 6 · S/ 481.44"
+      "1 · PINTURA ANTICORROSIVA ROJO ANYPSA X 4GLN · 45 · S/ 4,513.50",
+      "2 · MASTEREMACO S 5400 X 25KG MORTERO REPARACION ESTRUCTURAL · 43 · S/ 7,509.52",
+      "3 · WEBER TEC CAPA GRUESA X 25KG IMPERMEABILIZANTE · 39 · S/ 4,509.96",
+      "4 · FIERRO 5/8\" CORRUGADO ACEROS AREQUIPA X 9MT · 36 · S/ 3,279.58",
+      "5 · CEMENTO PACASMAYO EXTRAFORTE X 42.5KG PORTLAND · 36 · S/ 1,180.82",
+      "6 · MAPEI PRIMER G X 5LT IMPRIMANTE PARA PORCELLANATO · 35 · S/ 2,973.60",
+      "7 · TUBERIA PVC SAP 3/4 X 5MT PAVCO · 34 · S/ 513.44",
+      "8 · EUCLID EUCO SPEED X 25KG ACELERANTE DE FRAGUADO · 33 · S/ 4,594.92",
+      "9 · FIERRO 3/8\" CORRUGADO ACEROS AREQUIPA X 9MT · 31 · S/ 1,016.80",
+      "10 · CHEMA GROUT X 25KG MORTERO EPOXICO ANCLAJE · 30 · S/ 4,885.20"
     ],
     "tiene_respuesta": true,
     "respuesta_inicio": "Los productos más vendidos en este mes (hasta 30/11): **10 productos** con venta"
@@ -6845,42 +6845,42 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Ventas por mes — 2026",
-    "texto": "Ventas de **2026** del 01/01 al 30/11/2026: total S/ **150,798.31** en **208** comprobantes.",
+    "texto": "Ventas de **2026** del 01/01 al 30/11/2026: total S/ **995,220.39** en **1,390** comprobantes.",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total del año",
-        "valor": "S/ 150,798.31",
+        "valor": "S/ 995,220.39",
         "tono": "azul",
         "principal": true
       },
       {
         "etiqueta": "Mejor mes",
-        "valor": "Marzo — S/ 18,112.76",
+        "valor": "Julio — S/ 127,545.85",
         "tono": "verde"
       },
       {
         "etiqueta": "Peor mes",
-        "valor": "Septiembre — S/ 6,935.56",
+        "valor": "Febrero — S/ 45,969.74",
         "tono": "naranja"
       }
     ],
     "lista": [
-      "Enero 2026 — S/ 16,815.71 (19 comprobantes)",
-      "Febrero 2026 — S/ 12,934.93 (16 comprobantes)",
-      "Marzo 2026 — S/ 18,112.76 (21 comprobantes)",
-      "Abril 2026 — S/ 15,364.89 (23 comprobantes)",
-      "Mayo 2026 — S/ 12,845.72 (18 comprobantes)",
-      "Junio 2026 — S/ 16,327.78 (20 comprobantes)",
-      "Julio 2026 — S/ 13,625.92 (18 comprobantes)",
-      "Agosto 2026 — S/ 11,199.37 (19 comprobantes)",
-      "Septiembre 2026 — S/ 6,935.56 (14 comprobantes)",
-      "Octubre 2026 — S/ 12,610.07 (21 comprobantes)",
-      "Noviembre 2026 — S/ 14,025.60 (19 comprobantes)"
+      "Enero 2026 — S/ 61,835.20 (91 comprobantes)",
+      "Febrero 2026 — S/ 45,969.74 (65 comprobantes)",
+      "Marzo 2026 — S/ 117,391.84 (171 comprobantes)",
+      "Abril 2026 — S/ 103,949.74 (176 comprobantes)",
+      "Mayo 2026 — S/ 79,909.86 (120 comprobantes)",
+      "Junio 2026 — S/ 75,468.80 (131 comprobantes)",
+      "Julio 2026 — S/ 127,545.85 (184 comprobantes)",
+      "Agosto 2026 — S/ 76,906.27 (94 comprobantes)",
+      "Septiembre 2026 — S/ 100,085.26 (108 comprobantes)",
+      "Octubre 2026 — S/ 105,507.01 (136 comprobantes)",
+      "Noviembre 2026 — S/ 100,650.82 (114 comprobantes)"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Ventas de 2026 del 01/01 al 30/11/2026: total S/ 150,798.31 en 208 comprobantes."
+    "respuesta_inicio": "Ventas de 2026 del 01/01 al 30/11/2026: total S/ 995,220.39 en 1,390 comprobante"
   },
   "ventas_por_mes_comparacion__0__cuanto vendimos por mes este año": {
     "success": true,
@@ -6897,42 +6897,42 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Ventas por mes — 2026",
-    "texto": "Ventas de **2026** del 01/01 al 30/11/2026: total S/ **150,798.31** en **208** comprobantes.",
+    "texto": "Ventas de **2026** del 01/01 al 30/11/2026: total S/ **995,220.39** en **1,390** comprobantes.",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total del año",
-        "valor": "S/ 150,798.31",
+        "valor": "S/ 995,220.39",
         "tono": "azul",
         "principal": true
       },
       {
         "etiqueta": "Mejor mes",
-        "valor": "Marzo — S/ 18,112.76",
+        "valor": "Julio — S/ 127,545.85",
         "tono": "verde"
       },
       {
         "etiqueta": "Peor mes",
-        "valor": "Septiembre — S/ 6,935.56",
+        "valor": "Febrero — S/ 45,969.74",
         "tono": "naranja"
       }
     ],
     "lista": [
-      "Enero 2026 — S/ 16,815.71 (19 comprobantes)",
-      "Febrero 2026 — S/ 12,934.93 (16 comprobantes)",
-      "Marzo 2026 — S/ 18,112.76 (21 comprobantes)",
-      "Abril 2026 — S/ 15,364.89 (23 comprobantes)",
-      "Mayo 2026 — S/ 12,845.72 (18 comprobantes)",
-      "Junio 2026 — S/ 16,327.78 (20 comprobantes)",
-      "Julio 2026 — S/ 13,625.92 (18 comprobantes)",
-      "Agosto 2026 — S/ 11,199.37 (19 comprobantes)",
-      "Septiembre 2026 — S/ 6,935.56 (14 comprobantes)",
-      "Octubre 2026 — S/ 12,610.07 (21 comprobantes)",
-      "Noviembre 2026 — S/ 14,025.60 (19 comprobantes)"
+      "Enero 2026 — S/ 61,835.20 (91 comprobantes)",
+      "Febrero 2026 — S/ 45,969.74 (65 comprobantes)",
+      "Marzo 2026 — S/ 117,391.84 (171 comprobantes)",
+      "Abril 2026 — S/ 103,949.74 (176 comprobantes)",
+      "Mayo 2026 — S/ 79,909.86 (120 comprobantes)",
+      "Junio 2026 — S/ 75,468.80 (131 comprobantes)",
+      "Julio 2026 — S/ 127,545.85 (184 comprobantes)",
+      "Agosto 2026 — S/ 76,906.27 (94 comprobantes)",
+      "Septiembre 2026 — S/ 100,085.26 (108 comprobantes)",
+      "Octubre 2026 — S/ 105,507.01 (136 comprobantes)",
+      "Noviembre 2026 — S/ 100,650.82 (114 comprobantes)"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Ventas de 2026 del 01/01 al 30/11/2026: total S/ 150,798.31 en 208 comprobantes."
+    "respuesta_inicio": "Ventas de 2026 del 01/01 al 30/11/2026: total S/ 995,220.39 en 1,390 comprobante"
   },
   "ventas_por_mes_comparacion__1__y comparado con el mes pasado": {
     "success": true,
@@ -6972,30 +6972,30 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Comprobantes emitidos — octubre 2026",
-    "texto": "En octubre 2026 emitimos **10 facturas** por S/ 7,743.40 y **11 boletas** por S/ 4,866.67.",
+    "texto": "En octubre 2026 emitimos **77 facturas** por S/ 56,663.72 y **59 boletas** por S/ 48,843.29.",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Facturas",
-        "valor": "10",
+        "valor": "77",
         "tono": "azul",
         "principal": true
       },
       {
         "etiqueta": "Boletas",
-        "valor": "11",
+        "valor": "59",
         "tono": "verde"
       },
       {
         "etiqueta": "Total",
-        "valor": "S/ 12,610.07",
+        "valor": "S/ 105,507.01",
         "tono": "naranja"
       }
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "En octubre 2026 emitimos **10 facturas** por S/ 7,743.40 y **11 boletas** por S/"
+    "respuesta_inicio": "En octubre 2026 emitimos **77 facturas** por S/ 56,663.72 y **59 boletas** por S"
   },
   "comparacion_continuacion_mes__0__ventas de noviembre": {
     "success": true,
@@ -7005,7 +7005,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 16,
+    "nro_filas": 25,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -7017,35 +7017,35 @@
       "facturas",
       "total_vendido"
     ],
-    "titulo": "Ventas de noviembre 2026 por",
-    "texto": "Este mes del 01/11 al 30/11 (mes en curso) vendimos S/ **14,025.60** en **19** comprobantes",
+    "titulo": "Ventas de noviembre 2026",
+    "texto": "Este mes del 01/11 al 30/11 (mes en curso) vendimos S/ **100,650.82** en **114** comprobantes",
     "conclusion": "",
     "pregunta": "¿Lo quieres ver en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 14,025.60",
+        "valor": "S/ 100,650.82",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "19",
+        "valor": "114",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "25",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "02/11/2026 · S/ 21,926.99",
         "tono": "azul"
       }
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Este mes del 01/11 al 30/11 (mes en curso) vendimos S/ 14,025.60 en 19 comproban"
+    "respuesta_inicio": "Este mes del 01/11 al 30/11 (mes en curso) vendimos S/ 100,650.82 en 114 comprob"
   },
   "comparacion_continuacion_mes__1__y comparado con octubre": {
     "success": true,
@@ -7085,7 +7085,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de compras — octubre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total comprado, n.° facturas\n2. **Tabla:** fecha, comprobante, serie, número, proveedor, total (12 filas)\n3. **Gráfico:** compras por día (barras)\n\nNombre sugerido: **Reporte de Compras — 01/10 al 31/10/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total comprado, n.° facturas\n2. **Tabla:** fecha, comprobante, serie, número, proveedor, total (25 filas)\n3. **Gráfico:** compras por día (barras)\n\nNombre sugerido: **Reporte de Compras — 01/10 al 31/10/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -7131,7 +7131,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de compras — octubre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total comprado, n.° facturas\n2. **Tabla:** fecha, comprobante, serie, número, proveedor, total (12 filas)\n3. **Gráfico:** compras por día (barras)\n\nNombre sugerido: **compras de octubre revisado**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total comprado, n.° facturas\n2. **Tabla:** fecha, comprobante, serie, número, proveedor, total (25 filas)\n3. **Gráfico:** compras por día (barras)\n\nNombre sugerido: **compras de octubre revisado**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -7208,7 +7208,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — octubre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (21 filas)\n3. **Gráfico:** sin gráfico\n\nNombre sugerido: **Reporte de Ventas — 01/10 al 31/10/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (136 filas)\n3. **Gráfico:** sin gráfico\n\nNombre sugerido: **Reporte de Ventas — 01/10 al 31/10/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -7481,7 +7481,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — Septiembre 2026 vs Octubre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** octubre 2026, septiembre 2026, diferencia, variación\n2. **Tabla:** día, septiembre 2026, octubre 2026, diferencia (28 filas)\n3. **Gráfico:** comparación en línea\n\nNombre sugerido: **Reporte de ventas comparativo — 01/09 al 30/09/2026 vs 01/10 al 31/10/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** octubre 2026, septiembre 2026, diferencia, variación\n2. **Tabla:** día, septiembre 2026, octubre 2026, diferencia (46 filas)\n3. **Gráfico:** comparación en línea\n\nNombre sugerido: **Reporte de ventas comparativo — 01/09 al 30/09/2026 vs 01/10 al 31/10/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -7550,7 +7550,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — octubre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (21 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/10 al 31/10/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (136 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/10 al 31/10/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -7619,7 +7619,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de compras — octubre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total comprado, n.° facturas\n2. **Tabla:** fecha, comprobante, serie, número, proveedor, total (12 filas)\n3. **Gráfico:** compras por día (barras)\n\nNombre sugerido: **Reporte de Compras — 01/10 al 31/10/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total comprado, n.° facturas\n2. **Tabla:** fecha, comprobante, serie, número, proveedor, total (25 filas)\n3. **Gráfico:** compras por día (barras)\n\nNombre sugerido: **Reporte de Compras — 01/10 al 31/10/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -7665,7 +7665,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de compras — octubre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total comprado, n.° facturas\n2. **Tabla:** fecha, comprobante, serie, número, proveedor, total (12 filas)\n3. **Gráfico:** compras por día (barras)\n\nNombre sugerido: **compras octubre revisado**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total comprado, n.° facturas\n2. **Tabla:** fecha, comprobante, serie, número, proveedor, total (25 filas)\n3. **Gráfico:** compras por día (barras)\n\nNombre sugerido: **compras octubre revisado**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -7688,7 +7688,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de compras — octubre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total comprado, n.° facturas\n2. **Tabla:** fecha, comprobante, serie, número, proveedor, total (12 filas)\n3. **Gráfico:** sin gráfico\n\nNombre sugerido: **compras octubre revisado**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total comprado, n.° facturas\n2. **Tabla:** fecha, comprobante, serie, número, proveedor, total (25 filas)\n3. **Gráfico:** sin gráfico\n\nNombre sugerido: **compras octubre revisado**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -7704,7 +7704,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 16,
+    "nro_filas": 25,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -7716,35 +7716,35 @@
       "facturas",
       "total_vendido"
     ],
-    "titulo": "Ventas del mes",
-    "texto": "Este mes del 01/11 al 30/11 (mes en curso) vendimos S/ **14,025.60** en **19** comprobantes",
+    "titulo": "Ventas de este mes",
+    "texto": "Este mes del 01/11 al 30/11 (mes en curso) vendimos S/ **100,650.82** en **114** comprobantes",
     "conclusion": "",
     "pregunta": "¿Lo quieres ver en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 14,025.60",
+        "valor": "S/ 100,650.82",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "19",
+        "valor": "114",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "25",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "02/11/2026 · S/ 21,926.99",
         "tono": "azul"
       }
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Este mes del 01/11 al 30/11 (mes en curso) vendimos S/ 14,025.60 en 19 comproban"
+    "respuesta_inicio": "Este mes del 01/11 al 30/11 (mes en curso) vendimos S/ 100,650.82 en 114 comprob"
   },
   "ventas_mes_en_pdf__1__en pdf": {
     "success": true,
@@ -7761,7 +7761,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — noviembre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (19 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (114 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -7800,7 +7800,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 5,
+    "nro_filas": 19,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -7820,22 +7820,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 3,667.56",
+        "valor": "S/ 11,767.32",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "5",
+        "valor": "19",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "4",
+        "valor": "6",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "23/11/2026 · S/ 1,119.35",
+        "valor": "28/11/2026 · S/ 7,893.26",
         "tono": "azul"
       }
     ],
@@ -7904,7 +7904,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — octubre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (21 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/10 al 31/10/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (136 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/10 al 31/10/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -8042,7 +8042,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — octubre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (21 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/10 al 31/10/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (136 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/10 al 31/10/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -8081,7 +8081,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -8101,22 +8101,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 13,830.94",
+        "valor": "S/ 35,162.71",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "23",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "12",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "19/11/2026 · S/ 13,350.29",
         "tono": "azul"
       }
     ],
@@ -8139,7 +8139,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — noviembre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (19 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (114 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -8300,7 +8300,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — noviembre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (19 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (114 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF\n2. Generar en Excel (lo que pediste)\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -8346,7 +8346,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — noviembre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (19 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (114 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -8392,7 +8392,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — noviembre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (19 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (114 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -8461,7 +8461,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — noviembre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (19 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (114 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -8530,7 +8530,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — noviembre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (19 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (114 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -8599,7 +8599,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — noviembre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (19 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (114 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -8661,7 +8661,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 1,
+    "nro_filas": 0,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -8675,26 +8675,13 @@
       "total_comprado_periodo"
     ],
     "titulo": "Clientes nuevos",
-    "texto": "Ganaste **1** cliente nuevo del 01/01 al 31/01 (enero **2026**). El directorio no asocia clientes a sucursales, así que cuento como ganados los que hicieron su primera compra en tu sucursal en ese periodo",
+    "texto": "No hay clientes nuevos del 01/01 al 31/01 (enero **2026**). El directorio no asocia clientes a sucursales, así que cuento como ganados los que hicieron su primera compra en tu sucursal en ese periodo",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
-    "tarjetas": [
-      {
-        "etiqueta": "Nuevos clientes",
-        "valor": "1",
-        "tono": "azul"
-      },
-      {
-        "etiqueta": "Monto primera compra",
-        "valor": "S/ 219.48",
-        "tono": "verde"
-      }
-    ],
-    "lista": [
-      "1 · CARLOS ALBERTO QUISPE MAMANI · 24/01/2026"
-    ],
+    "pregunta": "¿Quieres probar con otro periodo?",
+    "tarjetas": [],
+    "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Ganaste 1 cliente nuevo del 01/01 al 31/01 (enero 2026). El directorio no asocia"
+    "respuesta_inicio": "No hay clientes nuevos del 01/01 al 31/01 (enero 2026). El directorio no asocia "
   },
   "clientes_nuevos_agosto_valido__0__clientes nuevos de agosto": {
     "success": true,
@@ -8773,7 +8760,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — noviembre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (19 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (114 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -8789,7 +8776,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -8809,22 +8796,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 13,830.94",
+        "valor": "S/ 35,162.71",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "23",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "12",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "19/11/2026 · S/ 13,350.29",
         "tono": "azul"
       }
     ],
@@ -8840,7 +8827,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -8860,22 +8847,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 13,830.94",
+        "valor": "S/ 35,162.71",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "23",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "12",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "19/11/2026 · S/ 13,350.29",
         "tono": "azul"
       }
     ],
@@ -8914,7 +8901,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -8934,22 +8921,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 13,830.94",
+        "valor": "S/ 35,162.71",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "23",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "12",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "19/11/2026 · S/ 13,350.29",
         "tono": "azul"
       }
     ],
@@ -9126,7 +9113,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -9146,22 +9133,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 13,830.94",
+        "valor": "S/ 35,162.71",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "23",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "12",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "19/11/2026 · S/ 13,350.29",
         "tono": "azul"
       }
     ],
@@ -9184,7 +9171,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — noviembre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (19 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (114 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -9232,13 +9219,13 @@
       "Total de clientes"
     ],
     "titulo": "Clientes",
-    "texto": "Tienes **49 clientes** con compras en tu sucursal (Sucursal Yura)",
+    "texto": "Tienes **50 clientes** con compras en tu sucursal (Sucursal Yura)",
     "conclusion": "",
     "pregunta": "¿Quieres ver el listado o los que más compraron, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Tienes **49 clientes** con compras en tu sucursal (Sucursal Yura). ¿Quieres ver "
+    "respuesta_inicio": "Tienes **50 clientes** con compras en tu sucursal (Sucursal Yura). ¿Quieres ver "
   },
   "doc_generico_clientes_pdf__1__me pasas sus nombres": {
     "success": true,
@@ -9248,7 +9235,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -9268,22 +9255,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 13,830.94",
+        "valor": "S/ 35,162.71",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "23",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "12",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "19/11/2026 · S/ 13,350.29",
         "tono": "azul"
       }
     ],
@@ -9306,7 +9293,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Reporte de ventas",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total vendido, comprobantes, días con ventas, mejor día\n2. **Tabla:** id factura, serie, numero, fecha, total, comprobante (23 filas)\n3. **Gráfico:** Evolución\n\nNombre sugerido: **Reporte de ventas**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total vendido, comprobantes, días con ventas, mejor día\n2. **Tabla:** id factura, serie, numero, fecha, total, comprobante (50 filas)\n3. **Gráfico:** Evolución\n\nNombre sugerido: **Reporte de ventas**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -9367,26 +9354,26 @@
       },
       {
         "etiqueta": "Unidades vendidas",
-        "valor": "90",
+        "valor": "362",
         "tono": "verde"
       },
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 8,612.82",
+        "valor": "S/ 34,977.34",
         "tono": "azul"
       }
     ],
     "lista": [
-      "1 · MAPEI PRIMER G X 5LT IMPRIMANTE PARA PORCELLANATO · 13 · S/ 1,104.48",
-      "2 · CEMENTO YURA TIPO HE X 42.5KG ALTA RESISTENCIA INICIAL · 12 · S/ 488.52",
-      "3 · WEBER COLA PORCELANATO FLEX X 25KG ADHESIVO · 10 · S/ 967.60",
-      "4 · TUBERIA PVC SAP 3/4 X 5MT PAVCO · 10 · S/ 151.04",
-      "5 · MASTEREMACO S 5400 X 25KG MORTERO REPARACION ESTRUCTURAL · 9 · S/ 1,571.76",
-      "6 · CHEMA GROUT X 25KG MORTERO EPOXICO ANCLAJE · 9 · S/ 1,465.56",
-      "7 · EUCLID EUCO SPEED X 25KG ACELERANTE DE FRAGUADO · 8 · S/ 1,113.92",
-      "8 · ARENA FINA X M3 · 7 · S/ 454.30",
-      "9 · SIKAMUR INVISEAL X 20KG IMPERMEABILIZANTE CRISTALINO · 6 · S/ 814.20",
-      "10 · CHEMAPLAST PARED X 25KG MASILLA PARA INTERIORES · 6 · S/ 481.44"
+      "1 · PINTURA ANTICORROSIVA ROJO ANYPSA X 4GLN · 45 · S/ 4,513.50",
+      "2 · MASTEREMACO S 5400 X 25KG MORTERO REPARACION ESTRUCTURAL · 43 · S/ 7,509.52",
+      "3 · WEBER TEC CAPA GRUESA X 25KG IMPERMEABILIZANTE · 39 · S/ 4,509.96",
+      "4 · FIERRO 5/8\" CORRUGADO ACEROS AREQUIPA X 9MT · 36 · S/ 3,279.58",
+      "5 · CEMENTO PACASMAYO EXTRAFORTE X 42.5KG PORTLAND · 36 · S/ 1,180.82",
+      "6 · MAPEI PRIMER G X 5LT IMPRIMANTE PARA PORCELLANATO · 35 · S/ 2,973.60",
+      "7 · TUBERIA PVC SAP 3/4 X 5MT PAVCO · 34 · S/ 513.44",
+      "8 · EUCLID EUCO SPEED X 25KG ACELERANTE DE FRAGUADO · 33 · S/ 4,594.92",
+      "9 · FIERRO 3/8\" CORRUGADO ACEROS AREQUIPA X 9MT · 31 · S/ 1,016.80",
+      "10 · CHEMA GROUT X 25KG MORTERO EPOXICO ANCLAJE · 30 · S/ 4,885.20"
     ],
     "tiene_respuesta": true,
     "respuesta_inicio": "Los productos más vendidos en noviembre 2026 (hasta 30/11): **10 productos** con"
@@ -9452,7 +9439,7 @@
     "tiene_tabla_opciones": true,
     "columnas": [],
     "titulo": "Alertas de stock y cobranzas",
-    "texto": "Al 30/11/2026 hay **1 producto con stock bajo** y **50 facturas vencidas** por **S/ 37,958.22**. Considero stock bajo cuando un producto está cerca de su stock mínimo (hasta 1.5 veces el mínimo) o menos de 11 unidades si no tiene mínimo registrado.",
+    "texto": "Al 30/11/2026 hay **1 producto con stock bajo** y **50 facturas vencidas** por **S/ 38,990.50**. Considero stock bajo cuando un producto está cerca de su stock mínimo (hasta 1.5 veces el mínimo) o menos de 11 unidades si no tiene mínimo registrado.",
     "conclusion": "",
     "pregunta": "¿Quieres verlo en tabla, en PDF o solo los productos más críticos?",
     "tarjetas": [
@@ -9543,12 +9530,12 @@
     "tarjetas": [
       {
         "etiqueta": "Total comprado",
-        "valor": "S/ 233,430.13",
+        "valor": "S/ 246,334.11",
         "tono": "azul"
       },
       {
         "etiqueta": "N.° facturas",
-        "valor": "116",
+        "valor": "117",
         "tono": "verde"
       }
     ],
@@ -9571,7 +9558,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de compras — noviembre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total comprado, n.° facturas\n2. **Tabla:** fecha, comprobante, serie, número, proveedor, total (18 filas)\n3. **Gráfico:** compras por día (barras)\n\nNombre sugerido: **Reporte de Compras — 01/11 al 30/11/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total comprado, n.° facturas\n2. **Tabla:** fecha, comprobante, serie, número, proveedor, total (30 filas)\n3. **Gráfico:** compras por día (barras)\n\nNombre sugerido: **Reporte de Compras — 01/11 al 30/11/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -9800,7 +9787,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -9820,22 +9807,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 13,830.94",
+        "valor": "S/ 35,162.71",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "23",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "12",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "19/11/2026 · S/ 13,350.29",
         "tono": "azul"
       }
     ],
@@ -9858,7 +9845,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — 2025",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (226 filas)\n3. **Gráfico:** ventas por mes (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/01 al 31/12/2025**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (500 filas)\n3. **Gráfico:** ventas por mes (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/01 al 31/12/2025**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -9881,7 +9868,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — mayo a agosto 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (75 filas)\n3. **Gráfico:** ventas por mes (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/05 al 31/08/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (500 filas)\n3. **Gráfico:** ventas por mes (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/05 al 31/08/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -9904,7 +9891,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — 2025",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (226 filas)\n3. **Gráfico:** ventas por mes (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/01 al 31/12/2025**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (500 filas)\n3. **Gráfico:** ventas por mes (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/01 al 31/12/2025**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -9927,7 +9914,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (208 filas)\n3. **Gráfico:** ventas por mes (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/01 al 30/11/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (500 filas)\n3. **Gráfico:** ventas por mes (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/01 al 30/11/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -9943,7 +9930,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 16,
+    "nro_filas": 25,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -9955,35 +9942,35 @@
       "facturas",
       "total_vendido"
     ],
-    "titulo": "Ventas de noviembre 2026 por",
-    "texto": "Este mes del 01/11 al 30/11 (mes en curso) vendimos S/ **14,025.60** en **19** comprobantes",
+    "titulo": "Ventas de noviembre 2026",
+    "texto": "Este mes del 01/11 al 30/11 (mes en curso) vendimos S/ **100,650.82** en **114** comprobantes",
     "conclusion": "",
     "pregunta": "¿Lo quieres ver en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 14,025.60",
+        "valor": "S/ 100,650.82",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "19",
+        "valor": "114",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "25",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "02/11/2026 · S/ 21,926.99",
         "tono": "azul"
       }
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Este mes del 01/11 al 30/11 (mes en curso) vendimos S/ 14,025.60 en 19 comproban"
+    "respuesta_inicio": "Este mes del 01/11 al 30/11 (mes en curso) vendimos S/ 100,650.82 en 114 comprob"
   },
   "mes_anterior_al_visto_consulta__1__ahora lo quiero del mes anterior": {
     "success": true,
@@ -9993,7 +9980,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 17,
+    "nro_filas": 27,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -10006,34 +9993,34 @@
       "total_vendido"
     ],
     "titulo": "Ventas de octubre 2026",
-    "texto": "Periodo del 01/10 al 31/10. Vendimos S/ **12,610.07** en **21** comprobantes",
+    "texto": "Periodo del 01/10 al 31/10. Vendimos S/ **105,507.01** en **136** comprobantes",
     "conclusion": "",
     "pregunta": "¿Lo quieres ver en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 12,610.07",
+        "valor": "S/ 105,507.01",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "21",
+        "valor": "136",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "17",
+        "valor": "27",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/10/2026 · S/ 1,726.34",
+        "valor": "13/10/2026 · S/ 13,726.47",
         "tono": "azul"
       }
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Periodo del 01/10 al 31/10. Vendimos S/ 12,610.07 en 21 comprobantes. ¿Lo quiere"
+    "respuesta_inicio": "Periodo del 01/10 al 31/10. Vendimos S/ 105,507.01 en 136 comprobantes. ¿Lo quie"
   },
   "mes_anterior_al_visto_confirmacion__0__reporte de ventas de noviembre 2026": {
     "success": true,
@@ -10050,7 +10037,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — noviembre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (19 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (114 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/11 al 30/11/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -10073,7 +10060,7 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Tu reporte de ventas — octubre 2026",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (21 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/10 al 31/10/2026**",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (136 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/10 al 31/10/2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -10089,7 +10076,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 25,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -10109,22 +10096,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 12,957.48",
+        "valor": "S/ 36,567.15",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "25",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "18",
+        "valor": "11",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/10/2026 · S/ 1,726.34",
+        "valor": "30/10/2026 · S/ 12,347.40",
         "tono": "azul"
       }
     ],
@@ -10140,7 +10127,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 25,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -10160,22 +10147,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 12,957.48",
+        "valor": "S/ 36,567.15",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "25",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "18",
+        "valor": "11",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/10/2026 · S/ 1,726.34",
+        "valor": "30/10/2026 · S/ 12,347.40",
         "tono": "azul"
       }
     ],
@@ -10191,7 +10178,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 25,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -10211,22 +10198,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 12,957.48",
+        "valor": "S/ 36,567.15",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "25",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "18",
+        "valor": "11",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/10/2026 · S/ 1,726.34",
+        "valor": "30/10/2026 · S/ 12,347.40",
         "tono": "azul"
       }
     ],
@@ -10242,7 +10229,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 23,
+    "nro_filas": 50,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -10262,22 +10249,22 @@
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 13,830.94",
+        "valor": "S/ 35,162.71",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "23",
+        "valor": "50",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "16",
+        "valor": "12",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "19/11/2026 · S/ 13,350.29",
         "tono": "azul"
       }
     ],
@@ -10312,12 +10299,12 @@
     "tarjetas": [
       {
         "etiqueta": "Total comprado",
-        "valor": "S/ 233,430.13",
+        "valor": "S/ 246,334.11",
         "tono": "azul"
       },
       {
         "etiqueta": "N.° facturas",
-        "valor": "116",
+        "valor": "117",
         "tono": "verde"
       }
     ],
@@ -10340,42 +10327,42 @@
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Ventas por mes — 2026",
-    "texto": "Ventas de **2026** del 01/01 al 30/11/2026: total S/ **150,798.31** en **208** comprobantes.",
+    "texto": "Ventas de **2026** del 01/01 al 30/11/2026: total S/ **995,220.39** en **1,390** comprobantes.",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total del año",
-        "valor": "S/ 150,798.31",
+        "valor": "S/ 995,220.39",
         "tono": "azul",
         "principal": true
       },
       {
         "etiqueta": "Mejor mes",
-        "valor": "Marzo — S/ 18,112.76",
+        "valor": "Julio — S/ 127,545.85",
         "tono": "verde"
       },
       {
         "etiqueta": "Peor mes",
-        "valor": "Septiembre — S/ 6,935.56",
+        "valor": "Febrero — S/ 45,969.74",
         "tono": "naranja"
       }
     ],
     "lista": [
-      "Enero 2026 — S/ 16,815.71 (19 comprobantes)",
-      "Febrero 2026 — S/ 12,934.93 (16 comprobantes)",
-      "Marzo 2026 — S/ 18,112.76 (21 comprobantes)",
-      "Abril 2026 — S/ 15,364.89 (23 comprobantes)",
-      "Mayo 2026 — S/ 12,845.72 (18 comprobantes)",
-      "Junio 2026 — S/ 16,327.78 (20 comprobantes)",
-      "Julio 2026 — S/ 13,625.92 (18 comprobantes)",
-      "Agosto 2026 — S/ 11,199.37 (19 comprobantes)",
-      "Septiembre 2026 — S/ 6,935.56 (14 comprobantes)",
-      "Octubre 2026 — S/ 12,610.07 (21 comprobantes)",
-      "Noviembre 2026 — S/ 14,025.60 (19 comprobantes)"
+      "Enero 2026 — S/ 61,835.20 (91 comprobantes)",
+      "Febrero 2026 — S/ 45,969.74 (65 comprobantes)",
+      "Marzo 2026 — S/ 117,391.84 (171 comprobantes)",
+      "Abril 2026 — S/ 103,949.74 (176 comprobantes)",
+      "Mayo 2026 — S/ 79,909.86 (120 comprobantes)",
+      "Junio 2026 — S/ 75,468.80 (131 comprobantes)",
+      "Julio 2026 — S/ 127,545.85 (184 comprobantes)",
+      "Agosto 2026 — S/ 76,906.27 (94 comprobantes)",
+      "Septiembre 2026 — S/ 100,085.26 (108 comprobantes)",
+      "Octubre 2026 — S/ 105,507.01 (136 comprobantes)",
+      "Noviembre 2026 — S/ 100,650.82 (114 comprobantes)"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Ventas de 2026 del 01/01 al 30/11/2026: total S/ 150,798.31 en 208 comprobantes."
+    "respuesta_inicio": "Ventas de 2026 del 01/01 al 30/11/2026: total S/ 995,220.39 en 1,390 comprobante"
   },
   "bug5_ultimos_3_meses_exacto__0__cuanto vendimos los ultimos 3 meses": {
     "success": true,
@@ -10385,7 +10372,7 @@
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 45,
+    "nro_filas": 73,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
@@ -10398,33 +10385,33 @@
       "total_vendido"
     ],
     "titulo": "Ventas de últimos 3 meses (30/08–30/11)",
-    "texto": "Vendimos S/ **34,476.29** en **55** comprobantes",
+    "texto": "Vendimos S/ **308,748.23** en **362** comprobantes",
     "conclusion": "",
     "pregunta": "¿Lo quieres ver en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
-        "valor": "S/ 34,476.29",
+        "valor": "S/ 308,748.23",
         "tono": "azul"
       },
       {
         "etiqueta": "Comprobantes",
-        "valor": "55",
+        "valor": "362",
         "tono": "verde"
       },
       {
         "etiqueta": "Días con ventas",
-        "valor": "45",
+        "valor": "73",
         "tono": "naranja"
       },
       {
         "etiqueta": "Mejor día",
-        "valor": "15/11/2026 · S/ 2,605.44",
+        "valor": "02/11/2026 · S/ 21,926.99",
         "tono": "azul"
       }
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Vendimos S/ 34,476.29 en 55 comprobantes. ¿Lo quieres ver en tabla, en gráfico o"
+    "respuesta_inicio": "Vendimos S/ 308,748.23 en 362 comprobantes. ¿Lo quieres ver en tabla, en gráfico"
   }
 }
