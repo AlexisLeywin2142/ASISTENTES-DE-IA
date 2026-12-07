@@ -2487,6 +2487,50 @@ hr.line {
     background: #f1f3f7;
 }
 
+.visor-tabs {
+    display: flex;
+    gap: 6px;
+    padding: 8px 14px 0 14px;
+    background: #f1f3f7;
+    border-bottom: 1px solid #dfe4ec;
+}
+.visor-tab {
+    border: 1px solid #d0d7e2;
+    border-bottom: none;
+    background: #e9edf3;
+    color: #44556a;
+    padding: 7px 14px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    border-radius: 8px 8px 0 0;
+    cursor: pointer;
+}
+.visor-tab.activa {
+    background: #ffffff;
+    color: #1f3b57;
+    border-color: #c7d2e1;
+    position: relative;
+    top: 1px;
+}
+.visor-excel-hojas {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-bottom: 1px solid #e6e9ef;
+    background: #fafbfd;
+    font-size: 0.8rem;
+    color: #44556a;
+}
+.visor-hoja-select {
+    padding: 4px 8px;
+    border: 1px solid #d0d7e2;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    color: #2d2d2d;
+    background: #fff;
+}
+
 .visor-estado,
 .visor-error {
     padding: 10px 12px;

@@ -1010,18 +1010,20 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
         dias = sorted(agg["por_dia"])
         # Un año (o más de dos meses) se grafica por MES; el detalle diario se
         # vuelve ilegible y no es lo que se espera de un reporte anual.
+        _dias_rango = (fin - inicio).days
         _meses_rango = (fin.year - inicio.year) * 12 + (fin.month - inicio.month) + 1
         _por_mes = {}
         for _d_iso, _v_dia in agg["por_dia"].items():
             _clave_mes = str(_d_iso)[:7]
             _por_mes[_clave_mes] = _por_mes.get(_clave_mes, 0.0) + _v_dia
-        _usar_mes = (not un_solo_dia) and _meses_rango > 2
+        # Periodos largos (>62 días, p. ej. un año) se grafican por mes para evitar barras ilegibles.
+        _usar_mes = (not un_solo_dia) and (_dias_rango > 62 or _meses_rango > 2)
         _meses_ord = sorted(_por_mes)
 
         def _etq_mes(_clave_mes):
             _anio_mes, _num_mes = _clave_mes.split("-")[:2]
             try:
-                return f"{_MESES_NOMBRE[int(_num_mes) - 1].capitalize()} {_anio_mes}"
+                return f"{_MESES_NOMBRE[int(_num_mes) - 1].capitalize()[:3]} {_anio_mes}"
             except (ValueError, IndexError):
                 return _clave_mes
 
@@ -1150,12 +1152,35 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
                     d = str(f[0])[:10]
                 por_dia[d] = por_dia.get(d, 0.0) + float(f[5] or 0)
             dias = sorted(por_dia)
-            cfg["grafico"] = {
-                "titulo": "Compras por día",
-                "tipo": "linea" if "linea" in tipo_grafico else "barras",
-                "etiquetas": [_fecha_ddmmyyyy(d) for d in dias],
-                "valores": [round(por_dia[d], 2) for d in dias],
-            }
+            _dias_rango_c = (fin - inicio).days
+            _usar_mes_c = _dias_rango_c > 62
+            if _usar_mes_c:
+                _por_mes_c = {}
+                for _d, _v in por_dia.items():
+                    _k = str(_d)[:7]
+                    _por_mes_c[_k] = _por_mes_c.get(_k, 0.0) + _v
+                _meses_ord_c = sorted(_por_mes_c)
+                _etq_c = []
+                for _k in _meses_ord_c:
+                    try:
+                        _yy, _mm = _k.split("-")[:2]
+                        _etq_c.append(f"{_MESES_NOMBRE[int(_mm)-1].capitalize()[:3]} {_yy}")
+                    except Exception:
+                        _etq_c.append(_k)
+                cfg["grafico"] = {
+                    "titulo": "Compras por mes",
+                    "tipo": "linea" if "linea" in tipo_grafico else "barras",
+                    "etiquetas": _etq_c,
+                    "valores": [round(_por_mes_c[m], 2) for m in _meses_ord_c],
+                }
+                cfg["descripcion_grafico"] = f"compras por mes ({'línea' if 'linea' in tipo_grafico else 'barras'})"
+            else:
+                cfg["grafico"] = {
+                    "titulo": "Compras por día",
+                    "tipo": "linea" if "linea" in tipo_grafico else "barras",
+                    "etiquetas": [_fecha_ddmmyyyy(d) for d in dias],
+                    "valores": [round(por_dia[d], 2) for d in dias],
+                }
     else:
         columnas, filas = _filas_tabla_desde_contexto(
             context, clave, inicio, fin, max_rows)

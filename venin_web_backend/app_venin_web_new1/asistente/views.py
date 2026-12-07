@@ -360,9 +360,14 @@ class VistaPreviaExcelAsistenteView(APIView):
         try:
             wb = load_workbook(file_path, read_only=True, data_only=True)
             try:
-                nombre_hoja = "Ventas" if "Ventas" in wb.sheetnames else wb.sheetnames[0]
-                ws = wb[nombre_hoja]
-                filas_iter = ws.iter_rows(values_only=True)
+                hojas = list(wb.sheetnames)
+                sheet_req = str(request.GET.get("sheet") or "").strip()
+                if sheet_req and sheet_req in hojas:
+                    nombre_hoja = sheet_req
+                else:
+                    nombre_hoja = "Ventas" if "Ventas" in hojas else (hojas[0] if hojas else "")
+                ws = wb[nombre_hoja] if nombre_hoja else None
+                filas_iter = ws.iter_rows(values_only=True) if ws is not None else iter([])
                 cabecera = None
                 for fila in filas_iter:
                     valores = [_celda(v) for v in fila]
@@ -416,6 +421,7 @@ class VistaPreviaExcelAsistenteView(APIView):
             return Response({
                 "success": True,
                 "hoja": nombre_hoja,
+                "hojas": hojas,
                 "columnas": columnas,
                 "filas": filas,
                 "columnas_monto": money_cols,

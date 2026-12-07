@@ -146,11 +146,6 @@
                                     {{ textoBotonVistaPreviaReporte(r) }}
                                 </button>
                                 <button type="button"
-                                        class="btn btn-sm btn-ver-chat-reporte"
-                                        (click)="verEnChatReporte(r)">
-                                    Ver en el chat
-                                </button>
-                                <button type="button"
                                         class="btn btn-sm btn-eliminar-reporte"
                                         (click)="confirmarEliminarReporte(r)">
                                     Eliminar
@@ -1336,6 +1331,10 @@
                                 (click)="cerrarVisor()" title="Cerrar vista previa" aria-label="Cerrar vista previa">×</button>
                     </div>
                 </div>
+                <div class="visor-tabs" *ngIf="visorTienePdf && visorTieneExcel">
+                    <button type="button" class="visor-tab" [class.activa]="visorTipo === 'pdf'" (click)="cambiarPestanaVisor('pdf')">Ver PDF</button>
+                    <button type="button" class="visor-tab" [class.activa]="visorTipo === 'excel'" (click)="cambiarPestanaVisor('excel')">Ver Excel</button>
+                </div>
 
                 <div class="visor-contenido">
                     <div *ngIf="visorCargando" class="visor-estado">Cargando vista previa…</div>
@@ -1347,6 +1346,12 @@
 
                     <div *ngIf="visorTipo === 'excel' && !visorCargando && visorExcelColumnas.length"
                          class="visor-excel">
+                        <div class="visor-excel-hojas" *ngIf="visorExcelHojas.length > 1">
+                            <label class="visor-hoja-label">Hoja:</label>
+                            <select class="visor-hoja-select" [ngModel]="visorExcelHoja" (ngModelChange)="cambiarHojaVisor($event)">
+                                <option *ngFor="let h of visorExcelHojas" [ngValue]="h">{{ h }}</option>
+                            </select>
+                        </div>
                         <div class="visor-tabla-wrap">
                             <table class="visor-tabla">
                                 <thead>

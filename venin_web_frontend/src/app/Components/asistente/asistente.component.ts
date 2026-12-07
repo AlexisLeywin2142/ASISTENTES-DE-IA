@@ -394,12 +394,20 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
   public visorExcelColumnas: string[] = [];
   public visorExcelFilas: any[][] = [];
   public visorExcelMontos: number[] = [];
+  public visorExcelHojas: string[] = [];
+  public visorExcelHoja: string = '';
   public visorCargando: boolean = false;
   public visorError: string = '';
   public visorColor: string = '';
   public visorPantallaCompleta: boolean = false;
   public visorToken: any = null;
   public visorMensaje: MensajeChat = null;
+  public visorTienePdf: boolean = false;
+  public visorTieneExcel: boolean = false;
+  public visorPdfNombre: string = '';
+  public visorPdfUrl: string = '';
+  public visorExcelNombreReal: string = '';
+  public visorExcelUrlReal: string = '';
   private _visorBlobUrl: string = '';
   private recognition: any = null;
   private historialCount: number = 0;
@@ -1104,11 +1112,19 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     this.visorExcelColumnas = [];
     this.visorExcelFilas = [];
     this.visorExcelMontos = [];
+    this.visorExcelHojas = [];
+    this.visorExcelHoja = '';
     this.visorExcelUrl = '';
     this.visorColor = (token instanceof MensajeChat ? token.colorReporte : '') || '';
     this.visorPantallaCompleta = false;
     this.visorCargando = true;
     this.visorAbierto = true;
+    this.visorTienePdf = false;
+    this.visorTieneExcel = false;
+    this.visorPdfNombre = '';
+    this.visorPdfUrl = '';
+    this.visorExcelNombreReal = '';
+    this.visorExcelUrlReal = '';
   }
 
   public colorExcelHex(color: string): string {
@@ -1140,18 +1156,18 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     );
   }
 
-  private _abrirExcelVisor(nombre: string, url: string, token: any): void {
-    this.visorTipo = 'excel';
-    this.visorNombre = nombre || 'reporte.xlsx';
-    this.visorExcelUrl = this._urlDeArchivo('excel', nombre, url);
-    const endpoint = this.data.api.apiUrl + 'asistente/vista_previa_excel/'
-      + encodeURIComponent(this.visorNombre) + '/';
+  private _cargarExcelVisor(nombre: string, token: any, hoja: string = ''): void {
+    const base = this.data.api.apiUrl + 'asistente/vista_previa_excel/'
+      + encodeURIComponent(nombre || this.visorNombre || 'reporte.xlsx') + '/';
+    const endpoint = hoja ? (base + '?sheet=' + encodeURIComponent(hoja)) : base;
     this.http.get(endpoint, { withCredentials: true }).subscribe(
       (r: any) => {
         if (this.visorToken !== token || this.visorTipo !== 'excel') { return; }
         this.visorExcelColumnas = Array.isArray(r && r.columnas) ? r.columnas : [];
         this.visorExcelFilas = Array.isArray(r && r.filas) ? r.filas : [];
         this.visorExcelMontos = Array.isArray(r && r.columnas_monto) ? r.columnas_monto : [];
+        this.visorExcelHojas = Array.isArray(r && r.hojas) ? r.hojas : this.visorExcelHojas;
+        this.visorExcelHoja = (r && r.hoja) ? String(r.hoja) : (hoja || this.visorExcelHoja);
         this.visorCargando = false;
       },
       (err: HttpErrorResponse) => {
@@ -1162,6 +1178,15 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     );
   }
 
+  private _abrirExcelVisor(nombre: string, url: string, token: any, hoja: string = ''): void {
+    this.visorTipo = 'excel';
+    this.visorNombre = nombre || 'reporte.xlsx';
+    this.visorExcelNombreReal = this.visorNombre;
+    this.visorExcelUrlReal = url || this.visorExcelUrlReal;
+    this.visorExcelUrl = this._urlDeArchivo('excel', this.visorNombre, this.visorExcelUrlReal);
+    this._cargarExcelVisor(this.visorNombre, token, hoja);
+  }
+
   abrirVisorDesdeMensaje(msg: MensajeChat): void {
     if (!msg) { return; }
     if (this.visorAbierto && this.visorToken === msg) {
@@ -1170,10 +1195,16 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     }
     const titulo = msg.titulo || this._tituloDesdeTexto(msg.texto);
     this._prepararVisor(msg, titulo);
-    if (msg.pdfNombre || msg.pdfUrl) {
-      this._abrirPdfVisor(msg.pdfNombre, msg.pdfUrl, msg);
-    } else if (msg.excelNombre || msg.excelUrl) {
-      this._abrirExcelVisor(msg.excelNombre, msg.excelUrl, msg);
+    this.visorTienePdf = !!(msg.pdfNombre || msg.pdfUrl);
+    this.visorTieneExcel = !!(msg.excelNombre || msg.excelUrl);
+    this.visorPdfNombre = msg.pdfNombre || '';
+    this.visorPdfUrl = msg.pdfUrl || '';
+    this.visorExcelNombreReal = msg.excelNombre || '';
+    this.visorExcelUrlReal = msg.excelUrl || '';
+    if (this.visorTienePdf) {
+      this._abrirPdfVisor(this.visorPdfNombre, this.visorPdfUrl, msg);
+    } else if (this.visorTieneExcel) {
+      this._abrirExcelVisor(this.visorExcelNombreReal, this.visorExcelUrlReal, msg);
     } else {
       this.visorCargando = false;
       this.visorError = 'Este mensaje no tiene un archivo para mostrar.';
@@ -1187,14 +1218,55 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
     this._prepararVisor(r, r.titulo || 'Reporte');
-    if (r.pdf_existe && r.pdf_filename) {
-      this._abrirPdfVisor(r.pdf_filename, '', r);
-    } else if (r.excel_existe && r.excel_filename) {
-      this._abrirExcelVisor(r.excel_filename, '', r);
+    this.visorTienePdf = !!(r.pdf_existe && r.pdf_filename);
+    this.visorTieneExcel = !!(r.excel_existe && r.excel_filename);
+    this.visorPdfNombre = r.pdf_filename || '';
+    this.visorPdfUrl = '';
+    this.visorExcelNombreReal = r.excel_filename || '';
+    this.visorExcelUrlReal = '';
+    if (this.visorTienePdf) {
+      this._abrirPdfVisor(this.visorPdfNombre, this.visorPdfUrl, r);
+    } else if (this.visorTieneExcel) {
+      this._abrirExcelVisor(this.visorExcelNombreReal, this.visorExcelUrlReal, r);
     } else {
       this.visorCargando = false;
       this.visorError = 'El archivo de este reporte ya no está disponible.';
     }
+  }
+
+  cambiarPestanaVisor(tipo: 'pdf' | 'excel'): void {
+    if (this.visorTipo === tipo) { return; }
+    if (tipo === 'pdf' && !this.visorTienePdf) { return; }
+    if (tipo === 'excel' && !this.visorTieneExcel) { return; }
+    this.visorError = '';
+    if (tipo === 'pdf') {
+      this.visorTipo = 'pdf';
+      this.visorNombre = this.visorPdfNombre || 'reporte.pdf';
+      if (!this.visorPdfSrcSeguro) {
+        this.visorCargando = true;
+        this._abrirPdfVisor(this.visorPdfNombre, this.visorPdfUrl, this.visorToken);
+      }
+      return;
+    }
+    // excel
+    this._liberarBlob();
+    this.visorTipo = 'excel';
+    this.visorNombre = this.visorExcelNombreReal || 'reporte.xlsx';
+    this.visorExcelUrl = this._urlDeArchivo('excel', this.visorNombre, this.visorExcelUrlReal);
+    if (!this.visorExcelColumnas.length) {
+      this.visorCargando = true;
+      this._cargarExcelVisor(this.visorExcelNombreReal || this.visorNombre, this.visorToken, this.visorExcelHoja || '');
+    }
+  }
+
+  cambiarHojaVisor(hoja: string): void {
+    if (!hoja || hoja === this.visorExcelHoja) { return; }
+    this.visorExcelHoja = hoja;
+    this.visorExcelColumnas = [];
+    this.visorExcelFilas = [];
+    this.visorCargando = true;
+    this.visorError = '';
+    this._cargarExcelVisor(this.visorExcelNombreReal || this.visorNombre, this.visorToken, hoja);
   }
 
   private _tituloDesdeTexto(texto: string): string {
@@ -1213,10 +1285,18 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     this.visorExcelColumnas = [];
     this.visorExcelFilas = [];
     this.visorExcelMontos = [];
+    this.visorExcelHojas = [];
+    this.visorExcelHoja = '';
     this.visorExcelUrl = '';
     this.visorCargando = false;
     this.visorError = '';
     this.visorPantallaCompleta = false;
+    this.visorTienePdf = false;
+    this.visorTieneExcel = false;
+    this.visorPdfNombre = '';
+    this.visorPdfUrl = '';
+    this.visorExcelNombreReal = '';
+    this.visorExcelUrlReal = '';
   }
 
   alternarPantallaCompleta(): void {
