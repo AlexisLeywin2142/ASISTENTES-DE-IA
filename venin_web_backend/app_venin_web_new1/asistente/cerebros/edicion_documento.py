@@ -8,6 +8,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from .documentos import PREGUNTA_FINAL_DOCUMENTO
+from .periodos import _qt
 
 
 def _es_pedido_nuevo_tras_pdf(texto: str) -> bool:
@@ -340,20 +341,46 @@ _COLORES_HEX_PDF = {
 }
 
 
+_RE_RENOMBRAR_DOC = _re.compile(
+    r"^\s*(?:cambia(?:r|me|le)?|pon(?:le|er)?|renombra(?:r)?|modifica(?:r)?)\s+"
+    r"(?:el\s+)?(?:t[ií]tulo|nombre)\s+"
+    r"(?:(?:del|de\s+el|de\s+la)\s+(?:documento|reporte|pdf|archivo)\s+)?"
+    r"(?:(?:a|por|como|:|=)\s*)?(?P<titulo>.+?)\s*$",
+    _re.IGNORECASE,
+)
+
+
 def _pdf_edit_extraer_titulo(texto: str):
-    """Devuelve el título escrito, '' si pidió cambio sin decir cuál, None si no habló de título."""
+    """Devuelve el título escrito, '' si pidió cambio sin decir cuál, None si no habló de título/nombre."""
     original = str(texto or "").strip()
     normal = _qt(original).lower()
-    if "titulo" not in normal:
+    # Comando explícito de renombrado: TODO lo que sigue es el título literal
+    # (no detectar marca/cliente/periodo dentro del título).
+    m_ren = _RE_RENOMBRAR_DOC.match(original)
+    if m_ren:
+        titulo = (m_ren.group("titulo") or "").strip().strip('"').strip("'").strip()
+        if not titulo or _qt(titulo).lower() in ("actual", "el actual", "igual"):
+            return ""
+        return titulo[:160]
+    if "titulo" not in normal and "nombre" not in normal:
         return None
+    # Acepta "título" o "nombre del documento/reporte/pdf"
     idx = normal.rfind("titulo")
-    resto = original[idx + len("titulo"):].strip()
+    palabra = "titulo"
+    if idx < 0:
+        idx = normal.rfind("nombre")
+        palabra = "nombre"
+    if idx < 0:
+        return None
+    resto = original[idx + len(palabra):].strip()
+    resto = _re.sub(r"^(?:(?:del|de\s+el|de\s+la)\s+)?(?:documento|reporte|pdf|archivo)\s+",
+                    "", resto, flags=_re.IGNORECASE).strip()
     resto = _re.sub(r"^(?:a|por|de|como|el|la|:|=)\s+", "", resto,
                     flags=_re.IGNORECASE).strip()
     resto = resto.strip('"').strip("'").strip()
     if not resto or _qt(resto).lower() in ("actual", "el actual", "igual"):
         return ""
-    return resto[:120]
+    return resto[:160]
 
 
 def _pdf_edit_menu_color(estado: dict) -> str:
@@ -892,16 +919,35 @@ def _resp_edicion_texto(texto: str, pregunta: str = None) -> dict:
     return r
 
 
+_RE_EDIT_CMD_DOC = _re.compile(
+    r"\b(?:cambia(?:r|me|le)?|pon(?:le|er)?|renombra(?:r)?|modifica(?:r)?|quita(?:r)?|agrega(?:r)?|a[nñ]ade|anade)\b"
+    r".*\b(?:t[ií]tulo|nombre|color|gr[aá]fic[oa]|columna|columnas|orden|documento|reporte|pdf)\b"
+    r"|^\s*(?:editar|quiero\s+editar)\b",
+    _re.IGNORECASE,
+)
+
+
 def _procesar_edicion_pdf_chat(user: User, pregunta: str,
                                contexto: dict) -> dict | None:
     """Edita título/color del último PDF generado. Devuelve None si no aplica."""
-    if (contexto or {}).get("pregunta_pendiente") != _PDF_EDIT_PENDIENTE:
-        return None
+    texto = str(pregunta or "").strip()
+    normal = _qt(texto).lower()
+    pendiente = str((contexto or {}).get("pregunta_pendiente") or "")
     estado = _pdf_edit_leer_estado(contexto)
     if not estado:
         return None
-    texto = str(pregunta or "").strip()
-    normal = _qt(texto).lower()
+    # Caso normal: estamos en modo edición.
+    # Caso issue 3: hubo una consulta intermedia y se perdió el pendiente,
+    # pero el documento generado sigue en contexto; si el mensaje es un comando
+    # explícito de edición de ese documento, lo aplicamos igual.
+    if pendiente != _PDF_EDIT_PENDIENTE:
+        if not (_RE_RENOMBRAR_DOC.match(texto) or _RE_EDIT_CMD_DOC.search(normal)):
+            return None
+        # No secuestrar flujos activos de otro pendiente.
+        if pendiente and pendiente not in ("", "pdf_editar"):
+            return None
+        # Reactivar modo edición para este documento existente.
+        _pdf_edit_guardar_estado(user, estado)
     esperando = str(estado.get("esperando") or "")
 
     # Un tema/periodo nuevo se responde como consulta nueva: se sale del modo

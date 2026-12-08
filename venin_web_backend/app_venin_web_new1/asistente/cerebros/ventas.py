@@ -227,6 +227,74 @@ def _agg_ventas(filas: list) -> dict:
     return resumen
 
 
+def _resumen_ventas_periodo(context: dict, inicio: date, fin: date) -> dict:
+    """Agregados REALES del periodo completo (sin límite de filas) para tarjetas/gráfico."""
+    sql = "\n".join([
+        "SELECT",
+        "  COUNT(*) AS comprobantes,",
+        "  COALESCE(SUM(f.total),0) AS total,",
+        "  COALESCE(SUM(CASE WHEN f.documen='FAC' THEN 1 ELSE 0 END),0) AS facturas,",
+        "  COALESCE(SUM(CASE WHEN f.documen='FAC' THEN f.total ELSE 0 END),0) AS facturas_total,",
+        "  COALESCE(SUM(CASE WHEN f.documen='BOL' THEN 1 ELSE 0 END),0) AS boletas,",
+        "  COALESCE(SUM(CASE WHEN f.documen='BOL' THEN f.total ELSE 0 END),0) AS boletas_total",
+        "FROM factura f",
+        "WHERE f.estado != 'ANU'",
+        "  AND f.documen IN ('FAC', 'BOL')",
+        "  AND f.fecha BETWEEN %s AND %s",
+        "  AND DATE(f.fecha) <= CURDATE()" + _filtro_sucursal_ventas(context),
+    ])
+    with connection.cursor() as cur:
+        cur.execute(sql, [inicio.isoformat(), fin.isoformat()])
+        row = cur.fetchone() or (0, 0, 0, 0, 0, 0)
+
+    sql_mes = "\n".join([
+        "SELECT DATE_FORMAT(f.fecha, '%%Y-%%m') AS ym,",
+        "       COALESCE(SUM(f.total),0) AS total",
+        "FROM factura f",
+        "WHERE f.estado != 'ANU'",
+        "  AND f.documen IN ('FAC', 'BOL')",
+        "  AND f.fecha BETWEEN %s AND %s",
+        "  AND DATE(f.fecha) <= CURDATE()" + _filtro_sucursal_ventas(context),
+        "GROUP BY ym ORDER BY ym ASC",
+    ])
+    por_mes = {}
+    with connection.cursor() as cur:
+        cur.execute(sql_mes, [inicio.isoformat(), fin.isoformat()])
+        for ym, total in cur.fetchall():
+            por_mes[str(ym)] = round(float(total or 0), 2)
+
+    sql_dia = "\n".join([
+        "SELECT DATE(f.fecha) AS dia, COALESCE(SUM(f.total),0) AS total",
+        "FROM factura f",
+        "WHERE f.estado != 'ANU'",
+        "  AND f.documen IN ('FAC', 'BOL')",
+        "  AND f.fecha BETWEEN %s AND %s",
+        "  AND DATE(f.fecha) <= CURDATE()" + _filtro_sucursal_ventas(context),
+        "GROUP BY DATE(f.fecha) ORDER BY DATE(f.fecha) ASC",
+    ])
+    por_dia = {}
+    with connection.cursor() as cur:
+        cur.execute(sql_dia, [inicio.isoformat(), fin.isoformat()])
+        for dia, total in cur.fetchall():
+            por_dia[str(dia)[:10]] = round(float(total or 0), 2)
+
+    def _n(v):
+        try:
+            return float(v or 0)
+        except (TypeError, ValueError):
+            return 0.0
+    return {
+        "comprobantes": int(row[0] or 0),
+        "total": round(_n(row[1]), 2),
+        "facturas": int(row[2] or 0),
+        "facturas_total": round(_n(row[3]), 2),
+        "boletas": int(row[4] or 0),
+        "boletas_total": round(_n(row[5]), 2),
+        "por_dia": por_dia,
+        "por_mes": por_mes,
+    }
+
+
 def _base_respuesta_ventas(context: dict, texto: str, pregunta: str,
                            inicio: date, fin: date, etiqueta: str,
                            categoria: str = "ventas") -> dict:

@@ -25,7 +25,7 @@ from .periodos import _MESES_NOMBRE, _detectar_periodo_simple, _qt
 from .reportes import _generar_archivos_reporte
 from .grafico import _RE_SOLO_TIPO_DOC
 from .vagos import _resp_vaga
-from .ventas import _agg_ventas, _filas_ventas, _fmt_sol
+from .ventas import _agg_ventas, _filas_ventas, _fmt_sol, _resumen_ventas_periodo
 
 logger = logging.getLogger(__name__)
 _re = re  # alias usado por las expresiones del flujo de confirmación
@@ -936,6 +936,49 @@ def _filas_tabla_desde_contexto(context: dict, clave: str, inicio: date,
         return [], []
 
 
+def _resumen_compras_periodo(context: dict, inicio: date, fin: date) -> dict:
+    """Agregados REALES del periodo completo (sin límite de filas) para compras."""
+    i, f = _fechas_sql(inicio, fin)
+    suc = _filtro_sucursal(context, "c").strip()
+    suc_sql = f" {suc}" if suc else ""
+    sql = "\n".join([
+        "SELECT COUNT(*) AS comprobantes,",
+        "       COALESCE(SUM(c.total),0) AS total,",
+        "       COALESCE(SUM(c.igv),0) AS igv",
+        "FROM compras c",
+        f"WHERE c.fecemi BETWEEN '{i}' AND '{f}' AND DATE(c.fecemi) <= CURDATE()",
+        suc_sql,
+    ])
+    with connection.cursor() as cur:
+        cur.execute(sql)
+        row = cur.fetchone() or (0, 0, 0)
+    sql_mes = "\n".join([
+        "SELECT DATE_FORMAT(c.fecemi, '%Y-%m') AS ym, COALESCE(SUM(c.total),0) AS total",
+        "FROM compras c",
+        f"WHERE c.fecemi BETWEEN '{i}' AND '{f}' AND DATE(c.fecemi) <= CURDATE()",
+        suc_sql,
+        "GROUP BY ym ORDER BY ym ASC",
+    ])
+    por_mes = {}
+    with connection.cursor() as cur:
+        cur.execute(sql_mes)
+        for ym, total in cur.fetchall():
+            por_mes[str(ym)] = round(float(total or 0), 2)
+
+    def _n(v):
+        try:
+            return float(v or 0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    return {
+        "comprobantes": int(row[0] or 0),
+        "total": round(_n(row[1]), 2),
+        "igv": round(_n(row[2]), 2),
+        "por_mes": por_mes,
+    }
+
+
 def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
                  etiqueta: str, max_rows: int, tipo_grafico: str = "barras",
                  pregunta: str = "") -> dict:
@@ -961,7 +1004,11 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
     }
     if clave == "ventas":
         filas = _filas_ventas(context, inicio, fin, max_rows)
-        agg = _agg_ventas(filas)
+        try:
+            agg = _resumen_ventas_periodo(context, inicio, fin)
+        except Exception:
+            logger.exception("documentos: no se pudo agregar ventas del periodo, uso filas")
+            agg = _agg_ventas(filas)
         filas_excel, filas_pdf = [], []
 
         def _texto(valor):
@@ -1012,10 +1059,12 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
         # vuelve ilegible y no es lo que se espera de un reporte anual.
         _dias_rango = (fin - inicio).days
         _meses_rango = (fin.year - inicio.year) * 12 + (fin.month - inicio.month) + 1
-        _por_mes = {}
-        for _d_iso, _v_dia in agg["por_dia"].items():
-            _clave_mes = str(_d_iso)[:7]
-            _por_mes[_clave_mes] = _por_mes.get(_clave_mes, 0.0) + _v_dia
+        # Preferir agregación mensual real del periodo completo (SQL GROUP BY mes).
+        _por_mes = dict(agg.get("por_mes") or {})
+        if not _por_mes:
+            for _d_iso, _v_dia in agg["por_dia"].items():
+                _clave_mes = str(_d_iso)[:7]
+                _por_mes[_clave_mes] = _por_mes.get(_clave_mes, 0.0) + _v_dia
         # Periodos largos (>62 días, p. ej. un año) se grafican por mes para evitar barras ilegibles.
         _usar_mes = (not un_solo_dia) and (_dias_rango > 62 or _meses_rango > 2)
         _meses_ord = sorted(_por_mes)
@@ -1063,8 +1112,12 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
                                   round(sum(f[10] for f in filas_excel), 2)],
             "columnas_confirmacion": [
                 "Fecha", "Comprobante", "Serie", "Número", "Total"],
-            "conclusion": (f"El reporte contiene {len(filas_pdf):,} comprobantes "
-                           f"por {_fmt_sol(total)} en el periodo consultado."),
+            "conclusion": (
+                f"El reporte contiene {int(agg.get('comprobantes') or len(filas_pdf)):,} comprobantes "
+                f"por {_fmt_sol(total)} en el periodo consultado."
+                + (f" En la tabla se muestran {len(filas_pdf):,} de {int(agg.get('comprobantes') or 0):,} comprobantes."
+                   if len(filas_pdf) < int(agg.get('comprobantes') or 0) else "")
+            ),
             "grafico": None if un_solo_dia else ({
                 "titulo": "Ventas por mes", "tipo": "barras",
                 "etiquetas": [_etq_mes(m) for m in _meses_ord],
@@ -1084,9 +1137,15 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
     elif clave == "compras":
         columnas_raw, filas_raw = _filas_tabla_desde_contexto(
             context, clave, inicio, fin, max_rows)
+        try:
+            agg_c = _resumen_compras_periodo(context, inicio, fin)
+        except Exception:
+            logger.exception("documentos: no se pudo agregar compras del periodo, uso filas")
+            agg_c = None
         # columnas_raw: fecha, tipo_comprobante, serie, numero, proveedor, total, igv
         filas_excel, filas_pdf = [], []
-        total_compra = 0.0
+        total_detalle = 0.0
+        igv_detalle = 0.0
         for fila in filas_raw:
             serie = str(fila[2] if len(fila) > 2 else "").strip()
             numero = str(fila[3] if len(fila) > 3 else "").strip()
@@ -1104,7 +1163,8 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
                 igv = float(fila[6] if len(fila) > 6 else 0)
             except (TypeError, ValueError):
                 igv = 0.0
-            total_compra += monto
+            total_detalle += monto
+            igv_detalle += igv
             try:
                 fecha_real = date.fromisoformat(str(fila[0])[:10])
             except (TypeError, ValueError):
@@ -1114,10 +1174,22 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
             filas_pdf.append([_fecha_ddmmyyyy(fila[0]), tipo, serie or "—",
                               numero or "—", proveedor, _fmt_sol(monto),
                               _fmt_sol(igv)])
+        total_compra = float((agg_c or {}).get("total") or total_detalle)
+        total_igv = float((agg_c or {}).get("igv") or igv_detalle)
+        total_real_c = int((agg_c or {}).get("comprobantes") or len(filas_excel))
         columnas = ["Fecha", "Comprobante", "Serie", "Número", "Proveedor", "Total"]
-        # IGV existe en datos reales: se guarda completo para edición por chat.
         columnas_todas = ["Fecha", "Comprobante", "Serie", "Número", "Proveedor",
                           "Total", "IGV"]
+        _dias_rango_c = (fin - inicio).days
+        _usar_mes_c = _dias_rango_c > 62
+        _por_mes_c = dict((agg_c or {}).get("por_mes") or {})
+        if not _por_mes_c and filas_excel:
+            for f in filas_excel:
+                try:
+                    d = f[0].isoformat()[:10] if hasattr(f[0], "isoformat") else str(f[0])[:10]
+                except Exception:
+                    d = str(f[0])[:10]
+                _por_mes_c[str(d)[:7]] = _por_mes_c.get(str(d)[:7], 0.0) + float(f[5] or 0)
         cfg.update({
             "columnas": columnas, "filas": filas_excel,
             "columnas_confirmacion": [
@@ -1129,36 +1201,24 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
             "filas_excel_todas": filas_excel,
             "filas_pdf_todas": filas_pdf,
             "total": ["TOTAL", "", "", "", "", total_compra],
-            "total_todas": ["TOTAL", "", "", "", "", total_compra, sum(
-                float(f[6] or 0) for f in filas_excel)],
+            "total_todas": ["TOTAL", "", "", "", "", total_compra, total_igv],
             "tarjetas": [
                 {"etiqueta": "Total comprado", "valor": _fmt_sol(total_compra),
-                 "detalle": f"{len(filas_excel):,} facturas",
+                 "detalle": f"{total_real_c:,} facturas",
                  "principal": True, "borde": "naranja"},
-                {"etiqueta": "N.° facturas", "valor": f"{len(filas_excel):,}",
+                {"etiqueta": "N.° facturas", "valor": f"{total_real_c:,}",
                  "detalle": etq.capitalize(), "tono": "azul"},
             ],
-            "conclusion": (f"El reporte contiene {len(filas_excel):,} compras "
-                           f"por {_fmt_sol(total_compra)} en el periodo consultado."),
+            "conclusion": (
+                f"El reporte contiene {total_real_c:,} compras por {_fmt_sol(total_compra)} en el periodo consultado."
+                + (f" En la tabla se muestran {len(filas_excel):,} de {total_real_c:,} compras."
+                   if len(filas_excel) < total_real_c else "")
+            ),
             "descripcion_grafico": (f"compras por día "
                                     f"({'línea' if 'linea' in tipo_grafico else 'barras'})"),
         })
-        if not un_solo_dia and filas_excel:
-            por_dia = {}
-            for f in filas_excel:
-                try:
-                    d = f[0].isoformat()[:10] if hasattr(f[0], "isoformat") else str(f[0])[:10]
-                except Exception:
-                    d = str(f[0])[:10]
-                por_dia[d] = por_dia.get(d, 0.0) + float(f[5] or 0)
-            dias = sorted(por_dia)
-            _dias_rango_c = (fin - inicio).days
-            _usar_mes_c = _dias_rango_c > 62
-            if _usar_mes_c:
-                _por_mes_c = {}
-                for _d, _v in por_dia.items():
-                    _k = str(_d)[:7]
-                    _por_mes_c[_k] = _por_mes_c.get(_k, 0.0) + _v
+        if not un_solo_dia and (_por_mes_c or filas_excel):
+            if _usar_mes_c and _por_mes_c:
                 _meses_ord_c = sorted(_por_mes_c)
                 _etq_c = []
                 for _k in _meses_ord_c:
@@ -1174,12 +1234,20 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
                     "valores": [round(_por_mes_c[m], 2) for m in _meses_ord_c],
                 }
                 cfg["descripcion_grafico"] = f"compras por mes ({'línea' if 'linea' in tipo_grafico else 'barras'})"
-            else:
+            elif filas_excel:
+                por_dia = {}
+                for f in filas_excel:
+                    try:
+                        d = f[0].isoformat()[:10] if hasattr(f[0], "isoformat") else str(f[0])[:10]
+                    except Exception:
+                        d = str(f[0])[:10]
+                    por_dia[d] = por_dia.get(d, 0.0) + float(f[5] or 0)
+                dias_c = sorted(por_dia)
                 cfg["grafico"] = {
                     "titulo": "Compras por día",
                     "tipo": "linea" if "linea" in tipo_grafico else "barras",
-                    "etiquetas": [_fecha_ddmmyyyy(d) for d in dias],
-                    "valores": [round(por_dia[d], 2) for d in dias],
+                    "etiquetas": [_fecha_ddmmyyyy(d) for d in dias_c],
+                    "valores": [round(por_dia[d], 2) for d in dias_c],
                 }
     else:
         columnas, filas = _filas_tabla_desde_contexto(
