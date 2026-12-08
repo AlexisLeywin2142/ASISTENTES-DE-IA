@@ -3440,6 +3440,28 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
             + f"\n[FILTRO OBLIGATORIO]: El WHERE debe contener: idsucursal = {sucursal_pedida_id}."
         )
     elif not context["is_admin"] and context["sucursal_id"]:
+        _pq_suc = (pregunta or "").lower()
+        # No-admin pidiendo todas/otras sucursales: bloquear con aviso claro.
+        if _re.search(
+            r"\b(?:todas?\s+(?:las\s+)?sucursales|todos?\s+las\s+sucursales|todas?\s+las\s+sedes|"
+            r"cada\s+sucursal|por\s+sucursal|todas\s+mis\s+sucursales|"
+            r"de\s+las\s+sucursales|otras?\s+sucursales)\b",
+            _pq_suc,
+        ):
+            _suc_nom = (context.get("sucursal_nombre") or "tu sucursal asignada").strip()
+            _suc_display = _suc_nom if _suc_nom.lower().startswith("sucursal") else f"Sucursal {_suc_nom}"
+            return {
+                "success": True,
+                "tipo_respuesta": "consulta",
+                "respuesta": f"Solo tienes acceso a la {_suc_display}.",
+                "pregunta": f"¿Quieres ver las ventas de la {_suc_display}?",
+                "sql": "",
+                "datos": [],
+                "columnas": [],
+                "total_filas": 0,
+                "es_consulta_vacia": True,
+                "meta": {"motivo": "sucursal_no_autorizada"},
+            }
         # Si el no-admin menciona otra sucursal, dar la instrucción a Gemini desde el inicio
         # para evitar el reintento costoso (fix del tiempo de 57s)
         _mh = _re.findall(r'sucursal\s+(\w+)', pregunta.lower())

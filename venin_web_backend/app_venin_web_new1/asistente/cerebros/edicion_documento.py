@@ -265,7 +265,52 @@ def _pdf_indice(columnas: list, palabras: tuple):
     return None
 
 
-def _pdf_edit_leer_estado(contexto: dict) -> dict | None:
+_PDF_EDIT_BACKUP: dict[int, dict] = {}
+
+
+def _pdf_edit_backup_path(user_id: int) -> str:
+    import os as _os
+    base = _os.path.join(_os.path.dirname(__file__), ".cache_pdf_edit")
+    _os.makedirs(base, exist_ok=True)
+    return _os.path.join(base, f"u{int(user_id)}.json")
+
+
+def _pdf_edit_backup_save(user_id: int, estado: dict) -> None:
+    _PDF_EDIT_BACKUP[int(user_id)] = dict(estado)
+    try:
+        with open(_pdf_edit_backup_path(user_id), "w", encoding="utf-8") as fh:
+            _json_global.dump(estado, fh, ensure_ascii=False, default=str)
+    except Exception:
+        pass
+
+
+def _pdf_edit_backup_load(user_id: int) -> dict | None:
+    est = _PDF_EDIT_BACKUP.get(int(user_id))
+    if isinstance(est, dict) and est:
+        return dict(est)
+    try:
+        with open(_pdf_edit_backup_path(user_id), "r", encoding="utf-8") as fh:
+            est = _json_global.load(fh)
+        if isinstance(est, dict) and est:
+            _PDF_EDIT_BACKUP[int(user_id)] = dict(est)
+            return dict(est)
+    except Exception:
+        pass
+    return None
+
+
+def _pdf_edit_backup_clear(user_id: int) -> None:
+    _PDF_EDIT_BACKUP.pop(int(user_id), None)
+    try:
+        import os as _os
+        p = _pdf_edit_backup_path(user_id)
+        if _os.path.exists(p):
+            _os.remove(p)
+    except Exception:
+        pass
+
+
+def _pdf_edit_leer_estado(contexto: dict, user_id: int | None = None) -> dict | None:
     """Lee el estado de edición del último PDF generado en el chat."""
     raw = (contexto or {}).get("tema_activo") or {}
     estado = raw.get("pdf_edit") if isinstance(raw, dict) else None
@@ -273,8 +318,14 @@ def _pdf_edit_leer_estado(contexto: dict) -> dict | None:
         try:
             estado = _json_global.loads(estado)
         except (TypeError, ValueError):
-            return None
-    return dict(estado) if isinstance(estado, dict) else None
+            estado = None
+    if isinstance(estado, dict) and estado:
+        return dict(estado)
+    # Fallback: la consulta intermedia pudo pisar tema_activo y borrar pdf_edit.
+    uid = user_id or (contexto or {}).get("user_id")
+    if uid:
+        return _pdf_edit_backup_load(int(uid))
+    return None
 
 
 def _pdf_edit_guardar_estado(user: User, estado: dict) -> None:
@@ -282,10 +333,11 @@ def _pdf_edit_guardar_estado(user: User, estado: dict) -> None:
     tema = dict(ctx.get("tema_activo") or {})
     tema["pdf_edit"] = _json_global.dumps(estado, ensure_ascii=False, default=str)
     upsert_contexto(user.id, None, tema, _PDF_EDIT_PENDIENTE)
+    _pdf_edit_backup_save(user.id, estado)
 
 
 def _pdf_edit_iniciar_estado(tema: dict, tipo: str, datos: dict,
-                             formatos: str = "ambos") -> dict:
+                             formatos: str = "ambos", user_id: int | None = None) -> dict:
     """Prepara el estado para editar el documento recién generado por chat.
 
     Los flujos históricos que no informan el formato siguen regenerando
@@ -294,7 +346,7 @@ def _pdf_edit_iniciar_estado(tema: dict, tipo: str, datos: dict,
     salida = dict(tema or {})
     _titulo = str((datos or {}).get("titulo") or "")
     _nombre = str((datos or {}).get("nombre") or _titulo or "tu reporte")
-    salida["pdf_edit"] = _json_global.dumps({
+    estado = {
         "tipo": str(tipo or ""),
         "datos": dict(datos or {}),
         "titulo": _titulo or _nombre,
@@ -302,7 +354,10 @@ def _pdf_edit_iniciar_estado(tema: dict, tipo: str, datos: dict,
         "color": "azul",
         "esperando": "",
         "formatos": str(formatos or "ambos"),
-    }, ensure_ascii=False, default=str)
+    }
+    salida["pdf_edit"] = _json_global.dumps(estado, ensure_ascii=False, default=str)
+    if user_id:
+        _pdf_edit_backup_save(int(user_id), estado)
     return salida
 
 
@@ -933,18 +988,21 @@ def _procesar_edicion_pdf_chat(user: User, pregunta: str,
     texto = str(pregunta or "").strip()
     normal = _qt(texto).lower()
     pendiente = str((contexto or {}).get("pregunta_pendiente") or "")
-    estado = _pdf_edit_leer_estado(contexto)
+    estado = _pdf_edit_leer_estado(contexto, getattr(user, "id", None))
     if not estado:
         return None
     # Caso normal: estamos en modo edición.
     # Caso issue 3: hubo una consulta intermedia y se perdió el pendiente,
     # pero el documento generado sigue en contexto; si el mensaje es un comando
     # explícito de edición de ese documento, lo aplicamos igual.
+    _rename_explicito = bool(_RE_RENOMBRAR_DOC.match(texto))
     if pendiente != _PDF_EDIT_PENDIENTE:
-        if not (_RE_RENOMBRAR_DOC.match(texto) or _RE_EDIT_CMD_DOC.search(normal)):
+        if not (_rename_explicito or _RE_EDIT_CMD_DOC.search(normal)):
             return None
-        # No secuestrar flujos activos de otro pendiente.
-        if pendiente and pendiente not in ("", "pdf_editar"):
+        # Un renombrado explícito tiene prioridad sobre pendientes ajenos
+        # (resultado_ofrecido, doc_confirmar, etc.) porque el usuario pide
+        # renombrar el último documento generado; no debemos abrir el menú.
+        if (not _rename_explicito) and pendiente and pendiente not in ("", "pdf_editar"):
             return None
         # Reactivar modo edición para este documento existente.
         _pdf_edit_guardar_estado(user, estado)
@@ -958,6 +1016,7 @@ def _procesar_edicion_pdf_chat(user: User, pregunta: str,
         tema = dict((contexto or {}).get("tema_activo") or {})
         tema.pop("pdf_edit", None)
         upsert_contexto(user.id, None, tema, None)
+        # No borrar backup: permite renombrar el documento generado luego (issue 3).
         return None
 
     # Justo después de generar el PDF, «editar» es la edición del PDF (sin
@@ -1085,6 +1144,7 @@ def _procesar_edicion_pdf_chat(user: User, pregunta: str,
     tema = dict((contexto or {}).get("tema_activo") or {})
     tema.pop("pdf_edit", None)
     upsert_contexto(user.id, None, tema, None)
+    _pdf_edit_backup_clear(user.id)
     return None
 
 

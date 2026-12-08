@@ -346,7 +346,7 @@ def _procesar_resumen_alertas(user, pregunta: str, context: dict,
                 return _resp_vaga("No pude generar el PDF en este momento. ¿Lo intentamos de nuevo?")
             texto_ok = f"Listo. Generé el PDF de {clase} con datos reales de tu sucursal."
             tema_pdf = {k: v for k, v in ta.items() if not k.startswith("ra_")}
-            tema_pdf = _pdf_edit_iniciar_estado(tema_pdf, clase, datos)
+            tema_pdf = _pdf_edit_iniciar_estado(tema_pdf, clase, datos, user_id=user.id)
             upsert_contexto(user.id,
                             nuevo_turno={"pregunta": texto[:300], "resumen": texto_ok,
                                          "ts": datetime.now().isoformat()},
@@ -407,7 +407,7 @@ def _procesar_resumen_alertas(user, pregunta: str, context: dict,
         upsert_contexto(user.id,
                         nuevo_turno={"pregunta": texto[:300], "resumen": texto_ok,
                                      "ts": datetime.now().isoformat()},
-                        tema_activo=_pdf_edit_iniciar_estado({}, clase, payload),
+                        tema_activo=_pdf_edit_iniciar_estado({}, clase, payload, user_id=user.id),
                         pregunta_pendiente=_PDF_EDIT_PENDIENTE)
         return {
             "success": True, "tipo_respuesta": "reporte_generado",

@@ -2578,6 +2578,16 @@ def _respuesta_elegir_tema_documento(user, ta: dict, entradas: list) -> dict:
     return resp
 
 
+_RE_RENOMBRAR_DOC_LOCAL = _re.compile(
+    r"^\s*(?:cambi[ae]|cambiar|modifica|modificar|pon(?:le|er)?|actualiza|actualizar|"
+    r"renombra|renombrar|edita|editar|corregi(?:r)?|quita|quitar)\s+"
+    r"(?:el\s+)?(?:t[ií]tulo|titulo|nombre)\s+"
+    r"(?:(?:de|del)\s+(?:ese\s+|este\s+|el\s+|la\s+)?(?:documento|reporte|pdf|archivo|informe)\s+)?"
+    r"(?:(?:a|por)\s+)?(?P<titulo>.+?)\s*$",
+    _re.IGNORECASE,
+)
+
+
 def procesar_documento_generico(user, pregunta: str, contexto: dict | None):
     """Convierte cualquier resultado reciente en documento, con confirmación.
 
@@ -2588,6 +2598,18 @@ def procesar_documento_generico(user, pregunta: str, contexto: dict | None):
         ta = dict((contexto or {}).get("tema_activo") or {})
         pendiente = str((contexto or {}).get("pregunta_pendiente") or "")
         texto = str(pregunta or "")
+        # Un renombrado explícito del documento ya generado tiene prioridad:
+        # lo maneja edicion_documento (step 3) y no debe abrir el menú.
+        if _RE_RENOMBRAR_DOC_LOCAL.match(texto):
+            _ta_pdf = ta.get("pdf_edit")
+            if not _ta_pdf:
+                try:
+                    from .edicion_documento import _pdf_edit_backup_load
+                    _ta_pdf = _pdf_edit_backup_load(getattr(user, "id", 0))
+                except Exception:
+                    _ta_pdf = None
+            if _ta_pdf:
+                return None
         entradas = _entradas_recientes(ta)
         pedido = _es_pedido_documento_generico(texto)
         es_referencia = bool(_RE_REFERENCIA_DOC.search(_normalizar(texto)))
@@ -2834,7 +2856,7 @@ def _generar_pdf_tipado_desde_contexto(user: User, pregunta: str, contexto: dict
                 "con datos reales de tu sucursal.")
     tema.pop("pdf_tipo", None)
     tema.pop("pdf_datos", None)
-    tema = _pdf_edit_iniciar_estado(tema, tipo, datos)
+    tema = _pdf_edit_iniciar_estado(tema, tipo, datos, user_id=user.id)
     upsert_contexto(
         user.id,
         nuevo_turno={"pregunta": str(pregunta)[:300], "resumen": texto_ok,
@@ -2924,7 +2946,7 @@ def _generar_pdf_desde_pendiente(user: User, pregunta: str, contexto: dict) -> d
                 "con datos reales de tu sucursal.")
     tema.pop("pdf_tipo", None)
     tema.pop("pdf_datos", None)
-    tema = _pdf_edit_iniciar_estado(tema, tipo, datos)
+    tema = _pdf_edit_iniciar_estado(tema, tipo, datos, user_id=user.id)
     upsert_contexto(
         user.id,
         nuevo_turno={"pregunta": str(pregunta)[:300], "resumen": texto_ok,

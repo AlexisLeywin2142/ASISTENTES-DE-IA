@@ -490,6 +490,50 @@ def _fmt_lista_respuesta(r: dict) -> list:
     return []
 
 
+def _corregir_fechas_respuesta(r: dict, pregunta: str = "") -> None:
+    """Corrige etiquetas/fechas inventadas en la respuesta (fechas reales = Python)."""
+    if not isinstance(r, dict):
+        return
+    texto = str(r.get("respuesta") or "")
+    if not texto:
+        return
+    from datetime import date as _date_hoy
+    hoy_str = _date_hoy.today().strftime("%d/%m/%Y")
+
+    _pq = _normalizar_pregunta(pregunta)
+
+    # Issue 6: "La semana pasada ..." pero el periodo es la semana en curso.
+    if "(semana en curso)" in texto.lower() or "(esta semana" in texto.lower():
+        texto = _re.sub(r"(?i)\bla\s+semana\s+pasada\b", "Esta semana", texto)
+
+    # Si la pregunta pide "esta semana" y la respuesta no dice "Esta semana"
+    # pero sí marca semana en curso, normaliza etiqueta visible.
+    if "esta semana" in _pq and "semana en curso" in texto.lower():
+        texto = _re.sub(r"(?i)\bla\s+semana\s+pasada\b", "Esta semana", texto)
+        if "esta semana" not in texto.lower()[:80]:
+            def _repl_semana(m):
+                pref = m.group(1) or ""
+                # Evita "Periodo Esta semana..." cuando ya hay prefijo.
+                if pref.strip().lower().endswith("periodo"):
+                    return pref + f"de esta semana (del {m.group(2)} al {m.group(3)}, en curso)"
+                return pref + f"Esta semana (del {m.group(2)} al {m.group(3)}, en curso)"
+            texto = _re.sub(
+                r"(?i)(\b(?:Periodo|periodo)\s+)?\bdel\s+(\d{2}/\d{2}(?:/\d{4})?)\s+al\s+(\d{2}/\d{2}(?:/\d{4})?)\s*\(semana\s+en\s+curso\)",
+                _repl_semana,
+                texto,
+                count=1,
+            )
+
+    # Issue 5: "Hoy (DD/MM/YYYY)" con fecha distinta a hoy -> usar fecha real.
+    if "hoy" in _pq:
+        def _fix_hoy(_m):
+            return f"Hoy ({hoy_str})"
+        texto = _re.sub(r"(?i)\bhoy\s*\(\s*\d{2}/\d{2}/\d{4}\s*\)", _fix_hoy, texto)
+
+    if texto != str(r.get("respuesta") or ""):
+        r["respuesta"] = texto
+
+
 def _formatear_respuesta_estandar(r: dict, pregunta: str = "") -> dict:
     """Añade el formato estándar sin borrar ningún campo existente."""
     if not isinstance(r, dict):
@@ -508,6 +552,8 @@ def _formatear_respuesta_estandar(r: dict, pregunta: str = "") -> dict:
             _preg_err = ""
         r["pregunta"] = _fmt_sin_markdown(preg or _preg_err or "¿Lo intentamos de nuevo?")
         return r
+
+    _corregir_fechas_respuesta(r, pregunta)
 
     _titulo_raw = (_fmt_sin_markdown(r.get("titulo"))[:70]
                     or _fmt_sin_markdown(_fmt_titulo_respuesta(r, pregunta))[:70])
