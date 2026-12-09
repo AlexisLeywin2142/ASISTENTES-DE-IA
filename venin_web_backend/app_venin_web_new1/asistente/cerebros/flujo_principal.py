@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from .router import procesar_router
+
 
 def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=None, diseno_config=None, guardar_plantilla=True, accion=None) -> dict:
     """
@@ -847,19 +849,11 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
     # ── Ventas del principiante: resueltas en Python, sin Gemini ──────────────
     if not accion:
         _pv = _qt(str(pregunta or "")).lower()
-        _es_por_mes = bool(_RE_CONSULTA_VENTAS_MES.search(_pv)) and bool(
-            _re.search(r"\b(?:este|a[oó]s?|ano|20\d{2})\b", _pv))
-        if _es_por_mes and not any(k in _pv for k in ("reporte", "pdf", "excel")):
-            return _respuesta_ventas_por_mes(
-                context, context["user_id"], pregunta, max_rows, start_time)
-        if (_RE_CONTEO_COMPROBANTES.search(_pv)
-                and not any(k in _pv for k in ("reporte", "pdf", "excel"))):
-            _per_comp = _detectar_periodo_simple(_pv)
-            if _per_comp:
-                return _respuesta_conteo_comprobantes(
-                    context, context["user_id"], pregunta,
-                    _per_comp[0], _per_comp[1], _per_comp[2],
-                    max_rows, start_time)
+        _r_ventas_inicio = procesar_router(
+            "ventas_inicio", context=context, pregunta=pregunta, accion=accion,
+            max_rows=max_rows, start_time=start_time)
+        if _r_ventas_inicio is not None:
+            return _r_ventas_inicio
 
         # «y comparado con el mes pasado» / «y vs octubre» sobre la ÚLTIMA
         # consulta de ventas: comparar_libre en Python, nunca Gemini.
@@ -2082,9 +2076,10 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
         return _r_top_prod
 
     # ── Python-first: ventas por vendedor (F3) ───────────────────────────────
-    _r_vendedor = _responder_ventas_vendedor(
-        context, accion, pregunta_original, _es_reporte_vago,
-        max_rows, start_time)
+    _r_vendedor = procesar_router(
+        "consultas_python", context=context, accion=accion,
+        pregunta_original=pregunta_original, es_reporte_vago=_es_reporte_vago,
+        max_rows=max_rows, start_time=start_time)
     if _r_vendedor is not None:
         return _r_vendedor
 

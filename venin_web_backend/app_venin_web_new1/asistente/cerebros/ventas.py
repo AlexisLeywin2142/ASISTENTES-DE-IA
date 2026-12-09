@@ -653,3 +653,61 @@ _RE_CONTEO_COMPROBANTES = _re.compile(
     r"\b(?:facturas?|boletas?)\b.*\bemitimos\b",
     _re.IGNORECASE,
 )
+
+
+# ── Entrada del router: bloques de ventas movidos desde flujo_principal ──────
+# Solo se trasladó el código; las condiciones y el orden son los originales.
+
+def detectar_ventas_por_mes(pregunta: str, accion) -> bool:
+    """«cuánto vendimos por mes este año» sin reporte/pdf/excel."""
+    if accion:
+        return False
+    _pv = _qt(str(pregunta or "")).lower()
+    _es_por_mes = bool(_RE_CONSULTA_VENTAS_MES.search(_pv)) and bool(
+        _re.search(r"\b(?:este|a[oó]s?|ano|20\d{2})\b", _pv))
+    return bool(_es_por_mes and not any(k in _pv for k in ("reporte", "pdf", "excel")))
+
+
+def responder_ventas_por_mes(context: dict, pregunta: str, max_rows: int,
+                             start_time: float) -> dict:
+    """Respuesta Python-first para ventas agrupadas por mes."""
+    return _respuesta_ventas_por_mes(
+        context, context["user_id"], pregunta, max_rows, start_time)
+
+
+def detectar_conteo_comprobantes(pregunta: str, accion) -> bool:
+    """«cuántas facturas y boletas emitimos…» con periodo reconocible."""
+    if accion:
+        return False
+    _pv = _qt(str(pregunta or "")).lower()
+    return bool(_RE_CONTEO_COMPROBANTES.search(_pv)
+                and not any(k in _pv for k in ("reporte", "pdf", "excel"))
+                and _detectar_periodo_simple(_pv))
+
+
+def responder_conteo_comprobantes(context: dict, pregunta: str, max_rows: int,
+                                  start_time: float):
+    """Respuesta Python-first de conteo de comprobantes del periodo."""
+    _per_comp = _detectar_periodo_simple(_qt(str(pregunta or "")).lower())
+    if not _per_comp:
+        return None
+    return _respuesta_conteo_comprobantes(
+        context, context["user_id"], pregunta,
+        _per_comp[0], _per_comp[1], _per_comp[2],
+        max_rows, start_time)
+
+
+def detectar_ventas_vendedor(pregunta_original: str, accion,
+                             _es_reporte_vago: bool) -> bool:
+    """Ventas agrupadas por vendedor pedidas en la pregunta."""
+    return bool(not accion and not _es_reporte_vago
+                and _es_vendedor(pregunta_original))
+
+
+def responder_ventas_vendedor(context: dict, pregunta_original: str, accion,
+                              _es_reporte_vago: bool, max_rows: int,
+                              start_time: float):
+    """Reutiliza el respondedor F3 ya existente."""
+    return _responder_ventas_vendedor(
+        context, accion, pregunta_original, _es_reporte_vago,
+        max_rows, start_time)
