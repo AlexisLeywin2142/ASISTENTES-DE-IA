@@ -1532,12 +1532,17 @@ def _respuesta_generado(user, cfg: dict, formatos: str, archivos: dict,
     tema = dict(tema_base or {})
     for clave in _CLAVES_ESTADO_DOC:
         tema.pop(clave, None)
-    tema["pdf_edit"] = json.dumps({
-        "tipo": str(cfg.get("tipo_pdf") or "listado"),
-        "datos": dict(cfg.get("datos_pdf") or {}),
-        "titulo": nombre, "color": "azul", "esperando": "",
-        "nombre": nombre, "formatos": str(formatos or "ambos"),
-    }, ensure_ascii=False, default=str)
+    datos_pdf = dict(cfg.get("datos_pdf") or {})
+    datos_pdf.setdefault("titulo", nombre)
+    datos_pdf.setdefault("nombre", nombre)
+    from .edicion_documento import _pdf_edit_iniciar_estado
+    tema = _pdf_edit_iniciar_estado(
+        tema,
+        str(cfg.get("tipo_pdf") or "listado"),
+        datos_pdf,
+        formatos=str(formatos or "ambos"),
+        user_id=user.id,
+    )
     upsert_contexto(
         user.id,
         nuevo_turno={"pregunta": f"generar {formatos}", "resumen": texto,
@@ -2856,6 +2861,7 @@ def _generar_pdf_tipado_desde_contexto(user: User, pregunta: str, contexto: dict
                 "con datos reales de tu sucursal.")
     tema.pop("pdf_tipo", None)
     tema.pop("pdf_datos", None)
+    from .edicion_documento import _pdf_edit_iniciar_estado
     tema = _pdf_edit_iniciar_estado(tema, tipo, datos, user_id=user.id)
     upsert_contexto(
         user.id,
@@ -2946,6 +2952,7 @@ def _generar_pdf_desde_pendiente(user: User, pregunta: str, contexto: dict) -> d
                 "con datos reales de tu sucursal.")
     tema.pop("pdf_tipo", None)
     tema.pop("pdf_datos", None)
+    from .edicion_documento import _pdf_edit_iniciar_estado
     tema = _pdf_edit_iniciar_estado(tema, tipo, datos, user_id=user.id)
     upsert_contexto(
         user.id,

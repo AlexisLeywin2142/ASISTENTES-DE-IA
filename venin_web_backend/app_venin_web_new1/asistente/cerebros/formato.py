@@ -500,7 +500,10 @@ def _corregir_fechas_respuesta(r: dict, pregunta: str = "") -> None:
     from datetime import date as _date_hoy
     hoy_str = _date_hoy.today().strftime("%d/%m/%Y")
 
-    _pq = _normalizar_pregunta(pregunta)
+    try:
+        _pq = _normalizar_pregunta(pregunta)
+    except Exception:
+        _pq = (pregunta or "").lower()
 
     # Issue 6: "La semana pasada ..." pero el periodo es la semana en curso.
     if "(semana en curso)" in texto.lower() or "(esta semana" in texto.lower():
@@ -516,7 +519,9 @@ def _corregir_fechas_respuesta(r: dict, pregunta: str = "") -> None:
                 # Evita "Periodo Esta semana..." cuando ya hay prefijo.
                 if pref.strip().lower().endswith("periodo"):
                     return pref + f"de esta semana (del {m.group(2)} al {m.group(3)}, en curso)"
-                return pref + f"Esta semana (del {m.group(2)} al {m.group(3)}, en curso)"
+                inicio = (m.start() + len(pref)) == 0
+                etiqueta = "Esta semana" if inicio else "esta semana"
+                return pref + f"{etiqueta} (del {m.group(2)} al {m.group(3)}, en curso)"
             texto = _re.sub(
                 r"(?i)(\b(?:Periodo|periodo)\s+)?\bdel\s+(\d{2}/\d{2}(?:/\d{4})?)\s+al\s+(\d{2}/\d{2}(?:/\d{4})?)\s*\(semana\s+en\s+curso\)",
                 _repl_semana,
@@ -529,6 +534,14 @@ def _corregir_fechas_respuesta(r: dict, pregunta: str = "") -> None:
         def _fix_hoy(_m):
             return f"Hoy ({hoy_str})"
         texto = _re.sub(r"(?i)\bhoy\s*\(\s*\d{2}/\d{2}/\d{4}\s*\)", _fix_hoy, texto)
+
+    # Dedupe "El mejor día..." repetido.
+    _pat_mejor = r"(El mejor d[ií]a fue\s+(?:(?!\.(?:\s|$)).)*\.)"
+    _matches = list(_re.finditer(_pat_mejor, texto, _re.IGNORECASE))
+    if len(_matches) > 1:
+        for _mdup in reversed(_matches[1:]):
+            texto = texto[:_mdup.start()] + texto[_mdup.end():]
+        texto = _re.sub(r"\s{2,}", " ", texto).strip()
 
     if texto != str(r.get("respuesta") or ""):
         r["respuesta"] = texto
