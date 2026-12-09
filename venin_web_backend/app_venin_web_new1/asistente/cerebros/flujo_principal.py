@@ -1448,104 +1448,15 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
             "log_id": None,
         }
 
-    # ── Clientes nuevos: el usuario todavía no eligió el periodo ──────────────
-    _pend_clientes_nuevos = None
-    if _pend_raw_pend:
-        try:
-            _cand_cn = _json_global.loads(_pend_raw_pend)
-            if (isinstance(_cand_cn, dict)
-                    and _cand_cn.get("handler") == _PENDIENTE_CLIENTES_NUEVOS_HANDLER):
-                _pend_clientes_nuevos = _cand_cn
-        except (TypeError, ValueError):
-            pass
-    if _pend_clientes_nuevos and not accion and not _pend_intencion:
-        _per_cn = _periodo_en_respuesta_vago(pregunta)
-        _rango_cn = _rango_desde_etiqueta(_per_cn)
-        if _rango_cn:
-            _ini_cn, _fin_cn, _etq_cn = _rango_cn
-            _con_grafico_cn = bool(
-                _grafico_vago_resuelto
-                or any(k in _qt(pregunta).lower() for k in (
-                    "grafic", "barras", "linea", "lineas", "lineal", "diagrama"))
-            )
-            _resp_cn = _respuesta_clientes_nuevos(
-                context, pregunta, _ini_cn, _fin_cn, _etq_cn, start_time,
-                max_rows, _con_grafico_cn)
-            if _con_grafico_cn and _resp_cn.get("columnas") and _resp_cn.get("filas"):
-                _resp_cn["mostrar"] = "grafico"
-                _resp_cn["tiene_grafico"] = True
-                _resp_cn["grafico_tipo"] = (
-                    "lineas" if str(_grafico_vago_resuelto).lower() in ("lineas", "lineal")
-                    else "barras_h")
-                _resp_cn["grafico_solicitado"] = True
-            _ta_cn = _tema_activo_clientes_nuevos(_ta_int, _resp_cn)
-            _pend_cn = _resp_cn.get("pendiente_resultado") or _armar_pendiente_resultado(
-                _resp_cn, ["tabla", "comparacion"] if _con_grafico_cn
-                else ["tabla", "grafico", "comparacion"],
-                sujeto="los clientes nuevos", categoria="clientes_nuevos")
-            upsert_contexto(context["user_id"], nuevo_turno={
-                "pregunta": pregunta[:300],
-                "resumen": _resp_cn.get("respuesta", "")[:300],
-                "ts": datetime.now().isoformat(),
-            }, tema_activo=_ta_cn,
-                pregunta_pendiente=(_json_global.dumps(_pend_cn, ensure_ascii=False)
-                                    if _pend_cn else None))
-            return _resp_cn
-        _txt_cn, _tbl_cn, _ops_cn = _pregunta_periodo_vago("clientes", "nuevos")
-        return _resp_vaga(_txt_cn, _tbl_cn, _ops_cn)
-
-    # ── Lista detallada de clientes (nombre, RUC/DNI, dirección, teléfono) ────
-    _r_lista_det = _responder_lista_detallada_clientes(context, pregunta, start_time)
-    if _r_lista_det is not None:
-        return _r_lista_det
-
-    # ── Conteo directo de clientes (sin periodo, sin tabla de una fila) ───────
-    if _es_clientes_tengo(pregunta) and not accion and not _pend_intencion:
-        return _respuesta_clientes_tengo(context, pregunta, start_time)
-
-    # ── Clientes ganados/nuevos: siempre con periodo y base explicada ─────────
-    if _es_clientes_nuevos(pregunta) and not accion and not _pend_intencion:
-        _per_cn2 = _periodo_en_respuesta_vago(pregunta)
-        _rango_cn2 = _rango_desde_etiqueta(_per_cn2)
-        if _rango_cn2:
-            _ini_cn2, _fin_cn2, _etq_cn2 = _rango_cn2
-            _con_grafico_cn2 = bool(
-                _grafico_vago_resuelto
-                or any(k in _qt(pregunta).lower() for k in (
-                    "grafic", "barras", "linea", "lineas", "lineal", "diagrama"))
-            )
-            _resp_cn2 = _respuesta_clientes_nuevos(
-                context, pregunta, _ini_cn2, _fin_cn2, _etq_cn2, start_time,
-                max_rows, _con_grafico_cn2)
-            if _con_grafico_cn2 and _resp_cn2.get("columnas") and _resp_cn2.get("filas"):
-                _resp_cn2["mostrar"] = "grafico"
-                _resp_cn2["tiene_grafico"] = True
-                _resp_cn2["grafico_tipo"] = (
-                    "lineas" if str(_grafico_vago_resuelto).lower() in ("lineas", "lineal")
-                    else "barras_h")
-                _resp_cn2["grafico_solicitado"] = True
-            _ta_cn2 = _tema_activo_clientes_nuevos(_ta_int, _resp_cn2)
-            _pend_cn2 = _resp_cn2.get("pendiente_resultado") or _armar_pendiente_resultado(
-                _resp_cn2, ["tabla", "comparacion"] if _con_grafico_cn2
-                else ["tabla", "grafico", "comparacion"],
-                sujeto="los clientes nuevos", categoria="clientes_nuevos")
-            upsert_contexto(context["user_id"], nuevo_turno={
-                "pregunta": pregunta[:300],
-                "resumen": _resp_cn2.get("respuesta", "")[:300],
-                "ts": datetime.now().isoformat(),
-            }, tema_activo=_ta_cn2,
-                pregunta_pendiente=(_json_global.dumps(_pend_cn2, ensure_ascii=False)
-                                    if _pend_cn2 else None))
-            return _resp_cn2
-        _txt_cn2, _tbl_cn2, _ops_cn2 = _pregunta_periodo_vago("clientes", "nuevos")
-        upsert_contexto(context["user_id"], nuevo_turno={
-            "pregunta": pregunta[:300], "respuesta": _txt_cn2[:300],
-            "ts": datetime.now().isoformat(),
-        }, tema_activo=_ta_int,
-            pregunta_pendiente=_json_global.dumps({
-                "handler": _PENDIENTE_CLIENTES_NUEVOS_HANDLER,
-            }, ensure_ascii=False))
-        return _resp_vaga(_txt_cn2, _tbl_cn2, _ops_cn2)
+    # ── Clientes: pendientes de clientes nuevos, lista detallada, conteo y
+    #    clientes nuevos (cerebro clientes) ─────────────────────────────────
+    _r_clientes = procesar_router(
+        "clientes", context=context, pregunta=pregunta, accion=accion,
+        max_rows=max_rows, start_time=start_time, pendiente_raw=_pend_raw_pend,
+        pend_intencion=_pend_intencion,
+        grafico_vago_resuelto=_grafico_vago_resuelto, ta_int=_ta_int)
+    if _r_clientes is not None:
+        return _r_clientes
 
     # ── Cambio de tipo del gráfico ya mostrado (sin volver al menú de temas) ───
     _tipo_cambio = _tipo_cambio_grafico(pregunta)
@@ -2028,46 +1939,16 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
         return _respuesta_resumen_anual(
             context, pregunta, max_rows, start_time, _con_grafico_anual)
 
-    # Ranking de clientes: «compró más» va por MONTO; «hizo más compras»
-    # va por NÚMERO de compras. Sin periodo en la frase se reutiliza el
-    # periodo activo (el usuario sigue hablando de los mismos datos).
-    _rank_mc = (_es_ranking_clientes(pregunta_original)
-                or ("monto" if _es_mejores_clientes(pregunta_original) else None))
-    if (not _pend_vago and not _vago_resuelto and not accion
-            and not _es_reporte_vago and _rank_mc):
-        _per_mc = _periodo_en_respuesta_vago(pregunta)
-        if not _per_mc:
-            _ta_rank = ((contexto_activo or {}).get("tema_activo") or {})
-            _per_mc = (_ta_rank.get("periodo_etiqueta")
-                       or _ta_rank.get("periodo") or None)
-        if not _per_mc:
-            _txt_mc, _tbl_mc, _ops_mc = _pregunta_periodo_vago(
-                "clientes", "mas_compran")
-            _guardar_turno_vago(_txt_mc, {
-                "handler": "tema_vago", "tema": "clientes", "opcion": "mas_compran",
-            })
-            return _resp_vaga(_txt_mc, _tbl_mc, _ops_mc)
-        _por_cantidad_mc = _rank_mc == "cantidad"
-        _resp_mc = _respuesta_top_clientes_vago(
-            context, max_rows, start_time, _per_mc,
-            por_cantidad=_por_cantidad_mc,
-            limite=_detectar_limite_pedido(pregunta_original) or 10)
-        _pend_mc = _resp_mc.get("pendiente_resultado") or _armar_pendiente_resultado(
-            _resp_mc, ["tabla", "grafico", "comparacion"],
-            sujeto=("los clientes que hicieron más compras" if _por_cantidad_mc
-                    else "los clientes que más compraron"), categoria="clientes")
-        _ta_mc = {k: v for k, v in _ta_vago.items() if k != "reporte_conv"}
-        _ta_mc.update({
-            "categoria": "clientes", "sql": _resp_mc.get("sql") or "",
-            "periodo": _resp_mc.get("periodo") or "",
-            "periodo_etiqueta": _resp_mc.get("periodo_etiqueta") or "",
-            "fecha_inicio": _resp_mc.get("fecha_inicio") or "",
-            "fecha_fin": _resp_mc.get("fecha_fin") or "",
-            "idclientes": _resp_mc.get("idclientes") or [],
-        })
-        _guardar_turno_vago(_resp_mc.get("respuesta", ""), _pend_mc,
-                            tema_resp=_ta_mc)
-        return _resp_mc
+    # ── Ranking de clientes: por monto o por número de compras ──────────────
+    _r_rank_clientes = procesar_router(
+        "ranking_clientes", context=context, pregunta=pregunta,
+        pregunta_original=pregunta_original, accion=accion,
+        contexto_activo=contexto_activo, max_rows=max_rows,
+        start_time=start_time, pend_vago=_pend_vago,
+        vago_resuelto=_vago_resuelto, es_reporte_vago=_es_reporte_vago,
+        ta_vago=_ta_vago, guardar_turno_vago=_guardar_turno_vago)
+    if _r_rank_clientes is not None:
+        return _r_rank_clientes
 
     # ── Python-first: top de productos (F2) ──────────────────────────────────
     _r_top_prod = _responder_top_productos(

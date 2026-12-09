@@ -18,7 +18,7 @@ sigue en ``flujo_principal``.
 """
 from __future__ import annotations
 
-from . import ventas, marcas
+from . import ventas, marcas, clientes
 
 
 def procesar_router(
@@ -55,6 +55,28 @@ def procesar_router(
         if marcas.detectar_marcas(pregunta, accion):
             return marcas.responder_marcas(
                 context, pregunta, start_time, max_rows)
+
+    elif etapa == "clientes":
+        if clientes.detectar_clientes(
+                pregunta, accion, pendiente_raw, pend_intencion,
+                grafico_vago_resuelto):
+            return clientes.responder_clientes(
+                context, pregunta, start_time, max_rows, accion,
+                _pend_raw_pend=pendiente_raw,
+                _pend_intencion=pend_intencion,
+                _grafico_vago_resuelto=grafico_vago_resuelto,
+                _ta_int=ta_int)
+
+    elif etapa == "ranking_clientes":
+        if clientes.detectar_ranking_clientes(
+                pregunta_original, accion, pend_vago, vago_resuelto,
+                es_reporte_vago):
+            return clientes.responder_ranking_clientes(
+                context, pregunta, pregunta_original, accion, contexto_activo,
+                max_rows, start_time, _pend_vago=pend_vago,
+                _vago_resuelto=vago_resuelto,
+                _es_reporte_vago=es_reporte_vago, _ta_vago=ta_vago,
+                _guardar_turno_vago=guardar_turno_vago)
 
     elif etapa == "consultas_python":
         if ventas.detectar_ventas_vendedor(
