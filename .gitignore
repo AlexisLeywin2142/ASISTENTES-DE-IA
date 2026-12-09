@@ -40,3 +40,6 @@ __pycache__/
 *.rar
 *.tmp
 *.temp
+
+# Cache local del asistente (estado edicion PDF)
+.cache_pdf_edit/
