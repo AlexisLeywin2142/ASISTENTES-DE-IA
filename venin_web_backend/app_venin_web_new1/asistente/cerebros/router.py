@@ -10,15 +10,15 @@ Etapas (en el mismo orden que tienen hoy en ``flujo_principal``):
 - ``ventas_inicio``: ventas por mes y conteo de comprobantes.
 - ``marcas``: consultas sobre ``articulos.marca``.
 - ``clientes``: pendientes, lista detallada, conteo y clientes nuevos.
-- ``consultas_python``: ranking de clientes, top de productos y ventas por
-  vendedor.
+- ``ranking_clientes``: clientes que más compraron / más compras hicieron.
+- ``consultas_python``: top de productos y ventas por vendedor.
 
 Por ahora el router solo llama a los cerebros movidos en esta parte; el resto
 sigue en ``flujo_principal``.
 """
 from __future__ import annotations
 
-from . import ventas, marcas, clientes
+from . import ventas, marcas, clientes, productos
 
 
 def procesar_router(
@@ -79,6 +79,12 @@ def procesar_router(
                 _guardar_turno_vago=guardar_turno_vago)
 
     elif etapa == "consultas_python":
+        if productos.detectar_productos(
+                pregunta_original, accion, norm_vago, es_reporte_vago):
+            return productos.responder_productos(
+                context, pregunta, pregunta_original, accion, max_rows,
+                start_time, _norm_vago=norm_vago,
+                _es_reporte_vago=es_reporte_vago, _ta_vago=ta_vago)
         if ventas.detectar_ventas_vendedor(
                 pregunta_original, accion, es_reporte_vago):
             return ventas.responder_ventas_vendedor(

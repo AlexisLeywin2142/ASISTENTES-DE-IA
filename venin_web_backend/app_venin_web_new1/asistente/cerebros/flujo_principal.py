@@ -1950,20 +1950,14 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
     if _r_rank_clientes is not None:
         return _r_rank_clientes
 
-    # ── Python-first: top de productos (F2) ──────────────────────────────────
-    _r_top_prod = _responder_top_productos(
-        context, pregunta, pregunta_original, accion, max_rows,
-        start_time, _norm_vago, _es_reporte_vago, _ta_vago)
-    if _r_top_prod is not None:
-        return _r_top_prod
-
-    # ── Python-first: ventas por vendedor (F3) ───────────────────────────────
-    _r_vendedor = procesar_router(
-        "consultas_python", context=context, accion=accion,
+    # ── Python-first: top de productos (F2) y ventas por vendedor (F3) ────────
+    _r_consultas_python = procesar_router(
+        "consultas_python", context=context, pregunta=pregunta, accion=accion,
         pregunta_original=pregunta_original, es_reporte_vago=_es_reporte_vago,
+        norm_vago=_norm_vago, ta_vago=_ta_vago,
         max_rows=max_rows, start_time=start_time)
-    if _r_vendedor is not None:
-        return _r_vendedor
+    if _r_consultas_python is not None:
+        return _r_consultas_python
 
     if (not _pend_vago and not _vago_resuelto and not accion
             and not _es_reporte_vago):

@@ -208,3 +208,19 @@ def _responder_top_productos(context, pregunta, pregunta_original, accion, max_r
                             if _pend_tp else None),
     )
     return _resp_tp
+
+
+def detectar_productos(pregunta_original, accion, _norm_vago="",
+                       _es_reporte_vago=False):
+    """True si el pedido es el top de productos más vendidos (F2)."""
+    return bool(not accion and not _es_reporte_vago
+                and _TOP_PRODUCTOS_RE.search(_norm_vago or ""))
+
+
+def responder_productos(context, pregunta, pregunta_original, accion, max_rows,
+                        start_time, _norm_vago="", _es_reporte_vago=False,
+                        _ta_vago=None):
+    """F2 movido tal cual: top de productos más vendidos (sin Gemini)."""
+    return _responder_top_productos(
+        context, pregunta, pregunta_original, accion, max_rows,
+        start_time, _norm_vago, _es_reporte_vago, _ta_vago or {})
