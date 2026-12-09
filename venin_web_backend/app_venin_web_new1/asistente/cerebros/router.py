@@ -12,13 +12,19 @@ Etapas (en el mismo orden que tienen hoy en ``flujo_principal``):
 - ``clientes``: pendientes, lista detallada, conteo y clientes nuevos.
 - ``ranking_clientes``: clientes que más compraron / más compras hicieron.
 - ``consultas_python``: top de productos y ventas por vendedor.
+- ``comparaciones_accion``: acciones del wizard ``comparar_libre`` y
+  ``comparar_periodo``.
+- ``comparaciones_precheck``: comparación libre pedida en lenguaje natural.
+- ``comparaciones_continuacion``: «y comparado con…» sobre la última consulta.
+- ``comparaciones_otro_anio``: «de otro año» / «qué año».
+- ``comparaciones_si``: «sí» tras una comparación ofrecida.
 
 Por ahora el router solo llama a los cerebros movidos en esta parte; el resto
 sigue en ``flujo_principal``.
 """
 from __future__ import annotations
 
-from . import ventas, marcas, clientes, productos
+from . import ventas, marcas, clientes, productos, comparaciones
 
 
 def procesar_router(
@@ -90,5 +96,31 @@ def procesar_router(
             return ventas.responder_ventas_vendedor(
                 context, pregunta_original, accion, es_reporte_vago,
                 max_rows, start_time)
+
+    elif etapa == "comparaciones_accion":
+        if comparaciones.detectar_comparar_libre(accion):
+            return comparaciones.responder_comparar_libre(context, pregunta)
+        if comparaciones.detectar_comparar_periodo(accion):
+            return comparaciones.responder_comparar_periodo(context, pregunta)
+
+    elif etapa == "comparaciones_precheck":
+        comp_libre = comparaciones.detectar_comparacion_libre_pre(pregunta)
+        if comp_libre:
+            return comparaciones.responder_comparacion_libre_pre(
+                context, pregunta, start_time, comp_libre)
+
+    elif etapa == "comparaciones_continuacion":
+        if comparaciones.detectar_comparacion_continuacion(pregunta, accion):
+            return comparaciones.responder_comparacion_continuacion(
+                context, pregunta, contexto_activo, start_time)
+
+    elif etapa == "comparaciones_otro_anio":
+        if comparaciones.detectar_otro_anio(pregunta, accion):
+            return comparaciones.responder_otro_anio(context, contexto_activo)
+
+    elif etapa == "comparaciones_si":
+        if comparaciones.detectar_comparacion_si(pregunta, contexto_activo):
+            return comparaciones.responder_comparacion_si(
+                context, pregunta, contexto_activo, start_time)
 
     return None
