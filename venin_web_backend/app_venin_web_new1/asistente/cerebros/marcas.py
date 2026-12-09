@@ -528,3 +528,19 @@ def _respuesta_marcas(context: dict, pregunta: str, start_time: float,
     return _log_y_guardar_marcas(
         context, pregunta, _sql, _filas_mostrar, _txt, start_time,
         _cat, _r, _titulo)
+
+
+# ── Entrada del router: bloque de marcas movido desde flujo_principal ────────
+# Solo se trasladó el código; las condiciones y el orden son los originales.
+
+def detectar_marcas(pregunta: str, accion) -> bool:
+    """True cuando la pregunta se resuelve con el handler de marcas."""
+    if accion:
+        return False
+    return bool(_intencion_marca(pregunta, _marcas_reales()))
+
+
+def responder_marcas(context: dict, pregunta: str, start_time: float,
+                     max_rows: int):
+    """Reutiliza el handler de marcas ya existente."""
+    return _respuesta_marcas(context, pregunta, start_time, max_rows)

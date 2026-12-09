@@ -1144,10 +1144,11 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
     # ── Marcas reales (articulos.marca): handler Python, sin Gemini ────────────
     # Va ANTES de la lista genérica de nombres de productos: «nombre de las
     # marcas de producto» debe devolver marcas, no el catálogo de artículos.
-    if not accion:
-        _resp_marcas = _respuesta_marcas(context, pregunta, start_time, max_rows)
-        if _resp_marcas is not None:
-            return _resp_marcas
+    _resp_marcas = procesar_router(
+        "marcas", context=context, pregunta=pregunta, accion=accion,
+        max_rows=max_rows, start_time=start_time)
+    if _resp_marcas is not None:
+        return _resp_marcas
 
     # ── Seguimientos sobre los últimos temas (comprobantes, facturas/boletas,
     #    datos del cliente nuevo). Se resuelven antes de Gemini y nunca fallan. ─

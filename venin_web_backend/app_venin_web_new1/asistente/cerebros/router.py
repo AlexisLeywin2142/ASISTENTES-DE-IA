@@ -18,7 +18,7 @@ sigue en ``flujo_principal``.
 """
 from __future__ import annotations
 
-from . import ventas
+from . import ventas, marcas
 
 
 def procesar_router(
@@ -50,6 +50,11 @@ def procesar_router(
         if ventas.detectar_conteo_comprobantes(pregunta, accion):
             return ventas.responder_conteo_comprobantes(
                 context, pregunta, max_rows, start_time)
+
+    elif etapa == "marcas":
+        if marcas.detectar_marcas(pregunta, accion):
+            return marcas.responder_marcas(
+                context, pregunta, start_time, max_rows)
 
     elif etapa == "consultas_python":
         if ventas.detectar_ventas_vendedor(
