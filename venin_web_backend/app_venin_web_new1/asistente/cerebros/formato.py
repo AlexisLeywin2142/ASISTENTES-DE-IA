@@ -615,6 +615,15 @@ def _formatear_respuesta_estandar(r: dict, pregunta: str = "") -> dict:
         _conclusion_detectada = ""
     r["conclusion"] = _fmt_negritas(_conclusion_detectada) or str(
         r.get("conclusion") or "").strip()
+    # No repetir en conclusión lo que ya quedó en el texto.
+    _txt_plain = _fmt_sin_markdown(str(r.get("texto") or "")).lower()
+    _conc_plain = _fmt_sin_markdown(str(r.get("conclusion") or "")).strip()
+    if _conc_plain:
+        _conc_low = _conc_plain.lower()
+        if _conc_low in _txt_plain:
+            r["conclusion"] = ""
+        elif "mejor d" in _conc_low and "mejor d" in _txt_plain:
+            r["conclusion"] = ""
     _pregunta_gem = str(r.get("pregunta") or "").strip()
     if "?" not in _pregunta_gem and "¿" not in _pregunta_gem:
         _pregunta_gem = ""
