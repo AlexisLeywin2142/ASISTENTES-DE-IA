@@ -374,11 +374,6 @@
                                 <div *ngIf="msg.listaRanking.nota" class="lista-ranking-nota">{{ msg.listaRanking.nota }}</div>
                             </div>
 
-                            <div *ngIf="msg.tipo === 'assistant' && msg.totalFilas > 0" class="msg-meta">
-                                {{ msg.totalFilas }} fila{{ msg.totalFilas === 1 ? '' : 's' }}
-                                <span *ngIf="msg.tiempoMs"> · {{ msg.tiempoMs | number:'1.0-0' }} ms</span>
-                                <span *ngIf="msg.sucursal"> · {{ msg.sucursal }}</span>
-                            </div>
 
                             <div *ngIf="msg.maxRowsAlcanzado" class="msg-aviso">
                                 El resultado fue acotado por política de rendimiento. Descarga el Excel para el detalle disponible.
