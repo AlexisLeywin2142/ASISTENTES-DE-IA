@@ -715,263 +715,37 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
         return _r_clientes
 
     # ── Cambio de tipo del gráfico ya mostrado (sin volver al menú de temas) ───
-    _tipo_cambio = _tipo_cambio_grafico(pregunta)
-    _agregar_grafico_sin_tipo = bool(
-        not _tipo_cambio and _pide_agregar_grafico(pregunta))
-    if _agregar_grafico_sin_tipo:
-        _tipo_cambio = "lineas"
-    _ta_cmp_act = ((contexto_activo or {}).get("tema_activo") or {})
-    if (_tipo_cambio and not accion and not _pend_intencion
-            and not _es_anio(pregunta) and not _es_clientes_nuevos(pregunta)
-            and not _ta_cmp_act.get("es_comparacion")):
-        _conv_cg = get_conversacion_activa(context["user_id"])
-        if _conv_cg and _conv_cg.get("sql_generado"):
-            try:
-                _cg_cols, _cg_rows = _revalidar_y_ejecutar(
-                    _conv_cg["sql_generado"], context, max_rows, pregunta)
-                if _cg_rows:
-                    _cg_elapsed = round((time.time() - start_time) * 1000, 2)
-                    _cg_tot = calcular_totales_y_kpis(_cg_cols, _cg_rows)
-                    _cg_log = log_query(
-                        user_id=context["user_id"], username=context["username"],
-                        sucursal_id=context["sucursal_id"], pregunta=pregunta,
-                        sql_generado=_conv_cg["sql_generado"], estado="OK",
-                        filas_devueltas=len(_cg_rows),
-                        tiempo_ejecucion_ms=_cg_elapsed,
-                        categoria=_conv_cg.get("categoria") or "",
-                        explicacion=_conv_cg.get("explicacion") or "",
-                        resumen=_conv_cg.get("resumen") or "",
-                    )
-                    if _cg_log and _cg_log > 0:
-                        crear_conversacion(context["user_id"], _cg_log)
-                    _serie_cg = _preparar_serie_grafico(
-                        _cg_cols, _cg_rows, _tipo_cambio,
-                        _conv_cg.get("categoria") or "")
-                    if _serie_cg is None:
-                        # Sin serie dibujable no se dice «agregué el gráfico».
-                        _cg_cols_out, _cg_rows_out = _cg_cols, _cg_rows
-                        _cg_tipo_out, _cg_etq, _cg_val = "ninguno", None, None
-                        _cg_aviso = ""
-                        _cg_tiene = False
-                        _cg_mostrar = "texto"
-                        _cg_resp = (
-                            "Esta lista no tiene montos ni cantidades para "
-                            "graficar. Dime qué columna quieres comparar o "
-                            "pide el total por cliente. ¿Lo dejamos en tabla?"
-                        )
-                    else:
-                        (_cg_cols_out, _cg_rows_out, _cg_tipo_out,
-                         _cg_etq, _cg_val, _cg_aviso) = _serie_cg
-                        _cg_tiene = True
-                        _cg_mostrar = "grafico"
-                        _cg_txt_tipo = ("barras horizontales"
-                                        if _cg_tipo_out == "barras_h" else "líneas")
-                        if _agregar_grafico_sin_tipo:
-                            _cg_resp = (
-                                f"Listo, agregué el gráfico de {_cg_txt_tipo}. "
-                                f"{_cg_aviso}¿Lo comparo con el periodo anterior "
-                                "o lo dejo en tabla?"
-                            )
-                        else:
-                            _cg_resp = (
-                                f"Listo, el gráfico ahora está en {_cg_txt_tipo}. "
-                                f"{_cg_aviso}¿Lo comparo con el periodo anterior "
-                                "o lo dejo en tabla?"
-                            )
-                    _ta_cg = {k: v for k, v in (
-                        (contexto_activo or {}).get("tema_activo") or {}).items()
-                        if k != "reporte_conv"}
-                    upsert_contexto(
-                        context["user_id"],
-                        nuevo_turno={"pregunta": pregunta[:300],
-                                     "resumen": _cg_resp[:300],
-                                     "ts": datetime.now().isoformat()},
-                        tema_activo=_ta_cg, pregunta_pendiente=None,
-                    )
-                    return {
-                        "success": True, "tipo_respuesta": "consulta",
-                        "pregunta": pregunta,
-                        "respuesta": _cg_resp,
-                        "explicacion": _conv_cg.get("explicacion") or "",
-                        "mostrar": _cg_mostrar, "mostrar_tabla": not _cg_tiene,
-                        "ofrecer_reporte": False, "sugerencia": None,
-                        "puede_generar_reporte": False,
-                        "plantilla_disponible": None,
-                        "columnas": _cg_cols_out, "filas": _cg_rows_out,
-                        "total_filas": len(_cg_rows_out), "totales": _cg_tot,
-                        "tiene_grafico": _cg_tiene, "grafico_tipo": _cg_tipo_out,
-                        "grafico_etiqueta": _cg_etq, "grafico_valor": _cg_val,
-                        "grafico_solicitado": _cg_tiene, "log_id": _cg_log,
-                        "tiempo_ms": _cg_elapsed,
-                        "sucursal": context.get("sucursal_nombre") or "",
-                        "max_rows_alcanzado": len(_cg_rows) >= max_rows,
-                        "columnas_opcionales": [],
-                        "preguntas_relacionadas": [], "opciones": None,
-                    }
-            except Exception as _e_cg:
-                logger.warning("Cambio de gráfico early falló: %s", _e_cg)
+    _resp_cg = procesar_router(
+        "grafico_cambio", context=context, pregunta=pregunta,
+        contexto_activo=contexto_activo, accion=accion, max_rows=max_rows,
+        start_time=start_time, pend_intencion=_pend_intencion)
+    if _resp_cg is not None:
+        return _resp_cg
 
     # ── Flujo completo de la intención de gráfico ──────────────────────────────
     # Va antes de las ramas de clientes/periodo sueltos: mientras el menú del
     # gráfico está abierto, cualquier respuesta pertenece a ese menú.
-    if _pend_intencion:
-        _fi = _pend_intencion.get("fase") or "tema"
-        _tema_i = _pend_intencion.get("tema")
-        _opcion_i = _pend_intencion.get("opcion")
-        _tipo_i = str(_pend_intencion.get("tipo_grafico") or "").strip()
-
-        def _grabar_i(fase, texto_resp, tema=None, opcion=None, tipo=None):
-            _pend_i = {
-                "handler": _PENDIENTE_INTENCION_GRAFICO_HANDLER,
-                "fase": fase, "tema": tema, "opcion": opcion,
-                "tipo_grafico": tipo or _tipo_i or "",
-            }
-            upsert_contexto(
-                context["user_id"],
-                nuevo_turno={"pregunta": pregunta[:300],
-                             "respuesta": (texto_resp or "")[:300],
-                             "ts": datetime.now().isoformat()},
-                tema_activo=_ta_int,
-                pregunta_pendiente=_json_global.dumps(_pend_i, ensure_ascii=False),
-            )
-            log_query(
-                user_id=context["user_id"], username=context["username"],
-                sucursal_id=context["sucursal_id"], pregunta=pregunta,
-                sql_generado="", estado="OK", categoria="conversacion",
-                tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
-            )
-            return _pend_i
-
-        def _tipo_default_i(tema):
-            return "barras_h" if tema in _GRAFICO_NOMBRES else "lineas"
-
-        def _iniciar_tema_i(tema, tipo, aviso=None):
-            _tipo_final = tipo or _tipo_default_i(tema)
-            _sub = _GRAFICO_SUBOPCIONES.get(tema) or ()
-            if _sub:
-                _txt, _tbl, _ops = _respuesta_subopciones_grafico(tema)
-                if aviso:
-                    _txt = f"{aviso} {_txt}"
-                _grabar_i("subopcion", _txt, tema=tema, tipo=_tipo_final)
-                return _resp_vaga(_txt, _tbl, _ops)
-            _opcion = _GRAFICO_OPCION_DEFAULT.get(tema) or "resumen"
-            _txt, _tbl, _ops = _respuesta_periodo_grafico(tema)
-            if aviso:
-                _txt = f"{aviso} {_txt}"
-            _grabar_i("periodo", _txt, tema=tema, opcion=_opcion, tipo=_tipo_final)
-            return _resp_vaga(_txt, _tbl, _ops)
-
-        def _resolver_i(tema, opcion, periodo, tipo):
-            _tipo_final = tipo or _tipo_default_i(tema)
-            _pregunta_concreta = _pregunta_concreta_vaga(tema, opcion, periodo or "")
-            _pend_resolver = {
-                "handler": "tema_vago", "tema": tema, "opcion": opcion,
-                "grafico": True, "tipo_grafico": _tipo_final,
-            }
-            upsert_contexto(
-                context["user_id"],
-                nuevo_turno={"pregunta": pregunta[:300], "respuesta": "",
-                             "ts": datetime.now().isoformat()},
-                tema_activo=_ta_int,
-                pregunta_pendiente=_json_global.dumps(_pend_resolver, ensure_ascii=False),
-            )
-            return _pregunta_concreta, _pend_resolver
-
-        # El usuario pidió ver el menú otra vez.
-        if _es_pedir_opciones(pregunta):
-            _txt, _tbl, _ops = _respuesta_opciones_grafico()
-            _grabar_i("tema", _txt)
-            return _resp_vaga(_txt, _tbl, _ops)
-
-        # Todavía espera elegir el tema (1..7).
-        if _fi == "tema":
-            _tema_elegido = (_tema_grafico_desde_texto(pregunta)
-                             or _detectar_tema_vago(pregunta))
-            if not _tema_elegido:
-                _txt, _tbl, _ops = _respuesta_opciones_grafico(
-                    "No entendí, elige un número del 1 al 7")
-                _grabar_i("tema", _txt)
-                return _resp_vaga(_txt, _tbl, _ops)
-            _tipo_elegido = (_detectar_tipo_grafico(pregunta) or _tipo_i
-                             or _tipo_default_i(_tema_elegido))
-            return _iniciar_tema_i(_tema_elegido, _tipo_elegido)
-
-        # Ya hay tema: puede elegir subopción, dar el periodo o cambiar de tema.
-        _tipo_actual = (_detectar_tipo_grafico(pregunta) or _tipo_i
-                        or _tipo_default_i(_tema_i))
-        _periodo_i = _periodo_en_respuesta_vago(pregunta)
-        _opcion_sub = _opcion_submenu_grafico(_tema_i, pregunta)
-        _tema_nombrado = (_tema_grafico_desde_texto(pregunta)
-                          or _detectar_tema_vago(pregunta))
-        _num_periodo = _periodo_desde_opcion(pregunta)
-        if (_tema_nombrado and _tema_nombrado != _tema_i
-                and not _opcion_sub and not _num_periodo):
-            _nombre = _tema_nombrado.replace("_", " ")
-            return _iniciar_tema_i(
-                _tema_nombrado, _tipo_actual,
-                aviso=f"Listo, cambiamos a {_nombre}.")
-
-        if _fi == "subopcion":
-            if not _opcion_sub:
-                # Nombrar el mismo tema toma su opción principal; no se repite
-                # la pregunta anterior ni se vuelve a ventas.
-                if _tema_nombrado == _tema_i:
-                    _opcion_sub = _GRAFICO_OPCION_DEFAULT.get(_tema_i)
-                else:
-                    _txt, _tbl, _ops = _respuesta_subopciones_grafico(_tema_i)
-                    _aviso = ("No entendí, elige un número del 1 al "
-                              + str(len(_GRAFICO_SUBOPCIONES[_tema_i])) + ".")
-                    _grabar_i("subopcion", _aviso, tema=_tema_i, tipo=_tipo_actual)
-                    return _resp_vaga(_aviso + " " + _txt, _tbl, _ops)
-            if _opcion_sub in _GRAFICO_SIN_PERIODO:
-                pregunta, _pend_vago = _resolver_i(
-                    _tema_i, _opcion_sub, "", _tipo_actual)
-            else:
-                _txt, _tbl, _ops = _respuesta_periodo_grafico(_tema_i)
-                _grabar_i("periodo", _txt, tema=_tema_i,
-                          opcion=_opcion_sub, tipo=_tipo_actual)
-                return _resp_vaga(_txt, _tbl, _ops)
-        else:
-            if not _periodo_i and not _num_periodo:
-                _txt, _tbl, _ops = _respuesta_periodo_grafico(_tema_i)
-                if _detectar_tipo_grafico(pregunta):
-                    _aviso = ("Listo, el gráfico será en "
-                              + ("barras horizontales" if _tipo_actual == "barras_h"
-                                 else "líneas") + ".")
-                else:
-                    _aviso = "No entendí, elige una opción."
-                _grabar_i("periodo", _aviso, tema=_tema_i,
-                          opcion=_opcion_i, tipo=_tipo_actual)
-                return _resp_vaga(_aviso + " " + _txt, _tbl, _ops)
-            pregunta, _pend_vago = _resolver_i(
-                _tema_i, _opcion_i or _GRAFICO_OPCION_DEFAULT.get(_tema_i),
-                _periodo_i, _tipo_actual)
-
-        _pend_intencion = None
+    _estado_ig = {"pregunta": pregunta, "pend_vago": _pend_vago,
+                  "pend_intencion": _pend_intencion}
+    _resp_ig = procesar_router(
+        "grafico_intencion", context=context, pregunta=pregunta,
+        contexto_activo=contexto_activo, start_time=start_time,
+        pend_intencion=_pend_intencion, pend_vago=_pend_vago,
+        ta_int=_ta_int, state=_estado_ig)
+    pregunta = _estado_ig["pregunta"]
+    _pend_vago = _estado_ig["pend_vago"]
+    _pend_intencion = _estado_ig.get("pend_intencion", _pend_intencion)
+    if _resp_ig is not None:
+        return _resp_ig
 
     # ── Intención suelta de gráfico: se memoriza antes de preguntar el tema ────
-    _conv_activa_ig = get_conversacion_activa(context["user_id"])
-    if (not _pend_intencion and _es_solo_intencion_grafico(pregunta)
-            and (_pedido_nuevo_detectado
-                 or not (_conv_activa_ig and _conv_activa_ig.get("sql_generado")))):
-        _txt_int, _tbl_int, _ops_int = _respuesta_opciones_grafico()
-        upsert_contexto(
-            context["user_id"],
-            nuevo_turno={"pregunta": pregunta[:300], "respuesta": _txt_int[:300],
-                         "ts": datetime.now().isoformat()},
-            tema_activo=_ta_int,
-            pregunta_pendiente=_json_global.dumps({
-                "handler": _PENDIENTE_INTENCION_GRAFICO_HANDLER,
-                "tipo_grafico": _detectar_tipo_grafico(pregunta),
-            }, ensure_ascii=False),
-        )
-        log_query(
-            user_id=context["user_id"], username=context["username"],
-            sucursal_id=context["sucursal_id"], pregunta=pregunta,
-            sql_generado="", estado="OK", categoria="conversacion",
-            tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
-        )
-        return _resp_vaga(_txt_int, _tbl_int, _ops_int)
+    _resp_ig_suelta = procesar_router(
+        "grafico_suelta", context=context, pregunta=pregunta,
+        contexto_activo=contexto_activo, ta_int=_ta_int,
+        es_pedido_nuevo=_pedido_nuevo_detectado,
+        pend_intencion=_pend_intencion)
+    if _resp_ig_suelta is not None:
+        return _resp_ig_suelta
 
     # ── Python-first: temas vagos ("ventas", "clientes", ...) antes de Gemini ─
     # El usuario solo nombró un tema: se pregunta qué quiere ver, sin filas ni

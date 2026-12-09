@@ -18,13 +18,18 @@ Etapas (en el mismo orden que tienen hoy en ``flujo_principal``):
 - ``comparaciones_continuacion``: «y comparado con…» sobre la última consulta.
 - ``comparaciones_otro_anio``: «de otro año» / «qué año».
 - ``comparaciones_si``: «sí» tras una comparación ofrecida.
+- ``grafico_cambio``: cambio de tipo del gráfico ya mostrado.
+- ``grafico_intencion``: menú completo de intención de gráfico.
+- ``grafico_suelta``: intención suelta de gráfico antes del tema.
 
 Por ahora el router solo llama a los cerebros movidos en esta parte; el resto
 sigue en ``flujo_principal``.
 """
 from __future__ import annotations
 
-from . import ventas, marcas, clientes, productos, comparaciones
+from . import (
+    ventas, marcas, clientes, productos, comparaciones, grafico,
+)
 
 
 def procesar_router(
@@ -47,6 +52,8 @@ def procesar_router(
     norm_vago: str = "",
     ta_vago: dict | None = None,
     guardar_turno_vago=None,
+    state: dict | None = None,
+    es_pedido_nuevo: bool = False,
 ):
     """Prueba los cerebros de ``etapa`` y devuelve la primera respuesta."""
     if etapa == "ventas_inicio":
@@ -122,5 +129,22 @@ def procesar_router(
         if comparaciones.detectar_comparacion_si(pregunta, contexto_activo):
             return comparaciones.responder_comparacion_si(
                 context, pregunta, contexto_activo, start_time)
+
+    elif etapa == "grafico_cambio":
+        return grafico.responder_cambio_grafico(
+            context, pregunta, contexto_activo, accion, max_rows, start_time,
+            _pend_intencion=pend_intencion)
+
+    elif etapa == "grafico_intencion":
+        return grafico.atender_intencion_grafico(
+            context, pregunta, contexto_activo, start_time,
+            _pend_intencion=pend_intencion, _pend_vago=pend_vago,
+            _ta_int=ta_int, state=state)
+
+    elif etapa == "grafico_suelta":
+        return grafico.responder_intencion_suelta(
+            context, pregunta, contexto_activo, _ta_int=ta_int,
+            _pedido_nuevo_detectado=es_pedido_nuevo,
+            _pend_intencion=pend_intencion, start_time=start_time)
 
     return None
