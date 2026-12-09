@@ -21,6 +21,8 @@ Etapas (en el mismo orden que tienen hoy en ``flujo_principal``):
 - ``grafico_cambio``: cambio de tipo del gráfico ya mostrado.
 - ``grafico_intencion``: menú completo de intención de gráfico.
 - ``grafico_suelta``: intención suelta de gráfico antes del tema.
+- ``seguimiento_d``: seguimientos de la sección D sobre los últimos temas.
+- ``seguimiento_periodo``: periodo suelto («y del año pasado», «en 2025»).
 
 Por ahora el router solo llama a los cerebros movidos en esta parte; el resto
 sigue en ``flujo_principal``.
@@ -28,7 +30,7 @@ sigue en ``flujo_principal``.
 from __future__ import annotations
 
 from . import (
-    ventas, marcas, clientes, productos, comparaciones, grafico,
+    ventas, marcas, clientes, productos, comparaciones, grafico, seguimiento,
 )
 
 
@@ -146,5 +148,13 @@ def procesar_router(
             context, pregunta, contexto_activo, _ta_int=ta_int,
             _pedido_nuevo_detectado=es_pedido_nuevo,
             _pend_intencion=pend_intencion, start_time=start_time)
+
+    elif etapa == "seguimiento_d":
+        return seguimiento.responder_seguimiento_d(
+            context, pregunta, contexto_activo, accion, start_time, max_rows)
+
+    elif etapa == "seguimiento_periodo":
+        return seguimiento.responder_seguimiento_periodo(
+            context, pregunta, contexto_activo, accion)
 
     return None

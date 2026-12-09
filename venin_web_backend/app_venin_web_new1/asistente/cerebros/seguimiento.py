@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re as _re
 
+from .periodos import _detectar_periodo_simple, _qt
+
 
 _RE_D_ONDE = _re.compile(
     r"(?:informacion|info|datos|detalle).{0,30}(?:de\s*)?onde\s+se\s+vend"
@@ -365,3 +367,76 @@ _RE_COMPARACION_CONTINUACION = _re.compile(
     r"compar[ae]\s+(?:con|vs|contra)\b|vs\b|versus\b|contra\b)",
     _re.IGNORECASE,
 )
+
+
+# ══════════════════════════════════════════════════════════════════════════
+# Parte 2 · Área 3: seguimiento corto de periodo (movido de flujo_principal)
+# ══════════════════════════════════════════════════════════════════════════
+
+
+def responder_seguimiento_d(context: dict, pregunta: str, contexto_activo,
+                            accion, start_time: float, max_rows: int):
+    """Seguimientos sobre los últimos temas (sección D)."""
+    if accion:
+        return None
+    return _responder_D(context, pregunta, contexto_activo, start_time, max_rows)
+
+
+def responder_seguimiento_periodo(context: dict, pregunta: str,
+                                  contexto_activo, accion):
+    """«y del año pasado», «en 2025»: periodo suelto sobre el tema activo."""
+    from .clientes import _es_clientes_nuevos
+    from .ventas import _es_vendedor
+    from .resumen import calcular as _calcular_resumen
+    _per_seg = _detectar_periodo_simple(pregunta)
+    _q_norm_seg = _qt(pregunta or "").lower().strip()
+    _es_solo_periodo = bool(_per_seg) and (
+        len(_q_norm_seg.split()) <= 6
+        or bool(_re.match(r"^(?:y\s+)?(?:del?|en|de\s+el|del\s+año|del\s+ano)\b", _q_norm_seg))
+    )
+    if (_es_solo_periodo and not accion and not _es_clientes_nuevos(pregunta)
+            and not _es_vendedor(pregunta)):
+        from .periodos import msg_periodo_sin_datos as _msg_psd2
+        _ta_seg = (contexto_activo or {}).get("tema_activo") or {}
+        _dom_seg = str(_ta_seg.get("categoria") or "ventas").lower()
+        _dom_map = {"financiero": "ventas", "ventas": "ventas", "compras": "compras",
+                    "cobranzas": "cobranzas", "clientes": "clientes",
+                    "creditos": "nc", "credito": "nc", "notas_credito": "nc", "nc": "nc"}
+        _dom_seg2 = _dom_map.get(_dom_seg, "ventas")
+        # Inferir dominio por palabras en la pregunta
+        if any(k in _q_norm_seg for k in ("compra", "proveedor")):
+            _dom_seg2 = "compras"
+        elif any(k in _q_norm_seg for k in ("cobranza", "cobro", "cobramos")):
+            _dom_seg2 = "cobranzas"
+        elif any(k in _q_norm_seg for k in ("nota de credito", "credito pendiente", "por cobrar", "nos debe")):
+            _dom_seg2 = "nc"
+        elif "cliente" in _q_norm_seg:
+            _dom_seg2 = "clientes"
+        elif any(k in _q_norm_seg for k in ("venta", "vendimos", "factura", "boleta")):
+            _dom_seg2 = "ventas"
+        _ps_ini2, _ps_fin2, _ps_etq2, _ps_gran2 = _per_seg
+        _sin_seg = _msg_psd2(context, _dom_seg2, _ps_ini2, _ps_fin2)
+        if _sin_seg:
+            return {
+                "success": True, "tipo_respuesta": "conversacion",
+                "respuesta": _sin_seg, "mostrar": "texto",
+                "mostrar_tabla": False, "puede_generar_reporte": False,
+                "columnas": [], "filas": [], "total_filas": 0,
+                "pregunta": "", "tarjetas": [], "tiene_grafico": False,
+            }
+        # Si hay datos y el contexto es ventas/resumen, responder con resumen.
+        if _dom_seg2 == "ventas":
+            _datos_seg = _calcular_resumen(context, pregunta)
+            if _datos_seg and not _datos_seg.get("error") and not _datos_seg.get("sin_datos"):
+                # Reutilizar el flujo de respuesta de resumen ya existente es complejo;
+                # devolver una respuesta simple de conversación con los datos clave.
+                return {
+                    "success": True, "tipo_respuesta": "conversacion",
+                    "respuesta": _datos_seg.get("respuesta", ""),
+                    "mostrar": "texto", "mostrar_tabla": False,
+                    "puede_generar_reporte": False,
+                    "columnas": [], "filas": [], "total_filas": 0,
+                    "pregunta": _datos_seg.get("pregunta_final", ""),
+                    "tarjetas": _datos_seg.get("tarjetas", []),
+                    "tiene_grafico": False,
+                }

@@ -428,58 +428,11 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
         return _resp_otro_anio
 
     # ── Seguimiento corto de periodo (ej. "y del año pasado", "en 2025") ─────
-    _per_seg = _detectar_periodo_simple(pregunta)
-    _q_norm_seg = _qt(pregunta or "").lower().strip()
-    _es_solo_periodo = bool(_per_seg) and (
-        len(_q_norm_seg.split()) <= 6
-        or bool(_re.match(r"^(?:y\s+)?(?:del?|en|de\s+el|del\s+año|del\s+ano)\b", _q_norm_seg))
-    )
-    if (_es_solo_periodo and not accion and not _es_clientes_nuevos(pregunta)
-            and not _es_vendedor(pregunta)):
-        from .periodos import msg_periodo_sin_datos as _msg_psd2
-        _ta_seg = (contexto_activo or {}).get("tema_activo") or {}
-        _dom_seg = str(_ta_seg.get("categoria") or "ventas").lower()
-        _dom_map = {"financiero": "ventas", "ventas": "ventas", "compras": "compras",
-                    "cobranzas": "cobranzas", "clientes": "clientes",
-                    "creditos": "nc", "credito": "nc", "notas_credito": "nc", "nc": "nc"}
-        _dom_seg2 = _dom_map.get(_dom_seg, "ventas")
-        # Inferir dominio por palabras en la pregunta
-        if any(k in _q_norm_seg for k in ("compra", "proveedor")):
-            _dom_seg2 = "compras"
-        elif any(k in _q_norm_seg for k in ("cobranza", "cobro", "cobramos")):
-            _dom_seg2 = "cobranzas"
-        elif any(k in _q_norm_seg for k in ("nota de credito", "credito pendiente", "por cobrar", "nos debe")):
-            _dom_seg2 = "nc"
-        elif "cliente" in _q_norm_seg:
-            _dom_seg2 = "clientes"
-        elif any(k in _q_norm_seg for k in ("venta", "vendimos", "factura", "boleta")):
-            _dom_seg2 = "ventas"
-        _ps_ini2, _ps_fin2, _ps_etq2, _ps_gran2 = _per_seg
-        _sin_seg = _msg_psd2(context, _dom_seg2, _ps_ini2, _ps_fin2)
-        if _sin_seg:
-            return {
-                "success": True, "tipo_respuesta": "conversacion",
-                "respuesta": _sin_seg, "mostrar": "texto",
-                "mostrar_tabla": False, "puede_generar_reporte": False,
-                "columnas": [], "filas": [], "total_filas": 0,
-                "pregunta": "", "tarjetas": [], "tiene_grafico": False,
-            }
-        # Si hay datos y el contexto es ventas/resumen, responder con resumen.
-        if _dom_seg2 == "ventas":
-            _datos_seg = _calcular_resumen(context, pregunta)
-            if _datos_seg and not _datos_seg.get("error") and not _datos_seg.get("sin_datos"):
-                # Reutilizar el flujo de respuesta de resumen ya existente es complejo;
-                # devolver una respuesta simple de conversación con los datos clave.
-                return {
-                    "success": True, "tipo_respuesta": "conversacion",
-                    "respuesta": _datos_seg.get("respuesta", ""),
-                    "mostrar": "texto", "mostrar_tabla": False,
-                    "puede_generar_reporte": False,
-                    "columnas": [], "filas": [], "total_filas": 0,
-                    "pregunta": _datos_seg.get("pregunta_final", ""),
-                    "tarjetas": _datos_seg.get("tarjetas", []),
-                    "tiene_grafico": False,
-                }
+    _resp_seg = procesar_router(
+        "seguimiento_periodo", context=context, pregunta=pregunta,
+        accion=accion, contexto_activo=contexto_activo)
+    if _resp_seg is not None:
+        return _resp_seg
 
     # ── Marcas reales (articulos.marca): handler Python, sin Gemini ────────────
     # Va ANTES de la lista genérica de nombres de productos: «nombre de las
@@ -490,13 +443,12 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
     if _resp_marcas is not None:
         return _resp_marcas
 
-    # ── Seguimientos sobre los últimos temas (comprobantes, facturas/boletas,
-    #    datos del cliente nuevo). Se resuelven antes de Gemini y nunca fallan. ─
-    if not accion:
-        _resp_d = _responder_D(context, pregunta, contexto_activo,
-                               start_time, max_rows)
-        if _resp_d is not None:
-            return _resp_d
+    _resp_d = procesar_router(
+        "seguimiento_d", context=context, pregunta=pregunta, accion=accion,
+        contexto_activo=contexto_activo, start_time=start_time,
+        max_rows=max_rows)
+    if _resp_d is not None:
+        return _resp_d
 
     # ── Nombres de empresas/clientes/productos/proveedores: lista numerada ───
     _cat_nombres = _es_pedido_nombres(pregunta, contexto_activo)
