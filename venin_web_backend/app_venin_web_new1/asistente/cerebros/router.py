@@ -33,6 +33,7 @@ Etapas (en el mismo orden que tienen hoy en ``flujo_principal``):
 - ``respuestas_rapidas``: saludos, agradecimientos y bloqueo de credenciales.
 - ``documentos``: menú de documentos, generación directa PDF/Excel y su
   confirmación por números.
+- ``reporte_conversado``: máquina de estados B0→B5 del reporte por chat.
 - ``resumen_alertas``: resumen y alertas con datos reales.
 - ``capacidades_ayuda``: menú de áreas, área elegida y ayuda general.
 
@@ -44,7 +45,7 @@ from __future__ import annotations
 from . import (
     ventas, marcas, clientes, productos, comparaciones, grafico, seguimiento,
     vagos, notas_credito, notas_credito_nc, cobranzas, periodos, ultimas,
-    local, resumen, documentos,
+    local, resumen, documentos, reporte_conversado,
 )
 
 
@@ -57,6 +58,7 @@ def procesar_router(
     pregunta_original: str = "",
     accion=None,
     contexto_activo: dict | None = None,
+    conv: dict | None = None,
     max_rows: int = 500,
     start_time: float = 0.0,
     pendiente_raw=None,
@@ -212,6 +214,10 @@ def procesar_router(
                 and not clientes._es_clientes_nuevos(pregunta)):
             return documentos.procesar_documentos(
                 user, pregunta, context, contexto_activo, max_rows, start_time)
+
+    elif etapa == "reporte_conversado":
+        return reporte_conversado.procesar_reporte_conversado(
+            context, pregunta, contexto_activo, conv, max_rows, start_time)
 
     elif etapa == "respuestas_rapidas":
         return local.responder_respuestas_rapidas(
