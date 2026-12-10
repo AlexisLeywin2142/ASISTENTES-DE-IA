@@ -30,6 +30,9 @@ Etapas (en el mismo orden que tienen hoy en ``flujo_principal``):
 - ``cobranza``: cobranzas (F6).
 - ``periodo_simple``: periodo pedido sin Gemini.
 - ``ultimas``: «últimas N ventas/compras/clientes».
+- ``respuestas_rapidas``: saludos, agradecimientos y bloqueo de credenciales.
+- ``resumen_alertas``: resumen y alertas con datos reales.
+- ``capacidades_ayuda``: menú de áreas, área elegida y ayuda general.
 
 Por ahora el router solo llama a los cerebros movidos en esta parte; el resto
 sigue en ``flujo_principal``.
@@ -39,6 +42,7 @@ from __future__ import annotations
 from . import (
     ventas, marcas, clientes, productos, comparaciones, grafico, seguimiento,
     vagos, notas_credito, notas_credito_nc, cobranzas, periodos, ultimas,
+    local, resumen,
 )
 
 
@@ -46,6 +50,7 @@ def procesar_router(
     etapa: str,
     *,
     context: dict,
+    user=None,
     pregunta: str = "",
     pregunta_original: str = "",
     accion=None,
@@ -198,5 +203,18 @@ def procesar_router(
     elif etapa == "ultimas":
         return ultimas.responder_ultimas_n(
             context, pregunta, contexto_activo, max_rows, start_time)
+
+    elif etapa == "respuestas_rapidas":
+        return local.responder_respuestas_rapidas(
+            user, pregunta, context, start_time)
+
+    elif etapa == "resumen_alertas":
+        return resumen.responder_resumen_alertas(
+            user, pregunta, context, contexto_activo, accion, max_rows,
+            start_time)
+
+    elif etapa == "capacidades_ayuda":
+        return local.responder_capacidades_ayuda(
+            user, pregunta, accion, contexto_activo, context, start_time)
 
     return None

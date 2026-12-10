@@ -175,83 +175,12 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
             "log_id": None,
         }
 
-    # ── Respuestas rápidas locales (sin llamar a Gemini) ─────────────────────
-    _n_raw = (user.first_name or "").strip() or user.username
-    _nombre_rapido = (_n_raw[0].upper() + _n_raw[1:]) if _n_raw else _n_raw
-    _norm_rapido = pregunta.strip().lower().rstrip(".!¡¿?").strip()
-    # Versión sin tildes para comparaciones insensibles a acentos
-    _norm_sin_tilde = "".join(
-        c for c in _unicodedata.normalize("NFD", _norm_rapido)
-        if _unicodedata.category(c) != "Mn"
-    ).lstrip("¿¡")
-    _SALUDOS_EXACTOS = {
-        "hola", "buenas", "buenos dias", "buenos días",
-        "buenas tardes", "buenas noches", "hey", "holis",
-    }
-    _GRACIAS_EXACTOS = {
-        "gracias", "muchas gracias", "ok", "perfecto",
-        "de nada", "listo", "entendido",
-    }
-    _DESPEDIDAS_EXACTAS = {
-        "chau", "adios", "adiós", "nos vemos",
-        "hasta luego", "bye", "hasta pronto",
-    }
-    _COMO_ESTAS = {"como estas", "como te encuentras", "como te va", "como andas"}
-    _RESP_SALUDO = [
-        f"Hola, {_nombre_rapido}. ¿Qué información necesitas hoy?",
-        f"Hola, {_nombre_rapido}. ¿En qué puedo ayudarte?",
-        f"Hola, {_nombre_rapido}. Puedo consultar ventas, inventario, compras o clientes.",
-    ]
-    _RESP_GRACIAS = [
-        f"Con gusto, {_nombre_rapido}. ¿Necesitas algo más?",
-        f"De nada, {_nombre_rapido}. ¿Hay algo más en lo que pueda ayudarte?",
-    ]
-    _RESP_DESPEDIDA = [
-        f"Hasta luego, {_nombre_rapido}. Vuelve cuando necesites consultar algo.",
-        f"Nos vemos, {_nombre_rapido}. Cualquier consulta de ventas o inventario, aquí estoy.",
-    ]
-    _respuesta_rapida = None
-    # Nunca revelar credenciales ni datos de acceso (aunque Gemini lo intente).
-    if ("contrase" in _norm_sin_tilde or "contrasena" in _norm_sin_tilde
-            or "password" in _norm_sin_tilde or "clave" in _norm_sin_tilde) and any(
-                k in _norm_sin_tilde for k in (
-                    "usuario", "usuarios", "muest", "muestr", "ver", "dame",
-                    "mostrar", "muestra", "dar", "acceso", "datos", "clave",
-                )):
-        _respuesta_rapida = "No puedo mostrar contraseñas ni datos de acceso de los usuarios."
-    elif _norm_rapido in _SALUDOS_EXACTOS:
-        _respuesta_rapida = _random.choice(_RESP_SALUDO)
-    elif _norm_sin_tilde in _COMO_ESTAS:
-        _respuesta_rapida = f"Muy bien, gracias, {_nombre_rapido}. ¿Qué información necesitas hoy?"
-    elif (_norm_rapido in _GRACIAS_EXACTOS
-          and _norm_rapido not in _AFIRMATIVAS_RESPONDIDO
-          and _norm_rapido not in _AFIRMATIVAS_VISTAPREVIA):
-        _respuesta_rapida = _random.choice(_RESP_GRACIAS)
-    elif _norm_rapido in _DESPEDIDAS_EXACTAS:
-        _respuesta_rapida = _random.choice(_RESP_DESPEDIDA)
-    if _respuesta_rapida:
-        log_query(
-            user_id=context["user_id"],
-            username=context["username"],
-            sucursal_id=context["sucursal_id"],
-            pregunta=pregunta,
-            estado="OK",
-            categoria="conversacion",
-            sql_generado="",
-            tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
-        )
-        return {
-            "success": True,
-            "tipo_respuesta": "conversacion",
-            "respuesta": _respuesta_rapida,
-            "puede_generar_reporte": False,
-            "sugerencia": None,
-            "plantilla_disponible": None,
-            "columnas": [], "filas": [], "total_filas": 0,
-            "totales": {}, "tiene_grafico": False,
-            "log_id": None,
-        }
-    # ── fin respuestas rápidas locales ────────────────────────────────────────
+    # ── Respuestas rápidas locales (sin llamar a Gemini) ────────────────────
+    _respuesta_rapida = procesar_router(
+        "respuestas_rapidas", context=context, user=user, pregunta=pregunta,
+        start_time=start_time)
+    if _respuesta_rapida is not None:
+        return _respuesta_rapida
 
     # Mes futuro: nunca responder con un periodo que aún no existe.
     _txt_futuro = _respuesta_mes_futuro(pregunta)
@@ -348,77 +277,20 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
         if _resp_documentos is not None:
             return _resp_documentos
 
-    # ── Resumen / alertas: Python con datos reales, sin Gemini ni periodo ─────
-    if not accion:
-        _resp_ra = _procesar_resumen_alertas(
-            user, pregunta, context, contexto_activo, max_rows, start_time)
-        if _resp_ra is not None:
-            return _resp_ra
+    # ── Resumen / alertas: Python con datos reales, sin Gemini ni periodo ────
+    _resp_ra = procesar_router(
+        "resumen_alertas", context=context, user=user, pregunta=pregunta,
+        accion=accion, contexto_activo=contexto_activo, max_rows=max_rows,
+        start_time=start_time)
+    if _resp_ra is not None:
+        return _resp_ra
 
-    # ── Capacidades / áreas: menú numerado, con saludo solo en el primer turno ─
-    if _es_capacidades(pregunta) and not accion:
-        _saluda_cap = _turnos_previos == 0 or any(
-            k in _qt(pregunta).lower() for k in ("hola", "buenas", "buenos dias"))
-        _resp_cap = _respuesta_capacidades(
-            _nombre_usuario_display if _saluda_cap else "")
-        log_query(
-            user_id=context["user_id"], username=context["username"],
-            sucursal_id=context["sucursal_id"], pregunta=pregunta,
-            sql_generado="", estado="OK", categoria="conversacion",
-            tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
-        )
-        upsert_contexto(
-            context["user_id"],
-            nuevo_turno={"pregunta": pregunta[:300],
-                         "resumen": _resp_cap["respuesta"][:300],
-                         "ts": datetime.now().isoformat()},
-            tema_activo={"ayuda_activa": True}, pregunta_pendiente=None,
-        )
-        return _resp_cap
-
-    # ── Eligió un área del menú de ayuda: «en inventario», «el 4», «ventas» ───
-    _area_elegida = _area_solo_ayuda(pregunta)
-    if _area_elegida and not accion:
-        _saluda_area = _turnos_previos == 0 or any(
-            k in _qt(pregunta).lower() for k in ("hola", "buenas", "buenos dias"))
-        _resp_area = _respuesta_ayuda(
-            _area_elegida, _nombre_usuario_display if _saluda_area else "")
-        log_query(
-            user_id=context["user_id"], username=context["username"],
-            sucursal_id=context["sucursal_id"], pregunta=pregunta,
-            sql_generado="", estado="OK", categoria="conversacion",
-            tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
-        )
-        upsert_contexto(
-            context["user_id"],
-            nuevo_turno={"pregunta": pregunta[:300],
-                         "resumen": _resp_area["respuesta"][:300],
-                         "ts": datetime.now().isoformat()},
-            tema_activo={"ayuda_activa": True}, pregunta_pendiente=None,
-        )
-        return _resp_area
-
-    # ── Ayuda general / por área: ejemplos concretos, sin tabla ni datos ───────
-    if _es_ayuda(pregunta) and not accion:
-        _saluda_ayuda = _turnos_previos == 0 or any(
-            k in _qt(pregunta).lower() for k in ("hola", "buenas", "buenos dias"))
-        _resp_ayu = _respuesta_ayuda(
-            _area_de_ayuda(pregunta),
-            _nombre_usuario_display if _saluda_ayuda else "")
-        log_query(
-            user_id=context["user_id"], username=context["username"],
-            sucursal_id=context["sucursal_id"], pregunta=pregunta,
-            sql_generado="", estado="OK", categoria="conversacion",
-            tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
-        )
-        upsert_contexto(
-            context["user_id"],
-            nuevo_turno={"pregunta": pregunta[:300],
-                         "resumen": _resp_ayu["respuesta"][:300],
-                         "ts": datetime.now().isoformat()},
-            tema_activo={"ayuda_activa": True}, pregunta_pendiente=None,
-        )
-        return _resp_ayu
+    # ── Capacidades, área elegida y ayuda general (sin tabla ni datos) ───────
+    _resp_ayuda = procesar_router(
+        "capacidades_ayuda", context=context, user=user, pregunta=pregunta,
+        accion=accion, contexto_activo=contexto_activo, start_time=start_time)
+    if _resp_ayuda is not None:
+        return _resp_ayuda
 
     # ── "de otro año" → preguntar año real disponible ─────────────────────────
     _resp_otro_anio = procesar_router(

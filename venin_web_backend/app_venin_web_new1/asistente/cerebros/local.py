@@ -5,9 +5,16 @@ a Gemini: capacidades, listas de nombres y seguimientos. Sin acceso a BD.
 """
 from __future__ import annotations
 
+import random as _random
 import re as _re
+import time
+import unicodedata as _unicodedata
+from datetime import datetime
 
+from ..audit_logger import log_query, upsert_contexto
+from .intent import _AFIRMATIVAS_RESPONDIDO, _AFIRMATIVAS_VISTAPREVIA
 from .periodos import _qt
+from .vagos import _resp_vaga
 
 # ── Respuestas locales deterministas ──────────────────────────────────────────
 # Se resuelven antes de llamar a Gemini: capacidades, listas de nombres y
@@ -503,3 +510,157 @@ def _respuesta_ayuda(area: str | None = None, nombre: str = "") -> dict:
 def _respuesta_capacidades(nombre: str = "") -> dict:
     """Compatibilidad: la ayuda general usa el mismo formato estándar."""
     return _respuesta_ayuda(None, nombre)
+
+
+def responder_respuestas_rapidas(user, pregunta: str, context: dict,
+                                 start_time: float):
+    """Saludos, agradecimientos, despedidas y bloqueo de credenciales."""
+    _n_raw = (user.first_name or "").strip() or user.username
+    _nombre_rapido = (_n_raw[0].upper() + _n_raw[1:]) if _n_raw else _n_raw
+    _norm_rapido = pregunta.strip().lower().rstrip(".!¡¿?").strip()
+    # Versión sin tildes para comparaciones insensibles a acentos
+    _norm_sin_tilde = "".join(
+        c for c in _unicodedata.normalize("NFD", _norm_rapido)
+        if _unicodedata.category(c) != "Mn"
+    ).lstrip("¿¡")
+    _SALUDOS_EXACTOS = {
+        "hola", "buenas", "buenos dias", "buenos días",
+        "buenas tardes", "buenas noches", "hey", "holis",
+    }
+    _GRACIAS_EXACTOS = {
+        "gracias", "muchas gracias", "ok", "perfecto",
+        "de nada", "listo", "entendido",
+    }
+    _DESPEDIDAS_EXACTAS = {
+        "chau", "adios", "adiós", "nos vemos",
+        "hasta luego", "bye", "hasta pronto",
+    }
+    _COMO_ESTAS = {"como estas", "como te encuentras", "como te va", "como andas"}
+    _RESP_SALUDO = [
+        f"Hola, {_nombre_rapido}. ¿Qué información necesitas hoy?",
+        f"Hola, {_nombre_rapido}. ¿En qué puedo ayudarte?",
+        f"Hola, {_nombre_rapido}. Puedo consultar ventas, inventario, compras o clientes.",
+    ]
+    _RESP_GRACIAS = [
+        f"Con gusto, {_nombre_rapido}. ¿Necesitas algo más?",
+        f"De nada, {_nombre_rapido}. ¿Hay algo más en lo que pueda ayudarte?",
+    ]
+    _RESP_DESPEDIDA = [
+        f"Hasta luego, {_nombre_rapido}. Vuelve cuando necesites consultar algo.",
+        f"Nos vemos, {_nombre_rapido}. Cualquier consulta de ventas o inventario, aquí estoy.",
+    ]
+    _respuesta_rapida = None
+    # Nunca revelar credenciales ni datos de acceso (aunque Gemini lo intente).
+    if ("contrase" in _norm_sin_tilde or "contrasena" in _norm_sin_tilde
+            or "password" in _norm_sin_tilde or "clave" in _norm_sin_tilde) and any(
+                k in _norm_sin_tilde for k in (
+                    "usuario", "usuarios", "muest", "muestr", "ver", "dame",
+                    "mostrar", "muestra", "dar", "acceso", "datos", "clave",
+                )):
+        _respuesta_rapida = "No puedo mostrar contraseñas ni datos de acceso de los usuarios."
+    elif _norm_rapido in _SALUDOS_EXACTOS:
+        _respuesta_rapida = _random.choice(_RESP_SALUDO)
+    elif _norm_sin_tilde in _COMO_ESTAS:
+        _respuesta_rapida = f"Muy bien, gracias, {_nombre_rapido}. ¿Qué información necesitas hoy?"
+    elif (_norm_rapido in _GRACIAS_EXACTOS
+          and _norm_rapido not in _AFIRMATIVAS_RESPONDIDO
+          and _norm_rapido not in _AFIRMATIVAS_VISTAPREVIA):
+        _respuesta_rapida = _random.choice(_RESP_GRACIAS)
+    elif _norm_rapido in _DESPEDIDAS_EXACTAS:
+        _respuesta_rapida = _random.choice(_RESP_DESPEDIDA)
+    if _respuesta_rapida:
+        log_query(
+            user_id=context["user_id"],
+            username=context["username"],
+            sucursal_id=context["sucursal_id"],
+            pregunta=pregunta,
+            estado="OK",
+            categoria="conversacion",
+            sql_generado="",
+            tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+        )
+        return {
+            "success": True,
+            "tipo_respuesta": "conversacion",
+            "respuesta": _respuesta_rapida,
+            "puede_generar_reporte": False,
+            "sugerencia": None,
+            "plantilla_disponible": None,
+            "columnas": [], "filas": [], "total_filas": 0,
+            "totales": {}, "tiene_grafico": False,
+            "log_id": None,
+        }
+    return None
+
+
+def responder_capacidades_ayuda(user, pregunta: str, accion, contexto_activo: dict,
+                                context: dict, start_time: float):
+    """Menú de capacidades, área elegida y ayuda general, en ese orden."""
+    _nd_raw = (user.first_name or "").strip() or user.username
+    _nombre_usuario_display = (_nd_raw[0].upper() + _nd_raw[1:]) if _nd_raw else _nd_raw
+    # El saludo solo corresponde al primer turno (o a un saludo explícito).
+    _turnos_previos = len((contexto_activo or {}).get("turnos") or [])
+
+    if _es_capacidades(pregunta) and not accion:
+        _saluda_cap = _turnos_previos == 0 or any(
+            k in _qt(pregunta).lower() for k in ("hola", "buenas", "buenos dias"))
+        _resp_cap = _respuesta_capacidades(
+            _nombre_usuario_display if _saluda_cap else "")
+        log_query(
+            user_id=context["user_id"], username=context["username"],
+            sucursal_id=context["sucursal_id"], pregunta=pregunta,
+            sql_generado="", estado="OK", categoria="conversacion",
+            tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+        )
+        upsert_contexto(
+            context["user_id"],
+            nuevo_turno={"pregunta": pregunta[:300],
+                         "resumen": _resp_cap["respuesta"][:300],
+                         "ts": datetime.now().isoformat()},
+            tema_activo={"ayuda_activa": True}, pregunta_pendiente=None,
+        )
+        return _resp_cap
+
+    _area_elegida = _area_solo_ayuda(pregunta)
+    if _area_elegida and not accion:
+        _saluda_area = _turnos_previos == 0 or any(
+            k in _qt(pregunta).lower() for k in ("hola", "buenas", "buenos dias"))
+        _resp_area = _respuesta_ayuda(
+            _area_elegida, _nombre_usuario_display if _saluda_area else "")
+        log_query(
+            user_id=context["user_id"], username=context["username"],
+            sucursal_id=context["sucursal_id"], pregunta=pregunta,
+            sql_generado="", estado="OK", categoria="conversacion",
+            tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+        )
+        upsert_contexto(
+            context["user_id"],
+            nuevo_turno={"pregunta": pregunta[:300],
+                         "resumen": _resp_area["respuesta"][:300],
+                         "ts": datetime.now().isoformat()},
+            tema_activo={"ayuda_activa": True}, pregunta_pendiente=None,
+        )
+        return _resp_area
+
+    if _es_ayuda(pregunta) and not accion:
+        _saluda_ayuda = _turnos_previos == 0 or any(
+            k in _qt(pregunta).lower() for k in ("hola", "buenas", "buenos dias"))
+        _resp_ayu = _respuesta_ayuda(
+            _area_de_ayuda(pregunta),
+            _nombre_usuario_display if _saluda_ayuda else "")
+        log_query(
+            user_id=context["user_id"], username=context["username"],
+            sucursal_id=context["sucursal_id"], pregunta=pregunta,
+            sql_generado="", estado="OK", categoria="conversacion",
+            tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
+        )
+        upsert_contexto(
+            context["user_id"],
+            nuevo_turno={"pregunta": pregunta[:300],
+                         "resumen": _resp_ayu["respuesta"][:300],
+                         "ts": datetime.now().isoformat()},
+            tema_activo={"ayuda_activa": True}, pregunta_pendiente=None,
+        )
+        return _resp_ayu
+
+    return None

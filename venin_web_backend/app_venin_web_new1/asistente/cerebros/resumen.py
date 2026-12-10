@@ -571,3 +571,13 @@ def _respuesta_resumen_anual(context: dict, pregunta: str, max_rows: int,
         "max_rows_alcanzado": False, "columnas_opcionales": [],
         "preguntas_relacionadas": [], "opciones": None,
     }
+
+
+def responder_resumen_alertas(user, pregunta: str, context: dict,
+                              contexto_activo: dict, accion, max_rows: int,
+                              start_time: float):
+    """Resumen / alertas con datos reales (Python, sin Gemini ni periodo)."""
+    if not accion:
+        return _procesar_resumen_alertas(
+            user, pregunta, context, contexto_activo, max_rows, start_time)
+    return None
