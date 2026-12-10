@@ -31,6 +31,8 @@ Etapas (en el mismo orden que tienen hoy en ``flujo_principal``):
 - ``periodo_simple``: periodo pedido sin Gemini.
 - ``ultimas``: «últimas N ventas/compras/clientes».
 - ``respuestas_rapidas``: saludos, agradecimientos y bloqueo de credenciales.
+- ``documentos``: menú de documentos, generación directa PDF/Excel y su
+  confirmación por números.
 - ``resumen_alertas``: resumen y alertas con datos reales.
 - ``capacidades_ayuda``: menú de áreas, área elegida y ayuda general.
 
@@ -42,7 +44,7 @@ from __future__ import annotations
 from . import (
     ventas, marcas, clientes, productos, comparaciones, grafico, seguimiento,
     vagos, notas_credito, notas_credito_nc, cobranzas, periodos, ultimas,
-    local, resumen,
+    local, resumen, documentos,
 )
 
 
@@ -203,6 +205,13 @@ def procesar_router(
     elif etapa == "ultimas":
         return ultimas.responder_ultimas_n(
             context, pregunta, contexto_activo, max_rows, start_time)
+
+    elif etapa == "documentos":
+        if (not accion and not local._es_capacidades(pregunta)
+                and not local._es_ayuda(pregunta)
+                and not clientes._es_clientes_nuevos(pregunta)):
+            return documentos.procesar_documentos(
+                user, pregunta, context, contexto_activo, max_rows, start_time)
 
     elif etapa == "respuestas_rapidas":
         return local.responder_respuestas_rapidas(

@@ -273,12 +273,12 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
     # ── Documentos: menú y generación directa (handler Python, sin Gemini) ─────
     # Excluir preguntas de capacidades/ayuda para que no caigan en es_menu_documentos
     # (el regex _RE_MENU incluye «que puedes hacer», que es capacidades, no menú de docs).
-    if (not accion and not _es_capacidades(pregunta) and not _es_ayuda(pregunta)
-            and not _es_clientes_nuevos(pregunta)):
-        _resp_documentos = procesar_documentos(
-            user, pregunta, context, contexto_activo, max_rows, start_time)
-        if _resp_documentos is not None:
-            return _resp_documentos
+    _resp_documentos = procesar_router(
+        "documentos", user=user, pregunta=pregunta, context=context,
+        accion=accion, contexto_activo=contexto_activo, max_rows=max_rows,
+        start_time=start_time)
+    if _resp_documentos is not None:
+        return _resp_documentos
 
     # ── Resumen / alertas: Python con datos reales, sin Gemini ni periodo ────
     _resp_ra = procesar_router(
