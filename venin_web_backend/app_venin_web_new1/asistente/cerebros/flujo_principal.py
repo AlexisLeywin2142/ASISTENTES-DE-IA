@@ -800,23 +800,29 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
         return _resp_vago_tema
 
     # ── Python-first: crédito pendiente (F4) ─────────────────────────────────
-    _r_credito = _responder_credito_pendiente(
-        context, pregunta, accion, max_rows, start_time,
-        _es_reporte_vago, _pend_vago, _ta_vago)
+    _r_credito = procesar_router(
+        "credito", context=context, pregunta=pregunta, accion=accion,
+        max_rows=max_rows, start_time=start_time,
+        es_reporte_vago=_es_reporte_vago, pend_vago=_pend_vago,
+        ta_vago=_ta_vago)
     if _r_credito is not None:
         return _r_credito
 
     # ── Python-first: notas de crédito emitidas (F5) ─────────────────────────
-    _r_nc = _responder_nc_emitida(
-        context, pregunta, accion, max_rows, start_time,
-        _es_reporte_vago, _pend_vago, _ta_vago)
+    _r_nc = procesar_router(
+        "nc", context=context, pregunta=pregunta, accion=accion,
+        max_rows=max_rows, start_time=start_time,
+        es_reporte_vago=_es_reporte_vago, pend_vago=_pend_vago,
+        ta_vago=_ta_vago)
     if _r_nc is not None:
         return _r_nc
 
     # ── Python-first: cobranzas (F6) ─────────────────────────────────────────
-    _r_cobranza = _responder_cobranza(
-        context, pregunta, accion, max_rows, start_time,
-        _es_reporte_vago, _pend_vago, _ta_vago)
+    _r_cobranza = procesar_router(
+        "cobranza", context=context, pregunta=pregunta, accion=accion,
+        max_rows=max_rows, start_time=start_time,
+        es_reporte_vago=_es_reporte_vago, pend_vago=_pend_vago,
+        ta_vago=_ta_vago)
     if _r_cobranza is not None:
         return _r_cobranza
 

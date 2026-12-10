@@ -147,3 +147,12 @@ def _responder_nc_emitida(context, pregunta, accion, max_rows, start_time,
         pregunta_pendiente=(json.dumps(_pend_nc, ensure_ascii=False) if _pend_nc else None),
     )
     return _resp_nc
+
+
+
+def responder_nc_emitida(context, pregunta, accion, max_rows, start_time,
+                         es_reporte_vago, pend_vago, ta_vago):
+    """F5: notas de crédito emitidas (Python-first, sin Gemini)."""
+    return _responder_nc_emitida(
+        context, pregunta, accion, max_rows, start_time,
+        es_reporte_vago, pend_vago, ta_vago)

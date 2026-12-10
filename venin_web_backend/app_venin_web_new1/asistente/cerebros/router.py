@@ -25,6 +25,9 @@ Etapas (en el mismo orden que tienen hoy en ``flujo_principal``):
 - ``seguimiento_periodo``: periodo suelto («y del año pasado», «en 2025»).
 - ``vagos_pendiente``: resolución de un pendiente de tema vago.
 - ``vagos_tema``: tema vago suelto (preguntar qué quiere ver).
+- ``credito``: ventas al crédito pendientes de cobro (F4).
+- ``nc``: notas de crédito emitidas (F5).
+- ``cobranza``: cobranzas (F6).
 
 Por ahora el router solo llama a los cerebros movidos en esta parte; el resto
 sigue en ``flujo_principal``.
@@ -33,7 +36,7 @@ from __future__ import annotations
 
 from . import (
     ventas, marcas, clientes, productos, comparaciones, grafico, seguimiento,
-    vagos,
+    vagos, notas_credito, notas_credito_nc, cobranzas,
 )
 
 
@@ -169,5 +172,20 @@ def procesar_router(
         return vagos.responder_vagos_tema(
             context, pregunta, accion, es_reporte_vago, pend_vago,
             vago_resuelto, guardar_turno_vago)
+
+    elif etapa == "credito":
+        return notas_credito.responder_credito_pendiente(
+            context, pregunta, accion, max_rows, start_time,
+            es_reporte_vago, pend_vago, ta_vago)
+
+    elif etapa == "nc":
+        return notas_credito_nc.responder_nc_emitida(
+            context, pregunta, accion, max_rows, start_time,
+            es_reporte_vago, pend_vago, ta_vago)
+
+    elif etapa == "cobranza":
+        return cobranzas.responder_cobranza(
+            context, pregunta, accion, max_rows, start_time,
+            es_reporte_vago, pend_vago, ta_vago)
 
     return None

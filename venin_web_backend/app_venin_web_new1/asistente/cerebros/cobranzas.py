@@ -137,3 +137,12 @@ def _responder_cobranza(context, pregunta, accion, max_rows, start_time,
         pregunta_pendiente=(json.dumps(_pend_cob, ensure_ascii=False) if _pend_cob else None),
     )
     return _resp_cob
+
+
+
+def responder_cobranza(context, pregunta, accion, max_rows, start_time,
+                       es_reporte_vago, pend_vago, ta_vago):
+    """F6: cobranzas (Python-first, sin Gemini)."""
+    return _responder_cobranza(
+        context, pregunta, accion, max_rows, start_time,
+        es_reporte_vago, pend_vago, ta_vago)

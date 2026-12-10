@@ -131,3 +131,12 @@ def _responder_credito_pendiente(context, pregunta, accion, max_rows, start_time
         pregunta_pendiente=(json.dumps(_pend_cr, ensure_ascii=False) if _pend_cr else None),
     )
     return _resp_cr
+
+
+
+def responder_credito_pendiente(context, pregunta, accion, max_rows, start_time,
+                                es_reporte_vago, pend_vago, ta_vago):
+    """F4: crédito pendiente vago (Python-first, sin Gemini)."""
+    return _responder_credito_pendiente(
+        context, pregunta, accion, max_rows, start_time,
+        es_reporte_vago, pend_vago, ta_vago)
