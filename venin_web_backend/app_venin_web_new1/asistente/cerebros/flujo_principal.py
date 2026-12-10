@@ -827,14 +827,19 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
         return _r_cobranza
 
     # ── Python-first: periodos simples (sin llamar a Gemini) ────────────────
-    _r_periodo_simple = _responder_periodo_simple(
-        context, pregunta, pregunta_original, contexto_activo,
-        accion, max_rows, start_time, _grafico_vago_resuelto)
+    _r_periodo_simple = procesar_router(
+        "periodo_simple", context=context, pregunta=pregunta,
+        pregunta_original=pregunta_original, contexto_activo=contexto_activo,
+        accion=accion, max_rows=max_rows, start_time=start_time,
+        grafico_vago_resuelto=_grafico_vago_resuelto)
     if _r_periodo_simple is not None:
         return _r_periodo_simple
 
     # ── Python-first: "últimas N ventas/compras/clientes" ────────────────────
-    _r_ultimas = _responder_ultimas_n(context, pregunta, contexto_activo, max_rows, start_time)
+    _r_ultimas = procesar_router(
+        "ultimas", context=context, pregunta=pregunta,
+        contexto_activo=contexto_activo, max_rows=max_rows,
+        start_time=start_time)
     if _r_ultimas is not None:
         return _r_ultimas
 

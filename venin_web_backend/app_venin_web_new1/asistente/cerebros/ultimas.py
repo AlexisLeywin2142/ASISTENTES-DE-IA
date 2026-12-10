@@ -152,3 +152,11 @@ def _responder_ultimas_n(context, pregunta, contexto_activo, max_rows, start_tim
     except Exception as _e_un:
         logger.warning("Python-first últimas N falló, siguiendo flujo normal: %s", _e_un)
         return None
+
+
+
+def responder_ultimas_n(context, pregunta, contexto_activo, max_rows,
+                        start_time):
+    """«Últimas N ventas/compras/clientes» sin Gemini."""
+    return _responder_ultimas_n(
+        context, pregunta, contexto_activo, max_rows, start_time)

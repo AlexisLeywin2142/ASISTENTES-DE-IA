@@ -28,6 +28,8 @@ Etapas (en el mismo orden que tienen hoy en ``flujo_principal``):
 - ``credito``: ventas al crédito pendientes de cobro (F4).
 - ``nc``: notas de crédito emitidas (F5).
 - ``cobranza``: cobranzas (F6).
+- ``periodo_simple``: periodo pedido sin Gemini.
+- ``ultimas``: «últimas N ventas/compras/clientes».
 
 Por ahora el router solo llama a los cerebros movidos en esta parte; el resto
 sigue en ``flujo_principal``.
@@ -36,7 +38,7 @@ from __future__ import annotations
 
 from . import (
     ventas, marcas, clientes, productos, comparaciones, grafico, seguimiento,
-    vagos, notas_credito, notas_credito_nc, cobranzas,
+    vagos, notas_credito, notas_credito_nc, cobranzas, periodos, ultimas,
 )
 
 
@@ -187,5 +189,14 @@ def procesar_router(
         return cobranzas.responder_cobranza(
             context, pregunta, accion, max_rows, start_time,
             es_reporte_vago, pend_vago, ta_vago)
+
+    elif etapa == "periodo_simple":
+        return periodos.responder_periodo_simple(
+            context, pregunta, pregunta_original, contexto_activo, accion,
+            max_rows, start_time, grafico_vago_resuelto)
+
+    elif etapa == "ultimas":
+        return ultimas.responder_ultimas_n(
+            context, pregunta, contexto_activo, max_rows, start_time)
 
     return None

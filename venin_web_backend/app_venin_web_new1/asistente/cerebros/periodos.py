@@ -1320,3 +1320,13 @@ def _responder_periodo_simple(context, pregunta, pregunta_original, contexto_act
         _log_ps.getLogger(__name__).warning(
             "Python-first periodo simple falló, siguiendo a Gemini: %s", _e_ps)
         return None
+
+
+
+def responder_periodo_simple(context, pregunta, pregunta_original,
+                             contexto_activo, accion, max_rows, start_time,
+                             grafico_vago_resuelto):
+    """Periodo simple pedido sin Gemini."""
+    return _responder_periodo_simple(
+        context, pregunta, pregunta_original, contexto_activo,
+        accion, max_rows, start_time, grafico_vago_resuelto)
