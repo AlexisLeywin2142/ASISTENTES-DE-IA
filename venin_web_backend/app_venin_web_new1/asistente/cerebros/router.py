@@ -23,6 +23,8 @@ Etapas (en el mismo orden que tienen hoy en ``flujo_principal``):
 - ``grafico_suelta``: intención suelta de gráfico antes del tema.
 - ``seguimiento_d``: seguimientos de la sección D sobre los últimos temas.
 - ``seguimiento_periodo``: periodo suelto («y del año pasado», «en 2025»).
+- ``vagos_pendiente``: resolución de un pendiente de tema vago.
+- ``vagos_tema``: tema vago suelto (preguntar qué quiere ver).
 
 Por ahora el router solo llama a los cerebros movidos en esta parte; el resto
 sigue en ``flujo_principal``.
@@ -31,6 +33,7 @@ from __future__ import annotations
 
 from . import (
     ventas, marcas, clientes, productos, comparaciones, grafico, seguimiento,
+    vagos,
 )
 
 
@@ -156,5 +159,15 @@ def procesar_router(
     elif etapa == "seguimiento_periodo":
         return seguimiento.responder_seguimiento_periodo(
             context, pregunta, contexto_activo, accion)
+
+    elif etapa == "vagos_pendiente":
+        return vagos.atender_pendiente_vago(
+            context, pregunta, accion, max_rows, start_time, pend_vago,
+            ta_vago, es_reporte_vago, guardar_turno_vago, state)
+
+    elif etapa == "vagos_tema":
+        return vagos.responder_vagos_tema(
+            context, pregunta, accion, es_reporte_vago, pend_vago,
+            vago_resuelto, guardar_turno_vago)
 
     return None

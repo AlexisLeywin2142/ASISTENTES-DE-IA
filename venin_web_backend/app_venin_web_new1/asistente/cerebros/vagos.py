@@ -6,11 +6,14 @@ e importan de aqui.
 """
 import re as _re
 
+from ..audit_logger import log_query, upsert_contexto
 from .periodos import (
     _qt,
     _periodo_desde_opcion,
     _es_anio,
     _detectar_periodo_simple,
+    _numero_opcion,
+    _rango_desde_etiqueta,
 )
 
 # ── Python-first: mensajes vagos ("ventas", "clientes", ...) ──────────────────
@@ -481,3 +484,230 @@ def _resp_vaga(texto: str, tabla: dict = None, opciones: dict = None) -> dict:
         "mostrar": "texto", "mostrar_tabla": False,
         "grafico_solicitado": False,
     }
+
+
+# ══════════════════════════════════════════════════════════════════════════
+
+
+# ══════════════════════════════════════════════════════════════════════════
+# Parte 2 · Área 4: temas vagos pendientes y menú de tema
+# Bloques movidos tal cual desde flujo_principal.py, sin cambios de lógica.
+# ══════════════════════════════════════════════════════════════════════════
+
+
+def atender_pendiente_vago(context: dict, pregunta: str, accion, max_rows: int,
+                           start_time: float, pend_vago, ta_vago: dict,
+                           es_reporte_vago: bool, guardar_turno_vago,
+                           state: dict):
+    """Resuelve un pendiente ``tema_vago`` y reescribe la pregunta.
+
+    Escribe en ``state`` la pregunta y los valores resueltos igual que el
+    bloque original de ``flujo_principal``.
+    """
+    from .intent import (
+        _es_pregunta_completa_vaga, _respuesta_opciones_vago,
+        _pregunta_periodo_vago,
+    )
+    from .helpers import _detectar_limite_pedido
+    from ..comun.estado import _armar_pendiente_resultado
+    from .clientes import (
+        _tema_activo_clientes_nuevos, _respuesta_clientes_nuevos,
+        _respuesta_clientes_tengo, _respuesta_top_clientes_vago,
+    )
+    from .grafico import _respuesta_periodo_grafico
+    from .productos import _respuesta_top_productos_vago
+    from .notas_credito import _respuesta_credito_pendiente_vago
+
+    _pend_vago = pend_vago
+    _es_reporte_vago = es_reporte_vago
+    _ta_vago = ta_vago
+    _guardar_turno_vago = guardar_turno_vago
+    _vago_resuelto = False
+    _grafico_vago_resuelto = ""
+    # Reporte/acción, pregunta completa o cambio de tema: el pendiente se descarta.
+    # Si el pendiente ya trae un gráfico pedido, una frase como "dame los mejores
+    # clientes" no debe descartarlo: solo añade el tema.
+    # Un número suelto elige una opción del menú, NO cambia de tema: «ventas»
+    # → «3» es «resumen de ventas de este mes», no «clientes».
+    _tema_nuevo_vago = (None if _numero_opcion(pregunta, 7) is not None
+                        else _detectar_tema_vago(pregunta))
+    if _pend_vago and (
+            _es_reporte_vago or accion
+            or (_es_pregunta_completa_vaga(pregunta) and not _pend_vago.get("grafico"))
+            or (_tema_nuevo_vago and _tema_nuevo_vago != _pend_vago.get("tema"))):
+        upsert_contexto(context["user_id"], nuevo_turno=None,
+                        tema_activo=_ta_vago, pregunta_pendiente=None)
+        _pend_vago = None
+
+    if _pend_vago:
+        _grupo_pend = _pend_vago.get("tema")
+        if _grupo_pend not in _VAGO_OPCIONES:
+            _pend_vago = None
+        elif _es_pedir_opciones(pregunta):
+            _txt_ops, _tbl_ops, _ops_ops = _respuesta_opciones_vago(
+                _grupo_pend, _periodo_en_respuesta_vago(pregunta) or "")
+            _guardar_turno_vago(_txt_ops, _pend_vago)
+            return _resp_vaga(_txt_ops, _tbl_ops, _ops_ops)
+        else:
+            _n_opcion = _numero_opcion(
+                pregunta, len(_VAGO_OPCIONES.get(_grupo_pend, ())))
+            _opcion_num = None
+            # Un número del menú de periodo («3» = este mes) NO es la opción
+            # temática con el mismo número («comparación»).
+            if _n_opcion is not None and not _periodo_desde_opcion(pregunta):
+                _opcion_num = _VAGO_OPCIONES[_grupo_pend][_n_opcion - 1][0]
+            _opcion_vago = (_opcion_num or _pend_vago.get("opcion")
+                            or _detectar_opcion_vago(pregunta, _grupo_pend))
+            _periodo_vago = _periodo_en_respuesta_vago(pregunta)
+            if _periodo_vago in ("mes_especifico", "rango"):
+                _txt_extra = (
+                    "¿Qué mes? (ej.: octubre)"
+                    if _periodo_vago == "mes_especifico"
+                    else "¿Del qué día al qué día? (ej.: del 1 al 15 de noviembre)"
+                )
+                _guardar_turno_vago(_txt_extra, {
+                    "handler": "tema_vago", "tema": _grupo_pend,
+                    "opcion": _opcion_vago,
+                    "grafico": bool(_pend_vago.get("grafico")),
+                    "tipo_grafico": _pend_vago.get("tipo_grafico") or "",
+                })
+                return _resp_vaga(_txt_extra)
+
+            # Si en este turno pide "grafico de barras", actualiza el tipo sin
+            # perder la intención de gráfico guardada en el turno anterior.
+            _tipo_grafico_vago = (_detectar_tipo_grafico(pregunta)
+                                  or _pend_vago.get("tipo_grafico") or "")
+            _con_grafico_vago = bool(_pend_vago.get("grafico"))
+            _validas_pend = {op for op, _, _ in _VAGO_OPCIONES[_grupo_pend]}
+
+            # "de noviembre" (solo periodo) se entiende como resumen de ese periodo.
+            if (not _opcion_vago and _periodo_vago
+                    and "resumen" in _validas_pend):
+                _opcion_vago = "resumen"
+
+            if not _opcion_vago:
+                _txt_ops, _tbl_ops, _ops_ops = _respuesta_opciones_vago(_grupo_pend)
+                _txt_vago = "No entendí esa opción. " + _txt_ops
+                _guardar_turno_vago(_txt_vago, {
+                    "handler": "tema_vago", "tema": _grupo_pend,
+                    "opcion": None, "confundido": True,
+                })
+                return _resp_vaga(_txt_vago, _tbl_ops, _ops_ops)
+
+            if _grupo_pend == "ventas" and _opcion_vago == "credito":
+                _resp_cr_vago = _respuesta_credito_pendiente_vago(
+                    context, max_rows, start_time)
+                _pend_cr_vago = _armar_pendiente_resultado(
+                    _resp_cr_vago, ["tabla"],
+                    sujeto="las ventas al crédito por cobrar", categoria="ventas")
+                _guardar_turno_vago(_resp_cr_vago.get("respuesta", ""), _pend_cr_vago)
+                return _resp_cr_vago
+
+            _sin_periodo_vago = _opcion_vago in _VAGO_SIN_PERIODO.get(_grupo_pend, ())
+            if not _periodo_vago and not _sin_periodo_vago:
+                _txt_vago, _tbl_vago, _ops_vago = _pregunta_periodo_vago(
+                    _grupo_pend, _opcion_vago)
+                _guardar_turno_vago(_txt_vago, {
+                    "handler": "tema_vago", "tema": _grupo_pend,
+                    "opcion": _opcion_vago,
+                    "grafico": _con_grafico_vago,
+                    "tipo_grafico": _tipo_grafico_vago,
+                })
+                return _resp_vaga(_txt_vago, _tbl_vago, _ops_vago)
+
+            if _grupo_pend == "clientes" and _opcion_vago == "mas_compran":
+                _resp_top_vago = _respuesta_top_clientes_vago(
+                    context, max_rows, start_time, _periodo_vago or "",
+                    con_grafico=_con_grafico_vago,
+                    tipo_grafico=_tipo_grafico_vago or "lineas",
+                    limite=_detectar_limite_pedido(pregunta) or 10)
+                _pend_top_vago = _resp_top_vago.get("pendiente_resultado") or _armar_pendiente_resultado(
+                    _resp_top_vago, ["tabla", "comparacion"] if _con_grafico_vago
+                    else ["tabla", "grafico", "comparacion"],
+                    sujeto="los clientes que más compraron", categoria="clientes")
+                _ta_top = {k: v for k, v in _ta_vago.items() if k != "reporte_conv"}
+                _ta_top.update({
+                    "categoria": "clientes", "sql": _resp_top_vago.get("sql") or "",
+                    "periodo": _resp_top_vago.get("periodo") or "",
+                    "periodo_etiqueta": _resp_top_vago.get("periodo_etiqueta") or "",
+                    "fecha_inicio": _resp_top_vago.get("fecha_inicio") or "",
+                    "fecha_fin": _resp_top_vago.get("fecha_fin") or "",
+                    "idclientes": _resp_top_vago.get("idclientes") or [],
+                })
+                _guardar_turno_vago(_resp_top_vago.get("respuesta", ""),
+                                    _pend_top_vago, tema_resp=_ta_top)
+                return _resp_top_vago
+
+            if _grupo_pend == "clientes" and _opcion_vago in ("nuevos", "total"):
+                if _opcion_vago == "nuevos":
+                    _rango_cn4 = _rango_desde_etiqueta(_periodo_vago)
+                    if not _rango_cn4:
+                        _txt_cn4, _tbl_cn4, _ops_cn4 = _respuesta_periodo_grafico("clientes")
+                        _guardar_turno_vago(_txt_cn4, _pend_vago)
+                        return _resp_vaga(_txt_cn4, _tbl_cn4, _ops_cn4)
+                    _resp_cn4 = _respuesta_clientes_nuevos(
+                        context, pregunta, _rango_cn4[0], _rango_cn4[1],
+                        _rango_cn4[2], start_time, max_rows, _con_grafico_vago)
+                else:
+                    _resp_cn4 = _respuesta_clientes_tengo(
+                        context, "cuantos clientes tengo", start_time)
+                if (_con_grafico_vago and _resp_cn4.get("columnas")
+                        and _resp_cn4.get("filas")):
+                    _resp_cn4["mostrar"] = "grafico"
+                    _resp_cn4["tiene_grafico"] = True
+                    _resp_cn4["grafico_tipo"] = (
+                        "lineas" if str(_tipo_grafico_vago).lower() in ("lineas", "lineal")
+                        else "barras_h")
+                    _resp_cn4["grafico_solicitado"] = True
+                _ta_cn4 = _tema_activo_clientes_nuevos(_ta_vago, _resp_cn4)
+                _pend_cn4 = _resp_cn4.get("pendiente_resultado") or _armar_pendiente_resultado(
+                    _resp_cn4, ["tabla", "comparacion"] if _con_grafico_vago
+                    else ["tabla", "grafico", "comparacion"],
+                    sujeto="los clientes nuevos", categoria="clientes_nuevos")
+                if _pend_cn4:
+                    _guardar_turno_vago(_resp_cn4.get("respuesta", ""), _pend_cn4,
+                                        tema_resp=_ta_cn4)
+                return _resp_cn4
+
+            if _grupo_pend == "ventas" and _opcion_vago == "productos":
+                _resp_tp_vago = _respuesta_top_productos_vago(
+                    context, max_rows, start_time, _periodo_vago or "",
+                    limite=_detectar_limite_pedido(pregunta) or 10)
+                _pend_tp_vago = _armar_pendiente_resultado(
+                    _resp_tp_vago, ["tabla", "grafico", "comparacion"],
+                    sujeto="los productos más vendidos", categoria="productos")
+                _guardar_turno_vago(_resp_tp_vago.get("respuesta", ""), _pend_tp_vago)
+                return _resp_tp_vago
+
+            pregunta = _pregunta_concreta_vaga(
+                _grupo_pend, _opcion_vago, _periodo_vago or "")
+            state["pregunta"] = pregunta
+            _guardar_turno_vago("", None)
+            _pend_vago = None
+            _vago_resuelto = True
+            # La petición de gráfico se hizo antes de concretar la pregunta;
+            # conservarla aquí evita que se pierda al reescribir el texto.
+            _grafico_vago_resuelto = _tipo_grafico_vago or "lineas"
+    state["pregunta"] = pregunta
+    state["pend_vago"] = _pend_vago
+    state["vago_resuelto"] = _vago_resuelto
+    state["grafico_vago_resuelto"] = _grafico_vago_resuelto
+    return None
+
+
+def responder_vagos_tema(context: dict, pregunta: str, accion,
+                         es_reporte_vago: bool, pend_vago, vago_resuelto: bool,
+                         guardar_turno_vago):
+    """Tema vago suelto: preguntar qué quiere ver, sin filas ni datos."""
+    from .intent import _respuesta_opciones_vago
+
+    if (not pend_vago and not vago_resuelto and not accion
+            and not es_reporte_vago):
+        _tema_vago = _detectar_tema_vago(pregunta)
+        if _tema_vago:
+            _txt_vago, _tbl_vago, _ops_vago = _respuesta_opciones_vago(_tema_vago)
+            guardar_turno_vago(_txt_vago, {
+                "handler": "tema_vago", "tema": _tema_vago, "opcion": None,
+            })
+            return _resp_vaga(_txt_vago, _tbl_vago, _ops_vago)
+    return None
