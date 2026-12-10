@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from .compras import (
+    detectar_tipo_compras_b0, detectar_tipo_compras_b1, sql_reporte_compras,
+)
 from .router import procesar_router
 
 
@@ -1091,7 +1094,7 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
             _tipo_b0 = None
             if any(w in _rc_norm_sm for w in ("venta", "ventas", "factura", "boleta")):
                 _tipo_b0 = "ventas"
-            elif any(w in _rc_norm_sm for w in ("compra", "compras", "proveedor")):
+            elif detectar_tipo_compras_b0(_rc_norm_sm):
                 _tipo_b0 = "compras"
             elif any(w in _rc_norm_sm for w in ("cliente", "clientes")):
                 _tipo_b0 = "clientes"
@@ -1170,7 +1173,7 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
             _rc_tipo_det = None
             if any(w in _rc_norm_sm for w in ("venta", "ventas", "factura", "facturas", "boleta", "boletas")):
                 _rc_tipo_det = "ventas"
-            elif any(w in _rc_norm_sm for w in ("compra", "compras", "proveedor", "proveedores")):
+            elif detectar_tipo_compras_b1(_rc_norm_sm):
                 _rc_tipo_det = "compras"
             elif any(w in _rc_norm_sm for w in ("cliente", "clientes")):
                 _rc_tipo_det = "clientes"
@@ -1316,29 +1319,8 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
             elif _rc_tipo_b5 == "compras":
                 # Se traen también las columnas opcionales para que el editor
                 # pueda mostrarlas después sin volver a consultar la BD.
-                _rc_sel = [
-                    "DATE_FORMAT(cp.fecemi, '%%d/%%m/%%Y') AS fecha",
-                    "pr.razonsocial AS proveedor",
-                    "cp.total",
-                    "cp.igv AS igv",
-                    "CONCAT(cp.serie, '-', LPAD(cp.numero, 8, '0')) AS numero_comprobante",
-                ]
-                _rc_frm = ["FROM compras cp", "LEFT JOIN proveedor pr ON pr.idprovee = cp.idprovee"]
-                _rc_whe = ["WHERE cp.estado != 'ANU'"]
-                _rc_opcionales_b5 = []
-                if "igv_compra" not in _rc_add_b5:
-                    _rc_opcionales_b5.append("igv")
-                if "serie_numero" not in _rc_add_b5:
-                    _rc_opcionales_b5.append("numero_comprobante")
-                if _rc_fi_b5 and _rc_ff_b5:
-                    _rc_whe.append("  AND cp.fecemi BETWEEN %s AND %s")
-                    _rc_par += [_rc_fi_b5, _rc_ff_b5]
-                if not _rc_is_adm and _rc_suc_id:
-                    _rc_whe.append("  AND cp.idsucursal = %s")
-                    _rc_par.append(_rc_suc_id)
-                _rc_sql_b5 = ("SELECT " + ",\n       ".join(_rc_sel) + "\n"
-                               + "\n".join(_rc_frm) + "\n" + "\n".join(_rc_whe)
-                               + "\nORDER BY cp.fecemi ASC LIMIT 500")
+                _rc_sql_b5, _rc_par, _rc_opcionales_b5 = sql_reporte_compras(
+                    _rc_fi_b5, _rc_ff_b5, _rc_add_b5, _rc_is_adm, _rc_suc_id)
                 _rc_cat_b5 = "compras"
 
             elif _rc_tipo_b5 == "clientes":
