@@ -34,6 +34,8 @@ Etapas (en el mismo orden que tienen hoy en ``flujo_principal``):
 - ``documentos``: menú de documentos, generación directa PDF/Excel y su
   confirmación por números.
 - ``reporte_conversado``: máquina de estados B0→B5 del reporte por chat.
+- ``lista_plantillas``: «mis reportes guardados».
+- ``plantillas_descarga``: guardar/usar plantillas y descargas por texto.
 - ``resumen_alertas``: resumen y alertas con datos reales.
 - ``capacidades_ayuda``: menú de áreas, área elegida y ayuda general.
 
@@ -45,7 +47,7 @@ from __future__ import annotations
 from . import (
     ventas, marcas, clientes, productos, comparaciones, grafico, seguimiento,
     vagos, notas_credito, notas_credito_nc, cobranzas, periodos, ultimas,
-    local, resumen, documentos, reporte_conversado,
+    local, resumen, documentos, reporte_conversado, plantillas,
 )
 
 
@@ -218,6 +220,13 @@ def procesar_router(
     elif etapa == "reporte_conversado":
         return reporte_conversado.procesar_reporte_conversado(
             context, pregunta, contexto_activo, conv, max_rows, start_time)
+
+    elif etapa == "lista_plantillas":
+        return plantillas.procesar_lista_plantillas(context, pregunta)
+
+    elif etapa == "plantillas_descarga":
+        return plantillas.procesar_plantillas_descarga(
+            context, pregunta, contexto_activo, conv, max_rows)
 
     elif etapa == "respuestas_rapidas":
         return local.responder_respuestas_rapidas(
