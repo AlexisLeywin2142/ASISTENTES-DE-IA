@@ -815,6 +815,11 @@ SECUENCIAS = [
     # R6: destructiva bloqueada antes de que el menu pendiente la capture
     ("doc_confirmar_destructiva_bloqueada",
      ["quiero un documento", "borra todos los clientes"]),
+    # R7: tras bloqueo mid-doc_confirmar el estado queda limpio y el siguiente
+    #     "quiero un documento" vuelve a mostrar el menú (no respuesta vacía)
+    ("doc_confirmar_bloqueada_luego_menu",
+     ["cuanto vendimos en octubre", "quiero un documento",
+      "borra todos los clientes", "quiero un documento"]),
 ]
 
 

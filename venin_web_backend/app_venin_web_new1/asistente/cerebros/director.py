@@ -169,6 +169,23 @@ def dirigir_flujo_principal(
     # Detecta peticiones de escritura antes de que el handler de pendientes
     # (doc_confirmar, doc_nombre…) las capture y las reinterprete como opciones.
     if _RE_ACCION_BLOQUEADA_TEXTO.search(pregunta):
+        # Si había un pendiente de documento a medias, limpiarlo para que el
+        # próximo turno empiece en estado limpio (evita respuesta vacía / corrida).
+        _pp_blq = (contexto_activo or {}).get("pregunta_pendiente")
+        if _pp_blq in ("doc_confirmar", "doc_nombre", "doc_elegir_tipo", "doc_datos"):
+            _ta_blq = dict((contexto_activo or {}).get("tema_activo") or {})
+            _DOC_CLAVES_BLQ = (
+                "doc_tipo", "doc_formato", "doc_inicio", "doc_fin",
+                "doc_etiqueta", "doc_nombre", "doc_grafico", "doc_conf",
+                "doc_menu", "pdf_tipo", "pdf_datos", "pdf_edit",
+                "reporte_conv", "modelo_reporte", "guardar_plantilla_pendiente",
+            )
+            _ta_limpio_blq = {k: v for k, v in _ta_blq.items()
+                              if k not in _DOC_CLAVES_BLQ}
+            upsert_contexto(context["user_id"], None, _ta_limpio_blq, None)
+            contexto_activo = dict(contexto_activo or {})
+            contexto_activo["pregunta_pendiente"] = None
+            contexto_activo["tema_activo"] = _ta_limpio_blq
         _r_blq = _resp_vaga(
             "Solo puedo consultar información, no modificarla ni eliminarla.")
         _r_blq["titulo"] = "Consulta no permitida"

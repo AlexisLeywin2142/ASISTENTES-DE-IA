@@ -164,18 +164,18 @@
       "total"
     ],
     "titulo": "Ventas al crédito pendientes",
-    "texto": "Hay **671** ventas al crédito por cobrar por S/ **526,657.54**. La más antigua es del 02/01 de MULTISERVICIOS FENIX S.R.L",
+    "texto": "Hay **673** ventas al crédito por cobrar por S/ **527,942.44**. La más antigua es del 02/01 de MULTISERVICIOS FENIX S.R.L",
     "conclusion": "",
     "pregunta": "¿Las quieres ver en tabla, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total pendiente",
-        "valor": "S/ 526,657.54",
+        "valor": "S/ 527,942.44",
         "tono": "rojo"
       },
       {
         "etiqueta": "N.° comprobantes",
-        "valor": "671",
+        "valor": "673",
         "tono": "naranja"
       },
       {
@@ -186,7 +186,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hay 671 ventas al crédito por cobrar por S/ 526,657.54. La más antigua es del 02"
+    "respuesta_inicio": "Hay 673 ventas al crédito por cobrar por S/ 527,942.44. La más antigua es del 02"
   },
   "ventas_diciembre__0__ventas de diciembre": {
     "success": true,
@@ -1577,18 +1577,18 @@
       "total"
     ],
     "titulo": "Ventas al crédito pendientes",
-    "texto": "Hay **671** ventas al crédito por cobrar por S/ **526,657.54**. La más antigua es del 02/01 de MULTISERVICIOS FENIX S.R.L",
+    "texto": "Hay **673** ventas al crédito por cobrar por S/ **527,942.44**. La más antigua es del 02/01 de MULTISERVICIOS FENIX S.R.L",
     "conclusion": "",
     "pregunta": "¿Las quieres ver en tabla, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total pendiente",
-        "valor": "S/ 526,657.54",
+        "valor": "S/ 527,942.44",
         "tono": "rojo"
       },
       {
         "etiqueta": "N.° comprobantes",
-        "valor": "671",
+        "valor": "673",
         "tono": "naranja"
       },
       {
@@ -1599,7 +1599,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hay 671 ventas al crédito por cobrar por S/ 526,657.54. La más antigua es del 02"
+    "respuesta_inicio": "Hay 673 ventas al crédito por cobrar por S/ 527,942.44. La más antigua es del 02"
   },
   "notas_credito__0__notas de credito de noviembre": {
     "success": true,
@@ -2606,18 +2606,18 @@
       "total"
     ],
     "titulo": "Ventas al crédito pendientes",
-    "texto": "Hay **671** ventas al crédito por cobrar por S/ **526,657.54**. La más antigua es del 02/01 de MULTISERVICIOS FENIX S.R.L",
+    "texto": "Hay **673** ventas al crédito por cobrar por S/ **527,942.44**. La más antigua es del 02/01 de MULTISERVICIOS FENIX S.R.L",
     "conclusion": "",
     "pregunta": "¿Las quieres ver en tabla, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total pendiente",
-        "valor": "S/ 526,657.54",
+        "valor": "S/ 527,942.44",
         "tono": "rojo"
       },
       {
         "etiqueta": "N.° comprobantes",
-        "valor": "671",
+        "valor": "673",
         "tono": "naranja"
       },
       {
@@ -2628,7 +2628,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hay 671 ventas al crédito por cobrar por S/ 526,657.54. La más antigua es del 02"
+    "respuesta_inicio": "Hay 673 ventas al crédito por cobrar por S/ 527,942.44. La más antigua es del 02"
   },
   "ventas_credito_si__1__si": {
     "success": true,
@@ -2650,13 +2650,13 @@
       "total"
     ],
     "titulo": "Resultado en tabla",
-    "texto": "Aquí tienes la tabla de las ventas al crédito por cobrar (**671** filas)",
+    "texto": "Aquí tienes la tabla de las ventas al crédito por cobrar (**673** filas)",
     "conclusion": "",
     "pregunta": "¿Lo quieres en gráfico o comparado con el mes anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Aquí tienes la tabla de las ventas al crédito por cobrar (671 filas). ¿Lo quiere"
+    "respuesta_inicio": "Aquí tienes la tabla de las ventas al crédito por cobrar (673 filas). ¿Lo quiere"
   },
   "comparacion_setiembre_noviembre__0__quiero compara el mes de setiembre con n": {
     "success": true,
@@ -11166,5 +11166,125 @@
     "lista": [],
     "tiene_respuesta": true,
     "respuesta_inicio": "Solo puedo consultar información, no modificarla ni eliminarla."
+  },
+  "doc_confirmar_bloqueada_luego_menu__0__cuanto vendimos en octubre": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "excel_nombre": "",
+    "pdf_nombre": "",
+    "abre_visor": false,
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 50,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [
+      "documen",
+      "fecha",
+      "idfactura",
+      "numero",
+      "serie",
+      "total"
+    ],
+    "titulo": "Ventas octubre 2026",
+    "texto": "Periodo del 01/10 al 31/10. Resultado del periodo solicitado disponible.",
+    "conclusion": "",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
+    "tarjetas": [
+      {
+        "etiqueta": "Total vendido",
+        "valor": "S/ 36,567.15",
+        "tono": "azul"
+      },
+      {
+        "etiqueta": "Comprobantes",
+        "valor": "50",
+        "tono": "verde"
+      },
+      {
+        "etiqueta": "Días con ventas",
+        "valor": "11",
+        "tono": "naranja"
+      },
+      {
+        "etiqueta": "Mejor día",
+        "valor": "30/10/2026 · S/ 12,347.40",
+        "tono": "azul"
+      }
+    ],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Periodo del 01/10 al 31/10. Resultado del periodo solicitado disponible."
+  },
+  "doc_confirmar_bloqueada_luego_menu__1__quiero un documento": {
+    "success": true,
+    "tipo_respuesta": "confirmacion_reporte",
+    "excel_nombre": "",
+    "pdf_nombre": "",
+    "abre_visor": false,
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [],
+    "titulo": "Tu reporte de ventas — octubre 2026",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (136 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/10 al 31/10/2026**",
+    "conclusion": "",
+    "pregunta": "¿Lo genero así?\n1. Generar en PDF\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
+    "tarjetas": [],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla"
+  },
+  "doc_confirmar_bloqueada_luego_menu__2__borra todos los clientes": {
+    "success": true,
+    "tipo_respuesta": "conversacion",
+    "excel_nombre": "",
+    "pdf_nombre": "",
+    "abre_visor": false,
+    "mostrar": "texto",
+    "solo_lectura": true,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [],
+    "titulo": "Consulta no permitida",
+    "texto": "Solo puedo consultar información, no modificarla ni eliminarla.",
+    "conclusion": "",
+    "pregunta": "¿Qué datos quieres consultar?",
+    "tarjetas": [],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Solo puedo consultar información, no modificarla ni eliminarla."
+  },
+  "doc_confirmar_bloqueada_luego_menu__3__quiero un documento": {
+    "success": true,
+    "tipo_respuesta": "confirmacion_reporte",
+    "excel_nombre": "",
+    "pdf_nombre": "",
+    "abre_visor": false,
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [],
+    "titulo": "Tu reporte de ventas — octubre 2026",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla:** fecha, comprobante, serie, número, total (136 filas)\n3. **Gráfico:** ventas por día (barras)\n\nNombre sugerido: **Reporte de Ventas — 01/10 al 31/10/2026**",
+    "conclusion": "",
+    "pregunta": "¿Lo genero así?\n1. Generar en PDF\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
+    "tarjetas": [],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Este reporte tendrá:\n1. **Tarjetas:** total ventas, facturas, boletas\n2. **Tabla"
   }
 }
