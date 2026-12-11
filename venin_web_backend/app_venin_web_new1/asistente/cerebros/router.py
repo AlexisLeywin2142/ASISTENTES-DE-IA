@@ -36,11 +36,13 @@ Etapas (en el mismo orden que tienen hoy en ``flujo_principal``):
 - ``reporte_conversado``: máquina de estados B0→B5 del reporte por chat.
 - ``lista_plantillas``: «mis reportes guardados».
 - ``plantillas_descarga``: guardar/usar plantillas y descargas por texto.
+- ``prechecks_cancelar``: «cancela» cuando hay un reporte en curso.
+- ``prechecks_python``: deshacer, mensajes ambiguos y atajos F9–F14.
 - ``resumen_alertas``: resumen y alertas con datos reales.
 - ``capacidades_ayuda``: menú de áreas, área elegida y ayuda general.
 
-Por ahora el router solo llama a los cerebros movidos en esta parte; el resto
-sigue en ``flujo_principal``.
+El orden exacto de las etapas lo fija ``director.py`` (antes vivía inline en
+``flujo_principal``).
 """
 from __future__ import annotations
 
