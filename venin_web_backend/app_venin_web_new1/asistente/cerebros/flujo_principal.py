@@ -688,25 +688,11 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
     # ── Pre-checks Python (cancelar / plantilla) antes de llamar a Gemini ────
     _norm_pre = pregunta.strip().lower().rstrip(".")
 
-    _ta_cancel_check = (contexto_activo or {}).get("tema_activo") or {}
-    if _norm_pre in _CANCELAR and (conv or _ta_cancel_check.get("reporte_conv")):
-        if conv:
-            actualizar_conversacion(conv["id"], estado="cancelado")
-        if "reporte_conv" in _ta_cancel_check:
-            upsert_contexto(context["user_id"], nuevo_turno=None,
-                            tema_activo={k: v for k, v in _ta_cancel_check.items() if k != "reporte_conv"},
-                            pregunta_pendiente=None)
-        return {
-            "success": True,
-            "tipo_respuesta": "cancelado",
-            "respuesta": "Entendido, cancelé el reporte. ¿En qué más puedo ayudarte?",
-            "puede_generar_reporte": False,
-            "sugerencia": None,
-            "plantilla_disponible": None,
-            "columnas": [], "filas": [], "total_filas": 0,
-            "totales": {}, "tiene_grafico": False,
-            "log_id": conv["log_id"] if conv else None,
-        }
+    _r_cancelar = procesar_router(
+        "prechecks_cancelar", context=context, pregunta=pregunta,
+        contexto_activo=contexto_activo, conv=conv)
+    if _r_cancelar is not None:
+        return _r_cancelar
 
     # ── Parte 2: descarga y plantillas por texto (después de la vista previa) ──
     _resp_pt2 = procesar_router(
@@ -1082,79 +1068,13 @@ def _procesar_consulta_asistente_raw(user: User, pregunta: str, columnas_config=
                     logger.warning(" No se pudo marcar guardado de plantilla pendiente: %s", _e_pt_pending)
             return _resp_gen
 
-    # ── Pre-check undo: saltar Gemini para "deshaz" (evita clasificar como "cancelar") ──
-    _p_undo = pregunta.strip().rstrip('.,!?').strip().lower()
-    _es_deshacer_pre = bool(_re.search(
-        r'\b(deshaz|deshacer|deshace|undo|como\s+estaba(\s+antes)?|restaura[rn]?)\b',
-        pregunta, _re.I,
-    )) or bool(_re.fullmatch(r'dev[uú][eé]lvela|dev[uú][eé]lveme|como\s+estaba', _p_undo, _re.I))
-    _entender_directo = "editar_tabla" if (_es_deshacer_pre and conv) else None
-
-    # ── Pre-check mensajes ambiguos sin referente → aclaración directa ────────
-    if _re.fullmatch(
-        r'dame\s+(eso|eso\s+mismo|aquello|lo\s+mismo|lo\s+de\s+antes|lo\s+anterior)'
-        r'|(eso|aquello|lo\s+mismo|lo\s+anterior)',
-        _norm_pre, _re.I,
-    ):
-        return {
-            "success": True,
-            "tipo_respuesta": "conversacion",
-            "respuesta": "¿A qué te refieres? ¿Ventas, compras, inventario o clientes?",
-            "puede_generar_reporte": False,
-            "sugerencia": None,
-            "plantilla_disponible": None,
-            "columnas": [], "filas": [], "total_filas": 0,
-            "totales": {}, "tiene_grafico": False,
-            "log_id": None,
-        }
-
-    # ── Python-first: cambio de gráfico (F9+F10) ─────────────────────────────
-    _pf_pregunta_override = None   # usado más abajo en _pregunta_entender
-    _pregunta_norm_pf = _qt(pregunta.strip().lower())
-    _tiene_temporal = any(k in _pregunta_norm_pf for k in _TEMPORAL_KEYS)
-    _m_grafico_a = _CAMBIO_GRAFICO_RE.search(pregunta)
-    _m_grafico_b = (None if _pedido_nuevo_detectado
-                    else _PIDE_GRAFICO_RE.match(pregunta))
-
-    # ── F9+F10: cambio de gráfico (reporte activo / comparación / SQL anterior) ─
-    _r_cg = _responder_cambio_grafico(
-        context, pregunta, start_time, conv, contexto_activo,
-        max_rows, _m_grafico_a, _m_grafico_b, _tiene_temporal)
-    if _r_cg is not None:
-        return _r_cg
-
-    # ── F11: "solo facturas" / "solo boletas" ────────────────────────────────
-    _r_sd = _responder_solo_tipo_doc(context, pregunta, conv, max_rows, start_time)
-    if _r_sd is not None:
-        return _r_sd
-
-    # ── F12: categoría suelta con conv activa ────────────────────────────────
-    _r_cat = _responder_categoria_suelta(context, pregunta, conv, contexto_activo)
-    if _r_cat is not None:
-        return _r_cat
-
-    # ── F13: "en tabla" después de comparación libre activa ──────────────────
-    _r_et = _responder_tabla_comparacion(context, pregunta, contexto_activo, start_time)
-    if _r_et is not None:
-        return _r_et
-
-    # ── F13b: "solo los días comparados" (Opción A del gráfico mes en curso) ─
-    _r_sd = _responder_solo_dias_comparados(context, pregunta, contexto_activo, start_time)
-    if _r_sd is not None:
-        return _r_sd
-
-    # ── Python-first: "muéstrame esos" / "esos" (F14) ───────────────────────
-    _r_me, _override_me = _responder_mostrar_esos(
-        context, pregunta, conv, contexto_activo, max_rows, start_time)
-    if _r_me is not None:
-        return _r_me
-    if _override_me is not None:
-        _pf_pregunta_override = _override_me
-
-    # ── Python-first: "compáralo con X" / "vs X" usando contexto activo ─────
-    _r_comparar_con = _responder_comparar_con(context, pregunta, contexto_activo, start_time)
-    if _r_comparar_con is not None:
-        return _r_comparar_con
+    # ── Pre-checks Python: deshacer, ambiguos y atajos F9–F14 ─────────────────
+    _pre_resp, _entender_directo, _pf_pregunta_override = procesar_router(
+        "prechecks_python", context=context, pregunta=pregunta,
+        contexto_activo=contexto_activo, conv=conv, max_rows=max_rows,
+        start_time=start_time, es_pedido_nuevo=_pedido_nuevo_detectado)
+    if _pre_resp is not None:
+        return _pre_resp
 
     # ── Construir contexto enriquecido para ENTENDER ──────────────────────────
     _historial_ctx = []

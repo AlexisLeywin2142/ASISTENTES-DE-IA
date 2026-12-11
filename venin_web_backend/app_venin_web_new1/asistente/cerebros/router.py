@@ -47,7 +47,7 @@ from __future__ import annotations
 from . import (
     ventas, marcas, clientes, productos, comparaciones, grafico, seguimiento,
     vagos, notas_credito, notas_credito_nc, cobranzas, periodos, ultimas,
-    local, resumen, documentos, reporte_conversado, plantillas,
+    local, resumen, documentos, reporte_conversado, plantillas, prechecks,
 )
 
 
@@ -223,6 +223,15 @@ def procesar_router(
 
     elif etapa == "lista_plantillas":
         return plantillas.procesar_lista_plantillas(context, pregunta)
+
+    elif etapa == "prechecks_cancelar":
+        return prechecks.procesar_cancelar(
+            context, pregunta, contexto_activo, conv)
+
+    elif etapa == "prechecks_python":
+        return prechecks.procesar_prechecks(
+            context, pregunta, contexto_activo, conv, max_rows, start_time,
+            es_pedido_nuevo)
 
     elif etapa == "plantillas_descarga":
         return plantillas.procesar_plantillas_descarga(
