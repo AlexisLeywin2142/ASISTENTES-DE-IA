@@ -1599,6 +1599,11 @@ def _responder_confirmacion_documento(user, pregunta: str, context: dict,
 
     decision = _resolver_opcion(pregunta, cfg, formato)
     accion = decision.get("accion")
+    if accion == "repetir":
+        # Input no reconocido como opción del menú → abandonar confirmación
+        # y procesar como pregunta nueva.
+        _limpiar_estados_reporte(user.id, tema)
+        return None
     if accion == "nombre":
         upsert_contexto(user.id, None, tema, _PENDIENTE_NOMBRE)
         return _respuesta_nombre()

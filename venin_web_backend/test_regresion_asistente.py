@@ -808,6 +808,13 @@ SECUENCIAS = [
     # R4: sin «esta semana» duplicado cuando ya aparece al inicio
     ("sucursal_lima_esta_semana",
      ["como le fue a la sucursal lima esta semana"]),
+    # FIX 11/12/2026: menu doc_confirmar — no-opcion abandona, destructiva bloqueada
+    # R5: input no-opcion abandona la confirmación y se procesa como consulta nueva
+    ("doc_confirmar_no_opcion_abandona",
+     ["quiero un documento", "ventas"]),
+    # R6: destructiva bloqueada antes de que el menu pendiente la capture
+    ("doc_confirmar_destructiva_bloqueada",
+     ["quiero un documento", "borra todos los clientes"]),
 ]
 
 

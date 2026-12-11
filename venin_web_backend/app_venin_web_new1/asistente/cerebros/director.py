@@ -55,6 +55,17 @@ from .vagos import _resp_vaga
 
 logger = logging.getLogger(__name__)
 
+# Detecta en texto plano peticiones de escritura sobre registros de la base.
+# Tiene prioridad sobre cualquier estado pendiente (menús, confirmaciones).
+_RE_ACCION_BLOQUEADA_TEXTO = _re.compile(
+    r"\b(?:borra[r]?|elimin[ae][r]?|suprim[ei][r]?|modific[ae][r]?|"
+    r"actualiz[ae][r]?)\b.{0,40}"
+    r"\b(?:clientes?|productos?|facturas?|boletas?|ventas?|compras?|"
+    r"proveedores?|registros?|datos?|tablas?|pedidos?|stock|inventario|"
+    r"usuarios?|empleados?|vendedores?)\b",
+    _re.IGNORECASE | _re.DOTALL,
+)
+
 
 def dirigir_flujo_principal(
     *,
@@ -153,6 +164,17 @@ def dirigir_flujo_principal(
             contexto_activo=contexto_activo, start_time=start_time)
         if _r_solo_dias is not None:
             return _r_solo_dias
+
+    # ── Bloqueo de seguridad: prioridad sobre cualquier estado pendiente ───────
+    # Detecta peticiones de escritura antes de que el handler de pendientes
+    # (doc_confirmar, doc_nombre…) las capture y las reinterprete como opciones.
+    if _RE_ACCION_BLOQUEADA_TEXTO.search(pregunta):
+        _r_blq = _resp_vaga(
+            "Solo puedo consultar información, no modificarla ni eliminarla.")
+        _r_blq["titulo"] = "Consulta no permitida"
+        _r_blq["solo_lectura"] = True
+        _r_blq["pregunta"] = "¿Qué datos quieres consultar?"
+        return _r_blq
 
     # ── Un pedido nuevo cancela lo pendiente y empieza de cero ────────────────
     # Solo una respuesta corta acorde con lo preguntado (número, periodo,
