@@ -145,6 +145,15 @@ def dirigir_flujo_principal(
         if _r_cmp_cont is not None:
             return _r_cmp_cont
 
+        # «solo los días comparados» explícito: recorta el eje antes de que la
+        # comparación normal lo rehaga completo (la bandera mes_en_curso puede
+        # haberse perdido al cambiar a «en línea»).
+        _r_solo_dias = procesar_router(
+            "comparaciones_solo_dias", context=context, pregunta=pregunta,
+            contexto_activo=contexto_activo, start_time=start_time)
+        if _r_solo_dias is not None:
+            return _r_solo_dias
+
     # ── Un pedido nuevo cancela lo pendiente y empieza de cero ────────────────
     # Solo una respuesta corta acorde con lo preguntado (número, periodo,
     # opción del menú, sí/no) conserva el pendiente. «Quiero hacer un gráfico»

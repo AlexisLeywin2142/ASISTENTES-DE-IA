@@ -794,6 +794,20 @@ SECUENCIAS = [
     # FIX 06/12/2026: ventas por mes con grafico de lineas
     ("ventas_por_mes_2026_grafico_lineas",
      ["ventas de 2026 por mes en grafico de lineas"]),
+    # FIX 11/12/2026: 4 regresiones tras división del flujo
+    # R1: solo_dias_comparados sin paso intermedio "en línea"
+    ("solo_dias_comparados_sin_linea",
+     ["como nos fue este mes", "y comparado con diciembre del año pasado",
+      "solo los días comparados"]),
+    # R2: consulta con tema propio no capturada como continuación de periodo
+    ("clientes_luego_productos_noviembre",
+     ["clientes que mas compraron", "productos mas vendidos de noviembre"]),
+    # R3: texto «mejor día» alineado con valor de tarjeta
+    ("ventas_noviembre_mejor_dia",
+     ["cuanto vendimos en noviembre"]),
+    # R4: sin «esta semana» duplicado cuando ya aparece al inicio
+    ("sucursal_lima_esta_semana",
+     ["como le fue a la sucursal lima esta semana"]),
 ]
 
 

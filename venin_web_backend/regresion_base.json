@@ -10791,5 +10791,280 @@
     ],
     "tiene_respuesta": true,
     "respuesta_inicio": "Ventas de 2026 del 01/01 al 30/11/2026: total S/ 995,220.39 en 1,390 comprobante"
+  },
+  "solo_dias_comparados_sin_linea__0__como nos fue este mes": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "excel_nombre": "",
+    "pdf_nombre": "",
+    "abre_visor": false,
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 25,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [
+      "boletas",
+      "comprobantes",
+      "dia",
+      "facturas",
+      "total_vendido"
+    ],
+    "titulo": "Ventas de este mes",
+    "texto": "Este mes del 01/11 al 30/11 (mes en curso) vendimos S/ **100,650.82** en **114** comprobantes",
+    "conclusion": "",
+    "pregunta": "¿Lo quieres ver en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
+    "tarjetas": [
+      {
+        "etiqueta": "Total vendido",
+        "valor": "S/ 100,650.82",
+        "tono": "azul"
+      },
+      {
+        "etiqueta": "Comprobantes",
+        "valor": "114",
+        "tono": "verde"
+      },
+      {
+        "etiqueta": "Días con ventas",
+        "valor": "25",
+        "tono": "naranja"
+      },
+      {
+        "etiqueta": "Mejor día",
+        "valor": "02/11/2026 · S/ 21,926.99",
+        "tono": "azul"
+      }
+    ],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Este mes del 01/11 al 30/11 (mes en curso) vendimos S/ 100,650.82 en 114 comprob"
+  },
+  "solo_dias_comparados_sin_linea__1__y comparado con diciembre del año pasado": {
+    "success": true,
+    "tipo_respuesta": "comparacion_libre",
+    "excel_nombre": "",
+    "pdf_nombre": "",
+    "abre_visor": false,
+    "mostrar": "tabla_grafico",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": true,
+    "tiene_tabla": true,
+    "tiene_tabla_opciones": false,
+    "columnas": [],
+    "titulo": "Comparación de periodos",
+    "texto": "Aquí tienes la comparación de noviembre **2026** con diciembre **2025**, día por día",
+    "conclusion": "",
+    "pregunta": "¿Quieres la tabla de variación o preparar el reporte?",
+    "tarjetas": [],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Aquí tienes la comparación de noviembre 2026 con diciembre 2025, día por día. ¿Q"
+  },
+  "solo_dias_comparados_sin_linea__2__solo los días comparados": {
+    "success": true,
+    "tipo_respuesta": "comparacion_libre",
+    "excel_nombre": "",
+    "pdf_nombre": "",
+    "abre_visor": false,
+    "mostrar": "tabla_grafico",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": true,
+    "tiene_tabla": true,
+    "tiene_tabla_opciones": false,
+    "columnas": [],
+    "titulo": "Comparación de periodos",
+    "texto": "Aquí tienes la comparación de noviembre **2026** con diciembre **2025**, día por día",
+    "conclusion": "",
+    "pregunta": "¿Quieres la tabla de variación o preparar el reporte?",
+    "tarjetas": [],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Aquí tienes la comparación de noviembre 2026 con diciembre 2025, día por día. ¿Q"
+  },
+  "clientes_luego_productos_noviembre__0__clientes que mas compraron": {
+    "success": true,
+    "tipo_respuesta": "conversacion",
+    "excel_nombre": "",
+    "pdf_nombre": "",
+    "abre_visor": false,
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 0,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": true,
+    "columnas": [],
+    "titulo": "Clientes",
+    "texto": "¿De qué periodo quieres consultar los clientes?",
+    "conclusion": "",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?",
+    "tarjetas": [],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "¿De qué periodo quieres consultar los clientes?"
+  },
+  "clientes_luego_productos_noviembre__1__productos mas vendidos de noviembre": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "excel_nombre": "",
+    "pdf_nombre": "",
+    "abre_visor": false,
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 10,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [
+      "cantidad_vendida",
+      "monto_total",
+      "producto"
+    ],
+    "titulo": "Productos más vendidos",
+    "texto": "Los productos más vendidos en noviembre 2026 (hasta 30/11): **10 productos** con ventas",
+    "conclusion": "",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
+    "tarjetas": [
+      {
+        "etiqueta": "Productos vendidos",
+        "valor": "10",
+        "tono": "naranja"
+      },
+      {
+        "etiqueta": "Unidades vendidas",
+        "valor": "362",
+        "tono": "verde"
+      },
+      {
+        "etiqueta": "Total vendido",
+        "valor": "S/ 34,977.34",
+        "tono": "azul"
+      }
+    ],
+    "lista": [
+      "1 · PINTURA ANTICORROSIVA ROJO ANYPSA X 4GLN · 45 · S/ 4,513.50",
+      "2 · MASTEREMACO S 5400 X 25KG MORTERO REPARACION ESTRUCTURAL · 43 · S/ 7,509.52",
+      "3 · WEBER TEC CAPA GRUESA X 25KG IMPERMEABILIZANTE · 39 · S/ 4,509.96",
+      "4 · FIERRO 5/8\" CORRUGADO ACEROS AREQUIPA X 9MT · 36 · S/ 3,279.58",
+      "5 · CEMENTO PACASMAYO EXTRAFORTE X 42.5KG PORTLAND · 36 · S/ 1,180.82",
+      "6 · MAPEI PRIMER G X 5LT IMPRIMANTE PARA PORCELLANATO · 35 · S/ 2,973.60",
+      "7 · TUBERIA PVC SAP 3/4 X 5MT PAVCO · 34 · S/ 513.44",
+      "8 · EUCLID EUCO SPEED X 25KG ACELERANTE DE FRAGUADO · 33 · S/ 4,594.92",
+      "9 · FIERRO 3/8\" CORRUGADO ACEROS AREQUIPA X 9MT · 31 · S/ 1,016.80",
+      "10 · CHEMA GROUT X 25KG MORTERO EPOXICO ANCLAJE · 30 · S/ 4,885.20"
+    ],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Los productos más vendidos en noviembre 2026 (hasta 30/11): **10 productos** con"
+  },
+  "ventas_noviembre_mejor_dia__0__cuanto vendimos en noviembre": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "excel_nombre": "",
+    "pdf_nombre": "",
+    "abre_visor": false,
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 50,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [
+      "documen",
+      "fecha",
+      "idfactura",
+      "numero",
+      "serie",
+      "total"
+    ],
+    "titulo": "Ventas noviembre 2026",
+    "texto": "Periodo del 01/11 al 30/11 (mes en curso). Resultado del periodo solicitado disponible.",
+    "conclusion": "",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
+    "tarjetas": [
+      {
+        "etiqueta": "Total vendido",
+        "valor": "S/ 35,162.71",
+        "tono": "azul"
+      },
+      {
+        "etiqueta": "Comprobantes",
+        "valor": "50",
+        "tono": "verde"
+      },
+      {
+        "etiqueta": "Días con ventas",
+        "valor": "12",
+        "tono": "naranja"
+      },
+      {
+        "etiqueta": "Mejor día",
+        "valor": "19/11/2026 · S/ 13,350.29",
+        "tono": "azul"
+      }
+    ],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Periodo del 01/11 al 30/11 (mes en curso). Resultado del periodo solicitado disp"
+  },
+  "sucursal_lima_esta_semana__0__como le fue a la sucursal lima esta sema": {
+    "success": true,
+    "tipo_respuesta": "consulta",
+    "excel_nombre": "",
+    "pdf_nombre": "",
+    "abre_visor": false,
+    "mostrar": "texto",
+    "solo_lectura": null,
+    "nro_filas": 19,
+    "tipo_grafico": "",
+    "tiene_grafico": false,
+    "tiene_tabla": false,
+    "tiene_tabla_opciones": false,
+    "columnas": [
+      "documen",
+      "fecha",
+      "idfactura",
+      "numero",
+      "serie",
+      "total"
+    ],
+    "titulo": "Ventas de la semana",
+    "texto": "Periodo de esta semana (del 30/11 al 30/11, en curso). Solo tienes acceso a la Sucursal Yura.",
+    "conclusion": "Te muestro sus datos. Resultado del periodo solicitado disponible.",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
+    "tarjetas": [
+      {
+        "etiqueta": "Total vendido",
+        "valor": "S/ 11,767.32",
+        "tono": "azul"
+      },
+      {
+        "etiqueta": "Comprobantes",
+        "valor": "19",
+        "tono": "verde"
+      },
+      {
+        "etiqueta": "Días con ventas",
+        "valor": "6",
+        "tono": "naranja"
+      },
+      {
+        "etiqueta": "Mejor día",
+        "valor": "28/11/2026 · S/ 7,893.26",
+        "tono": "azul"
+      }
+    ],
+    "lista": [],
+    "tiene_respuesta": true,
+    "respuesta_inicio": "Periodo de esta semana (del 30/11 al 30/11, en curso). Solo tienes acceso a la S"
   }
 }

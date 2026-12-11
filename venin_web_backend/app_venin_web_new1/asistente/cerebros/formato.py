@@ -513,27 +513,59 @@ def _corregir_fechas_respuesta(r: dict, pregunta: str = "") -> None:
     # pero sí marca semana en curso, normaliza etiqueta visible.
     if "esta semana" in _pq and "semana en curso" in texto.lower():
         texto = _re.sub(r"(?i)\bla\s+semana\s+pasada\b", "Esta semana", texto)
-        if "esta semana" not in texto.lower()[:80]:
-            def _repl_semana(m):
-                pref = m.group(1) or ""
-                # Evita "Periodo Esta semana..." cuando ya hay prefijo.
-                if pref.strip().lower().endswith("periodo"):
-                    return pref + f"de esta semana (del {m.group(2)} al {m.group(3)}, en curso)"
-                inicio = (m.start() + len(pref)) == 0
-                etiqueta = "Esta semana" if inicio else "esta semana"
-                return pref + f"{etiqueta} (del {m.group(2)} al {m.group(3)}, en curso)"
-            texto = _re.sub(
-                r"(?i)(\b(?:Periodo|periodo)\s+)?\bdel\s+(\d{2}/\d{2}(?:/\d{4})?)\s+al\s+(\d{2}/\d{2}(?:/\d{4})?)\s*\(semana\s+en\s+curso\)",
-                _repl_semana,
-                texto,
-                count=1,
-            )
+
+        def _repl_semana(m):
+            pref = m.group(1) or ""
+            # No repetir «esta semana esta semana» si el texto ya lo dice.
+            _previo = texto[:m.start()].lower().rstrip()
+            if _previo.endswith("esta semana") or "esta semana" in _previo[-40:]:
+                return m.group(0)
+            # Evita "Periodo Esta semana..." cuando ya hay prefijo.
+            if pref.strip().lower().endswith("periodo"):
+                return pref + f"de esta semana (del {m.group(2)} al {m.group(3)}, en curso)"
+            inicio = (m.start() + len(pref)) == 0
+            etiqueta = "Esta semana" if inicio else "esta semana"
+            return pref + f"{etiqueta} (del {m.group(2)} al {m.group(3)}, en curso)"
+        texto = _re.sub(
+            r"(?i)(\b(?:Periodo|periodo)\s+)?\bdel\s+(\d{2}/\d{2}(?:/\d{4})?)\s+al\s+(\d{2}/\d{2}(?:/\d{4})?)\s*\(semana\s+en\s+curso\)",
+            _repl_semana,
+            texto,
+            count=1,
+        )
 
     # Issue 5: "Hoy (DD/MM/YYYY)" con fecha distinta a hoy -> usar fecha real.
     if "hoy" in _pq:
         def _fix_hoy(_m):
             return f"Hoy ({hoy_str})"
         texto = _re.sub(r"(?i)\bhoy\s*\(\s*\d{2}/\d{2}/\d{4}\s*\)", _fix_hoy, texto)
+
+    # El «mejor día» del texto debe salir del mismo dato que la tarjeta
+    # (calculado en Python), no de una fecha inventada por Gemini.
+    _mejor_card = ""
+    for _tar in (r.get("tarjetas") or []):
+        if isinstance(_tar, dict) and "mejor" in str(_tar.get("etiqueta") or "").lower():
+            _mejor_card = str(_tar.get("valor") or "").strip()
+            break
+    _m_card = _re.match(
+        r"(\d{1,2}/\d{1,2}/\d{2,4})\s*[·\-–—]\s*(.+)", _mejor_card)
+    if _m_card and "mejor d" in texto.lower():
+        _f_card = _m_card.group(1)
+        _v_card = _m_card.group(2).strip()
+        _m_txt = _re.search(r"(?i)\b(?:el\s+)?mejor\s+d[ií]a\b", texto)
+        if _m_txt:
+            _ini_vent = _m_txt.start()
+            _fin_vent = min(len(texto), _m_txt.end() + 120)
+            _ventana = texto[_ini_vent:_fin_vent]
+            # Primera fecha y primer monto después de «mejor día».
+            _ventana = _re.sub(
+                r"\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b", _f_card, _ventana, count=1)
+            _ventana = _re.sub(
+                r"(?i)S/\s*[\d.,]+", _v_card, _ventana, count=1)
+            if "S/" not in _ventana:
+                _ventana = _re.sub(
+                    r"(?i)(\bcon\s+)([\d.,]+)", r"\1" + _v_card,
+                    _ventana, count=1)
+            texto = texto[:_ini_vent] + _ventana + texto[_fin_vent:]
 
     # Dedupe "El mejor día..." repetido.
     _pat_mejor = r"(El mejor d[ií]a fue\s+(?:(?!\.(?:\s|$)).)*\.)"
@@ -542,6 +574,12 @@ def _corregir_fechas_respuesta(r: dict, pregunta: str = "") -> None:
         for _mdup in reversed(_matches[1:]):
             texto = texto[:_mdup.start()] + texto[_mdup.end():]
         texto = _re.sub(r"\s{2,}", " ", texto).strip()
+
+    # Deduplicar etiquetas repetidas («esta semana esta semana»).
+    texto = _re.sub(
+        r"(?i)\b(esta\s+semana|este\s+mes|este\s+a[nñ]o|hoy)\b"
+        r"(?:\s+|,\s*)\1\b",
+        lambda _m: _m.group(1), texto)
 
     if texto != str(r.get("respuesta") or ""):
         r["respuesta"] = texto

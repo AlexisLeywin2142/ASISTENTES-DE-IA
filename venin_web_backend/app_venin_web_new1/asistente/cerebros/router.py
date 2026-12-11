@@ -144,6 +144,10 @@ def procesar_router(
             return comparaciones.responder_comparacion_continuacion(
                 context, pregunta, contexto_activo, start_time)
 
+    elif etapa == "comparaciones_solo_dias":
+        return comparaciones.responder_solo_dias_comparados(
+            context, pregunta, contexto_activo, start_time)
+
     elif etapa == "comparaciones_otro_anio":
         if comparaciones.detectar_otro_anio(pregunta, accion):
             return comparaciones.responder_otro_anio(context, contexto_activo)

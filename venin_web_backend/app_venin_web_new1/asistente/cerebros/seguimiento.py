@@ -369,6 +369,28 @@ _RE_COMPARACION_CONTINUACION = _re.compile(
 )
 
 
+# Continuaciones que solo cambian el periodo («y del año pasado», «en 2025»,
+# «ahora esta semana»). No nombran un tema propio.
+_RE_CONTINUACION_PERIODO = _re.compile(
+    r"^\s*(?:y|ahora|pero|entonces|sino|adem[aá]s|tambi[eé]n)\b"
+    r"|^\s*(?:del?|en|de\s+el|del\s+a[nñ]o|del\s+ano)\b",
+    _re.IGNORECASE,
+)
+
+
+# Temas de negocio: si la pregunta los nombra, es una consulta nueva aunque
+# tenga pocas palabras («productos mas vendidos de noviembre»), no un simple
+# cambio de periodo sobre el tema anterior.
+_RE_TEMA_CONSULTA = _re.compile(
+    r"\b(productos?|clientes?|proveedores?|marcas?|vendedores?|"
+    r"inventarios?|stocks?|articulos?|categorias?|"
+    r"ventas?|compras?|facturas?|boletas?|creditos?|cobranzas?|"
+    r"notas?\s+de\s+credito|comprobantes?|guias?|transportistas?|"
+    r"conductores?|vehiculos?)\b",
+    _re.IGNORECASE,
+)
+
+
 # ══════════════════════════════════════════════════════════════════════════
 # Parte 2 · Área 3: seguimiento corto de periodo (movido de flujo_principal)
 # ══════════════════════════════════════════════════════════════════════════
@@ -390,9 +412,14 @@ def responder_seguimiento_periodo(context: dict, pregunta: str,
     from .resumen import calcular as _calcular_resumen
     _per_seg = _detectar_periodo_simple(pregunta)
     _q_norm_seg = _qt(pregunta or "").lower().strip()
+    _continua_periodo = bool(_RE_CONTINUACION_PERIODO.match(_q_norm_seg))
+    _nombra_tema = bool(_RE_TEMA_CONSULTA.search(_q_norm_seg))
+    # Un pedido de periodo puro («y del año pasado», «en 2025», «esta semana»)
+    # no debe secuestrar una consulta que nombra su propio tema
+    # («productos mas vendidos de noviembre» tras una lista de clientes).
     _es_solo_periodo = bool(_per_seg) and (
-        len(_q_norm_seg.split()) <= 6
-        or bool(_re.match(r"^(?:y\s+)?(?:del?|en|de\s+el|del\s+año|del\s+ano)\b", _q_norm_seg))
+        _continua_periodo
+        or (len(_q_norm_seg.split()) <= 6 and not _nombra_tema)
     )
     if (_es_solo_periodo and not accion and not _es_clientes_nuevos(pregunta)
             and not _es_vendedor(pregunta)):

@@ -991,6 +991,20 @@ def _respuesta_comparar_sobre_resultado(context: dict, pregunta: str,
         _gran_final, start_time)
 
 
+def responder_solo_dias_comparados(context, pregunta, contexto_activo, start_time):
+    """Etapa temprana: «solo los días comparados» sobre una comparación activa.
+
+    Debe correr antes de ``_respuesta_comparar_sobre_resultado`` para que el
+    pedido explícito recorte el eje al periodo comparable en vez de rehacer la
+    comparación completa.
+    """
+    _t = _qt(pregunta or "").lower().strip()
+    if not _RE_SOLO_DIAS_CMP.search(_t):
+        return None
+    return _responder_solo_dias_comparados(
+        context, pregunta, contexto_activo, start_time)
+
+
 def _responder_solo_dias_comparados(context, pregunta, contexto_activo, start_time):
     """Opción A: re-muestra la comparación recortada al período comparable.
 
@@ -1003,8 +1017,6 @@ def _responder_solo_dias_comparados(context, pregunta, contexto_activo, start_ti
     if not _es_solo_dias and not _es_afirmativa:
         return None
     tema = (contexto_activo or {}).get("tema_activo") or {}
-    if not tema.get("mes_en_curso"):
-        return None
     _ia = str(tema.get("fecha_inicio") or "")
     _fa = str(tema.get("fecha_fin") or "")
     _ib = str(tema.get("inicio_b") or "")
@@ -1027,6 +1039,23 @@ def _responder_solo_dias_comparados(context, pregunta, contexto_activo, start_ti
     ib = _fecha_sd(_ib)
     fb = _fecha_sd(_fb)
     if not all([fi, ff, ib, fb]):
+        return None
+
+    # La bandera mes_en_curso puede perderse al cambiar el gráfico («en línea»).
+    # Se infiere de las fechas: A empieza el día 1 del mes actual y corta antes
+    # de fin de mes. Así «solo los días comparados» sigue recortando el eje.
+    _mes_en_curso = bool(tema.get("mes_en_curso"))
+    if not _mes_en_curso:
+        _hoy_sd = _d_sd.today()
+        try:
+            _ult_a_sd = _cal_sd.monthrange(fi.year, fi.month)[1]
+            _mes_en_curso = (
+                fi.year == _hoy_sd.year and fi.month == _hoy_sd.month
+                and fi.day == 1 and ff <= _hoy_sd and ff.day < _ult_a_sd
+            )
+        except Exception:
+            _mes_en_curso = False
+    if not _mes_en_curso:
         return None
 
     # Si fin_b no estaba alineado (mes completo), alinear al mismo día que fin_a
