@@ -423,7 +423,7 @@ def _fmt_titulo_respuesta(r: dict, pregunta: str) -> str:
     if str(r.get("mostrar") or "") in ("tabla", "datos"):
         return "Resultado en tabla"
     if str(r.get("tipo_respuesta") or "") == "conversacion":
-        return "¿En qué puedo ayudarte?"
+        return ""
     base = str(r.get("explicacion") or "").strip()
     if not base:
         return "Resultado de tu consulta"
@@ -640,11 +640,22 @@ def _formatear_respuesta_estandar(r: dict, pregunta: str = "") -> dict:
     if r["comparacion_solicitada"] and r.get("tiene_grafico"):
         r["grafico_solicitado"] = True
 
+    es_conversacion = (str(r.get("tipo_respuesta") or "") == "conversacion"
+                       and bool(r.get("_saludo_conversacion")))
     crudo = str(r.get("respuesta") or r.get("explicacion") or "").strip()
     cuerpo, preg = _fmt_separar_pregunta(crudo)
+    if es_conversacion:
+        # Saludo/gracias/despedida: todo el texto va en una sola línea y la
+        # pregunta final NO se separa en su propio campo.
+        cuerpo, preg = crudo, ""
     if not cuerpo and crudo:
         cuerpo, preg = crudo, ""
     frases = [f.strip() for f in _re.split(r"(?<=[.!])\s+", cuerpo) if f.strip()]
+    if es_conversacion:
+        r["texto"] = _fmt_negritas(cuerpo)
+        r["conclusion"] = ""
+        r["pregunta"] = ""
+        return r
     r["texto"] = _fmt_negritas(" ".join(frases[:2]) or cuerpo)
     _conclusion_detectada = " ".join(frases[2:])
     # Las listas con viñetas ya las dibuja la interfaz (tablaOpciones/lista);

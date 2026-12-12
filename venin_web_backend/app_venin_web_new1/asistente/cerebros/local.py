@@ -550,6 +550,7 @@ def responder_respuestas_rapidas(user, pregunta: str, context: dict,
         f"Nos vemos, {_nombre_rapido}. Cualquier consulta de ventas o inventario, aquí estoy.",
     ]
     _respuesta_rapida = None
+    _saludo_conversacion = False
     # Nunca revelar credenciales ni datos de acceso (aunque Gemini lo intente).
     if ("contrase" in _norm_sin_tilde or "contrasena" in _norm_sin_tilde
             or "password" in _norm_sin_tilde or "clave" in _norm_sin_tilde) and any(
@@ -560,14 +561,18 @@ def responder_respuestas_rapidas(user, pregunta: str, context: dict,
         _respuesta_rapida = "No puedo mostrar contraseñas ni datos de acceso de los usuarios."
     elif _norm_rapido in _SALUDOS_EXACTOS:
         _respuesta_rapida = _random.choice(_RESP_SALUDO)
+        _saludo_conversacion = True
     elif _norm_sin_tilde in _COMO_ESTAS:
         _respuesta_rapida = f"Muy bien, gracias, {_nombre_rapido}. ¿Qué información necesitas hoy?"
+        _saludo_conversacion = True
     elif (_norm_rapido in _GRACIAS_EXACTOS
           and _norm_rapido not in _AFIRMATIVAS_RESPONDIDO
           and _norm_rapido not in _AFIRMATIVAS_VISTAPREVIA):
         _respuesta_rapida = _random.choice(_RESP_GRACIAS)
+        _saludo_conversacion = True
     elif _norm_rapido in _DESPEDIDAS_EXACTAS:
         _respuesta_rapida = _random.choice(_RESP_DESPEDIDA)
+        _saludo_conversacion = True
     if _respuesta_rapida:
         log_query(
             user_id=context["user_id"],
@@ -582,6 +587,7 @@ def responder_respuestas_rapidas(user, pregunta: str, context: dict,
         return {
             "success": True,
             "tipo_respuesta": "conversacion",
+            "_saludo_conversacion": _saludo_conversacion,
             "respuesta": _respuesta_rapida,
             "puede_generar_reporte": False,
             "sugerencia": None,
