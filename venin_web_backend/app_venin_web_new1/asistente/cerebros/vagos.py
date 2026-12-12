@@ -132,30 +132,21 @@ def _detectar_tema_vago(pregunta: str):
 
     Acepta 'el clientes', 'mejor compras' o 'no, de productos'; rechaza frases
     completas como 'compáralo con el mes anterior' o 'cuantos clientes tengo'.
-    También acepta variantes como 'en caso de ventas', 'sobre ventas',
-    'acerca de ventas', 'lo de ventas', 'info de ventas'.
     """
     t = _qt(pregunta or "").lower().strip()
-    t = _re.sub(r"^[¿¡!\s,]+|[¿¡!.\s,]+$", "", t)
-    if not t or len(t.split()) > 7:
+    t = _re.sub(r"^[¿?¡!\s,]+|[¿?¡!.\s,]+$", "", t)
+    if not t or len(t.split()) > 5:
         return None
     permitidas = set(_GRAFICO_ORDINALES)
     permitidas.update((
         "el", "la", "los", "las", "un", "una", "unos", "unas", "de", "del",
         "me", "que", "con", "e", "y", "por", "favor", "no", "ese", "esa",
         "quiero", "dame", "mejor", "mejores", "top", "opcion", "numero", "tema",
-        # variantes de referencia a tema (issue 2)
-        "en", "caso", "sobre", "acerca", "lo", "info", "informacion",
-        "respecto", "referente", "relacionado", "relacionada",
     ))
     for palabras in _GRAFICO_PALABRAS.values():
         permitidas.update(palabras)
-    import unicodedata as _ud
-    def _sin_ac(s):
-        return "".join(c for c in _ud.normalize("NFD", s) if _ud.category(c) != "Mn")
-    for tok in _re.findall(r"[a-z0-9áéíóúñü]+", t):
-        tok2 = _sin_ac(tok)
-        if tok not in permitidas and tok2 not in permitidas and not tok.isdigit():
+    for tok in _re.findall(r"[a-z0-9ñ]+", t):
+        if tok not in permitidas and not tok.isdigit():
             return None
     return _tema_grafico_desde_texto(t)
 

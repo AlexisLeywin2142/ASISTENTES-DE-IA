@@ -701,10 +701,6 @@ def _acumular_y_confirmar(user, texto: str, context: dict, ta: dict,
     if grafico == "no":
         cfg["incluir_grafico"] = False
         cfg["datos_pdf"]["sin_grafico"] = True
-    if formato in ("pdf", "excel", "ambos"):
-        archivos = _generar_archivos_confirmados(user, context, cfg, formato)
-        if archivos is not None:
-            return _respuesta_generado(user, cfg, formato, archivos, ta)
     _guardar_confirmacion(user, cfg, formato, texto, ta)
     return _respuesta_confirmacion(cfg, formato)
 
@@ -2055,10 +2051,6 @@ def confirmar_desde_contexto(user, texto: str, contexto: dict | None):
     cfg = _cfg_reporte("ventas", context, per[0], per[1], per[2], 500,
                        pregunta=ultima_pregunta or texto)
     formato = detectar_formato(t)
-    if formato in ("pdf", "excel", "ambos"):
-        archivos = _generar_archivos_confirmados(user, context, cfg, formato)
-        if archivos is not None:
-            return _respuesta_generado(user, cfg, formato, archivos, tema)
     _guardar_confirmacion(user, cfg, formato, texto, tema)
     return _respuesta_confirmacion(cfg, formato)
 
@@ -2685,10 +2677,6 @@ def procesar_documento_generico(user, pregunta: str, contexto: dict | None):
                 return _respuesta_documento_sin_resultado(user, ta)
             return None
         formato = detectar_formato(texto)
-        if formato in ("pdf", "excel", "ambos"):
-            archivos = _generar_archivos_confirmados(user, context, cfg, formato)
-            if archivos is not None:
-                return _respuesta_generado(user, cfg, formato, archivos, ta)
         _guardar_confirmacion(user, cfg, formato, texto, ta)
         return _respuesta_confirmacion(cfg, formato)
     except Exception:

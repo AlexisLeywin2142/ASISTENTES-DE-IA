@@ -9,33 +9,18 @@ from .periodos import _qt, _detectar_periodo_simple
 
 # ── Detección de límite pedido por el usuario ─────────────────────────────────
 _RE_LIMITE_PEDIDO = _re_h.compile(
-    r"\b(?:los?|top|primeros?|dame|mu[eé]strame|mostrar?|ver)\s+(\d{1,3})\b"
-    r"|\b(\d{1,3})\s+(?:productos?d?|clientes?|proveedores?|vendedores?|marcas?|primeros?)\b",
+    r"\b(?:los?|top|primeros?|dame|mu[eé]strame)\s+(\d{1,2})\b"
+    r"|\b(\d{1,2})\s+(?:productos?d?|clientes?|proveedores?|vendedores?|primeros?)\b",
     _re_h.IGNORECASE,
 )
-_RE_LIMITE_TODOS = _re_h.compile(
-    r"\b(?:todos|todas|todo|completo|completa)\b", _re_h.IGNORECASE)
-_RE_LIMITE_SINGULAR = _re_h.compile(
-    r"\b(?:el\s+(?:producto|cliente|proveedor|vendedor|art[ií]culo)\s+(?:m[aá]s|menos|que\s+m[aá]s)\s+\w+"
-    r"|la\s+(?:marca)\s+(?:m[aá]s|menos|que\s+m[aá]s)\s+\w+"
-    r"|el\s+mejor\s+(?:producto|cliente|proveedor|vendedor)"
-    r"|la\s+mejor\s+marca"
-    r"|el\s+top\s*1\b|top\s*1\b"
-    r"|solo\s+(?:uno|una|1)\b|[úu]nic[oa]\b)\b",
-    _re_h.IGNORECASE)
 
 
 def _detectar_limite_pedido(texto: str) -> int | None:
-    "Detecta 'los 20', 'top 15', '20 productos', 'todos', o singular -> 1."
-    t = _qt(texto or "")
-    m = _RE_LIMITE_PEDIDO.search(t)
+    """Detecta 'los 20', 'top 15', '20 productos' → retorna int (máx 50) o None."""
+    m = _RE_LIMITE_PEDIDO.search(_qt(texto or ""))
     if m:
         n = int(m.group(1) or m.group(2))
-        return min(max(n, 1), 5000)
-    if _RE_LIMITE_TODOS.search(t):
-        return 5000
-    if _RE_LIMITE_SINGULAR.search(t):
-        return 1
+        return min(n, 50)
     return None
 
 

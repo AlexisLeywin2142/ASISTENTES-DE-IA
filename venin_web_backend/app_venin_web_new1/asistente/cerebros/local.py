@@ -485,7 +485,7 @@ def _respuesta_ayuda(area: str | None = None, nombre: str = "") -> dict:
             _secciones, _ejemplos = (), _AYUDA_PREGUNTAS.get(area, ())
         _resp = _resp_vaga(
             _saludo + f"Puedo ayudarte con {_etiqueta_baja}. Estas son las opciones:")
-        # sin título repetitivo (issue 1)
+        _resp["titulo"] = f"¿En qué puedo ayudarte con {_etiqueta_baja}?"
         _resp["lista"] = [
             f"**{rotulo}** {detalle}." for rotulo, detalle in _secciones
         ]
@@ -500,7 +500,7 @@ def _respuesta_ayuda(area: str | None = None, nombre: str = "") -> dict:
     ]
     _resp = _resp_vaga(
         _saludo + "Puedo ayudarte con estas áreas. Elige una y te muestro ejemplos.")
-    # sin título repetitivo (issue 1)
+    _resp["titulo"] = "¿En qué puedo ayudarte?"
     _resp["lista"] = _items
     _resp["ejemplos"] = []
     _resp["pregunta"] = "¿Por cuál empezamos?"
@@ -526,8 +526,6 @@ def responder_respuestas_rapidas(user, pregunta: str, context: dict,
     _SALUDOS_EXACTOS = {
         "hola", "buenas", "buenos dias", "buenos días",
         "buenas tardes", "buenas noches", "hey", "holis",
-        "hola que tal", "que tal", "hola como estas", "hola como te va",
-        "hola como andas", "buenas que tal", "holaa", "ola",
     }
     _GRACIAS_EXACTOS = {
         "gracias", "muchas gracias", "ok", "perfecto",
@@ -537,9 +535,11 @@ def responder_respuestas_rapidas(user, pregunta: str, context: dict,
         "chau", "adios", "adiós", "nos vemos",
         "hasta luego", "bye", "hasta pronto",
     }
-    _COMO_ESTAS = {"como estas", "como te encuentras", "como te va", "como andas", "que tal", "que tal estas"}
+    _COMO_ESTAS = {"como estas", "como te encuentras", "como te va", "como andas"}
     _RESP_SALUDO = [
-        f"¡Hola, {_nombre_rapido}! ¿Cómo estás? Estoy listo para ayudarte con la información de tu empresa. ¿Qué deseas consultar hoy?",
+        f"Hola, {_nombre_rapido}. ¿Qué información necesitas hoy?",
+        f"Hola, {_nombre_rapido}. ¿En qué puedo ayudarte?",
+        f"Hola, {_nombre_rapido}. Puedo consultar ventas, inventario, compras o clientes.",
     ]
     _RESP_GRACIAS = [
         f"Con gusto, {_nombre_rapido}. ¿Necesitas algo más?",
@@ -549,16 +549,6 @@ def responder_respuestas_rapidas(user, pregunta: str, context: dict,
         f"Hasta luego, {_nombre_rapido}. Vuelve cuando necesites consultar algo.",
         f"Nos vemos, {_nombre_rapido}. Cualquier consulta de ventas o inventario, aquí estoy.",
     ]
-    _norm_saludo = _re.sub(r"[^a-z0-9\s]", "", _norm_sin_tilde).strip()
-    _norm_saludo = _re.sub(r"\s+", " ", _norm_saludo)
-    _SALUDOS_PREFIX = ("hola", "buenas", "buenos dias", "buenas tardes", "buenas noches", "hey", "holis", "ola")
-    _es_saludo = (
-        _norm_rapido in _SALUDOS_EXACTOS
-        or _norm_saludo in _SALUDOS_EXACTOS
-        or (any(_norm_saludo == p or _norm_saludo.startswith(p + " ") for p in _SALUDOS_PREFIX)
-            and len(_norm_saludo.split()) <= 6
-            and not any(k in _norm_saludo for k in ("venta", "compra", "cliente", "product", "stock", "reporte", "factura", "boleta", "cuanto", "cuanta", "dame", "muestra", "listar", "grafi", "compar", "vend")))
-    )
     _respuesta_rapida = None
     # Nunca revelar credenciales ni datos de acceso (aunque Gemini lo intente).
     if ("contrase" in _norm_sin_tilde or "contrasena" in _norm_sin_tilde
@@ -568,10 +558,10 @@ def responder_respuestas_rapidas(user, pregunta: str, context: dict,
                     "mostrar", "muestra", "dar", "acceso", "datos", "clave",
                 )):
         _respuesta_rapida = "No puedo mostrar contraseñas ni datos de acceso de los usuarios."
-    elif _es_saludo:
+    elif _norm_rapido in _SALUDOS_EXACTOS:
         _respuesta_rapida = _random.choice(_RESP_SALUDO)
-    elif _norm_sin_tilde in _COMO_ESTAS or _norm_saludo in _COMO_ESTAS:
-        _respuesta_rapida = f"¡Hola, {_nombre_rapido}! ¿Cómo estás? Estoy listo para ayudarte con la información de tu empresa. ¿Qué deseas consultar hoy?"
+    elif _norm_sin_tilde in _COMO_ESTAS:
+        _respuesta_rapida = f"Muy bien, gracias, {_nombre_rapido}. ¿Qué información necesitas hoy?"
     elif (_norm_rapido in _GRACIAS_EXACTOS
           and _norm_rapido not in _AFIRMATIVAS_RESPONDIDO
           and _norm_rapido not in _AFIRMATIVAS_VISTAPREVIA):
