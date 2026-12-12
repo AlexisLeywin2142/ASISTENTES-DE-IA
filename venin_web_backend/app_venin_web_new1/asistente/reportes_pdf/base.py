@@ -646,15 +646,57 @@ def _grafico_base(titulo: str, etiquetas: list, valores: list, ancho: float,
     valores = [float(v or 0) for v in valores]
     max_val = max(valores)
     max_idx = valores.index(max_val)
-    alto = 152 if compact else 190
-    eje_y = 28 if compact else 35
+    n = len(valores)
+
+    # ── Etiquetas de visualización y lógica de rotación ──────────────────────
+    # Si etiquetas_eje no viene de fuera, se parte de las etiquetas originales.
+    _display = [str(e) for e in (etiquetas_eje or etiquetas)]
+
+    # Detecta etiquetas "dd/mm" o "dd/mm/yyyy" para decidir rotación/acortado.
+    import re as _re
+    _RE_DM = _re.compile(r'^(\d{1,2})/(\d{1,2})(?:/\d{4})?$')
+    _meses_en_etiq: set = set()
+    _todas_dd_mm = all(_RE_DM.match(s) for s in _display)
+    if _todas_dd_mm:
+        for s in _display:
+            m = _RE_DM.match(s)
+            if m:
+                _meses_en_etiq.add(m.group(2))
+
+    mismo_mes = _todas_dd_mm and len(_meses_en_etiq) == 1
+    cruza_mes = _todas_dd_mm and len(_meses_en_etiq) > 1
+
+    # Mismo mes → solo "dd" (el mes ya aparece en título/periodo del PDF).
+    # Cruza mes → "dd/mm" (quita el año si viene "dd/mm/yyyy").
+    if mismo_mes:
+        _display = [s.split('/')[0] for s in _display]
+    elif cruza_mes:
+        _display = ['/'.join(s.split('/')[:2]) for s in _display]
+
+    # > 20 barras → 90 °; cruza meses → 45 °; mismo mes con "dd" → sin rotar.
+    if n > 20:
+        angulo = 90
+        extra_bottom = 35   # pts adicionales bajo la zona de etiquetas
+        fs_encima = 5       # fuente más pequeña sobre las barras
+    elif cruza_mes:
+        angulo = 45
+        extra_bottom = 20
+        fs_encima = 6
+    else:
+        angulo = 0
+        extra_bottom = 0
+        fs_encima = 6
+
+    eje_y    = (28 if compact else 35) + extra_bottom
     alto_eje = 100 if compact else 130
+    alto     = (152 if compact else 190) + extra_bottom
+
     drawing = Drawing(ancho, alto)
     if tipo == "linea":
         chart = HorizontalLineChart()
         chart.x, chart.y, chart.width, chart.height = 45, eje_y, ancho - 70, alto_eje
         chart.data = [valores]
-        chart.categoryAxis.categoryNames = [str(e) for e in (etiquetas_eje or etiquetas)]
+        chart.categoryAxis.categoryNames = _display
         chart.lines[0].strokeColor = _principal()
         chart.lines[0].strokeWidth = 2
         chart.valueAxis.valueMin = 0
@@ -662,7 +704,7 @@ def _grafico_base(titulo: str, etiquetas: list, valores: list, ancho: float,
         chart = VerticalBarChart()
         chart.x, chart.y, chart.width, chart.height = 45, eje_y, ancho - 70, alto_eje
         chart.data = [valores]
-        chart.categoryAxis.categoryNames = [str(e) for e in (etiquetas_eje or etiquetas)]
+        chart.categoryAxis.categoryNames = _display
         chart.bars[0].fillColor = _principal()
         chart.valueAxis.valueMin = 0
         # Sin borde negro: reportlab lo pone por defecto y se duplica sobre
@@ -677,17 +719,32 @@ def _grafico_base(titulo: str, etiquetas: list, valores: list, ancho: float,
     chart.categoryAxis.labels.fontSize = 7
     chart.valueAxis.labels.fontName = "Helvetica"
     chart.valueAxis.labels.fontSize = 7
+
+    # Rotación de etiquetas del eje X para periodos largos o cruce de mes.
+    if angulo == 90:
+        chart.categoryAxis.labels.angle = 90
+        chart.categoryAxis.labels.textAnchor = 'end'
+        chart.categoryAxis.labels.dy = -5
+    elif angulo == 45:
+        chart.categoryAxis.labels.angle = 45
+        chart.categoryAxis.labels.textAnchor = 'end'
+        chart.categoryAxis.labels.dy = -5
+
     drawing.add(chart)
     if valores_encima and tipo == "barras" and max_val > 0:
         # Etiqueta de cada barra sobre su punta; el día más alto va en naranja.
-        paso = chart.width / max(len(valores), 1)
+        # fs_encima es más pequeño cuando hay >20 barras muy juntas.
+        paso = chart.width / max(n, 1)
         for idx, valor in enumerate(valores):
             x = chart.x + idx * paso + paso / 2
             y = chart.y + (valor / max_val) * chart.height + 3
             texto = f"{valor:,.0f}"
             drawing.add(String(
                 x, y, texto, textAnchor="middle", fontName="Helvetica-Bold",
-                fontSize=6, fillColor=NARANJA if idx == max_idx else AZUL))
+                fontSize=fs_encima, fillColor=NARANJA if idx == max_idx else AZUL))
+
+    # "Máximo:" fijo en la franja inferior del drawing, siempre por debajo de
+    # cualquier etiqueta rotada (que se extiende hacia abajo desde eje_y).
     max_txt = f"{max_val:,.2f}"
     drawing.add(String(
         45, 8 if compact else 12,
