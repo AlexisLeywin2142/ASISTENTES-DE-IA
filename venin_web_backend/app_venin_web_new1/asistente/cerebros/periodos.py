@@ -238,7 +238,9 @@ def _detectar_periodo_simple(pregunta: str):
                 return (_d(_y, _mn1_num, 1), _d(_y, _mn1_num, _fin1),
                         f"{_mn1} {_y}", "mes")
         return _d(_y, 1, 1), _d(_y, 12, 31), str(_y), "anio"
-    if any(k in t for k in ("este año", "este ano", "este anio", "año actual", "ano actual",
+    # Bug2: "marzo de este año" -> mes gana; "este año" solo sin mes.
+    _tiene_mes_b2 = any(mn in t for mn in _MESES_ESP)
+    if not _tiene_mes_b2 and any(k in t for k in ("este año", "este ano", "este anio", "año actual", "ano actual",
                             "todo el año", "todo el ano", "todo este año", "todo este ano")):
         return _d(hoy.year, 1, 1), hoy, f"año {hoy.year}", "anio"
     for _mes_txt, _mes_num in _MESES_ESP.items():
@@ -720,20 +722,38 @@ def _anotar_periodo_en_curso(texto: str, pregunta: str) -> str:
     _per = _detectar_periodo_en_curso(pregunta)
     _es_actual = bool(_per)
     if not _per:
-        for _mes_txt_an, _mes_num_an in _MESES_ESP.items():
-            if _mes_num_an == _hoy_an.month:
-                continue
-            if not _re.search(rf"\b{_re.escape(_mes_txt_an)}\b", _t_an):
-                continue
-            _anio_m_an = _re.search(r"\b(20\d{2})\b", _t_an)
-            _anio_an = int(_anio_m_an.group(1)) if _anio_m_an else _hoy_an.year
-            _ult_an = _cal.monthrange(_anio_an, _mes_num_an)[1]
+        # Bug1: "mes pasado" sin nombre de mes -> Python calcula el periodo.
+        if any(k in _t_an for k in ("mes pasado", "mes anterior", "ultimo mes")):
+            _m_ap = _hoy_an.month - 1 or 12
+            _y_ap = _hoy_an.year if _hoy_an.month > 1 else _hoy_an.year - 1
             _per = {
-                "inicio": str(_d(_anio_an, _mes_num_an, 1)),
-                "fin": str(_d(_anio_an, _mes_num_an, _ult_an)),
+                "inicio": str(_d(_y_ap, _m_ap, 1)),
+                "fin": str(_d(_y_ap, _m_ap, _cal.monthrange(_y_ap, _m_ap)[1])),
                 "granularidad": "mes",
             }
-            break
+        elif any(k in _t_an for k in ("semana pasada", "semana anterior")):
+            from datetime import timedelta as _td_b1
+            _lunes_b1 = _hoy_an - _td_b1(days=_hoy_an.weekday() + 7)
+            _per = {
+                "inicio": str(_lunes_b1),
+                "fin": str(_lunes_b1 + _td_b1(days=6)),
+                "granularidad": "semana",
+            }
+        if not _per:
+            for _mes_txt_an, _mes_num_an in _MESES_ESP.items():
+                if _mes_num_an == _hoy_an.month:
+                    continue
+                if not _re.search(rf"{_re.escape(_mes_txt_an)}", _t_an):
+                    continue
+                _anio_m_an = _re.search(r"(20\d{2})", _t_an)
+                _anio_an = int(_anio_m_an.group(1)) if _anio_m_an else _hoy_an.year
+                _ult_an = _cal.monthrange(_anio_an, _mes_num_an)[1]
+                _per = {
+                    "inicio": str(_d(_anio_an, _mes_num_an, 1)),
+                    "fin": str(_d(_anio_an, _mes_num_an, _ult_an)),
+                    "granularidad": "mes",
+                }
+                break
         if not _per:
             return texto
     _cap = _cap_periodo_fin(_per)

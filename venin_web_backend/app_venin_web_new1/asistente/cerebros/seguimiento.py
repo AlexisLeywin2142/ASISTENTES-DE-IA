@@ -405,7 +405,8 @@ def responder_seguimiento_d(context: dict, pregunta: str, contexto_activo,
 
 
 def responder_seguimiento_periodo(context: dict, pregunta: str,
-                                  contexto_activo, accion):
+                                  contexto_activo, accion,
+                                  start_time: float = 0.0, max_rows: int = 100):
     """«y del año pasado», «en 2025»: periodo suelto sobre el tema activo."""
     from .clientes import _es_clientes_nuevos
     from .ventas import _es_vendedor
@@ -467,3 +468,13 @@ def responder_seguimiento_periodo(context: dict, pregunta: str,
                     "tarjetas": _datos_seg.get("tarjetas", []),
                     "tiene_grafico": False,
                 }
+            # Bug A: calcular_resumen requiere "resumen" en el texto; para otras
+            # continuaciones de periodo («y en marzo de este año», «en 2025»…)
+            # reescribir la pregunta desde la etiqueta detectada y responder directo.
+            from .periodos import responder_periodo_simple as _rps_seg
+            _pregunta_seg = f"cuanto vendimos de {_ps_etq2}"
+            _resp_per_seg = _rps_seg(
+                context, _pregunta_seg, pregunta, contexto_activo, accion,
+                max_rows, start_time, None)
+            if _resp_per_seg:
+                return _resp_per_seg
