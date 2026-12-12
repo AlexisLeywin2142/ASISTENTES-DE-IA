@@ -3,6 +3,8 @@
 Recibe SOLO datos ya calculados por el orquestador (consulta SELECT con filtro
 de sucursal). No ejecuta SQL ni inventa cifras.
 """
+from datetime import datetime as _dt, timedelta as _td
+
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import cm
@@ -26,6 +28,22 @@ def generar(datos: dict) -> dict:
     if (not datos.get("sin_grafico") and grafico.get("etiquetas")
             and grafico.get("valores")):
         etiquetas = list(grafico["etiquetas"])
+        valores = list(grafico["valores"])
+        # Rellenar con 0 todos los días del periodo que no tengan ventas.
+        try:
+            _fmt = '%d/%m/%Y'
+            _map = {_dt.strptime(str(e), _fmt).date(): float(v or 0)
+                    for e, v in zip(etiquetas, valores)}
+            if _map:
+                _d_ini, _d_fin = min(_map), max(_map)
+                etiquetas, valores = [], []
+                _d = _d_ini
+                while _d <= _d_fin:
+                    etiquetas.append(_d.strftime(_fmt))
+                    valores.append(_map.get(_d, 0.0))
+                    _d += _td(days=1)
+        except (ValueError, TypeError):
+            valores = list(grafico["valores"])
         # Con muchos días, el eje muestra solo dd/mm para no solapar fechas;
         # el texto «Máximo» conserva la fecha completa.
         etiquetas_eje = []
@@ -35,7 +53,7 @@ def generar(datos: dict) -> dict:
             etiquetas_eje.append("/".join(partes[:2]) if len(partes) == 3 else texto)
         bloques += base.grafico_barras(
             grafico.get("titulo") or "Ventas por día",
-            etiquetas, list(grafico["valores"]), ancho,
+            etiquetas, valores, ancho,
             valores_encima=True, etiquetas_eje=etiquetas_eje,
             compact=True,
         )

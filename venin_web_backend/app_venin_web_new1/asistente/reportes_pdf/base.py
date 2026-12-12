@@ -673,8 +673,13 @@ def _grafico_base(titulo: str, etiquetas: list, valores: list, ancho: float,
     elif cruza_mes:
         _display = ['/'.join(s.split('/')[:2]) for s in _display]
 
-    # > 20 barras → 90 °; cruza meses → 45 °; mismo mes con "dd" → sin rotar.
-    if n > 20:
+    # Mismo mes ("dd") → siempre horizontal, independiente de n.
+    # Cruza meses ("dd/mm") → 90° si >20 barras, 45° si ≤20.
+    if mismo_mes:
+        angulo = 0
+        extra_bottom = 0
+        fs_encima = 5 if n > 20 else 6
+    elif n > 20:
         angulo = 90
         extra_bottom = 35   # pts adicionales bajo la zona de etiquetas
         fs_encima = 5       # fuente más pequeña sobre las barras
@@ -736,6 +741,8 @@ def _grafico_base(titulo: str, etiquetas: list, valores: list, ancho: float,
         # fs_encima es más pequeño cuando hay >20 barras muy juntas.
         paso = chart.width / max(n, 1)
         for idx, valor in enumerate(valores):
+            if valor == 0:
+                continue
             x = chart.x + idx * paso + paso / 2
             y = chart.y + (valor / max_val) * chart.height + 3
             texto = f"{valor:,.0f}"
