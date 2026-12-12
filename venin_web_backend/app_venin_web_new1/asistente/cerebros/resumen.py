@@ -526,7 +526,7 @@ def _respuesta_resumen_anual(context: dict, pregunta: str, max_rows: int,
     }
 
     def _fmt(v):
-        return f"{v:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
+        return f"S/ {v:,.2f}"
 
     texto = (
         f"Ventas de {anio} del 01/01 al {fin.day:02d}/{fin.month:02d}: "

@@ -180,7 +180,7 @@ def procesar_router(
 
     elif etapa == "seguimiento_periodo":
         return seguimiento.responder_seguimiento_periodo(
-            context, pregunta, contexto_activo, accion)
+            context, pregunta, contexto_activo, accion, start_time, max_rows)
 
     elif etapa == "vagos_pendiente":
         return vagos.atender_pendiente_vago(
