@@ -1124,8 +1124,12 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
                 "valores": [round(_por_mes[m], 2) for m in _meses_ord],
             } if _usar_mes else {
                 "titulo": "Ventas por día", "tipo": "barras",
-                "etiquetas": [_fecha_ddmmyyyy(d) for d in dias],
-                "valores": [agg["por_dia"][d] for d in dias],
+                # Incluir TODOS los días del periodo (días sin ventas → valor 0).
+                "etiquetas": [_fecha_ddmmyyyy(inicio + timedelta(days=i))
+                              for i in range((fin - inicio).days + 1)],
+                "valores": [round(agg["por_dia"].get(
+                                (inicio + timedelta(days=i)).isoformat(), 0.0), 2)
+                            for i in range((fin - inicio).days + 1)],
             }),
             "descripcion_grafico": (
                 "no aplica para un solo día" if un_solo_dia
