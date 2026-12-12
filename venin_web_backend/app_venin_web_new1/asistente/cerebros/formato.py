@@ -423,7 +423,7 @@ def _fmt_titulo_respuesta(r: dict, pregunta: str) -> str:
     if str(r.get("mostrar") or "") in ("tabla", "datos"):
         return "Resultado en tabla"
     if str(r.get("tipo_respuesta") or "") == "conversacion":
-        return "¿En qué puedo ayudarte?"
+        return ""
     base = str(r.get("explicacion") or "").strip()
     if not base:
         return "Resultado de tu consulta"

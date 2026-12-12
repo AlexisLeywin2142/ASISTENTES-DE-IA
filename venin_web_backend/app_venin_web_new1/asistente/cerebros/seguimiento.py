@@ -415,13 +415,72 @@ def responder_seguimiento_periodo(context: dict, pregunta: str,
     _q_norm_seg = _qt(pregunta or "").lower().strip()
     _continua_periodo = bool(_RE_CONTINUACION_PERIODO.match(_q_norm_seg))
     _nombra_tema = bool(_RE_TEMA_CONSULTA.search(_q_norm_seg))
-    # Un pedido de periodo puro («y del año pasado», «en 2025», «esta semana»)
+    # Un pedido de periodo puro ("y del año pasado", "en 2025", "esta semana")
     # no debe secuestrar una consulta que nombra su propio tema
-    # («productos mas vendidos de noviembre» tras una lista de clientes).
+    # (productos mas vendidos de noviembre tras una lista de clientes).
     _es_solo_periodo = bool(_per_seg) and (
         _continua_periodo
         or (len(_q_norm_seg.split()) <= 6 and not _nombra_tema)
     )
+    # Issue 3b: follow-up de solo límite/cantidad sobre ranking ("los 10", "solo 5", "quiero 10")
+    _m_lim_seg = _re.search(r"\b(?:solo|solamente|unicamente|únicamente|quiero|dame|muestrame|muéstrame|ver|pon|los|las|top)?\s*(\d{1,3})\b", _q_norm_seg)
+    _es_solo_limite = False
+    _lim_follow = None
+    if _m_lim_seg and not _per_seg and not accion:
+        try:
+            _lim_follow = int(_m_lim_seg.group(1))
+        except Exception:
+            _lim_follow = None
+        _toks_lim = [t for t in _re.findall(r"[a-záéíóúñü0-9]+", _q_norm_seg) if t not in ("los","las","el","la","solo","solamente","unicamente","quiero","dame","muestrame","ver","pon","top","me","dame","por","favor","de","primeros","primeras")]
+        # es solo limite si queda poco más que el número
+        if _lim_follow and _lim_follow > 0 and len(_toks_lim) <= 2:
+            _es_solo_limite = True
+    _pend_raw_seg0 = (contexto_activo or {}).get("pregunta_pendiente")
+    _pend_seg0 = None
+    if _pend_raw_seg0:
+        try:
+            import json as _json_seg0
+            _cand0 = _json_seg0.loads(_pend_raw_seg0)
+            if isinstance(_cand0, dict):
+                _pend_seg0 = _cand0
+        except Exception:
+            _pend_seg0 = None
+    _ta_seg0 = (contexto_activo or {}).get("tema_activo") or {}
+    _sujeto_pend0 = str((_pend_seg0 or {}).get("sujeto") or _ta_seg0.get("sujeto") or "").lower()
+    _cat_pend0 = str((_pend_seg0 or {}).get("categoria") or _ta_seg0.get("categoria") or "").lower()
+    _es_ranking_pend = bool(
+        ("producto" in _sujeto_pend0 and any(k in _sujeto_pend0 for k in ("vendid","mas","más","top")))
+        or ("cliente" in _sujeto_pend0 and any(k in _sujeto_pend0 for k in ("compr","mas","más","top")))
+        or ("vendedor" in _sujeto_pend0)
+        or ("marca" in _sujeto_pend0 and any(k in _sujeto_pend0 for k in ("vendid","mas","más","top")))
+        or ("proveedor" in _sujeto_pend0 and any(k in _sujeto_pend0 for k in ("compr","mas","más","top")))
+    )
+
+    if (_es_solo_limite and _es_ranking_pend):
+        # Reusar periodo del pendiente/tema
+        _ps_etq2 = (_pend_seg0 or {}).get("periodo_etiqueta") or _ta_seg0.get("periodo_etiqueta") or "este mes"
+        _ps_ini2 = _ta_seg0.get("fecha_inicio")
+        _ps_fin2 = _ta_seg0.get("fecha_fin")
+        # Normalizar fechas si vienen como string
+        from datetime import datetime as _dtp
+        if isinstance(_ps_ini2, str):
+            try: _ps_ini2 = _dtp.fromisoformat(_ps_ini2).date()
+            except Exception: _ps_ini2 = None
+        if isinstance(_ps_fin2, str):
+            try: _ps_fin2 = _dtp.fromisoformat(_ps_fin2).date()
+            except Exception: _ps_fin2 = None
+        if not _ps_ini2 or not _ps_fin2:
+            # fallback: detectar desde etiqueta
+            _per_f = _detectar_periodo_simple(_ps_etq2)
+            if _per_f:
+                _ps_ini2, _ps_fin2, _ps_etq2, _ = _per_f
+        if _ps_ini2 and _ps_fin2:
+            # Forzamos que el flujo de abajo lo trate como periodo+limite
+            _per_seg = (_ps_ini2, _ps_fin2, _ps_etq2, "dia")
+            _es_solo_periodo = True
+            # guardamos el limite pedido en pregunta para que el handler lo lea
+            pregunta = f"{_sujeto_pend0} de {_ps_etq2} top {_lim_follow}"
+
     if (_es_solo_periodo and not accion and not _es_clientes_nuevos(pregunta)
             and not _es_vendedor(pregunta)):
         from .periodos import msg_periodo_sin_datos as _msg_psd2
@@ -452,6 +511,73 @@ def responder_seguimiento_periodo(context: dict, pregunta: str,
                 "columnas": [], "filas": [], "total_filas": 0,
                 "pregunta": "", "tarjetas": [], "tiene_grafico": False,
             }
+        # Issue 3: si el follow-up de periodo cae sobre un ranking, preservarlo.
+        import json as _json_seg
+        _pend_raw_seg = (contexto_activo or {}).get("pregunta_pendiente")
+        _pend_seg = None
+        if _pend_raw_seg:
+            try:
+                _cand_seg = _json_seg.loads(_pend_raw_seg)
+                if isinstance(_cand_seg, dict):
+                    _pend_seg = _cand_seg
+            except Exception:
+                _pend_seg = None
+        _ta_seg_ctx = (contexto_activo or {}).get("tema_activo") or {}
+        _sujeto_pend = str((_pend_seg or {}).get("sujeto") or _ta_seg_ctx.get("sujeto") or "").lower()
+        _cat_pend = str((_pend_seg or {}).get("categoria") or _ta_seg_ctx.get("categoria") or _dom_seg).lower()
+
+        # Ranking de productos (más vendidos)
+        if (("producto" in _sujeto_pend and ("vendid" in _sujeto_pend or "mas" in _sujeto_pend or "más" in _sujeto_pend or "top" in _sujeto_pend))
+                or (_cat_pend == "productos" and any(k in _sujeto_pend for k in ("mas", "más", "top", "vendid")))):
+            from .productos import _respuesta_top_productos_vago
+            from .helpers import _detectar_limite_pedido
+            _lim_seg = _detectar_limite_pedido(pregunta) or _detectar_limite_pedido(str((_pend_seg or {}).get("sujeto") or "")) or 10
+            # si el pendiente traía un límite guardado, respetarlo cuando el usuario no especifica uno nuevo
+            _lim_pend = (_pend_seg or {}).get("limite")
+            if not _detectar_limite_pedido(pregunta) and isinstance(_lim_pend, int) and _lim_pend > 0:
+                _lim_seg = _lim_pend
+            _resp_tp = _respuesta_top_productos_vago(context, max_rows, start_time, _ps_etq2, limite=_lim_seg)
+            if isinstance(_resp_tp, dict):
+                # actualizar periodo en tema_activo para seguir manteniendo contexto
+                _ta_new = dict(_ta_seg_ctx)
+                _ta_new["categoria"] = "productos"
+                _ta_new["sujeto"] = "los productos más vendidos"
+                _ta_new["periodo_etiqueta"] = _ps_etq2
+                _ta_new["fecha_inicio"] = _ps_ini2.isoformat() if hasattr(_ps_ini2, 'isoformat') else str(_ps_ini2)
+                _ta_new["fecha_fin"] = _ps_fin2.isoformat() if hasattr(_ps_fin2, 'isoformat') else str(_ps_fin2)
+                _ta_new["limite"] = _lim_seg
+                from ..comun.estado import _armar_pendiente_resultado
+                from ..audit_logger import upsert_contexto
+                from datetime import datetime as _dt
+                _pend_new = _armar_pendiente_resultado(_resp_tp, ["tabla", "grafico", "comparacion"], sujeto="los productos más vendidos", categoria="productos")
+                if isinstance(_pend_new, dict):
+                    _pend_new["limite"] = _lim_seg
+                    _pend_new["periodo_etiqueta"] = _ps_etq2
+                    _pend_new["fecha_inicio"] = _ta_new["fecha_inicio"]
+                    _pend_new["fecha_fin"] = _ta_new["fecha_fin"]
+                upsert_contexto(
+                    context["user_id"],
+                    nuevo_turno={"pregunta": pregunta[:300], "resumen": str(_resp_tp.get("respuesta",""))[:300], "ts": _dt.now().isoformat()},
+                    tema_activo=_ta_new,
+                    pregunta_pendiente=(_json_seg.dumps(_pend_new, ensure_ascii=False) if _pend_new else None),
+                )
+                return _resp_tp
+
+        # Ranking de clientes (más compran / más compras)
+        if (("cliente" in _sujeto_pend and ("compr" in _sujeto_pend or "mas" in _sujeto_pend or "más" in _sujeto_pend or "top" in _sujeto_pend))
+                or (_cat_pend == "clientes" and any(k in _sujeto_pend for k in ("mas", "más", "top", "compr")))):
+            try:
+                from .clientes import responder_ranking_clientes
+                _preg_rank = f"{(_pend_seg or {}).get('sujeto') or 'clientes que mas compran'} de {_ps_etq2}"
+                _resp_cli = responder_ranking_clientes(
+                    context, _preg_rank, _preg_rank, None, contexto_activo, max_rows, start_time,
+                    _pend_vago=None, _vago_resuelto=False, _es_reporte_vago=False, _ta_vago=_ta_seg_ctx,
+                    _guardar_turno_vago=None)
+                if _resp_cli:
+                    return _resp_cli
+            except Exception:
+                pass
+
         # Si hay datos y el contexto es ventas/resumen, responder con resumen.
         if _dom_seg2 == "ventas":
             _datos_seg = _calcular_resumen(context, pregunta)

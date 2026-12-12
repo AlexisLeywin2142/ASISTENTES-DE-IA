@@ -395,6 +395,36 @@ _COLORES_HEX_PDF = {
     "naranja": "#f39c12", "gris": "#718096",
 }
 
+_RE_COLOR_SOLO_GRAFICO = _re.compile(
+    r"\b(?:solo\s+(?:el\s+)?gr[aá]fic|(?:el\s+)?gr[aá]fic\w*\s+(?:de\s+color|en\b|a\s+(?:color\s+)?(?:azul|rojo|verde|naranja|gris|celeste|amarillo|morado|negro))"
+    r"|(?:las?\s+)?barras?\s+(?:de\s+color|en\b|a\s+)"
+    r"|(?:la\s+)?l[ií]neas?\s+(?:de\s+color|en\b|a\s+)"
+    r"|color\s+(?:del|de\s+el|de\s+la)\s+gr[aá]fic"
+    r"|gr[aá]fic\w*\s+de\s+color)\b",
+    _re.IGNORECASE)
+
+def _pdf_edit_es_color_solo_grafico(texto: str) -> bool:
+    t = _qt(str(texto or "")).lower()
+    if _RE_COLOR_SOLO_GRAFICO.search(t):
+        return True
+    # "solo ... grafico ... color" in any order
+    if "solo" in t and "color" in t and ("grafi" in t or "barra" in t or "linea" in t or "línea" in t):
+        return True
+    return False
+
+def _pdf_edit_extraer_colores(texto: str):
+    "Extrae uno o dos colores mencionados (para gráfico)."
+    t = _qt(str(texto or "")).lower()
+    encontrados = []
+    for m in _re.finditer(r"\b(azul|verde|rojo|roja|naranja|gris|celeste|amarillo|morado|negro|rosado|rosa)\b", t):
+        nombre = m.group(1)
+        if nombre == "roja": nombre = "rojo"
+        if nombre == "rosa": nombre = "rosado"
+        if nombre not in encontrados:
+            encontrados.append(nombre)
+    return encontrados
+
+
 
 _RE_RENOMBRAR_DOC = _re.compile(
     r"^\s*(?:cambia(?:r|me|le)?|pon(?:le|er)?|renombra(?:r)?|modifica(?:r)?)\s+"
@@ -456,7 +486,7 @@ def _slug_documento(nombre: str) -> str:
 
 
 def _pdf_edit_regenerar(user: User, estado: dict, titulo: str = None,
-                        color: str = None) -> dict:
+                        color: str = None, color_grafico=None, color_grafico_2=None) -> dict:
     """Regenera solo los formatos con los que se generó el documento.
 
     Los estados históricos sin «formatos» siguen generando PDF y Excel.
@@ -477,6 +507,25 @@ def _pdf_edit_regenerar(user: User, estado: dict, titulo: str = None,
     titulo_final = str(titulo or estado.get("titulo") or datos.get("titulo") or "Reporte")
     color_final = str(color or estado.get("color") or "azul")
     datos["titulo"] = titulo_final
+    # colores solo del gráfico (issue 6)
+    if color_grafico is not None:
+        g = dict(datos.get("grafico") or {})
+        g["color"] = color_grafico
+        if color_grafico_2 is not None:
+            g["color_secundario"] = color_grafico_2
+            g["colores"] = [color_grafico, color_grafico_2]
+        else:
+            g.pop("color_secundario", None)
+            g["colores"] = [color_grafico]
+        datos["grafico"] = g
+    elif estado.get("color_grafico"):
+        g = dict(datos.get("grafico") or {})
+        if not g.get("color"):
+            g["color"] = estado.get("color_grafico")
+            if estado.get("color_grafico_2"):
+                g["color_secundario"] = estado.get("color_grafico_2")
+                g["colores"] = [estado.get("color_grafico"), estado.get("color_grafico_2")]
+            datos["grafico"] = g
 
     # La tabla del PDF usa EXACTAMENTE las columnas visibles actuales y en su
     # orden: se proyectan las filas de la fuente ancha (columnas_todas) para no
@@ -1115,6 +1164,15 @@ def _procesar_edicion_pdf_chat(user: User, pregunta: str,
             user, estado, titulo=titulo,
             mensaje="Listo, cambié el título.")
 
+    # Issue 6: color SOLO del gráfico
+    if _pdf_edit_es_color_solo_grafico(texto):
+        colores = _pdf_edit_extraer_colores(texto)
+        if colores:
+            return _responder_edicion_pdf_grafico(user, estado, colores)
+        estado["esperando"] = "color_grafico"
+        _pdf_edit_guardar_estado(user, estado)
+        return _resp_edicion_texto("¿Qué color quieres para el gráfico? Puedes decir uno (ej. azul) o dos (ej. rojo y verde).")
+
     # Un número suelto NO cambia el color: solo se acepta dentro del menú de
     # color (esperando == "color") o con un color escrito explícitamente.
     if _pdf_edit_color_explicito(texto):
@@ -1148,8 +1206,30 @@ def _procesar_edicion_pdf_chat(user: User, pregunta: str,
     return None
 
 
+
+def _responder_edicion_pdf_grafico(user: User, estado: dict, colores: list) -> dict:
+    "Cambia solo el color del gráfico (issue 6), sin tocar el documento."
+    mapa = {
+        "azul": "azul", "verde": "verde", "rojo": "rojo", "naranja": "naranja", "gris": "gris",
+        "celeste": "#3b82c4", "amarillo": "#d4a017", "morado": "#7c5cbf",
+        "negro": "#374151", "rosado": "#d96c9a",
+    }
+    c1 = mapa.get(colores[0], colores[0])
+    c2 = mapa.get(colores[1], colores[1]) if len(colores) > 1 else None
+    estado["color_grafico"] = c1
+    estado["color_grafico_2"] = c2
+    estado["esperando"] = ""
+    _pdf_edit_guardar_estado(user, estado)
+    nombre1 = colores[0]
+    if c2:
+        mensaje = f"Listo, cambié el color del gráfico a {nombre1} y {colores[1]}."
+    else:
+        mensaje = f"Listo, cambié el color del gráfico a {nombre1}."
+    return _responder_edicion_pdf(user, estado, mensaje, color_grafico=c1, color_grafico_2=c2)
+
 def _responder_edicion_pdf(user: User, estado: dict, mensaje: str,
-                           titulo: str = None, color: str = None) -> dict:
+                           titulo: str = None, color: str = None,
+                           color_grafico=None, color_grafico_2=None) -> dict:
     # El nombre del documento es el que vio el usuario al generarlo; se usa
     # también en los PDF creados por los flujos anteriores.
     _nombre = str(estado.get("nombre") or estado.get("titulo") or "").strip()
@@ -1161,7 +1241,9 @@ def _responder_edicion_pdf(user: User, estado: dict, mensaje: str,
         elif mensaje.startswith("Listo, cambié el título."):
             mensaje = f"Listo, cambié el título a **{_nombre_final}**."
     try:
-        generado = _pdf_edit_regenerar(user, estado, titulo, color)
+        generado = _pdf_edit_regenerar(user, estado, titulo, color,
+                                       color_grafico=color_grafico,
+                                       color_grafico_2=color_grafico_2)
     except Exception:
         logger.exception("edición: falló la regeneración")
         return _resp_edicion_texto(
