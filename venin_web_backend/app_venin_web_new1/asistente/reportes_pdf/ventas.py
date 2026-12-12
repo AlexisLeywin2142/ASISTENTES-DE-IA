@@ -30,12 +30,26 @@ def generar(datos: dict) -> dict:
         etiquetas = list(grafico["etiquetas"])
         valores = list(grafico["valores"])
         # Rellenar con 0 todos los días del periodo que no tengan ventas.
+        # _d_fin se extiende hasta el fin real del periodo (p.ej. 31/10)
+        # aunque el último día no tenga ventas y no esté en los datos.
         try:
+            import re as _re_v
             _fmt = '%d/%m/%Y'
             _map = {_dt.strptime(str(e), _fmt).date(): float(v or 0)
                     for e, v in zip(etiquetas, valores)}
             if _map:
-                _d_ini, _d_fin = min(_map), max(_map)
+                _d_ini = min(_map)
+                _d_fin = max(_map)
+                _per = str(datos.get("periodo") or "")
+                _mp = _re_v.search(
+                    r'(\d{2}/\d{2}/\d{4})\s*[-\u2013]\s*(\d{2}/\d{2}/\d{4})',
+                    _per)
+                if _mp:
+                    try:
+                        _d_ini = min(_d_ini, _dt.strptime(_mp.group(1), _fmt).date())
+                        _d_fin = max(_d_fin, _dt.strptime(_mp.group(2), _fmt).date())
+                    except ValueError:
+                        pass
                 etiquetas, valores = [], []
                 _d = _d_ini
                 while _d <= _d_fin:
