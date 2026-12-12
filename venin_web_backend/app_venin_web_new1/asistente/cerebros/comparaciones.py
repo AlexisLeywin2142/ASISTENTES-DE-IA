@@ -1513,7 +1513,8 @@ def responder_comparar_periodo(context: dict, pregunta: str) -> dict:
         _lunes   = _fi - _td_cmp(days=_weekday)
         _domingo = _lunes + _td_cmp(days=6)
         _fi_ant  = _lunes  - _td_cmp(days=7)
-        _ff_ant  = _domingo - _td_cmp(days=7)
+        # Bug3: comparar solo los mismos dias transcurridos (no semana completa).
+        _ff_ant  = _fi_ant + (_ff - _lunes)
     else:
         _mes_ant    = _fi.month - 1 or 12
         _anio_ant   = _fi.year if _fi.month > 1 else _fi.year - 1
@@ -1595,21 +1596,19 @@ def responder_comparacion_libre_pre(context: dict, pregunta: str,
                 f"({_ddmm_cl(_comp_libre['inicio_b'])}\u2013{_ddmm_cl(_comp_libre['fin_b'])})."
             )
 
-        _txt_cmp_cl = (_comp_libre.get("texto_comparando")
-                       or _txt_comparando_frase_cl())
-        # Si el período A es el mes en curso, la comparación usa solo los mismos
-        # días del mes anterior (el resto queda como fechas futuras / null).
+        # Bug B: calcular fin_b_cmp ANTES de construir el texto para que la frase
+        # muestre el mismo día de la semana en curso (no el domingo completo).
         try:
             from datetime import date as _d_fc2, timedelta as _td_fc2
             _hoy_cmp = _d_fc2.today()
             _gran_cmp = _comp_libre.get("granularidad") or "mes"
             _fin_b_cmp = None
             if _gran_cmp == "semana":
-                # Lun–Dom: el gráfico muestra la semana anterior completa, pero
-                # la tabla compara solo hasta el mismo día de la semana en curso.
+                # Cortar fin_b al mismo día de la semana que hoy (no domingo completo).
                 _fin_b_cmp = min(
                     _d_fc2.fromisoformat(_comp_libre["fin_b"][:10]),
                     _hoy_cmp - _td_fc2(days=7)).isoformat()
+                _comp_libre["fin_b"] = _fin_b_cmp
             else:
                 _ia_cmp = _d_fc2.fromisoformat(_comp_libre["inicio_a"][:10])
                 if (_ia_cmp.year, _ia_cmp.month) == (_hoy_cmp.year, _hoy_cmp.month):
@@ -1618,6 +1617,8 @@ def responder_comparacion_libre_pre(context: dict, pregunta: str,
                         _hoy_cmp).isoformat()
         except (TypeError, ValueError):
             _fin_b_cmp = None
+        _txt_cmp_cl = (_comp_libre.get("texto_comparando")
+                       or _txt_comparando_frase_cl())
         log_query(
             user_id=context["user_id"],
             username=context["username"],
