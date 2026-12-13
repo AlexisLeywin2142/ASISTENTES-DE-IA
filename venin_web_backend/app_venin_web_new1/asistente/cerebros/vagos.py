@@ -130,12 +130,13 @@ _VAGO_SIN_PERIODO = {
 def _detectar_tema_vago(pregunta: str):
     """Devuelve el tema solo si el mensaje es corto y casi solo nombra un tema.
 
-    Acepta 'el clientes', 'mejor compras' o 'no, de productos'; rechaza frases
+    Acepta 'el clientes', 'mejor compras', 'no, de productos' o variantes como
+    'en caso de ventas', 'sobre ventas', 'lo de clientes'; rechaza frases
     completas como 'compáralo con el mes anterior' o 'cuantos clientes tengo'.
     """
     t = _qt(pregunta or "").lower().strip()
     t = _re.sub(r"^[¿?¡!\s,]+|[¿?¡!.\s,]+$", "", t)
-    if not t or len(t.split()) > 5:
+    if not t or len(t.split()) > 7:
         return None
     # «los 5», «top 10»: piden una cantidad, no eligen el tema 5 del menú.
     if _re.search(r"\b(?:los?|las?|top)\s+\d{1,2}\b", t):
@@ -145,6 +146,10 @@ def _detectar_tema_vago(pregunta: str):
         "el", "la", "los", "las", "un", "una", "unos", "unas", "de", "del",
         "me", "que", "con", "e", "y", "por", "favor", "no", "ese", "esa",
         "quiero", "dame", "mejor", "mejores", "top", "opcion", "numero", "tema",
+        # Referencias al tema: «en caso de ventas», «sobre compras»,
+        # «acerca de clientes», «lo de stock», «info de productos».
+        "en", "caso", "sobre", "acerca", "lo", "info", "informacion",
+        "respecto", "referente", "relacionado", "relacionada",
     ))
     for palabras in _GRAFICO_PALABRAS.values():
         permitidas.update(palabras)
