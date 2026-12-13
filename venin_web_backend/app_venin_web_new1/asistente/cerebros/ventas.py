@@ -3,7 +3,7 @@ import json
 import logging
 import re as _re
 import time
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from django.db import connection
 
@@ -62,9 +62,24 @@ def _texto_conteo_ventas(columns: list, rows: list, inicio, fin, etiqueta: str) 
         periodo = (f"del {ini.day:02d}/{ini.month:02d}/{ini.year} "
                    f"al {finv.day:02d}/{finv.month:02d}/{finv.year}")
     except (TypeError, ValueError):
+        ini = finv = None
         periodo = str(etiqueta or "el periodo consultado")
     venta_txt = "venta" if n_comp == 1 else "ventas"
     dia_txt = "día" if n_dias == 1 else "días"
+    # Un solo día: texto más natural sin el "del X al X, repartidas en 1 día".
+    if ini is not None and ini == finv:
+        hoy = date.today()
+        ayer = hoy - timedelta(days=1)
+        dd_mm = f"{ini.day:02d}/{ini.month:02d}"
+        if ini == hoy:
+            prefijo = f"Hoy ({dd_mm})"
+        elif ini == ayer:
+            prefijo = f"Ayer ({dd_mm})"
+        else:
+            prefijo = f"El {dd_mm}/{ini.year}"
+        return (f"{prefijo} hicimos **{n_comp} {venta_txt}** "
+                f"por un total de **S/ {total:,.2f}**. "
+                "¿Lo quieres en tabla, en gráfico o comparado con el día anterior?")
     return (f"Hicimos **{n_comp} {venta_txt}** {periodo}, repartidas en "
             f"**{n_dias} {dia_txt} con ventas**, por un total de **S/ {total:,.2f}**. "
             "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?")
