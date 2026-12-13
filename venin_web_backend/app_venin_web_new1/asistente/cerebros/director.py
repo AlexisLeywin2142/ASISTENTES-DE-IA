@@ -255,6 +255,16 @@ def dirigir_flujo_principal(
     if _resp_otro_anio is not None:
         return _resp_otro_anio
 
+    # ── Seguimiento del ranking de productos (periodo o cantidad) ─────────────
+    # «pero de noviembre», «quiero los 5», «todos» sobre un ranking de productos
+    # ya mostrado conservan el tema; no abren ventas, cobranzas ni inventario.
+    _resp_rank_seg = procesar_router(
+        "ranking_productos_seguimiento", context=context, pregunta=pregunta,
+        contexto_activo=contexto_activo, start_time=start_time,
+        max_rows=max_rows)
+    if _resp_rank_seg is not None:
+        return _resp_rank_seg
+
     # ── Seguimiento corto de periodo (ej. "y del año pasado", "en 2025") ─────
     _resp_seg = procesar_router(
         "seguimiento_periodo", context=context, pregunta=pregunta,

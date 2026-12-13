@@ -8,7 +8,7 @@ from django.db import connection
 
 from ..audit_logger import log_query, crear_conversacion, upsert_contexto
 from ..comun.estado import _armar_pendiente_resultado
-from .periodos import _detectar_periodo_simple, _MESES_NOMBRE
+from .periodos import _detectar_periodo_simple, _MESES_NOMBRE, _qt
 from .vagos import _resp_vaga, _periodo_en_respuesta_vago
 from .helpers import _construir_lista_ranking, _detectar_limite_pedido
 
@@ -166,6 +166,7 @@ def _respuesta_top_productos_vago(context: dict, max_rows: int,
     ]
     return {
         "success": True, "tipo_respuesta": "consulta", "respuesta": _txt_tp,
+        "titulo": "Productos más vendidos",
         "mostrar": "texto", "mostrar_tabla": False, "ofrecer_reporte": False,
         "sugerencia": None, "puede_generar_reporte": False,
         "plantilla_disponible": None,
@@ -174,6 +175,9 @@ def _respuesta_top_productos_vago(context: dict, max_rows: int,
         "totales": {}, "tiene_grafico": False, "log_id": _log_tp,
         "lista_ranking": _lista_ranking_tp,
         "tarjetas": _tarjetas_tp,
+        "sql": _sql,
+        "periodo": _etq, "periodo_etiqueta": _etq,
+        "fecha_inicio": _ini.isoformat(), "fecha_fin": _fin.isoformat(),
     }
 
 
@@ -187,14 +191,110 @@ _TOP_PRODUCTOS_RE = _re.compile(
 )
 
 
+def _tema_ranking_productos(tema_activo, pregunta, periodo, limite):
+    """Tema activo con la marca del ranking para encadenar seguimientos."""
+    _ta = {k: v for k, v in (tema_activo or {}).items()
+           if k != "reporte_conv"}
+    _ta["ranking_productos"] = {
+        "pregunta": str(pregunta or "")[:200],
+        "periodo": str(periodo or ""),
+        "limite": int(limite or 10),
+    }
+    return _ta
+
+
+def _ranking_productos_activo(contexto_activo):
+    """Marca del ranking de productos si el último tema fue ese ranking."""
+    _ta = (contexto_activo or {}).get("tema_activo") or {}
+    _marca = _ta.get("ranking_productos")
+    if isinstance(_marca, dict) and _marca.get("pregunta"):
+        return _marca
+    # Compatibilidad con contextos guardados antes de esta marca.
+    for h in reversed(_ta.get("temas_recientes") or []):
+        if not isinstance(h, dict):
+            continue
+        if (str(h.get("categoria") or "") == "productos"
+                and str(h.get("tipo_resultado") or "") == "ranking"):
+            return h
+        return None
+    return None
+
+
+_RE_TODOS_RANKING_PRODUCTOS = _re.compile(
+    r"^\s*tod[oa]s?\s*(?:los\s+(?:productos?|art[ií]culos?))?\s*$",
+    _re.IGNORECASE,
+)
+# Frases que piden datos nuevos o una acción y no un cambio de periodo/cantidad
+# dentro del ranking de productos.
+_RE_RANKING_PRODUCTOS_NO = _re.compile(
+    r"\b(?:cuant[oa]s?|vendimos|comprimos|facturamos|gastamos|compar\w*|"
+    r"grafic\w*|tabla|pdf|excel|documento|reporte|resumen|alert\w*)\b",
+    _re.IGNORECASE,
+)
+
+
+def responder_ranking_productos_seguimiento(context, pregunta, contexto_activo,
+                                            start_time, max_rows=100):
+    """«pero de noviembre», «quiero los 5», «todos» sobre el ranking activo.
+
+    Conserva el tema (productos más vendidos) y cambia solo el periodo o la
+    cantidad pedida, en lugar de abrir ventas, cobranzas o el inventario.
+    """
+    from .seguimiento import _RE_CONTINUACION_PERIODO, _RE_TEMA_CONSULTA
+    _act = _ranking_productos_activo(contexto_activo)
+    if not _act:
+        return None
+    _t = _qt(pregunta or "").lower().strip().rstrip(".!?¡¿ ")
+    if not _t or _TOP_PRODUCTOS_RE.search(_t):
+        # Nombra el tema: lo resuelve el flujo normal de productos.
+        return None
+    if _RE_RANKING_PRODUCTOS_NO.search(_t):
+        return None
+    _per = _detectar_periodo_simple(_t)
+    _lim = _detectar_limite_pedido(_t)
+    _es_todos = bool(_RE_TODOS_RANKING_PRODUCTOS.match(_t))
+    _nombra_otro = bool(_RE_TEMA_CONSULTA.search(_t))
+    _solo_periodo = bool(_per) and not _nombra_otro and (
+        bool(_RE_CONTINUACION_PERIODO.match(_t)) or len(_t.split()) <= 6)
+    _solo_limite = (_lim is not None and not _per and not _nombra_otro
+                    and len(_t.split()) <= 5)
+    if not (_solo_periodo or _solo_limite or _es_todos):
+        return None
+    _periodo = _per[2] if _per else str(_act.get("periodo") or "")
+    if _es_todos:
+        _limite = 50
+    elif _lim:
+        _limite = _lim
+    else:
+        _limite = int(_act.get("limite") or 0) or 10
+    _resp = _respuesta_top_productos_vago(
+        context, max_rows, start_time, _periodo, limite=_limite)
+    _pend = _armar_pendiente_resultado(
+        _resp, ["tabla", "grafico", "comparacion"],
+        sujeto="los productos más vendidos", categoria="productos")
+    upsert_contexto(
+        context["user_id"],
+        nuevo_turno={"pregunta": pregunta[:300],
+                     "resumen": _resp.get("respuesta", "")[:300],
+                     "ts": datetime.now().isoformat()},
+        tema_activo=_tema_ranking_productos(
+            (contexto_activo or {}).get("tema_activo"),
+            pregunta, _periodo, _limite),
+        pregunta_pendiente=(_json_global.dumps(_pend, ensure_ascii=False)
+                            if _pend else None),
+    )
+    return _resp
+
+
 def _responder_top_productos(context, pregunta, pregunta_original, accion, max_rows,
                               start_time, _norm_vago, _es_reporte_vago, _ta_vago):
     """F2: top de productos más vendidos (Python-first, sin Gemini)."""
     if accion or _es_reporte_vago or not _TOP_PRODUCTOS_RE.search(_norm_vago):
         return None
+    _periodo_tp = _periodo_en_respuesta_vago(pregunta) or ""
+    _limite_tp = _detectar_limite_pedido(pregunta_original) or 10
     _resp_tp = _respuesta_top_productos_vago(
-        context, max_rows, start_time, _periodo_en_respuesta_vago(pregunta) or "",
-        limite=_detectar_limite_pedido(pregunta_original) or 10)
+        context, max_rows, start_time, _periodo_tp, limite=_limite_tp)
     _pend_tp = _armar_pendiente_resultado(
         _resp_tp, ["tabla", "grafico", "comparacion"],
         sujeto="los productos más vendidos", categoria="productos")
@@ -203,7 +303,8 @@ def _responder_top_productos(context, pregunta, pregunta_original, accion, max_r
         nuevo_turno={"pregunta": pregunta[:300],
                      "resumen": _resp_tp.get("respuesta", "")[:300],
                      "ts": datetime.now().isoformat()},
-        tema_activo=_ta_vago,
+        tema_activo=_tema_ranking_productos(_ta_vago, pregunta_original,
+                                            _periodo_tp, _limite_tp),
         pregunta_pendiente=(_json_global.dumps(_pend_tp, ensure_ascii=False)
                             if _pend_tp else None),
     )

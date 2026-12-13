@@ -137,6 +137,9 @@ def _detectar_tema_vago(pregunta: str):
     t = _re.sub(r"^[¿?¡!\s,]+|[¿?¡!.\s,]+$", "", t)
     if not t or len(t.split()) > 5:
         return None
+    # «los 5», «top 10»: piden una cantidad, no eligen el tema 5 del menú.
+    if _re.search(r"\b(?:los?|las?|top)\s+\d{1,2}\b", t):
+        return None
     permitidas = set(_GRAFICO_ORDINALES)
     permitidas.update((
         "el", "la", "los", "las", "un", "una", "unos", "unas", "de", "del",

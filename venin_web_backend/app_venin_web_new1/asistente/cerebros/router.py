@@ -174,6 +174,10 @@ def procesar_router(
             _pedido_nuevo_detectado=es_pedido_nuevo,
             _pend_intencion=pend_intencion, start_time=start_time)
 
+    elif etapa == "ranking_productos_seguimiento":
+        return productos.responder_ranking_productos_seguimiento(
+            context, pregunta, contexto_activo, start_time, max_rows)
+
     elif etapa == "seguimiento_d":
         return seguimiento.responder_seguimiento_d(
             context, pregunta, contexto_activo, accion, start_time, max_rows)
