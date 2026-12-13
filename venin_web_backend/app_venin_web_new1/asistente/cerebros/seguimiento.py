@@ -429,6 +429,11 @@ def responder_seguimiento_periodo(context: dict, pregunta: str,
     from .grafico import _RE_COMPARAR_CON as _RE_CC_SEG
     if _RE_CC_SEG.match(pregunta):
         return None
+    # Consultas de marca («cuanto vendimos de sika este mes») deben ir al
+    # handler de marcas, no aquí (6 palabras coinciden con _es_solo_periodo).
+    from .marcas import detectar_marcas as _detectar_marcas_seg
+    if _detectar_marcas_seg(pregunta, None):
+        return None
     _per_seg = _detectar_periodo_simple(pregunta)
     _q_norm_seg = _qt(pregunta or "").lower().strip()
     _continua_periodo = bool(_RE_CONTINUACION_PERIODO.match(_q_norm_seg))
