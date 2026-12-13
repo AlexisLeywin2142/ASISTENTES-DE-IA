@@ -81,6 +81,18 @@ def _principal_grafico():
     return (colores[0] if colores else None) or _principal()
 
 
+def _destacado_grafico():
+    """Color de la barra destacada (mejor día).
+
+    Con dos colores pedidos, el segundo es para la barra destacada; con uno
+    solo, el destacado se queda como siempre (naranja).
+    """
+    colores = _colores_grafico()
+    if colores and len(colores) > 1:
+        return colores[1]
+    return NARANJA
+
+
 def resolver_color(nombre: str):
     """Devuelve (nombre_normalizado, colors.Color); None si no se reconoce."""
     clave = str(nombre or "").strip().lower()
@@ -746,7 +758,7 @@ def _grafico_base(titulo: str, etiquetas: list, valores: list, ancho: float,
         chart.bars.strokeColor = None
         chart.bars.strokeWidth = 0
         # Acceso directo: recorrer chart.bars bloquea el render en reportlab.
-        chart.bars[(0, max_idx)].fillColor = NARANJA
+        chart.bars[(0, max_idx)].fillColor = _destacado_grafico()
 
     # Helvetica en ambos ejes (reportlab usa Times-Roman por defecto).
     chart.categoryAxis.labels.fontName = "Helvetica"
@@ -873,7 +885,7 @@ def grafico_barras_horizontales(titulo: str, etiquetas: list, valores: list,
     chart.categoryAxis.categoryNames = etiquetas
     chart.valueAxis.valueMin = 0
     chart.bars[0].fillColor = _principal_grafico()
-    chart.bars[(0, len(valores) - 1)].fillColor = NARANJA
+    chart.bars[(0, len(valores) - 1)].fillColor = _destacado_grafico()
     chart.categoryAxis.labels.fontName = "Helvetica"
     chart.categoryAxis.labels.fontSize = 6.5
     chart.valueAxis.labels.fontName = "Helvetica"
