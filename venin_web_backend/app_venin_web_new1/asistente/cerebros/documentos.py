@@ -615,8 +615,15 @@ def _periodo_cambiado_en_confirmacion(texto: str, cfg: dict | None = None):
 
 def _acumular_y_confirmar(user, texto: str, context: dict, ta: dict,
                           clave: str, formato: str, periodo,
-                          max_rows: int, estrategia: str):
-    """Guarda tipo + periodo + formato + nombre y pasa a la confirmación."""
+                          max_rows: int, estrategia: str,
+                          confirmar_directo: bool = False):
+    """Guarda tipo + periodo + formato + nombre y pasa a la confirmación.
+
+    confirmar_directo=True cuando el propio mensaje ya trae el pedido completo
+    («ventas de octubre en pdf con gráfico de barras»): se genera el archivo
+    sin pasar por el menú. Un seguimiento («en pdf», «pasalo a pdf») conserva
+    la vista previa de siempre.
+    """
     nombre = str(ta.get("doc_nombre") or "")
     m = _re.search(r"(?:ponle\s+de\s+nombre|de\s+nombre|nombre)\s+(.+)",
                    _normalizar(texto))
@@ -701,6 +708,10 @@ def _acumular_y_confirmar(user, texto: str, context: dict, ta: dict,
     if grafico == "no":
         cfg["incluir_grafico"] = False
         cfg["datos_pdf"]["sin_grafico"] = True
+    if confirmar_directo and formato in ("pdf", "excel", "ambos"):
+        archivos = _generar_archivos_confirmados(user, context, cfg, formato)
+        if archivos is not None:
+            return _respuesta_generado(user, cfg, formato, archivos, ta)
     _guardar_confirmacion(user, cfg, formato, texto, ta)
     return _respuesta_confirmacion(cfg, formato)
 
@@ -790,7 +801,8 @@ def procesar_documentos(user, pregunta: str, context: dict, contexto_activo: dic
     formato = detectar_formato(texto)
     periodo = detectar_periodo(texto)
     return _acumular_y_confirmar(
-        user, texto, context, ta, clave, formato, periodo, max_rows, "nuevo")
+        user, texto, context, ta, clave, formato, periodo, max_rows, "nuevo",
+        confirmar_directo=bool(formato and periodo))
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -2677,6 +2689,14 @@ def procesar_documento_generico(user, pregunta: str, contexto: dict | None):
                 return _respuesta_documento_sin_resultado(user, ta)
             return None
         formato = detectar_formato(texto)
+        if (formato in ("pdf", "excel", "ambos") and pedido
+                and detectar_periodo(texto)):
+            # Pedido completo en una frase («dame un pdf de ventas de
+            # octubre»): se genera directo. «en pdf», «pasalo a pdf» y demás
+            # seguimientos conservan la vista previa.
+            archivos = _generar_archivos_confirmados(user, context, cfg, formato)
+            if archivos is not None:
+                return _respuesta_generado(user, cfg, formato, archivos, ta)
         _guardar_confirmacion(user, cfg, formato, texto, ta)
         return _respuesta_confirmacion(cfg, formato)
     except Exception:
