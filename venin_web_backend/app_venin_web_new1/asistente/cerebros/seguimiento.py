@@ -363,7 +363,11 @@ _RE_INICIO_SEGUIMIENTO = _re.compile(
 
 
 _RE_COMPARACION_CONTINUACION = _re.compile(
-    r"^\s*(?:y\s+|ahora\s+)?(?:comparad[oa]\s+(?:con|vs|contra)\b|"
+    r"^\s*(?:(?:y|ahora)\s+){0,2}(?:"
+    r"comparal[oa]s?\s+(?:con|vs|contra)\b|"
+    r"(?:(?:los?|las?)\s+)?(?:puedes|podrias)\s+"
+    r"comparar(?:l[oa]s?)?\s+(?:con|vs|contra)\b|"
+    r"comparad[oa]\s+(?:con|vs|contra)\b|"
     r"compar[ae]\s+(?:con|vs|contra)\b|vs\b|versus\b|contra\b)",
     _re.IGNORECASE,
 )
@@ -384,9 +388,18 @@ _RE_CONTINUACION_PERIODO = _re.compile(
 _RE_TEMA_CONSULTA = _re.compile(
     r"\b(productos?|clientes?|proveedores?|marcas?|vendedores?|"
     r"inventarios?|stocks?|articulos?|categorias?|"
-    r"ventas?|compras?|facturas?|boletas?|creditos?|cobranzas?|"
+    r"ventas?|vendimos|vendio|vendieron|facturamos|facturaron|facturacion|"
+    r"compras?|facturas?|boletas?|creditos?|cobranzas?|"
     r"notas?\s+de\s+credito|comprobantes?|guias?|transportistas?|"
     r"conductores?|vehiculos?)\b",
+    _re.IGNORECASE,
+)
+
+# Frases de ventas generales: «como nos fue», «como vamos», «como estamos»,
+# «como nos va». Aunque detecten un periodo NO deben seguir el contexto de
+# clientes/productos/marcas; se tratan siempre como consulta de ventas propia.
+_RE_FRASE_VENTAS_GENERAL = _re.compile(
+    r"\bcomo\s+(?:nos\s+(?:fue|va)\b|(?:vamos|estamos|quedamos|salimos)\b)",
     _re.IGNORECASE,
 )
 
@@ -415,10 +428,14 @@ def responder_seguimiento_periodo(context: dict, pregunta: str,
     _q_norm_seg = _qt(pregunta or "").lower().strip()
     _continua_periodo = bool(_RE_CONTINUACION_PERIODO.match(_q_norm_seg))
     _nombra_tema = bool(_RE_TEMA_CONSULTA.search(_q_norm_seg))
+    # «como nos fue en noviembre», «como nos va esta semana», etc. son frases
+    # de ventas generales: aunque detecten un periodo, no deben seguir el
+    # contexto de clientes ni tratarse como continuación de periodo puro.
+    _es_frase_ventas_gral = bool(_RE_FRASE_VENTAS_GENERAL.search(_q_norm_seg))
     # Un pedido de periodo puro («y del año pasado», «en 2025», «esta semana»)
     # no debe secuestrar una consulta que nombra su propio tema
     # («productos mas vendidos de noviembre» tras una lista de clientes).
-    _es_solo_periodo = bool(_per_seg) and (
+    _es_solo_periodo = bool(_per_seg) and not _es_frase_ventas_gral and (
         _continua_periodo
         or (len(_q_norm_seg.split()) <= 6 and not _nombra_tema)
     )
@@ -429,8 +446,12 @@ def responder_seguimiento_periodo(context: dict, pregunta: str,
         # Un periodo suelto sobre un ranking de clientes cambia el periodo de
         # ESE ranking (monto o número de compras). No debe abrir ventas ni
         # consultar el rango de fechas de alta de los clientes.
+        _es_ventas_propias_seg = _es_frase_ventas_gral or bool(_re.search(
+            r"\b(?:vendimos|vendidos?|vendio|vendieron|facturamos|facturados?|facturaron)\b",
+            _q_norm_seg,
+        ))
         _marca_cl_seg = _ta_seg.get("ranking_clientes")
-        if isinstance(_marca_cl_seg, dict):
+        if isinstance(_marca_cl_seg, dict) and not _es_ventas_propias_seg:
             from .clientes import _respuesta_top_clientes_vago
             from ..comun.estado import _armar_pendiente_resultado
             from ..audit_logger import upsert_contexto
@@ -488,7 +509,7 @@ def responder_seguimiento_periodo(context: dict, pregunta: str,
             _dom_seg2 = "nc"
         elif "cliente" in _q_norm_seg:
             _dom_seg2 = "clientes"
-        elif any(k in _q_norm_seg for k in ("venta", "vendimos", "factura", "boleta")):
+        elif any(k in _q_norm_seg for k in ("venta", "vendid", "vendimos", "factura", "boleta")):
             _dom_seg2 = "ventas"
         _ps_ini2, _ps_fin2, _ps_etq2, _ps_gran2 = _per_seg
         _sin_seg = _msg_psd2(context, _dom_seg2, _ps_ini2, _ps_fin2)

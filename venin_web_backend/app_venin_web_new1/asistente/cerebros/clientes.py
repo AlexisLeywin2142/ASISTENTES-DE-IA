@@ -322,6 +322,24 @@ def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float
     if _fin >= _hoy and not _es_historial:
         _fin = _hoy
         _hasta = f" (hasta {_hoy.day:02d}/{_hoy.month:02d})"
+    # Humanizar etiquetas relativas a nombre concreto de periodo
+    _en_etq = "en "
+    if _per:
+        import calendar as _cal_etq
+        _ult_etq = _cal_etq.monthrange(_ini.year, _ini.month)[1]
+        if (_ini.day == 1 and _ini.month == _fin.month
+                and _ini.year == _fin.year and _fin.day == _ult_etq):
+            # Mes completo pasado: "mes pasado" → "noviembre 2026"
+            _etq = f"{_MESES_NOMBRE[_ini.month - 1].lower()} {_ini.year}"
+        elif _etq.startswith("año "):
+            # "año 2026" → "2026"
+            _etq = _etq[4:]
+        if _ini == _fin:
+            # Día único: "hoy (DD/MM)" sin preposición "en"
+            _etq = (f"hoy ({_ini.day:02d}/{_ini.month:02d})"
+                    if _ini == _hoy else f"el {_ini.day:02d}/{_ini.month:02d}/{_ini.year}")
+            _hasta = ""
+            _en_etq = ""
     _sql = (
         "SELECT COALESCE(c.nombre,'') AS nombre, COALESCE(c.apellidos,'') AS apellidos, "
         "COUNT(*) AS comprobantes, ROUND(SUM(f.total),2) AS total_comprado, "
@@ -348,14 +366,14 @@ def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float
         return _resp_vaga("No pude obtener los clientes en este momento. ¿Lo intentamos de nuevo?")
     if not _filas:
         return _resp_vaga(
-            f"No hay clientes con compras en {_etq}{_hasta} en tu sucursal. "
+            f"No hay clientes con compras {_en_etq}{_etq}{_hasta} en tu sucursal. "
             "¿Quieres probar con otro periodo?"
         )
     _encabezado = ("clientes que hicieron más compras" if por_cantidad
                    else "clientes que más compraron")
     _prefijo = (
         f"Desde el 01/07/2026 hasta hoy, los {_encabezado} son:"
-        if _es_historial else f"Los {_encabezado} en {_etq}{_hasta} son:"
+        if _es_historial else f"Los {_encabezado} {_en_etq}{_etq}{_hasta} son:"
     )
     _pag = ("¿Lo quieres en tabla o comparado con el periodo anterior?" if con_grafico
             else "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?")
@@ -838,8 +856,12 @@ def _rank_mc_clientes(pregunta_original):
 def detectar_ranking_clientes(pregunta_original, accion, _pend_vago=None,
                               _vago_resuelto=False, _es_reporte_vago=False):
     """True si corresponde el ranking de clientes por monto o cantidad."""
+    from .seguimiento import _RE_FRASE_VENTAS_GENERAL as _re_vg_det
+    _q_det = _qt(pregunta_original or "").lower()
     return bool(not _pend_vago and not _vago_resuelto and not accion
-                and not _es_reporte_vago and _rank_mc_clientes(pregunta_original))
+                and not _es_reporte_vago
+                and not _re_vg_det.search(_q_det)
+                and _rank_mc_clientes(pregunta_original))
 
 
 def responder_ranking_clientes(context, pregunta, pregunta_original, accion,

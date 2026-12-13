@@ -81,7 +81,9 @@ def _fmt_money(valor) -> str:
 
 def calcular(context: dict, pregunta: str) -> dict | None:
     """Devuelve los datos reales del resumen o None si no aplica."""
-    if not es_resumen(pregunta):
+    from .seguimiento import _RE_FRASE_VENTAS_GENERAL as _re_vg_calc
+    _t_calc = _qt(pregunta or "").lower()
+    if not es_resumen(pregunta) and not _re_vg_calc.search(_t_calc):
         return None
     rango = _rango(pregunta)
     if not rango:
