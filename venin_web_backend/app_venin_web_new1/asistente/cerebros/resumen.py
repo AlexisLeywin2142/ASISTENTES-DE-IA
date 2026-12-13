@@ -140,8 +140,32 @@ def calcular(context: dict, pregunta: str) -> dict | None:
     mejor_valor = f"{mejor[0]:%d/%m}" if mejor else "—"
     mejor_detalle = _fmt_money(mejor[5]) if mejor else "Sin ventas"
 
-    # Comparación con el periodo inmediatamente anterior, mismos días.
-    ini_ant, fin_ant = inicio - timedelta(days=n_dias), inicio - timedelta(days=1)
+    # Comparación: mes completo → mes anterior completo;
+    # mes en curso (parcial) → mismos días del mes anterior; otro → mismo nº de días.
+    _es_mes_completo = (
+        gran == "mes" and inicio.day == 1 and
+        (fin + timedelta(days=1)).month != fin.month
+    )
+    _es_mes_parcial = (
+        gran == "mes" and inicio.day == 1 and
+        fin == hoy and not _es_mes_completo
+    )
+    if _es_mes_completo:
+        fin_ant = inicio - timedelta(days=1)
+        ini_ant = fin_ant.replace(day=1)
+        _label_comp = "mes anterior"
+    elif _es_mes_parcial:
+        _prev_fin = inicio - timedelta(days=1)
+        ini_ant = _prev_fin.replace(day=1)
+        fin_ant = _prev_fin.replace(day=fin.day)
+        _MESES_NOMBRES_RES = ["enero", "febrero", "marzo", "abril", "mayo", "junio",
+                              "julio", "agosto", "septiembre", "octubre", "noviembre",
+                              "diciembre"]
+        _label_comp = f"mismos días de {_MESES_NOMBRES_RES[ini_ant.month - 1]}"
+    else:
+        ini_ant = inicio - timedelta(days=n_dias)
+        fin_ant = inicio - timedelta(days=1)
+        _label_comp = "periodo anterior"
     sql_ant = _sql_ventas(ini_ant, fin_ant, suc)
     try:
         with connection.cursor() as cur:
@@ -154,7 +178,7 @@ def calcular(context: dict, pregunta: str) -> dict | None:
     if total_ant and total_ant > 0:
         pct = ((total - total_ant) / total_ant) * 100
         # Palabras en vez de flechas: reportlab/Helvetica no las renderiza bien.
-        variacion = f"{'Subió' if pct >= 0 else 'Bajó'} {abs(pct):.1f}% vs periodo anterior"
+        variacion = f"{'Subió' if pct >= 0 else 'Bajó'} {abs(pct):.1f}% vs {_label_comp}"
     elif total_ant == 0:
         variacion = "Sin comparación: periodo anterior sin ventas"
     else:
@@ -198,7 +222,7 @@ def calcular(context: dict, pregunta: str) -> dict | None:
     atend_txt = f"atendido{'s' if clientes != 1 else ''}"
     dia_txt = f"{n_dias} día{'s' if n_dias != 1 else ''}"
     titulo = f"Resumen de ventas — {etiqueta.lower()}"
-    _variacion_corta = variacion.split(" vs periodo", 1)[0]
+    _variacion_corta = variacion.split(" vs ", 1)[0]
     tarjetas = [
         {"etiqueta": "Total vendido", "valor": _fmt_money(total),
          "detalle": _variacion_corta, "principal": True},
@@ -214,9 +238,10 @@ def calcular(context: dict, pregunta: str) -> dict | None:
         tarjetas.append({"etiqueta": "Mejor día", "valor": mejor_valor,
                          "detalle": mejor_detalle})
 
+    _nota_dias = " (mismo número de días)" if _label_comp == "periodo anterior" else ""
     puntos = [
         f"Ventas {fecha_txt} ({dia_txt}): {_fmt_money(total)}.",
-        f"{variacion} (mismo número de días).",
+        f"{variacion}{_nota_dias}.",
         f"{comp_txt}" + (f" ({doc_txt})" if doc_txt else "")
         + f"; ticket promedio {_fmt_money(ticket)}.",
         f"Clientes atendidos: {cli_txt}.",
@@ -280,6 +305,7 @@ def calcular(context: dict, pregunta: str) -> dict | None:
         "etiqueta": etiqueta,
         "inicio": inicio,
         "fin": fin,
+        "gran": gran,
         "tarjetas": tarjetas,
         "puntos": puntos,
         "conclusion": (
