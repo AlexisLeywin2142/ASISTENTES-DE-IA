@@ -424,6 +424,11 @@ def responder_seguimiento_periodo(context: dict, pregunta: str,
     from .clientes import _es_clientes_nuevos
     from .ventas import _es_vendedor
     from .resumen import calcular as _calcular_resumen
+    # «compáralo con X» / «y ahora los puedes comparar con X» deben ir a
+    # _responder_comparar_con (prechecks_python), no aquí.
+    from .grafico import _RE_COMPARAR_CON as _RE_CC_SEG
+    if _RE_CC_SEG.match(pregunta):
+        return None
     _per_seg = _detectar_periodo_simple(pregunta)
     _q_norm_seg = _qt(pregunta or "").lower().strip()
     _continua_periodo = bool(_RE_CONTINUACION_PERIODO.match(_q_norm_seg))
