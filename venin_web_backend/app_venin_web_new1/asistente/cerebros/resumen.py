@@ -469,6 +469,13 @@ def _procesar_resumen_alertas(user, pregunta: str, context: dict,
         if k in datos:
             tema_guardar["ra_" + k] = _json_global.dumps(datos[k], ensure_ascii=False,
                                                           default=str)
+    # Establecer contexto de periodo ventas para que «compáralo con X» funcione.
+    if clase == "resumen" and datos.get("inicio") and datos.get("fin"):
+        tema_guardar["categoria"] = "financiero"
+        tema_guardar["fecha_inicio"] = str(datos["inicio"])
+        tema_guardar["fecha_fin"] = str(datos["fin"])
+        tema_guardar["periodo_etiqueta"] = str(datos.get("etiqueta") or "")
+        tema_guardar["granularidad"] = str(datos.get("gran") or "")
     upsert_contexto(
         user.id,
         nuevo_turno={"pregunta": texto[:300], "resumen": datos["respuesta"][:300],
