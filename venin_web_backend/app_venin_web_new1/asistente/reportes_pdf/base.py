@@ -51,6 +51,9 @@ _PIE_TEXTO = ("Generado automáticamente por el Asistente Conversacional "
 # color: el logo y el resto de la paleta semántica (verde/rojo de variaciones)
 # no se modifican.
 _COLOR_VAR = ContextVar("serpico_pdf_color", default=None)
+# Color exclusivo del gráfico (barras/líneas). Si no se pidió, el gráfico usa
+# el color principal del documento.
+_COLOR_GRAFICO_VAR = ContextVar("serpico_pdf_color_grafico", default=None)
 _re_hex = _re_hex.compile(r"^#[0-9a-f]{6}$")
 _COLORES = {
     "azul": AZUL,
@@ -65,6 +68,17 @@ _LOGO = Path(__file__).resolve().parent / "assets" / "logo_serpico_pdf.png"
 def _principal():
     """Color principal vigente (azul Serpico por defecto)."""
     return _COLOR_VAR.get() or AZUL
+
+
+def _colores_grafico():
+    """Colores pedidos solo para el gráfico, o None si no se pidió."""
+    return _COLOR_GRAFICO_VAR.get()
+
+
+def _principal_grafico():
+    """Primer color del gráfico; si no se pidió, el principal del documento."""
+    colores = _colores_grafico()
+    return (colores[0] if colores else None) or _principal()
 
 
 def resolver_color(nombre: str):
@@ -89,6 +103,21 @@ def color_tema(nombre: str):
         yield
     finally:
         _COLOR_VAR.reset(token)
+
+
+@contextmanager
+def color_grafico(nombre: str, nombre_2: str = None):
+    """Contexto que aplica color(es) solo al gráfico, sin tocar el documento."""
+    colores = []
+    for nombre_i in (nombre, nombre_2):
+        _, color_i = resolver_color(nombre_i)
+        if color_i is not None:
+            colores.append(color_i)
+    token = _COLOR_GRAFICO_VAR.set(tuple(colores) if colores else None)
+    try:
+        yield
+    finally:
+        _COLOR_GRAFICO_VAR.reset(token)
 
 
 def _logo_flowable():
@@ -702,7 +731,7 @@ def _grafico_base(titulo: str, etiquetas: list, valores: list, ancho: float,
         chart.x, chart.y, chart.width, chart.height = 45, eje_y, ancho - 70, alto_eje
         chart.data = [valores]
         chart.categoryAxis.categoryNames = _display
-        chart.lines[0].strokeColor = _principal()
+        chart.lines[0].strokeColor = _principal_grafico()
         chart.lines[0].strokeWidth = 2
         chart.valueAxis.valueMin = 0
     else:
@@ -710,7 +739,7 @@ def _grafico_base(titulo: str, etiquetas: list, valores: list, ancho: float,
         chart.x, chart.y, chart.width, chart.height = 45, eje_y, ancho - 70, alto_eje
         chart.data = [valores]
         chart.categoryAxis.categoryNames = _display
-        chart.bars[0].fillColor = _principal()
+        chart.bars[0].fillColor = _principal_grafico()
         chart.valueAxis.valueMin = 0
         # Sin borde negro: reportlab lo pone por defecto y se duplica sobre
         # la barra del día con valor máximo.
@@ -783,7 +812,7 @@ def grafico_barras_agrupadas(titulo: str, etiquetas: list, series: list,
     estilos = _estilos()
     if not etiquetas or not series:
         return []
-    colores = list(colores or [GRIS, _principal()])
+    colores = list(colores or _colores_grafico() or [GRIS, _principal()])
     drawing = Drawing(ancho, 190)
     chart = VerticalBarChart()
     chart.x, chart.y, chart.width, chart.height = 45, 35, ancho - 70, 130
@@ -843,7 +872,7 @@ def grafico_barras_horizontales(titulo: str, etiquetas: list, valores: list,
     chart.data = [valores]
     chart.categoryAxis.categoryNames = etiquetas
     chart.valueAxis.valueMin = 0
-    chart.bars[0].fillColor = _principal()
+    chart.bars[0].fillColor = _principal_grafico()
     chart.bars[(0, len(valores) - 1)].fillColor = NARANJA
     chart.categoryAxis.labels.fontName = "Helvetica"
     chart.categoryAxis.labels.fontSize = 6.5
