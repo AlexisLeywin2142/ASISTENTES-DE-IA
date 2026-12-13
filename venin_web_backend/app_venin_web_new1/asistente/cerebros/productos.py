@@ -130,12 +130,21 @@ def _respuesta_top_productos_vago(context: dict, max_rows: int,
         )
     _nota_tp = (f"Solo {len(_filas_tp)} disponibles" if len(_filas_tp) < (limite or 10)
                 else "")
-    _txt_tp = (
-        f"Los productos más vendidos en {_etq.lower()}{_hasta}: "
-        + f"**{len(_filas_tp)} producto{'s' if len(_filas_tp) != 1 else ''}** con ventas. "
-        + (_nota_tp + " " if _nota_tp else "")
-        + "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?"
-    )
+    if limite == 1 and len(_filas_tp) == 1:
+        _f_tp = _filas_tp[0]
+        _txt_tp = (
+            f"El producto más vendido en {_etq.lower()}{_hasta}: "
+            f"**{_f_tp[0]}**, con {int(round(float(_f_tp[1] or 0)))} unidades "
+            f"y S/ {float(_f_tp[2] or 0):,.2f}. "
+            "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?"
+        )
+    else:
+        _txt_tp = (
+            f"Los productos más vendidos en {_etq.lower()}{_hasta}: "
+            + f"**{len(_filas_tp)} producto{'s' if len(_filas_tp) != 1 else ''}** con ventas. "
+            + (_nota_tp + " " if _nota_tp else "")
+            + "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?"
+        )
     _lista_ranking_tp = _construir_lista_ranking(
         f"Productos más vendidos — {_etq}",
         ["Producto", "Unidades", "Total"],

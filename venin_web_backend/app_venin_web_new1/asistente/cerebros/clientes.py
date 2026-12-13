@@ -860,6 +860,11 @@ def responder_ranking_clientes(context, pregunta, pregunta_original, accion,
             _ta_rank = ((contexto_activo or {}).get("tema_activo") or {})
             _per_mc = (_ta_rank.get("periodo_etiqueta")
                        or _ta_rank.get("periodo") or None)
+        _limite_mc = _detectar_limite_pedido(pregunta_original)
+        if not _per_mc and _limite_mc:
+            # «top 3 clientes que más compraron»: ya hay una cifra pedida; en
+            # lugar de interrogar por el periodo se usa el mes en curso.
+            _per_mc = "este mes"
         if not _per_mc:
             _txt_mc, _tbl_mc, _ops_mc = _pregunta_periodo_vago(
                 "clientes", "mas_compran")
@@ -884,6 +889,12 @@ def responder_ranking_clientes(context, pregunta, pregunta_original, accion,
             "fecha_inicio": _resp_mc.get("fecha_inicio") or "",
             "fecha_fin": _resp_mc.get("fecha_fin") or "",
             "idclientes": _resp_mc.get("idclientes") or [],
+            # Marca para que un periodo suelto («este mes», «del mes pasado»)
+            # vuelva a este mismo ranking en vez de abrir ventas.
+            "ranking_clientes": {
+                "por_cantidad": bool(_por_cantidad_mc),
+                "limite": int(_limite_mc or 10),
+            },
         })
         _guardar_turno_vago(_resp_mc.get("respuesta", ""), _pend_mc,
                             tema_resp=_ta_mc)

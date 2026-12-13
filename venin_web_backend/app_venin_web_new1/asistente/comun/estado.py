@@ -225,6 +225,10 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
                     "fecha_inicio": _resp_cl.get("fecha_inicio") or "",
                     "fecha_fin": _resp_cl.get("fecha_fin") or "",
                     "idclientes": _resp_cl.get("idclientes") or [],
+                    "ranking_clientes": {
+                        "por_cantidad": str(_filtros_cl.get("orden") or "") == "comprobantes",
+                        "limite": int(pendiente.get("total_filas") or 10),
+                    },
                 })
                 upsert_contexto(
                     context["user_id"],

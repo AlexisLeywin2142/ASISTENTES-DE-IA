@@ -426,6 +426,54 @@ def responder_seguimiento_periodo(context: dict, pregunta: str,
             and not _es_vendedor(pregunta)):
         from .periodos import msg_periodo_sin_datos as _msg_psd2
         _ta_seg = (contexto_activo or {}).get("tema_activo") or {}
+        # Un periodo suelto sobre un ranking de clientes cambia el periodo de
+        # ESE ranking (monto o número de compras). No debe abrir ventas ni
+        # consultar el rango de fechas de alta de los clientes.
+        _marca_cl_seg = _ta_seg.get("ranking_clientes")
+        if isinstance(_marca_cl_seg, dict):
+            from .clientes import _respuesta_top_clientes_vago
+            from ..comun.estado import _armar_pendiente_resultado
+            from ..audit_logger import upsert_contexto
+            _por_cantidad_seg = bool(_marca_cl_seg.get("por_cantidad"))
+            _resp_cl_seg = _respuesta_top_clientes_vago(
+                context, max_rows, start_time, _per_seg[2],
+                por_cantidad=_por_cantidad_seg,
+                limite=int(_marca_cl_seg.get("limite") or 10))
+            if _resp_cl_seg.get("success"):
+                import json as _json_seg
+                from datetime import datetime as _dt_seg
+                _pend_cl_seg = _armar_pendiente_resultado(
+                    _resp_cl_seg, ["tabla", "grafico", "comparacion"],
+                    sujeto=("los clientes que hicieron más compras"
+                            if _por_cantidad_seg
+                            else "los clientes que más compraron"),
+                    categoria="clientes")
+                _ta_cl_seg = {k: v for k, v in _ta_seg.items()
+                              if k not in ("reporte_conv", "pdf_tipo",
+                                           "pdf_datos")}
+                _ta_cl_seg.update({
+                    "categoria": "clientes",
+                    "sql": _resp_cl_seg.get("sql") or "",
+                    "periodo": _resp_cl_seg.get("periodo") or "",
+                    "periodo_etiqueta": _resp_cl_seg.get("periodo_etiqueta") or "",
+                    "fecha_inicio": _resp_cl_seg.get("fecha_inicio") or "",
+                    "fecha_fin": _resp_cl_seg.get("fecha_fin") or "",
+                    "idclientes": _resp_cl_seg.get("idclientes") or [],
+                    "ranking_clientes": _marca_cl_seg,
+                })
+                upsert_contexto(
+                    context["user_id"],
+                    nuevo_turno={
+                        "pregunta": pregunta[:300],
+                        "resumen": _resp_cl_seg.get("respuesta", "")[:300],
+                        "ts": _dt_seg.now().isoformat(),
+                    },
+                    tema_activo=_ta_cl_seg,
+                    pregunta_pendiente=(
+                        _json_seg.dumps(_pend_cl_seg, ensure_ascii=False)
+                        if _pend_cl_seg else None),
+                )
+                return _resp_cl_seg
         _dom_seg = str(_ta_seg.get("categoria") or "ventas").lower()
         _dom_map = {"financiero": "ventas", "ventas": "ventas", "compras": "compras",
                     "cobranzas": "cobranzas", "clientes": "clientes",

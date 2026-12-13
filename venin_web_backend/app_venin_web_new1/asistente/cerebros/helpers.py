@@ -14,13 +14,30 @@ _RE_LIMITE_PEDIDO = _re_h.compile(
     _re_h.IGNORECASE,
 )
 
+# Ranking en singular («el producto más vendido», «el cliente que más compró»)
+# pide una sola fila; sin cifra explícita se asumía el límite por defecto (10).
+_RE_LIMITE_SINGULAR = _re_h.compile(
+    r"\b(?:el|la)\s+(?:producto|art[ií]culo|client[ea]|proveedor|vendedor)\b"
+    r"[^.?!\n]{0,40}\b(?:mas|m[aá]s)\s+(?:vendid\w*|comprad\w*|compr\w*)\b"
+    r"|\b(?:producto|art[ií]culo|client[ea]|proveedor|vendedor)\s+"
+    r"(?:mas|m[aá]s)\s+(?:vendid\w*|comprad\w*|compr\w*)\b",
+    _re_h.IGNORECASE,
+)
+
 
 def _detectar_limite_pedido(texto: str) -> int | None:
-    """Detecta 'los 20', 'top 15', '20 productos' → retorna int (máx 50) o None."""
-    m = _RE_LIMITE_PEDIDO.search(_qt(texto or ""))
+    """Detecta 'los 20', 'top 15', '20 productos' → int (máx 50); None si no hay.
+
+    El singular («el producto más vendido») devuelve 1: el usuario quiere el
+    primero, no el top 10 por defecto.
+    """
+    _t = _qt(texto or "")
+    m = _RE_LIMITE_PEDIDO.search(_t)
     if m:
         n = int(m.group(1) or m.group(2))
         return min(n, 50)
+    if _RE_LIMITE_SINGULAR.search(_t):
+        return 1
     return None
 
 
