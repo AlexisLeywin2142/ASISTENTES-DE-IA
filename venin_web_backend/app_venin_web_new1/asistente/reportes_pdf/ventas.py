@@ -72,10 +72,19 @@ def generar(datos: dict) -> dict:
                 etiquetas_eje, valores, ancho,
             )
         elif _tipo_grafico == "torta":
-            bloques += base.grafico_torta(
-                grafico.get("titulo") or "Ventas por día",
-                etiquetas_eje, valores, ancho,
-            )
+            _torta = dict(datos.get("grafico_torta") or {})
+            if _torta.get("etiquetas") and _torta.get("valores"):
+                bloques += base.grafico_torta(
+                    _torta.get("titulo") or "Ventas por comprobante",
+                    _torta["etiquetas"], _torta["valores"], ancho,
+                    porcentajes=True)
+            else:
+                # Estados antiguos sin datos de torta: barras reales por día.
+                bloques += base.grafico_barras(
+                    grafico.get("titulo") or "Ventas por día",
+                    etiquetas, valores, ancho,
+                    valores_encima=True, etiquetas_eje=etiquetas_eje,
+                    compact=True)
         else:
             bloques += base.grafico_barras(
                 grafico.get("titulo") or "Ventas por día",
@@ -104,7 +113,11 @@ def generar(datos: dict) -> dict:
         bloques += base.tabla(columnas, filas, ancho, datos.get("total"),
                               colores=colores, compact=True)
 
-    bloques += base.conclusion(datos.get("conclusion", ""), ancho, compact=True)
+    conclusion = str(datos.get("conclusion") or "")
+    aviso = str(datos.get("aviso_grafico") or "")
+    if aviso and aviso not in conclusion:
+        conclusion = f"{conclusion} {aviso}".strip()
+    bloques += base.conclusion(conclusion, ancho, compact=True)
 
     return base.construir(
         _TIPO, datos.get("titulo") or "Reporte de ventas",

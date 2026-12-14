@@ -1153,10 +1153,38 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
             )
 
         _tipo_g = tipo_grafico if tipo_grafico in ("linea", "barras", "torta") else "barras"
-        _periodo_g = "mes" if _usar_mes else "día"
+        # La torta compara Facturas vs Boletas (2 tajadas reales), no los días.
+        # Si el filtro deja una sola categoría con valor, se avisa y se usan barras.
+        _torta_valores = [round(_numero(agg.get("facturas_total")), 2),
+                          round(_numero(agg.get("boletas_total")), 2)]
+        _torta_ok = (tuple(docs) == ("FAC", "BOL")
+                     and sum(1 for v in _torta_valores if v > 0) >= 2)
+        _grafico_torta = ({
+            "titulo": "Ventas por comprobante",
+            "etiquetas": ["Facturas", "Boletas"],
+            "valores": _torta_valores,
+        } if _torta_ok else None)
+        _aviso_torta = ""
+        if _tipo_g == "torta" and not _torta_ok:
+            if tuple(docs) == ("FAC",):
+                _aviso_torta = ("La torta necesita al menos 2 categorías; "
+                                "con solo facturas se muestra en barras.")
+            elif tuple(docs) == ("BOL",):
+                _aviso_torta = ("La torta necesita al menos 2 categorías; "
+                                "con solo boletas se muestra en barras.")
+            else:
+                _aviso_torta = ("La torta necesita al menos 2 categorías con "
+                                "valores; se muestra en barras.")
+            _tipo_g = "barras"
+        _periodo_g = "comprobante" if _tipo_g == "torta" else ("mes" if _usar_mes else "día")
         _desc_g = "no aplica para un solo día" if un_solo_dia else _desc_grafico_ventas(_tipo_g, _periodo_g, docs)
+        if _aviso_torta:
+            _desc_g = f"{_aviso_torta} Gráfico en barras."
         cfg.update({
             "tipo_pdf": "ventas",
+            "tipo_grafico": _tipo_g,
+            "grafico_torta": _grafico_torta,
+            "aviso_grafico": _aviso_torta,
             "tarjetas": tarjetas,
             "columnas": ["Fecha", "Comprobante", "Serie", "Número", "Total"],
             "filas": filas_excel,
@@ -1381,6 +1409,8 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
         "filas_excel": cfg["filas"], "total_excel": cfg.get("total"),
         "conclusion": cfg["conclusion"],
         "grafico": cfg.get("grafico"),
+        "grafico_torta": cfg.get("grafico_torta"),
+        "aviso_grafico": cfg.get("aviso_grafico", ""),
         "sin_grafico": cfg.get("sin_grafico", False),
         "tipo_grafico": cfg.get("tipo_grafico", "barras"),
         "meta_reporte": {
@@ -1572,6 +1602,7 @@ def _generar_archivos_confirmados(user, context: dict, cfg: dict,
                     filas=filas, total=cfg.get("total"),
                     tarjetas=cfg.get("tarjetas") or [],
                     grafico=grafico if cfg.get("incluir_grafico", True) else {},
+                    grafico_torta=cfg.get("grafico_torta") if cfg.get("incluir_grafico", True) else None,
                     username=str(context.get("username") or ""),
                 )
             else:

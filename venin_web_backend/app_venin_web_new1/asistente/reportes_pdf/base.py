@@ -815,7 +815,7 @@ def grafico_linea(titulo: str, etiquetas: list, valores: list, ancho: float):
 
 
 def grafico_torta(titulo: str, etiquetas: list, valores: list, ancho: float,
-                  etiquetas_eje: list = None):
+                  etiquetas_eje: list = None, porcentajes: bool = False):
     """Torta/pastel con datos reales; agrupa «Otros» si hay muchas categorías."""
     estilos = _estilos()
     pares = []
@@ -866,9 +866,10 @@ def grafico_torta(titulo: str, etiquetas: list, valores: list, ancho: float,
                             paleta[idx % len(paleta)]),
                            ("BOX", (0, 0), (-1, -1), 0.4, BORDE),
                        ]))
-        filas_leyenda.append([
-            cuadro,
-            Paragraph(f"{_esc(etiqueta)} — S/ {valor:,.2f}", estilo_leyenda)])
+        texto_leyenda = f"{_esc(etiqueta)} — S/ {valor:,.2f}"
+        if porcentajes and total:
+            texto_leyenda += f" ({valor / total * 100:.1f}%)"
+        filas_leyenda.append([cuadro, Paragraph(texto_leyenda, estilo_leyenda)])
     leyenda = Table(filas_leyenda, colWidths=[12, ancho - 12])
     leyenda.setStyle(TableStyle([
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),

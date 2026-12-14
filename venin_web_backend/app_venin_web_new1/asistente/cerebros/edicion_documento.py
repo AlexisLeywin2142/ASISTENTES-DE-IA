@@ -419,17 +419,27 @@ def _pdf_edit_es_color_solo_grafico(texto: str) -> bool:
 
 
 def _pdf_edit_extraer_colores(texto: str):
-    """Extrae uno o dos colores mencionados para el gráfico."""
+    """Extrae uno o dos colores mencionados para el gráfico (también en plural)."""
     t = _qt(str(texto or "")).lower()
+    base_colores = {
+        "azul": "azul", "azules": "azul",
+        "verde": "verde", "verdes": "verde",
+        "rojo": "rojo", "roja": "rojo", "rojas": "rojo", "rojos": "rojo",
+        "naranja": "naranja", "naranjas": "naranja",
+        "gris": "gris", "grises": "gris",
+        "celeste": "celeste", "celestes": "celeste",
+        "amarillo": "amarillo", "amarilla": "amarillo",
+        "amarillos": "amarillo", "amarillas": "amarillo",
+        "morado": "morado", "morada": "morado", "morados": "morado",
+        "moradas": "morado",
+        "negro": "negro", "negra": "negro", "negros": "negro", "negras": "negro",
+        "rosado": "rosado", "rosada": "rosado", "rosados": "rosado",
+        "rosadas": "rosado", "rosa": "rosado", "rosas": "rosado",
+    }
+    patron = r"\b(" + "|".join(sorted(base_colores, key=len, reverse=True)) + r")\b"
     encontrados = []
-    for m in _re.finditer(
-            r"\b(azul|verde|rojo|roja|naranja|gris|celeste|amarillo|morado|"
-            r"negro|rosado|rosa)\b", t):
-        nombre = m.group(1)
-        if nombre == "roja":
-            nombre = "rojo"
-        if nombre == "rosa":
-            nombre = "rosado"
+    for m in _re.finditer(patron, t):
+        nombre = base_colores[m.group(1)]
         if nombre not in encontrados:
             encontrados.append(nombre)
     return encontrados
@@ -517,6 +527,9 @@ def _pdf_edit_regenerar(user: User, estado: dict, titulo: str = None,
     titulo_final = str(titulo or estado.get("titulo") or datos.get("titulo") or "Reporte")
     color_final = str(color or estado.get("color") or "azul")
     datos["titulo"] = titulo_final
+    # Tras una edición la frase original ya no describe el archivo: quitar la
+    # línea «Pregunta: ...» del PDF/Excel para no mostrar filtros obsoletos.
+    datos["pregunta"] = ""
     # Color(es) exclusivos del gráfico: no tocan cabecera, tabla ni tarjetas.
     if color_grafico is not None:
         g = dict(datos.get("grafico") or {})
@@ -586,6 +599,7 @@ def _pdf_edit_regenerar(user: User, estado: dict, titulo: str = None,
                     total=datos.get("total_excel"),
                     tarjetas=datos.get("tarjetas") or [],
                     grafico=datos.get("grafico") or {},
+                    grafico_torta=datos.get("grafico_torta"),
                     username=str(ctx_user.get("username") or ""),
                     columnas=[str(c) for c in columnas],
                     nombre_archivo=nombre_excel,
@@ -1095,6 +1109,18 @@ def _pdf_edit_aplicar_cambio_reporte(user: User, estado: dict, texto: str):
 
     # detectar tipo gráfico pedido
     pide_tipo = _pdf_edit_detectar_tipo_grafico(texto)
+    # Colores en la MISMA frase: «barras rojas», «líneas verdes». Se aplican
+    # junto con el tipo, no se descartan por venir juntos.
+    colores_editar = _pdf_edit_extraer_colores(texto)
+    _mapa_colores = {
+        "azul": "azul", "verde": "verde", "rojo": "rojo",
+        "naranja": "naranja", "gris": "gris", "celeste": "#3b82c4",
+        "amarillo": "#d4a017", "morado": "#7c5cbf", "negro": "#374151",
+        "rosado": "#d96c9a",
+    }
+    color_grafico = _mapa_colores.get(colores_editar[0], colores_editar[0]) if colores_editar else None
+    color_grafico_2 = (_mapa_colores.get(colores_editar[1], colores_editar[1])
+                       if len(colores_editar) > 1 else None)
     # Solo aceptar cambio de tipo cuando el mensaje realmente habla de gráfico/tipo
     # o usa verbo de cambio + tipo. Evita falsos positivos.
     menciona_graf = bool(_re.search(r"\bgrafi\w*|chart\b|barras?\b|linea\w*|torta|pastel|pie\b", t))
@@ -1112,8 +1138,7 @@ def _pdf_edit_aplicar_cambio_reporte(user: User, estado: dict, texto: str):
     # Evitar capturar "pon el grafico en rojo" (color) como tipo.
     if cambio_tipo:
         # si el color es explícito y NO hay palabra de tipo de gráfico, no tocar.
-        colores = _pdf_edit_extraer_colores(texto)
-        if colores and not _re.search(r"\b(?:linea\w*|lineal|barras?|torta|pastel|pie|circular|dona|donut)\b", t):
+        if colores_editar and not _re.search(r"\b(?:linea\w*|lineal|barras?|torta|pastel|pie|circular|dona|donut)\b", t):
             cambio_tipo = False
             pide_tipo = ""
 
@@ -1130,10 +1155,18 @@ def _pdf_edit_aplicar_cambio_reporte(user: User, estado: dict, texto: str):
             datos["tipo_grafico"] = pide_tipo
             estado["datos"] = datos
             estado["esperando"] = ""
+            if colores_editar:
+                estado["color_grafico"] = color_grafico
+                estado["color_grafico_2"] = color_grafico_2
             _pdf_edit_guardar_estado(user, estado)
             _nombre = str(estado.get("nombre") or estado.get("titulo") or "tu reporte").strip()
-            etiqueta = "líneas" if pide_tipo == "linea" else ("torta" if pide_tipo == "torta" else "barras")
-            return _responder_edicion_pdf(user, estado, mensaje=f"Listo, cambié el gráfico de **{_nombre}** a {etiqueta}.")
+            etiqueta = _etiqueta_tipo_grafico(pide_tipo)
+            if colores_editar:
+                etiqueta += f" ({', '.join(colores_editar)})"
+            return _responder_edicion_pdf(
+                user, estado,
+                mensaje=f"Listo, cambié el gráfico de **{_nombre}** a {etiqueta}.",
+                color_grafico=color_grafico, color_grafico_2=color_grafico_2)
         return None
 
     # Re-generar reporte de ventas con filtros reales desde DB.
@@ -1173,21 +1206,33 @@ def _pdf_edit_aplicar_cambio_reporte(user: User, estado: dict, texto: str):
         return _resp_edicion_texto("No pude aplicar ese cambio al reporte. ¿Lo intentamos de nuevo?", "¿Lo intentamos de nuevo?")
 
     datos_nuevos = dict(cfg.get("datos_pdf") or {})
-    # conservar color actual
+    # conservar color actual, o aplicar el que vino en la misma frase
     estado["datos"] = datos_nuevos
     estado["titulo"] = str(cfg.get("nombre") or estado.get("titulo") or "Reporte")
     estado["nombre"] = str(cfg.get("nombre") or estado.get("nombre") or "Reporte")
     estado["esperando"] = ""
+    if colores_editar:
+        estado["color_grafico"] = color_grafico
+        estado["color_grafico_2"] = color_grafico_2
     _pdf_edit_guardar_estado(user, estado)
 
+    tipo_final = str(cfg.get("tipo_grafico") or tipo_nuevo or "barras")
     partes = []
     if es_cambio_docs:
         partes.append(_etiqueta_docs(docs_nuevo))
     if cambio_tipo:
-        partes.append(f"gráfico en {'líneas' if tipo_nuevo == 'linea' else ('torta' if tipo_nuevo == 'torta' else 'barras')}")
+        etiqueta_tipo = _etiqueta_tipo_grafico(tipo_final)
+        if colores_editar:
+            etiqueta_tipo += f" ({', '.join(colores_editar)})"
+        partes.append(f"gráfico en {etiqueta_tipo}")
     detalle = " y ".join(partes) if partes else "el reporte"
     msg = f"Listo, actualicé **{estado['nombre']}**: {detalle}."
-    return _responder_edicion_pdf(user, estado, mensaje=msg)
+    aviso = str(cfg.get("aviso_grafico") or "")
+    if aviso:
+        msg += f" {aviso}"
+    return _responder_edicion_pdf(
+        user, estado, mensaje=msg,
+        color_grafico=color_grafico, color_grafico_2=color_grafico_2)
 
 
 def _etiqueta_docs(docs: tuple) -> str:
@@ -1197,6 +1242,14 @@ def _etiqueta_docs(docs: tuple) -> str:
     if docs == ("BOL",):
         return "solo boletas"
     return "facturas y boletas"
+
+
+def _etiqueta_tipo_grafico(tipo: str) -> str:
+    if tipo == "linea":
+        return "líneas"
+    if tipo == "torta":
+        return "torta"
+    return "barras"
 
 
 def _procesar_edicion_pdf_chat(user: User, pregunta: str,

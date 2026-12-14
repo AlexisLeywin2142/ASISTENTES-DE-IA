@@ -45,7 +45,8 @@ def generar_excel_ventas(pregunta: str = "", titulo: str = "Reporte de ventas",
                          sucursal: str = "", periodo: str = "", filas: list = None,
                          total=None, tarjetas: list = None, grafico: dict = None,
                          username: str = "", nombre_archivo: str = "",
-                         columnas: list = None, color: str = "") -> dict:
+                         columnas: list = None, color: str = "",
+                         grafico_torta: dict = None) -> dict:
     """Genera el .xlsx de ventas con hoja de datos y hoja Resumen."""
     limpiar_archivos_antiguos(horas=RETENCION_HORAS)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -69,6 +70,8 @@ def generar_excel_ventas(pregunta: str = "", titulo: str = "Reporte de ventas",
         "font_size": 10, "num_format": _DATE, "valign": "vcenter"})
     fmt_money = wb.add_format({
         "font_size": 10, "num_format": _MONEY, "align": "right", "valign": "vcenter"})
+    fmt_porcentaje = wb.add_format({
+        "font_size": 10, "num_format": "0.0%", "align": "right", "valign": "vcenter"})
     fmt_total_label = wb.add_format({
         "bold": True, "bg_color": _CREMA, "font_color": acento,
         "top": 1, "top_color": acento})
@@ -200,13 +203,19 @@ def generar_excel_ventas(pregunta: str = "", titulo: str = "Reporte de ventas",
         rs.write(5, col, str(tarjeta.get("detalle", "")), fmt_detalle)
 
     datos = dict(grafico or {})
+    _tipo = str(datos.get("tipo") or datos.get("tipo_grafico") or "column").lower()
+    if any(k in _tipo for k in ("torta", "pastel", "pie", "circular", "dona", "donut")):
+        _torta = dict(grafico_torta or {})
+        if _torta.get("etiquetas") and _torta.get("valores"):
+            datos = dict(_torta)
+            datos["tipo"] = "torta"
+            _tipo = "torta"
     etiquetas = list(datos.get("etiquetas") or [])
     valores = [_monto_real(v) for v in (datos.get("valores") or [])]
     if etiquetas and valores:
         for i, (etq, val) in enumerate(zip(etiquetas, valores)):
             rs.write(2 + i, 7, str(etq), fmt_texto)
             rs.write_number(2 + i, 8, val, fmt_money)
-        _tipo = str(datos.get("tipo") or datos.get("tipo_grafico") or "column").lower()
         if "linea" in _tipo or "lineal" in _tipo:
             tipo_chart = "line"
         elif any(k in _tipo for k in ("torta", "pastel", "pie", "circular", "dona", "donut")):
@@ -230,6 +239,13 @@ def generar_excel_ventas(pregunta: str = "", titulo: str = "Reporte de ventas",
         chart.set_title({"name": titulo_chart})
         if tipo_chart == "pie":
             chart.set_legend({"position": "right"})
+            # La versión de xlsxwriter no expone etiquetas de datos: dejar el
+            # porcentaje calculado en la hoja, junto a la categoría y el S/.
+            total_valores = sum(valores)
+            if total_valores:
+                rs.write(1, 9, "% del total", fmt_meta)
+                for i, val in enumerate(valores):
+                    rs.write_number(2 + i, 9, val / total_valores, fmt_porcentaje)
         else:
             chart.set_x_axis({"name": "Día", "num_font": {"rotation": -45}})
             chart.set_y_axis({"name": "S/", "num_format": _MONEY})
