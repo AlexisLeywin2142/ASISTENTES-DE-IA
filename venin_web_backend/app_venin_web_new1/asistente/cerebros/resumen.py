@@ -594,6 +594,7 @@ def _respuesta_resumen_anual(context: dict, pregunta: str, max_rows: int,
     )
     return {
         "success": True, "tipo_respuesta": "consulta", "pregunta": pregunta,
+        "titulo": f"Resumen de ventas {anio}",
         "respuesta": texto, "explicacion": f"Resumen mensual de ventas de {anio}",
         "mostrar": "grafico" if con_grafico else "tabla", "mostrar_tabla": True,
         "ofrecer_reporte": False, "sugerencia": None,
