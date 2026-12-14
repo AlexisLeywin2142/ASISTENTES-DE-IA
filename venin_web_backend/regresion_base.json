@@ -63,9 +63,9 @@
       "total_vendido"
     ],
     "titulo": "Ventas de octubre 2026",
-    "texto": "Vendimos S/ **105,507.01** en **136** comprobantes",
+    "texto": "En octubre 2026 (01/10 al 31/10) vendimos **S/ 105,507.01** en 136 comprobantes",
     "conclusion": "",
-    "pregunta": "¿Lo quieres ver en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
@@ -90,7 +90,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Vendimos S/ 105,507.01 en 136 comprobantes. ¿Lo quieres ver en tabla, en gráfico"
+    "respuesta_inicio": "En octubre 2026 (01/10 al 31/10) vendimos **S/ 105,507.01** en 136 comprobantes."
   },
   "ultimas_5_ventas__0__ultimas 5 ventas": {
     "success": true,
@@ -184,18 +184,18 @@
       "total"
     ],
     "titulo": "Ventas al crédito pendientes",
-    "texto": "Hay **677** ventas al crédito por cobrar por S/ **530,505.10**. La más antigua es del 02/01 de MULTISERVICIOS FENIX S.R.L",
+    "texto": "Hay **671** ventas al crédito por cobrar por S/ **526,657.54**. La más antigua es del 02/01 de MULTISERVICIOS FENIX S.R.L",
     "conclusion": "",
     "pregunta": "¿Las quieres ver en tabla, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total pendiente",
-        "valor": "S/ 530,505.10",
+        "valor": "S/ 526,657.54",
         "tono": "rojo"
       },
       {
         "etiqueta": "N.° comprobantes",
-        "valor": "677",
+        "valor": "671",
         "tono": "naranja"
       },
       {
@@ -206,7 +206,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hay 677 ventas al crédito por cobrar por S/ 530,505.10. La más antigua es del 02"
+    "respuesta_inicio": "Hay 671 ventas al crédito por cobrar por S/ 526,657.54. La más antigua es del 02"
   },
   "ventas_diciembre__0__ventas de diciembre": {
     "success": true,
@@ -252,9 +252,9 @@
       "total_vendido"
     ],
     "titulo": "Ventas de agosto a octubre 2026",
-    "texto": "Periodo del 01/08 al 31/10. Vendimos S/ **282,498.54** en **338** comprobantes",
+    "texto": "En agosto a octubre 2026 (01/08 al 31/10) vendimos **S/ 282,498.54** en 338 comprobantes",
     "conclusion": "",
-    "pregunta": "¿Lo quieres ver en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
@@ -279,7 +279,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Periodo del 01/08 al 31/10. Vendimos S/ 282,498.54 en 338 comprobantes. ¿Lo quie"
+    "respuesta_inicio": "En agosto a octubre 2026 (01/08 al 31/10) vendimos **S/ 282,498.54** en 338 comp"
   },
   "resumen_anual__0__quiero del todo el anos": {
     "success": true,
@@ -1383,11 +1383,6 @@
         "etiqueta": "Unidades",
         "valor": "148",
         "tono": "verde"
-      },
-      {
-        "etiqueta": "Productos",
-        "valor": "7",
-        "tono": "naranja"
       }
     ],
     "lista": [
@@ -1614,18 +1609,18 @@
       "total"
     ],
     "titulo": "Ventas al crédito pendientes",
-    "texto": "Hay **677** ventas al crédito por cobrar por S/ **530,505.10**. La más antigua es del 02/01 de MULTISERVICIOS FENIX S.R.L",
+    "texto": "Hay **671** ventas al crédito por cobrar por S/ **526,657.54**. La más antigua es del 02/01 de MULTISERVICIOS FENIX S.R.L",
     "conclusion": "",
     "pregunta": "¿Las quieres ver en tabla, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total pendiente",
-        "valor": "S/ 530,505.10",
+        "valor": "S/ 526,657.54",
         "tono": "rojo"
       },
       {
         "etiqueta": "N.° comprobantes",
-        "valor": "677",
+        "valor": "671",
         "tono": "naranja"
       },
       {
@@ -1636,7 +1631,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hay 677 ventas al crédito por cobrar por S/ 530,505.10. La más antigua es del 02"
+    "respuesta_inicio": "Hay 671 ventas al crédito por cobrar por S/ 526,657.54. La más antigua es del 02"
   },
   "notas_credito__0__notas de credito de noviembre": {
     "success": true,
@@ -2666,18 +2661,18 @@
       "total"
     ],
     "titulo": "Ventas al crédito pendientes",
-    "texto": "Hay **677** ventas al crédito por cobrar por S/ **530,505.10**. La más antigua es del 02/01 de MULTISERVICIOS FENIX S.R.L",
+    "texto": "Hay **671** ventas al crédito por cobrar por S/ **526,657.54**. La más antigua es del 02/01 de MULTISERVICIOS FENIX S.R.L",
     "conclusion": "",
     "pregunta": "¿Las quieres ver en tabla, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total pendiente",
-        "valor": "S/ 530,505.10",
+        "valor": "S/ 526,657.54",
         "tono": "rojo"
       },
       {
         "etiqueta": "N.° comprobantes",
-        "valor": "677",
+        "valor": "671",
         "tono": "naranja"
       },
       {
@@ -2688,7 +2683,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hay 677 ventas al crédito por cobrar por S/ 530,505.10. La más antigua es del 02"
+    "respuesta_inicio": "Hay 671 ventas al crédito por cobrar por S/ 526,657.54. La más antigua es del 02"
   },
   "ventas_credito_si__1__si": {
     "success": true,
@@ -2710,13 +2705,13 @@
       "total"
     ],
     "titulo": "Resultado en tabla",
-    "texto": "Aquí tienes la tabla de las ventas al crédito por cobrar (**677** filas)",
+    "texto": "Aquí tienes la tabla de las ventas al crédito por cobrar (**671** filas)",
     "conclusion": "",
     "pregunta": "¿Lo quieres en gráfico o comparado con el mes anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Aquí tienes la tabla de las ventas al crédito por cobrar (677 filas). ¿Lo quiere"
+    "respuesta_inicio": "Aquí tienes la tabla de las ventas al crédito por cobrar (671 filas). ¿Lo quiere"
   },
   "comparacion_setiembre_noviembre__0__quiero compara el mes de setiembre con n": {
     "success": true,
@@ -3243,11 +3238,6 @@
         "etiqueta": "Unidades",
         "valor": "148",
         "tono": "verde"
-      },
-      {
-        "etiqueta": "Productos",
-        "valor": "7",
-        "tono": "naranja"
       }
     ],
     "lista": [
@@ -4431,9 +4421,9 @@
       "total_vendido"
     ],
     "titulo": "Ventas de enero a marzo 2026",
-    "texto": "Periodo del 01/01 al 31/03. Vendimos S/ **225,196.78** en **327** comprobantes",
+    "texto": "En enero a marzo 2026 (01/01 al 31/03) vendimos **S/ 225,196.78** en 327 comprobantes",
     "conclusion": "",
-    "pregunta": "¿Lo quieres ver en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
@@ -4458,7 +4448,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Periodo del 01/01 al 31/03. Vendimos S/ 225,196.78 en 327 comprobantes. ¿Lo quie"
+    "respuesta_inicio": "En enero a marzo 2026 (01/01 al 31/03) vendimos **S/ 225,196.78** en 327 comprob"
   },
   "documentos_menu__0__que tipo de documentos puedes hacer": {
     "success": true,
@@ -5479,7 +5469,7 @@
       "total_comprado"
     ],
     "titulo": "Clientes",
-    "texto": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son: • **10 clientes** con compras • **S/ 54,421.83** en total • **46 compras** realizadas",
+    "texto": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son generaron **S/ 54,421.83** en 46 compras",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -5511,7 +5501,7 @@
       "10 · PEDRO PABLO MEDINA QUISPE · 3 · S/ 3,120.51"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son:\n• **10 clien"
+    "respuesta_inicio": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son generaron **S"
   },
   "ranking_clientes_en_pdf__1__este mes": {
     "success": true,
@@ -5533,7 +5523,7 @@
       "total_comprado"
     ],
     "titulo": "Clientes",
-    "texto": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son: • **10 clientes** con compras • **S/ 54,421.83** en total • **46 compras** realizadas",
+    "texto": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son generaron **S/ 54,421.83** en 46 compras",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -5565,7 +5555,7 @@
       "10 · PEDRO PABLO MEDINA QUISPE · 3 · S/ 3,120.51"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son:\n• **10 clien"
+    "respuesta_inicio": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son generaron **S"
   },
   "ranking_clientes_en_pdf__2__en pdf": {
     "success": true,
@@ -6029,7 +6019,7 @@
       "total_comprado"
     ],
     "titulo": "Clientes",
-    "texto": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son: • **10 clientes** con compras • **S/ 54,421.83** en total • **46 compras** realizadas",
+    "texto": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son generaron **S/ 54,421.83** en 46 compras",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -6061,7 +6051,7 @@
       "10 · PEDRO PABLO MEDINA QUISPE · 3 · S/ 3,120.51"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son:\n• **10 clien"
+    "respuesta_inicio": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son generaron **S"
   },
   "ranking_clientes_anio_pdf__1__este año": {
     "success": true,
@@ -6083,7 +6073,7 @@
       "total_comprado"
     ],
     "titulo": "Clientes",
-    "texto": "Los clientes que más compraron en 2026 (hasta 30/11) son: • **10 clientes** con compras • **S/ 334,392.55** en total • **450 compras** realizadas",
+    "texto": "Los clientes que más compraron en 2026 (hasta 30/11) son generaron **S/ 334,392.55** en 450 compras",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -6115,7 +6105,7 @@
       "10 · ANA MARIA GUTIERREZ FLORES · 41 · S/ 29,006.75"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Los clientes que más compraron en 2026 (hasta 30/11) son:\n• **10 clientes** con "
+    "respuesta_inicio": "Los clientes que más compraron en 2026 (hasta 30/11) son generaron **S/ 334,392."
   },
   "ranking_clientes_anio_pdf__2__en pdf": {
     "success": true,
@@ -6185,7 +6175,7 @@
       "Total",
       "Venta neta (sin IGV)"
     ],
-    "titulo": "Resultado en tabla",
+    "titulo": "Resumen de ventas 2026",
     "texto": "Ventas de **2026** del 01/01 al 30/11: total S/ **995,220.39** (neto S/ **843,407.00**, IGV S/ **151,813.39**) en **1390** comprobantes (**775** facturas y **615** boletas)",
     "conclusion": "",
     "pregunta": "¿Lo comparo con el año anterior o prefieres otro periodo, o te lo preparo como documento (PDF/Excel)?",
@@ -6208,8 +6198,8 @@
     "tiene_tabla": false,
     "tiene_tabla_opciones": false,
     "columnas": [],
-    "titulo": "Resumen de ventas",
-    "texto": "Este reporte tendrá:\n1. **Tarjetas:** registros\n2. **Tabla:** mes, comprobantes, facturas, boletas, venta neta (sin igv), igv (12 filas)\n3. **Gráfico:** Evolución\n\nNombre sugerido: **Resumen de ventas**",
+    "titulo": "Resumen de ventas 2026",
+    "texto": "Este reporte tendrá:\n1. **Tarjetas:** registros\n2. **Tabla:** mes, comprobantes, facturas, boletas, venta neta (sin igv), igv (12 filas)\n3. **Gráfico:** Evolución\n\nNombre sugerido: **Resumen de ventas 2026**",
     "conclusion": "",
     "pregunta": "¿Lo genero así?\n1. Generar en PDF (lo que pediste)\n2. Generar en Excel\n3. Ambos (PDF y Excel)\n4. Cambiar el nombre\n5. Agregar/quitar el gráfico",
     "tarjetas": [],
@@ -6231,14 +6221,14 @@
     "tiene_tabla": false,
     "tiene_tabla_opciones": false,
     "columnas": [],
-    "titulo": "Resumen de ventas",
-    "texto": "Listo. Generé **Resumen de ventas** (PDF).",
+    "titulo": "Resumen de ventas 2026",
+    "texto": "Listo. Generé **Resumen de ventas 2026** (PDF).",
     "conclusion": "",
     "pregunta": "Puedes pedirme, por ejemplo: «cambia el título…», «cambia el color a verde»,\n «agrega la columna cliente», «quita la columna serie» u «ordena por total».\n¿Quieres cambiar algo o generar otro documento?",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Listo. Generé **Resumen de ventas** (PDF)."
+    "respuesta_inicio": "Listo. Generé **Resumen de ventas 2026** (PDF)."
   },
   "clientes_cambio_periodo__0__cuales son nuestros 10 clientes que mas ": {
     "success": true,
@@ -6260,7 +6250,7 @@
       "total_comprado"
     ],
     "titulo": "Clientes",
-    "texto": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son: • **10 clientes** con compras • **S/ 54,421.83** en total • **46 compras** realizadas",
+    "texto": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son generaron **S/ 54,421.83** en 46 compras",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -6292,7 +6282,7 @@
       "10 · PEDRO PABLO MEDINA QUISPE · 3 · S/ 3,120.51"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son:\n• **10 clien"
+    "respuesta_inicio": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son generaron **S"
   },
   "clientes_cambio_periodo__1__este mes": {
     "success": true,
@@ -6314,7 +6304,7 @@
       "total_comprado"
     ],
     "titulo": "Clientes",
-    "texto": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son: • **10 clientes** con compras • **S/ 54,421.83** en total • **46 compras** realizadas",
+    "texto": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son generaron **S/ 54,421.83** en 46 compras",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -6346,7 +6336,7 @@
       "10 · PEDRO PABLO MEDINA QUISPE · 3 · S/ 3,120.51"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son:\n• **10 clien"
+    "respuesta_inicio": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son generaron **S"
   },
   "clientes_cambio_periodo__2__del mes pasado": {
     "success": true,
@@ -6368,7 +6358,7 @@
       "total_comprado"
     ],
     "titulo": "Clientes",
-    "texto": "Los clientes que más compraron en octubre 2026 son: • **10 clientes** con compras • **S/ 52,462.56** en total • **52 compras** realizadas",
+    "texto": "Los clientes que más compraron en octubre 2026 son generaron **S/ 52,462.56** en 52 compras",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -6400,7 +6390,7 @@
       "10 · JOSE LUIS LLANOS VERA · 6 · S/ 3,784.14"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Los clientes que más compraron en octubre 2026 son:\n• **10 clientes** con compra"
+    "respuesta_inicio": "Los clientes que más compraron en octubre 2026 son generaron **S/ 52,462.56** en"
   },
   "clientes_cambio_periodo__3__en pdf": {
     "success": true,
@@ -7199,9 +7189,9 @@
       "total_vendido"
     ],
     "titulo": "Ventas de noviembre 2026",
-    "texto": "Este mes del 01/11 al 30/11 (mes en curso) vendimos S/ **100,650.82** en **114** comprobantes",
+    "texto": "En noviembre 2026 (01/11 al 30/11) vendimos **S/ 100,650.82** en 114 comprobantes",
     "conclusion": "",
-    "pregunta": "¿Lo quieres ver en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
@@ -7226,7 +7216,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Este mes del 01/11 al 30/11 (mes en curso) vendimos S/ 100,650.82 en 114 comprob"
+    "respuesta_inicio": "En noviembre 2026 (01/11 al 30/11) vendimos **S/ 100,650.82** en 114 comprobante"
   },
   "comparacion_continuacion_mes__1__y comparado con octubre": {
     "success": true,
@@ -10116,9 +10106,9 @@
       "total_vendido"
     ],
     "titulo": "Ventas de noviembre 2026",
-    "texto": "Este mes del 01/11 al 30/11 (mes en curso) vendimos S/ **100,650.82** en **114** comprobantes",
+    "texto": "En noviembre 2026 (01/11 al 30/11) vendimos **S/ 100,650.82** en 114 comprobantes",
     "conclusion": "",
-    "pregunta": "¿Lo quieres ver en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
@@ -10143,7 +10133,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Este mes del 01/11 al 30/11 (mes en curso) vendimos S/ 100,650.82 en 114 comprob"
+    "respuesta_inicio": "En noviembre 2026 (01/11 al 30/11) vendimos **S/ 100,650.82** en 114 comprobante"
   },
   "mes_anterior_al_visto_consulta__1__ahora lo quiero del mes anterior": {
     "success": true,
@@ -10166,9 +10156,9 @@
       "total_vendido"
     ],
     "titulo": "Ventas de octubre 2026",
-    "texto": "Vendimos S/ **105,507.01** en **136** comprobantes",
+    "texto": "En octubre 2026 (01/10 al 31/10) vendimos **S/ 105,507.01** en 136 comprobantes",
     "conclusion": "",
-    "pregunta": "¿Lo quieres ver en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
+    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total vendido",
@@ -10193,7 +10183,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Vendimos S/ 105,507.01 en 136 comprobantes. ¿Lo quieres ver en tabla, en gráfico"
+    "respuesta_inicio": "En octubre 2026 (01/10 al 31/10) vendimos **S/ 105,507.01** en 136 comprobantes."
   },
   "mes_anterior_al_visto_confirmacion__0__reporte de ventas de noviembre 2026": {
     "success": true,
