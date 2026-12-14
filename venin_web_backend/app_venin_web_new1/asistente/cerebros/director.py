@@ -273,6 +273,14 @@ def dirigir_flujo_principal(
     if _resp_rank_cl_seg is not None:
         return _resp_rank_cl_seg
 
+    # «quiero las 3», «todas», «del mes pasado» sobre un ranking de marcas
+    _resp_rank_m_seg = procesar_router(
+        "ranking_marcas_seguimiento", context=context, pregunta=pregunta,
+        contexto_activo=contexto_activo, start_time=start_time,
+        max_rows=max_rows)
+    if _resp_rank_m_seg is not None:
+        return _resp_rank_m_seg
+
     # ── Seguimiento corto de periodo (ej. "y del año pasado", "en 2025") ─────
     _resp_seg = procesar_router(
         "seguimiento_periodo", context=context, pregunta=pregunta,

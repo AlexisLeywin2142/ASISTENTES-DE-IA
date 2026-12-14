@@ -927,7 +927,8 @@ def responder_ranking_clientes(context, pregunta, pregunta_original, accion,
             _resp_mc, ["tabla", "grafico", "comparacion"],
             sujeto=("los clientes que hicieron más compras" if _por_cantidad_mc
                     else "los clientes que más compraron"), categoria="clientes")
-        _ta_mc = {k: v for k, v in _ta_vago.items() if k != "reporte_conv"}
+        _ta_mc = {k: v for k, v in _ta_vago.items()
+                  if k not in ("reporte_conv", "ranking_productos", "ranking_marcas")}
         _ta_mc.update({
             "categoria": "clientes", "sql": _resp_mc.get("sql") or "",
             "periodo": _resp_mc.get("periodo") or "",
@@ -1011,7 +1012,8 @@ def responder_ranking_clientes_seguimiento(context, pregunta, contexto_activo,
                 else "los clientes que más compraron"),
         categoria="clientes")
     _ta_nuevo = {k: v for k, v in _ta.items()
-                 if k not in ("reporte_conv", "pdf_tipo", "pdf_datos")}
+                 if k not in ("reporte_conv", "pdf_tipo", "pdf_datos",
+                              "ranking_productos", "ranking_marcas")}
     _ta_nuevo.update({
         "categoria": "clientes",
         "sql": _resp.get("sql") or "",

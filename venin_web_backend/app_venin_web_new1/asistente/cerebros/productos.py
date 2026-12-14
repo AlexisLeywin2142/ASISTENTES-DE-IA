@@ -209,7 +209,7 @@ _TOP_PRODUCTOS_RE = _re.compile(
 def _tema_ranking_productos(tema_activo, pregunta, periodo, limite):
     """Tema activo con la marca del ranking para encadenar seguimientos."""
     _ta = {k: v for k, v in (tema_activo or {}).items()
-           if k != "reporte_conv"}
+           if k not in ("reporte_conv", "ranking_clientes", "ranking_marcas")}
     _ta["ranking_productos"] = {
         "pregunta": str(pregunta or "")[:200],
         "periodo": str(periodo or ""),

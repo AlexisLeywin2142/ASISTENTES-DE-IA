@@ -16,8 +16,8 @@ from django.db import connection
 from ..audit_logger import log_query, upsert_contexto
 from ..comun.estado import _armar_pendiente_resultado
 from .periodos import _qt, _detectar_periodo_simple, _es_anio, _MESES_NOMBRE
+from .helpers import serialize_cell_value, _construir_lista_ranking, _detectar_limite_pedido
 from .vagos import _resp_vaga
-from .helpers import serialize_cell_value, _construir_lista_ranking
 
 logger = logging.getLogger(__name__)
 
@@ -545,9 +545,18 @@ def _respuesta_marcas(context: dict, pregunta: str, start_time: float,
         "preguntas_relacionadas": [], "tarjetas": _tarjetas,
         "lista_ranking": _lista_ranking,
     }
+    _tema_extra_m = None
+    if _accion == "top":
+        _tema_extra_m = {
+            "ranking_marcas": {"es_plural": _es_plural, "limite": len(_filas_mostrar)},
+            "fecha_inicio": _ini.isoformat(),
+            "fecha_fin": _fin.isoformat(),
+            "periodo_etiqueta": _etq,
+            "periodo": _etq,
+        }
     return _log_y_guardar_marcas(
         context, pregunta, _sql, _filas_mostrar, _txt, start_time,
-        _cat, _r, _titulo)
+        _cat, _r, _titulo, tema_extra=_tema_extra_m)
 
 
 # ── Entrada del router: bloque de marcas movido desde flujo_principal ────────
@@ -564,3 +573,162 @@ def responder_marcas(context: dict, pregunta: str, start_time: float,
                      max_rows: int):
     """Reutiliza el handler de marcas ya existente."""
     return _respuesta_marcas(context, pregunta, start_time, max_rows)
+
+
+def _sql_ventas_top_lim(context, inicio, fin, limite):
+    """SQL de ranking de marcas con límite variable (1–50)."""
+    n = max(1, min(int(limite or 10), 50))
+    lineas = [
+        "SELECT TRIM(a.marca) AS marca,",
+        " ROUND(SUM(df.cantidad * df.preuni), 2) AS total_vendido,",
+        " SUM(df.cantidad) AS unidades",
+        "FROM detfactu df",
+        "JOIN factura f ON f.idfactura = df.idfactura",
+        "JOIN articulos a ON a.idproduct = df.idproduct",
+        "WHERE f.estado != 'ANU' AND f.documen IN ('FAC', 'BOL')",
+        "  AND f.fecha BETWEEN %s AND %s AND DATE(f.fecha) <= CURDATE()",
+        "  AND a.marca IS NOT NULL AND TRIM(a.marca) NOT IN ('', '-')",
+    ]
+    suc = _filtro_sucursal(context)
+    if suc:
+        lineas.append(suc)
+    lineas += [" GROUP BY TRIM(a.marca)", " ORDER BY total_vendido DESC", f"LIMIT {n}"]
+    return "\n".join(lineas)
+
+
+def _respuesta_top_marcas_vago(context, start_time, ini, fin, etq, limite):
+    """Ejecuta el ranking top de marcas con periodo y límite ya conocidos (seguimiento)."""
+    _suc_txt = ("todas las sucursales" if context.get("is_admin")
+                else context.get("sucursal_nombre") or "tu sucursal")
+    _rango = f"en {etq}"
+    _sql = _sql_ventas_top_lim(context, ini, fin, limite)
+    _params = [ini.isoformat(), fin.isoformat()]
+    try:
+        with connection.cursor() as _cur:
+            _cur.execute(_sql, _params)
+            _filas = [[str(r[0] or ""), serialize_cell_value(r[1]),
+                       serialize_cell_value(r[2])] for r in _cur.fetchall()]
+    except Exception as _e:
+        logger.warning("top marcas vago: %s", _e)
+        return {"success": False}
+    if not _filas:
+        return {"success": False}
+    _filas_mostrar = _filas
+    _mejor = _filas_mostrar[0]
+    _total_marcas = sum(float(f[1] or 0) for f in _filas_mostrar)
+    _unidades_marcas = sum(float(f[2] or 0) for f in _filas_mostrar)
+    _titulo = f"Marcas más vendidas — {etq}"
+    _txt = (
+        f"Las {len(_filas_mostrar)} marcas más vendidas {_rango} generaron "
+        f"**S/ {_total_marcas:,.2f}** en {_suc_txt}. "
+        "¿Quieres ver los productos de alguna marca o compararlas entre sí?"
+    )
+    _tarjetas = [
+        {"etiqueta": f"N.º 1: {_nombre_display(_mejor[0])}",
+         "valor": f"S/ {float(_mejor[1] or 0):,.2f}", "tono": "azul",
+         "principal": True},
+        {"etiqueta": f"Total (top {len(_filas_mostrar)})",
+         "valor": f"S/ {_total_marcas:,.2f}", "tono": "verde"},
+        {"etiqueta": "Unidades totales",
+         "valor": f"{_unidades_marcas:,.0f}", "tono": "naranja"},
+    ]
+    _cols = ["Marca", "Total vendido", "Unidades"]
+    _lista_ranking = _construir_lista_ranking(
+        _titulo, _cols,
+        [[_nombre_display(f[0]), f"S/ {float(f[1] or 0):,.2f}", f"{float(f[2] or 0):,.0f}"]
+         for f in _filas_mostrar],
+    )
+    _r = {
+        "success": True, "tipo_respuesta": "consulta", "pregunta": "",
+        "categoria": "top_marca", "titulo": _titulo, "respuesta": _txt,
+        "explicacion": _titulo, "mostrar": "texto", "mostrar_tabla": False,
+        "ofrecer_reporte": False, "sugerencia": None,
+        "puede_generar_reporte": False, "plantilla_disponible": None,
+        "columnas": _cols, "filas": _filas_mostrar,
+        "total_filas": len(_filas_mostrar), "totales": {},
+        "tiene_grafico": False, "grafico_tipo": "ninguno",
+        "grafico_solicitado": False, "opciones": None, "log_id": None,
+        "tiempo_ms": round((time.time() - start_time) * 1000, 2),
+        "sucursal": context.get("sucursal_nombre") or "",
+        "max_rows_alcanzado": False, "columnas_opcionales": [],
+        "preguntas_relacionadas": [], "tarjetas": _tarjetas,
+        "lista_ranking": _lista_ranking,
+    }
+    _tema_extra = {
+        "ranking_marcas": {"es_plural": True, "limite": len(_filas_mostrar)},
+        "fecha_inicio": ini.isoformat(),
+        "fecha_fin": fin.isoformat(),
+        "periodo_etiqueta": etq,
+        "periodo": etq,
+    }
+    return _log_y_guardar_marcas(
+        context, "", _sql, _filas_mostrar, _txt, start_time,
+        "top_marca", _r, "top marcas", tema_extra=_tema_extra)
+
+
+# ── Seguimiento del ranking de marcas (periodo o cantidad) ────────────────────
+
+_RE_TODOS_RANKING_MARCAS = _re.compile(
+    r"^\s*tod[oa]s?\s*(?:las\s+marcas?)?\s*$",
+    _re.IGNORECASE,
+)
+_RE_RANKING_MARCAS_NO = _re.compile(
+    r"\b(?:cuant[oa]s?|vendimos|compramos|facturamos|comparar|comparamos|"
+    r"grafic\w*|tabla|pdf|excel|documento|reporte|resumen|alert\w*)\b",
+    _re.IGNORECASE,
+)
+
+
+def responder_ranking_marcas_seguimiento(context, pregunta, contexto_activo,
+                                         start_time, max_rows=100):
+    """«quiero las 3», «todas», «pero de noviembre» sobre el ranking de marcas activo."""
+    from .seguimiento import _RE_CONTINUACION_PERIODO, _RE_TEMA_CONSULTA
+    _ta = (contexto_activo or {}).get("tema_activo") or {}
+    _marca_m = _ta.get("ranking_marcas")
+    if not isinstance(_marca_m, dict):
+        return None
+    _t = _qt(pregunta or "").lower().strip().rstrip(".!?¡¿ ")
+    if not _t:
+        return None
+    if _RE_RANKING_MARCAS_NO.search(_t):
+        return None
+    if _intencion_marca(_t, _marcas_reales()):
+        return None
+    _per = _detectar_periodo_simple(_t)
+    _lim = _detectar_limite_pedido(_t)
+    _es_todos = bool(_RE_TODOS_RANKING_MARCAS.match(_t))
+    _nombra_otro = bool(_RE_TEMA_CONSULTA.search(_t))
+    _solo_periodo = (bool(_per) and not _nombra_otro
+                     and (bool(_RE_CONTINUACION_PERIODO.match(_t))
+                          or len(_t.split()) <= 6))
+    _solo_limite = (_lim is not None and not _per and not _nombra_otro
+                    and len(_t.split()) <= 5)
+    if not (_solo_periodo or _solo_limite or _es_todos):
+        return None
+    if _per:
+        _ini, _fin, _etq = _per[0], _per[1], _per[2]
+        if _etq in ("mes pasado", "mes anterior", "ultimo mes"):
+            _etq = f"{_MESES_NOMBRE[_ini.month - 1].lower()} {_ini.year}"
+        elif _etq in ("semana pasada", "semana anterior"):
+            _etq = (f"semana del {_ini.day:02d}/{_ini.month:02d}"
+                    f" al {_fin.day:02d}/{_fin.month:02d}")
+        elif _etq in ("año pasado", "ano pasado"):
+            _etq = f"año {_ini.year}"
+    else:
+        from datetime import date as _d, datetime as _dt
+        _etq = str(_ta.get("periodo_etiqueta") or _ta.get("periodo") or "este mes")
+        _ini_s = _ta.get("fecha_inicio") or ""
+        _fin_s = _ta.get("fecha_fin") or ""
+        try:
+            _ini = _dt.fromisoformat(_ini_s).date() if _ini_s else _d.today().replace(day=1)
+            _fin = _dt.fromisoformat(_fin_s).date() if _fin_s else _d.today()
+        except Exception:
+            _ini = _d.today().replace(day=1)
+            _fin = _d.today()
+    if _es_todos:
+        _limite = 50
+    elif _lim is not None:
+        _limite = _lim
+    else:
+        _limite = int(_marca_m.get("limite") or 0) or 10
+    return _respuesta_top_marcas_vago(context, start_time, _ini, _fin, _etq, _limite)
