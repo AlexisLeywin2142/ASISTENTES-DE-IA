@@ -17,10 +17,11 @@ _RE_LIMITE_PEDIDO = _re_h.compile(
 # Ranking en singular («el producto más vendido», «el cliente que más compró»)
 # pide una sola fila; sin cifra explícita se asumía el límite por defecto (10).
 _RE_LIMITE_SINGULAR = _re_h.compile(
-    r"\b(?:el|la)\s+(?:producto|art[ií]culo|client[ea]|proveedor|vendedor)\b"
+    r"\b(?:el|la)\s+(?:producto|art[ií]culo|client[ea]|proveedor|vendedor[a]?)\b"
     r"[^.?!\n]{0,40}\b(?:mas|m[aá]s)\s+(?:vendid\w*|comprad\w*|compr\w*)\b"
-    r"|\b(?:producto|art[ií]culo|client[ea]|proveedor|vendedor)\s+"
-    r"(?:mas|m[aá]s)\s+(?:vendid\w*|comprad\w*|compr\w*)\b",
+    r"|\b(?:producto|art[ií]culo|client[ea]|proveedor|vendedor[a]?)\s+"
+    r"(?:mas|m[aá]s)\s+(?:vendid\w*|comprad\w*|compr\w*)\b"
+    r"|\b(?:el|la)\s+mejor\s+(?:producto|art[ií]culo|client[ea]|proveedor|vendedor[a]?)\b",
     _re_h.IGNORECASE,
 )
 
