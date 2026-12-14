@@ -380,10 +380,9 @@ def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float
     _total_monto = sum(float(f[3] or 0) for f in _filas)
     _total_compras = sum(int(f[2] or 0) for f in _filas)
     _txt = (
-        _prefijo
-        + f"\n• **{len(_filas)} cliente{'s' if len(_filas) != 1 else ''}** con compras"
-        + f"\n• **S/ {_total_monto:,.2f}** en total"
-        + f"\n• **{_total_compras} compras** realizadas\n" + _pag
+        _prefijo.rstrip(":")
+        + f" generaron **S/ {_total_monto:,.2f}** en {_total_compras} compras. "
+        + _pag
     )
     if limite == 1 and _filas:
         _nombre1 = " ".join(

@@ -464,19 +464,23 @@ def _respuesta_marcas(context: dict, pregunta: str, start_time: float,
     if _accion == "top":
         _mejor = _filas[0]
         if _es_plural:
-            _lineas_tp = []
-            for _i_tp, _f_tp in enumerate(_filas, 1):
-                _lineas_tp.append(
-                    f"{_i_tp}. **{_nombre_display(_f_tp[0])}** — "
-                    f"S/ {float(_f_tp[1] or 0):,.2f} "
-                    f"({float(_f_tp[2] or 0):,.0f} und.)"
-                )
+            _total_marcas = sum(float(f[1] or 0) for f in _filas)
+            _unidades_marcas = sum(float(f[2] or 0) for f in _filas)
             _txt = (
-                f"Las marcas más vendidas {_rango} son:\n"
-                + "\n".join(_lineas_tp)
-                + "\n¿Quieres ver los productos de alguna marca o compararlas entre sí?"
+                f"Las {len(_filas)} marcas más vendidas {_rango} generaron "
+                f"**S/ {_total_marcas:,.2f}** en {_suc_txt}. "
+                "¿Quieres ver los productos de alguna marca o compararlas entre sí?"
             )
             _titulo = f"Marcas más vendidas — {_etq}"
+            _tarjetas = [
+                {"etiqueta": f"N.º 1: {_nombre_display(_mejor[0])}",
+                 "valor": f"S/ {float(_mejor[1] or 0):,.2f}", "tono": "azul",
+                 "principal": True},
+                {"etiqueta": f"Total (top {len(_filas)})",
+                 "valor": f"S/ {_total_marcas:,.2f}", "tono": "verde"},
+                {"etiqueta": "Unidades totales",
+                 "valor": f"{_unidades_marcas:,.0f}", "tono": "naranja"},
+            ]
         else:
             _txt = (f"La marca más vendida {_rango} es "
                     f"{_nombre_display(_mejor[0])}, con "
@@ -484,29 +488,14 @@ def _respuesta_marcas(context: dict, pregunta: str, start_time: float,
                     f"({float(_mejor[2] or 0):,.0f} unidades) en {_suc_txt}. "
                     "¿Quieres ver sus productos o compararla con el periodo anterior?")
             _titulo = "Marca más vendida"
+            _tarjetas = [
+                {"etiqueta": "Total vendido",
+                 "valor": f"S/ {float(_mejor[1] or 0):,.2f}", "tono": "azul"},
+                {"etiqueta": "Unidades",
+                 "valor": f"{float(_mejor[2] or 0):,.0f}", "tono": "verde"},
+            ]
         _cols, _cat = ["Marca", "Total vendido", "Unidades"], "top_marca"
         _filas_mostrar = _filas if _es_plural else _filas[:5]
-        # «Productos» es un dato real de la marca ganadora, no el número de filas
-        # del ranking (que son marcas, no productos).
-        _n_productos = 0
-        try:
-            _sql_det = _sql_ventas(
-                _mejor[0], context, _ini, _fin, top=False)
-            _params_det = _parametros_ventas(
-                _mejor[0], _ini, _fin, top=False)
-            with connection.cursor() as _cur_det:
-                _cur_det.execute(_sql_det, _params_det)
-                _n_productos = len(_cur_det.fetchall())
-        except Exception as _e_det:
-            logger.warning("detalle de marca ganadora: %s", _e_det)
-        _tarjetas = [
-            {"etiqueta": "Total vendido",
-             "valor": f"S/ {float(_mejor[1] or 0):,.2f}", "tono": "azul"},
-            {"etiqueta": "Unidades",
-             "valor": f"{float(_mejor[2] or 0):,.0f}", "tono": "verde"},
-            {"etiqueta": "Productos",
-             "valor": f"{_n_productos:,}", "tono": "naranja"},
-        ]
         _lista_ranking = _construir_lista_ranking(
             f"Marcas más vendidas — {_etq}",
             ["Marca", "Total vendido", "Unidades"],
