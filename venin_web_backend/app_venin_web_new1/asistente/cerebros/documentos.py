@@ -993,31 +993,49 @@ def _resumen_compras_periodo(context: dict, inicio: date, fin: date) -> dict:
 
 def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
                  etiqueta: str, max_rows: int, tipo_grafico: str = "barras",
-                 pregunta: str = "") -> dict:
+                 pregunta: str = "", docs: tuple | None = None) -> dict:
     """Prepara datos REALES para la confirmación y el archivo posterior."""
     nombre_tipo = _nombre_tipo(clave).lower()
     etq = _etiqueta_humana(inicio, fin, etiqueta)
     un_solo_dia = inicio == fin
+    # Filtro de tipo de comprobante (solo ventas). Si no se pasa, se detecta de la pregunta.
+    if clave == "ventas":
+        if docs is None:
+            docs, _titulo_doc, _etq_doc, _forzado_doc = _filtro_doc_ventas(pregunta)
+        else:
+            docs = tuple(docs)
+            _etq_doc = _etiqueta_docs(docs)
+            _titulo_doc = _nombre_tipo_ventas(docs)
+        tipo_grafico = tipo_grafico or _tipo_grafico_texto(pregunta)
+    else:
+        docs = ("FAC", "BOL")
+        _etq_doc = "facturas y boletas"
+        _titulo_doc = nombre_tipo.capitalize()
+
+    nombre_tipo_mostrar = _nombre_tipo_ventas(docs).lower() if clave == "ventas" else nombre_tipo
     cfg = {
         "clave": clave, "tipo_pdf": "listado",
         "inicio": inicio.isoformat(), "fin": fin.isoformat(),
         "etiqueta": etq,
-        "titulo": f"Tu reporte de {nombre_tipo} — {etq}",
-        "nombre": f"Reporte de {nombre_tipo.capitalize()} — {_rango_humano(inicio, fin)}",
+        "titulo": f"Tu reporte de {nombre_tipo_mostrar} — {etq}",
+        "nombre": f"Reporte de {_nombre_tipo_ventas(docs) if clave == 'ventas' else nombre_tipo.capitalize()} — {_rango_humano(inicio, fin)}",
         "tipo_grafico": tipo_grafico,
         "incluir_grafico": not un_solo_dia,
         "un_solo_dia": un_solo_dia,
         "sin_grafico": un_solo_dia,
         "descripcion_grafico": (
             "no aplica para un solo día" if un_solo_dia
+            else _desc_grafico_ventas(tipo_grafico, "día", docs) if clave == "ventas"
             else f"{nombre_tipo} por día (barras)"),
         "sucursal": str(context.get("sucursal_nombre") or ""),
         "periodo": _rango_humano(inicio, fin),
+        "docs": list(docs),
+        "filtro_doc_label": _etq_doc,
     }
     if clave == "ventas":
-        filas = _filas_ventas(context, inicio, fin, max_rows)
+        filas = _filas_ventas(context, inicio, fin, max_rows, docs=tuple(docs))
         try:
-            agg = _resumen_ventas_periodo(context, inicio, fin)
+            agg = _resumen_ventas_periodo(context, inicio, fin, docs=tuple(docs))
         except Exception:
             logger.exception("documentos: no se pudo agregar ventas del periodo, uso filas")
             agg = _agg_ventas(filas)
@@ -1088,9 +1106,35 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
             except (ValueError, IndexError):
                 return _clave_mes
 
-        cfg.update({
-            "tipo_pdf": "ventas",
-            "tarjetas": [
+        # Tarjetas según filtro de comprobante (datos reales del periodo).
+        _solo_fac = tuple(docs) == ("FAC",)
+        _solo_bol = tuple(docs) == ("BOL",)
+        if _solo_fac:
+            tarjetas = [
+                {"etiqueta": "Total facturas", "valor": _fmt_sol(agg["facturas_total"]),
+                 "detalle": f"{agg['facturas']:,} facturas",
+                 "principal": True, "borde": "naranja"},
+            ]
+            _conclusion = (
+                f"El reporte contiene {int(agg.get('facturas') or 0):,} facturas "
+                f"por {_fmt_sol(agg['facturas_total'])} en el periodo consultado."
+                + (f" En la tabla se muestran {len(filas_pdf):,} de {int(agg.get('facturas') or 0):,} facturas."
+                   if len(filas_pdf) < int(agg.get('facturas') or 0) else "")
+            )
+        elif _solo_bol:
+            tarjetas = [
+                {"etiqueta": "Total boletas", "valor": _fmt_sol(agg["boletas_total"]),
+                 "detalle": f"{agg['boletas']:,} boletas",
+                 "principal": True, "borde": "naranja"},
+            ]
+            _conclusion = (
+                f"El reporte contiene {int(agg.get('boletas') or 0):,} boletas "
+                f"por {_fmt_sol(agg['boletas_total'])} en el periodo consultado."
+                + (f" En la tabla se muestran {len(filas_pdf):,} de {int(agg.get('boletas') or 0):,} boletas."
+                   if len(filas_pdf) < int(agg.get('boletas') or 0) else "")
+            )
+        else:
+            tarjetas = [
                 {"etiqueta": "Total ventas", "valor": _fmt_sol(total),
                  "detalle": f"{agg['comprobantes']:,} comprobantes",
                  "principal": True, "borde": "naranja"},
@@ -1100,7 +1144,48 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
                 {"etiqueta": "Boletas", "valor": _fmt_sol(agg["boletas_total"]),
                  "detalle": f"{agg['boletas']:,} boletas · {pct_b:.1f}% del total",
                  "tono": "verde", "borde": "verde"},
-            ],
+            ]
+            _conclusion = (
+                f"El reporte contiene {int(agg.get('comprobantes') or len(filas_pdf)):,} comprobantes "
+                f"por {_fmt_sol(total)} en el periodo consultado."
+                + (f" En la tabla se muestran {len(filas_pdf):,} de {int(agg.get('comprobantes') or 0):,} comprobantes."
+                   if len(filas_pdf) < int(agg.get('comprobantes') or 0) else "")
+            )
+
+        _tipo_g = tipo_grafico if tipo_grafico in ("linea", "barras", "torta") else "barras"
+        # La torta compara Facturas vs Boletas (2 tajadas reales), no los días.
+        # Si el filtro deja una sola categoría con valor, se avisa y se usan barras.
+        _torta_valores = [round(_numero(agg.get("facturas_total")), 2),
+                          round(_numero(agg.get("boletas_total")), 2)]
+        _torta_ok = (tuple(docs) == ("FAC", "BOL")
+                     and sum(1 for v in _torta_valores if v > 0) >= 2)
+        _grafico_torta = ({
+            "titulo": "Ventas por comprobante",
+            "etiquetas": ["Facturas", "Boletas"],
+            "valores": _torta_valores,
+        } if _torta_ok else None)
+        _aviso_torta = ""
+        if _tipo_g == "torta" and not _torta_ok:
+            if tuple(docs) == ("FAC",):
+                _aviso_torta = ("La torta necesita al menos 2 categorías; "
+                                "con solo facturas se muestra en barras.")
+            elif tuple(docs) == ("BOL",):
+                _aviso_torta = ("La torta necesita al menos 2 categorías; "
+                                "con solo boletas se muestra en barras.")
+            else:
+                _aviso_torta = ("La torta necesita al menos 2 categorías con "
+                                "valores; se muestra en barras.")
+            _tipo_g = "barras"
+        _periodo_g = "comprobante" if _tipo_g == "torta" else ("mes" if _usar_mes else "día")
+        _desc_g = "no aplica para un solo día" if un_solo_dia else _desc_grafico_ventas(_tipo_g, _periodo_g, docs)
+        if _aviso_torta:
+            _desc_g = f"{_aviso_torta} Gráfico en barras."
+        cfg.update({
+            "tipo_pdf": "ventas",
+            "tipo_grafico": _tipo_g,
+            "grafico_torta": _grafico_torta,
+            "aviso_grafico": _aviso_torta,
+            "tarjetas": tarjetas,
             "columnas": ["Fecha", "Comprobante", "Serie", "Número", "Total"],
             "filas": filas_excel,
             "filas_pdf": filas_pdf,
@@ -1124,18 +1209,13 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
                                   round(sum(f[10] for f in filas_excel), 2)],
             "columnas_confirmacion": [
                 "Fecha", "Comprobante", "Serie", "Número", "Total"],
-            "conclusion": (
-                f"El reporte contiene {int(agg.get('comprobantes') or len(filas_pdf)):,} comprobantes "
-                f"por {_fmt_sol(total)} en el periodo consultado."
-                + (f" En la tabla se muestran {len(filas_pdf):,} de {int(agg.get('comprobantes') or 0):,} comprobantes."
-                   if len(filas_pdf) < int(agg.get('comprobantes') or 0) else "")
-            ),
+            "conclusion": _conclusion,
             "grafico": None if un_solo_dia else ({
-                "titulo": "Ventas por mes", "tipo": "barras",
+                "titulo": "Ventas por mes", "tipo": _tipo_g,
                 "etiquetas": [_etq_mes(m) for m in _meses_ord],
                 "valores": [round(_por_mes[m], 2) for m in _meses_ord],
             } if _usar_mes else {
-                "titulo": "Ventas por día", "tipo": "barras",
+                "titulo": "Ventas por día", "tipo": _tipo_g,
                 # Incluir TODOS los días del periodo (días sin ventas → valor 0).
                 "etiquetas": [_fecha_ddmmyyyy(inicio + timedelta(days=i))
                               for i in range((fin - inicio).days + 1)],
@@ -1143,10 +1223,8 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
                                 (inicio + timedelta(days=i)).isoformat(), 0.0), 2)
                             for i in range((fin - inicio).days + 1)],
             }),
-            "descripcion_grafico": (
-                "no aplica para un solo día" if un_solo_dia
-                else ("ventas por mes (barras)" if _usar_mes
-                      else "ventas por día (barras)")),
+            "descripcion_grafico": _desc_g,
+            "filtro_doc_label": _etq_doc,
         })
     elif clave == "comparacion":
         return cfg
@@ -1331,8 +1409,21 @@ def _cfg_reporte(clave: str, context: dict, inicio: date, fin: date,
         "filas_excel": cfg["filas"], "total_excel": cfg.get("total"),
         "conclusion": cfg["conclusion"],
         "grafico": cfg.get("grafico"),
+        "grafico_torta": cfg.get("grafico_torta"),
+        "aviso_grafico": cfg.get("aviso_grafico", ""),
         "sin_grafico": cfg.get("sin_grafico", False),
         "tipo_grafico": cfg.get("tipo_grafico", "barras"),
+        "meta_reporte": {
+            "clave": cfg.get("clave"),
+            "inicio": cfg.get("inicio"),
+            "fin": cfg.get("fin"),
+            "etiqueta": cfg.get("etiqueta"),
+            "docs": cfg.get("docs") or ["FAC", "BOL"],
+            "tipo_grafico": cfg.get("tipo_grafico", "barras"),
+            "sucursal_nombre": cfg.get("sucursal"),
+            "sucursal_id": context.get("sucursal_id"),
+            "is_admin": bool(context.get("is_admin")),
+        },
     }
     if cfg.get("columnas_todas"):
         datos_pdf["columnas_todas"] = cfg["columnas_todas"]
@@ -1356,11 +1447,16 @@ def _respuesta_confirmacion(cfg: dict, formato: str = "") -> dict:
     filas = len(cfg.get("filas") or [])
     tarjetas_conf = cfg.get("tarjetas_confirmacion") or cfg.get("tarjetas") or []
     columnas_conf = cfg.get("columnas_confirmacion") or cfg.get("columnas") or []
+    _filtro = str(cfg.get("filtro_doc_label") or "").strip()
+    _clave = str(cfg.get("clave") or "")
+    if _clave == "ventas" and _filtro:
+        _desc_tabla = f"{_filtro} ({filas:,} filas)"
+    else:
+        _desc_tabla = f"{', '.join(str(c).lower() for c in columnas_conf[:6])} ({filas:,} filas)"
     cuerpo = (
         "Este reporte tendrá:\n"
         f"1. **Tarjetas:** {', '.join(t['etiqueta'].lower() for t in tarjetas_conf)}\n"
-        f"2. **Tabla:** {', '.join(str(c).lower() for c in columnas_conf[:6])} "
-        f"({filas:,} filas)\n"
+        f"2. **Tabla:** {_desc_tabla}\n"
         f"{linea_grafico}\n\n"
         f"Nombre sugerido: **{cfg['nombre']}**"
     )
@@ -1483,6 +1579,8 @@ def _generar_archivos_confirmados(user, context: dict, cfg: dict,
         datos["sin_grafico"] = True
     elif grafico:
         datos["grafico"] = grafico
+    if cfg.get("tipo_grafico"):
+        datos["tipo_grafico"] = cfg.get("tipo_grafico")
     tipo = str(cfg.get("tipo_pdf") or "listado")
     salida = {}
     columnas = cfg.get("columnas") or []
@@ -1504,6 +1602,7 @@ def _generar_archivos_confirmados(user, context: dict, cfg: dict,
                     filas=filas, total=cfg.get("total"),
                     tarjetas=cfg.get("tarjetas") or [],
                     grafico=grafico if cfg.get("incluir_grafico", True) else {},
+                    grafico_torta=cfg.get("grafico_torta") if cfg.get("incluir_grafico", True) else None,
                     username=str(context.get("username") or ""),
                 )
             else:
@@ -1716,9 +1815,70 @@ def _periodos_avanzados(texto: str):
 
 def _tipo_grafico_texto(texto: str) -> str:
     t = _normalizar(texto)
-    if "linea" in t or "l[ií]nea" in t:
+    # pastel/torta solo si se pide explicitamente; el default sigue siendo barras.
+    if any(k in t for k in ("torta", "pastel", "pie", "circular", "dona", "donut")):
+        return "torta"
+    if "linea" in t or "lineal" in t:
         return "linea"
+    if "barra" in t:
+        return "barras"
     return "barras"
+
+
+def _filtro_doc_ventas(texto: str):
+    """Devuelve (docs_tuple, etiqueta_titulo, etiqueta_corta, forzado) para ventas."""
+    t = _normalizar(str(texto or ""))
+    pide_fac = bool(re.search(r"\b(?:factura|facturas|fac)\b", t))
+    pide_bol = bool(re.search(r"\b(?:boleta|boletas|bol)\b", t))
+    solo = bool(re.search(r"\b(?:solo|solamente|unicamente|unica|exclusivamente)\b", t))
+    sin = bool(re.search(r"\bsin\b", t))
+    ambos = bool(re.search(r"\b(?:ambos|ambas|los dos|las dos|facturas y boletas|boletas y facturas)\b", t))
+    if ambos or (pide_fac and pide_bol and not (solo or sin)):
+        return ("FAC", "BOL"), "Ventas", "facturas y boletas", True
+    if (re.search(r"\bsolo\s+factur", t) or re.search(r"\bsin\s+bolet", t)
+            or re.search(r"\bdeja\s+(?:solo\s+)?(?:las\s+)?factur", t)
+            or re.search(r"\bquita\s+(?:las\s+)?bolet", t)):
+        return ("FAC",), "Facturas", "solo facturas", True
+    if (re.search(r"\bsolo\s+bolet", t) or re.search(r"\bsin\s+factur", t)
+            or re.search(r"\bdeja\s+(?:solo\s+)?(?:las\s+)?bolet", t)
+            or re.search(r"\bquita\s+(?:las\s+)?factur", t)):
+        return ("BOL",), "Boletas", "solo boletas", True
+    if pide_fac and not pide_bol:
+        return ("FAC",), "Facturas", "solo facturas", True
+    if pide_bol and not pide_fac:
+        return ("BOL",), "Boletas", "solo boletas", True
+    return ("FAC", "BOL"), "Ventas", "facturas y boletas", False
+
+
+def _nombre_tipo_ventas(docs: tuple) -> str:
+    docs = tuple(docs or ("FAC", "BOL"))
+    if docs == ("FAC",):
+        return "Facturas"
+    if docs == ("BOL",):
+        return "Boletas"
+    return "Ventas"
+
+
+def _etiqueta_docs(docs: tuple) -> str:
+    docs = tuple(docs or ("FAC", "BOL"))
+    if docs == ("FAC",):
+        return "solo facturas"
+    if docs == ("BOL",):
+        return "solo boletas"
+    return "facturas y boletas"
+
+
+def _tipo_grafico_etiqueta(tipo_grafico: str) -> str:
+    if tipo_grafico == "linea":
+        return "líneas"
+    if tipo_grafico == "torta":
+        return "torta"
+    return "barras"
+
+
+def _desc_grafico_ventas(tipo_grafico: str, periodo: str = "día", docs: tuple = ("FAC", "BOL")) -> str:
+    tipo = _tipo_grafico_etiqueta(tipo_grafico)
+    return f"ventas por {periodo} ({tipo})"
 
 
 def _series_desde_filas(filas_a: list, filas_b: list):
