@@ -385,6 +385,20 @@ def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float
         + f"\n• **S/ {_total_monto:,.2f}** en total"
         + f"\n• **{_total_compras} compras** realizadas\n" + _pag
     )
+    if limite == 1 and _filas:
+        _nombre1 = " ".join(
+            str(x or "").strip() for x in (_filas[0][0], _filas[0][1])
+        ).strip() or "Cliente"
+        _monto1 = float(_filas[0][3] or 0)
+        _compras1 = int(_filas[0][2] or 0)
+        _verbo1 = "que hizo más compras" if por_cantidad else "que más compró"
+        _periodo1 = f"{_en_etq}{_etq}{_hasta}".strip() or "en el periodo"
+        _txt = (
+            f"El cliente {_verbo1} {_periodo1} fue **{_nombre1}**, "
+            f"con **S/ {_monto1:,.2f}** "
+            f"en {_compras1} compra{'s' if _compras1 != 1 else ''}. "
+            "¿Lo quieres en tabla o ver su detalle?"
+        )
     _nombre_top = " ".join(
         str(x or "").strip() for x in (_filas[0][0], _filas[0][1])
     ).strip() or "Cliente"
