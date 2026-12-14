@@ -127,7 +127,12 @@ def _intencion_marca(texto, marcas):
             _re.search(r"m[aá]s\s+vendid[ao]", t)
             or _re.search(r"m[aá]s\s+vendi[oó]", t)
             or "mayor venta" in t or "marca lider" in t):
-        return {"accion": "top", "marca": encontrada}
+        # Plural: "las marcas más vendidas" / "marcas más vendidas" (sin "la marca")
+        _es_plural_m = bool(
+            _re.search(r"\blas\s+marcas\b", t)
+            or (_re.search(r"\bmarcas\b", t) and not _re.search(r"\bla\s+marca\b", t))
+        )
+        return {"accion": "top", "marca": encontrada, "es_plural": _es_plural_m}
     if any(k in t for k in ("cuanto", "vendi", "venta", "factur")) and (
             "marca" in t or encontrada):
         return {"accion": "ventas", "marca": encontrada}
@@ -301,6 +306,7 @@ def _respuesta_marcas(context: dict, pregunta: str, start_time: float,
         return None
     _accion = _int["accion"]
     _marca = _int["marca"]
+    _es_plural = _int.get("es_plural", False)
 
     if _accion == "lista":
         if not _reales:
@@ -457,14 +463,29 @@ def _respuesta_marcas(context: dict, pregunta: str, start_time: float,
     # La tabla y el gráfico se dejan al pendiente, solo si el usuario los pide.
     if _accion == "top":
         _mejor = _filas[0]
-        _txt = (f"La marca más vendida {_rango} es "
-                f"{_nombre_display(_mejor[0])}, con "
-                f"**S/ {float(_mejor[1] or 0):,.2f}** vendidos "
-                f"({float(_mejor[2] or 0):,.0f} unidades) en {_suc_txt}. "
-                "¿Quieres ver sus productos o compararla con el periodo anterior?")
-        _titulo, _cols, _cat = ("Marca más vendida",
-                                ["Marca", "Total vendido", "Unidades"], "top_marca")
-        _filas_mostrar = _filas[:5]
+        if _es_plural:
+            _lineas_tp = []
+            for _i_tp, _f_tp in enumerate(_filas, 1):
+                _lineas_tp.append(
+                    f"{_i_tp}. **{_nombre_display(_f_tp[0])}** — "
+                    f"S/ {float(_f_tp[1] or 0):,.2f} "
+                    f"({float(_f_tp[2] or 0):,.0f} und.)"
+                )
+            _txt = (
+                f"Las marcas más vendidas {_rango} son:\n"
+                + "\n".join(_lineas_tp)
+                + "\n¿Quieres ver los productos de alguna marca o compararlas entre sí?"
+            )
+            _titulo = f"Marcas más vendidas — {_etq}"
+        else:
+            _txt = (f"La marca más vendida {_rango} es "
+                    f"{_nombre_display(_mejor[0])}, con "
+                    f"**S/ {float(_mejor[1] or 0):,.2f}** vendidos "
+                    f"({float(_mejor[2] or 0):,.0f} unidades) en {_suc_txt}. "
+                    "¿Quieres ver sus productos o compararla con el periodo anterior?")
+            _titulo = "Marca más vendida"
+        _cols, _cat = ["Marca", "Total vendido", "Unidades"], "top_marca"
+        _filas_mostrar = _filas if _es_plural else _filas[:5]
         # «Productos» es un dato real de la marca ganadora, no el número de filas
         # del ranking (que son marcas, no productos).
         _n_productos = 0
