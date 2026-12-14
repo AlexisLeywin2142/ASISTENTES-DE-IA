@@ -184,18 +184,18 @@
       "total"
     ],
     "titulo": "Ventas al crédito pendientes",
-    "texto": "Hay **678** ventas al crédito por cobrar por S/ **531,980.10**. La más antigua es del 02/01 de MULTISERVICIOS FENIX S.R.L",
+    "texto": "Hay **671** ventas al crédito por cobrar por S/ **526,657.54**. La más antigua es del 02/01 de MULTISERVICIOS FENIX S.R.L",
     "conclusion": "",
     "pregunta": "¿Las quieres ver en tabla, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total pendiente",
-        "valor": "S/ 531,980.10",
+        "valor": "S/ 526,657.54",
         "tono": "rojo"
       },
       {
         "etiqueta": "N.° comprobantes",
-        "valor": "678",
+        "valor": "671",
         "tono": "naranja"
       },
       {
@@ -206,7 +206,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hay 678 ventas al crédito por cobrar por S/ 531,980.10. La más antigua es del 02"
+    "respuesta_inicio": "Hay 671 ventas al crédito por cobrar por S/ 526,657.54. La más antigua es del 02"
   },
   "ventas_diciembre__0__ventas de diciembre": {
     "success": true,
@@ -1609,18 +1609,18 @@
       "total"
     ],
     "titulo": "Ventas al crédito pendientes",
-    "texto": "Hay **678** ventas al crédito por cobrar por S/ **531,980.10**. La más antigua es del 02/01 de MULTISERVICIOS FENIX S.R.L",
+    "texto": "Hay **671** ventas al crédito por cobrar por S/ **526,657.54**. La más antigua es del 02/01 de MULTISERVICIOS FENIX S.R.L",
     "conclusion": "",
     "pregunta": "¿Las quieres ver en tabla, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total pendiente",
-        "valor": "S/ 531,980.10",
+        "valor": "S/ 526,657.54",
         "tono": "rojo"
       },
       {
         "etiqueta": "N.° comprobantes",
-        "valor": "678",
+        "valor": "671",
         "tono": "naranja"
       },
       {
@@ -1631,7 +1631,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hay 678 ventas al crédito por cobrar por S/ 531,980.10. La más antigua es del 02"
+    "respuesta_inicio": "Hay 671 ventas al crédito por cobrar por S/ 526,657.54. La más antigua es del 02"
   },
   "notas_credito__0__notas de credito de noviembre": {
     "success": true,
@@ -2661,18 +2661,18 @@
       "total"
     ],
     "titulo": "Ventas al crédito pendientes",
-    "texto": "Hay **678** ventas al crédito por cobrar por S/ **531,980.10**. La más antigua es del 02/01 de MULTISERVICIOS FENIX S.R.L",
+    "texto": "Hay **671** ventas al crédito por cobrar por S/ **526,657.54**. La más antigua es del 02/01 de MULTISERVICIOS FENIX S.R.L",
     "conclusion": "",
     "pregunta": "¿Las quieres ver en tabla, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total pendiente",
-        "valor": "S/ 531,980.10",
+        "valor": "S/ 526,657.54",
         "tono": "rojo"
       },
       {
         "etiqueta": "N.° comprobantes",
-        "valor": "678",
+        "valor": "671",
         "tono": "naranja"
       },
       {
@@ -2683,7 +2683,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hay 678 ventas al crédito por cobrar por S/ 531,980.10. La más antigua es del 02"
+    "respuesta_inicio": "Hay 671 ventas al crédito por cobrar por S/ 526,657.54. La más antigua es del 02"
   },
   "ventas_credito_si__1__si": {
     "success": true,
@@ -2705,13 +2705,13 @@
       "total"
     ],
     "titulo": "Resultado en tabla",
-    "texto": "Aquí tienes la tabla de las ventas al crédito por cobrar (**678** filas)",
+    "texto": "Aquí tienes la tabla de las ventas al crédito por cobrar (**671** filas)",
     "conclusion": "",
     "pregunta": "¿Lo quieres en gráfico o comparado con el mes anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Aquí tienes la tabla de las ventas al crédito por cobrar (678 filas). ¿Lo quiere"
+    "respuesta_inicio": "Aquí tienes la tabla de las ventas al crédito por cobrar (671 filas). ¿Lo quiere"
   },
   "comparacion_setiembre_noviembre__0__quiero compara el mes de setiembre con n": {
     "success": true,
