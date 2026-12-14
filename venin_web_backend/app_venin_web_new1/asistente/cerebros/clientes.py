@@ -379,9 +379,13 @@ def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float
             else "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?")
     _total_monto = sum(float(f[3] or 0) for f in _filas)
     _total_compras = sum(int(f[2] or 0) for f in _filas)
+    _de_periodo = (
+        "desde el 01/07/2026 hasta hoy"
+        if _es_historial else f"{_en_etq}{_etq}{_hasta}".strip()
+    )
     _txt = (
-        _prefijo.rstrip(":")
-        + f" generaron **S/ {_total_monto:,.2f}** en {_total_compras} compras. "
+        f"Los {len(_filas)} {_encabezado} {_de_periodo} generaron "
+        f"**S/ {_total_monto:,.2f}** en {_total_compras} compras. "
         + _pag
     )
     if limite == 1 and _filas:
@@ -408,12 +412,19 @@ def _respuesta_top_clientes_vago(context: dict, max_rows: int, start_time: float
         {"etiqueta": "Total", "valor": f"S/ {_total_monto:,.2f}"},
         {"etiqueta": "Compras", "valor": f"{_total_compras:,}"},
     ]
+    _nombre_cli = lambda f: (" ".join(str(x or "").strip() for x in (f[0], f[1])).strip()
+                              or "Cliente")
+    _filas_rank = (
+        [[_nombre_cli(f), str(int(f[2] or 0)), f"S/ {float(f[3] or 0):,.2f}"]
+         for f in _filas]
+        if por_cantidad else
+        [[_nombre_cli(f), f"S/ {float(f[3] or 0):,.2f}", str(int(f[2] or 0))]
+         for f in _filas]
+    )
     _lista_ranking_tc = _construir_lista_ranking(
         _encabezado.capitalize(),
         ["Cliente", "Compras", "Total"] if por_cantidad else ["Cliente", "Total", "Compras"],
-        [[(" ".join(str(x or "").strip() for x in (f[0], f[1])).strip() or "Cliente"),
-          str(int(f[2] or 0)),
-          f"S/ {float(f[3] or 0):,.2f}"] for f in _filas],
+        _filas_rank,
     ) if _filas else None
     _log_tc = log_query(
         user_id=context["user_id"], username=context["username"],
@@ -934,5 +945,95 @@ def responder_ranking_clientes(context, pregunta, pregunta_original, accion,
         _guardar_turno_vago(_resp_mc.get("respuesta", ""), _pend_mc,
                             tema_resp=_ta_mc)
         return _resp_mc
+
+
+# ── Seguimiento del ranking de clientes (periodo o cantidad) ──────────────────
+
+_RE_TODOS_RANKING_CLIENTES = _re.compile(
+    r"^\s*tod[oa]s?\s*(?:los\s+clientes?)?\s*$",
+    _re.IGNORECASE,
+)
+_RE_RANKING_CLIENTES_NO = _re.compile(
+    r"\b(?:cuant[oa]s?|vendimos|comprimos|facturamos|gastamos|compar\w*|"
+    r"grafic\w*|tabla|pdf|excel|documento|reporte|resumen|alert\w*)\b",
+    _re.IGNORECASE,
+)
+
+
+def responder_ranking_clientes_seguimiento(context, pregunta, contexto_activo,
+                                           start_time, max_rows=100):
+    """«pero de noviembre», «quiero los 5», «todos» sobre el ranking de clientes activo.
+
+    Conserva el tema (clientes que más compraron) y cambia solo el periodo o la
+    cantidad, en vez de caer a Gemini o abrir ventas.
+    """
+    from .seguimiento import _RE_CONTINUACION_PERIODO, _RE_TEMA_CONSULTA
+    _ta = (contexto_activo or {}).get("tema_activo") or {}
+    _marca_cl = _ta.get("ranking_clientes")
+    if not isinstance(_marca_cl, dict):
+        return None
+    _t = _qt(pregunta or "").lower().strip().rstrip(".!?¡¿ ")
+    if not _t:
+        return None
+    if _RE_RANKING_CLIENTES_NO.search(_t):
+        return None
+    # Si la frase nombra el tema explícitamente, deja que el flujo normal lo resuelva.
+    if _rank_mc_clientes(_t):
+        return None
+    _per = _detectar_periodo_simple(_t)
+    _lim = _detectar_limite_pedido(_t)
+    _es_todos = bool(_RE_TODOS_RANKING_CLIENTES.match(_t))
+    _nombra_otro = bool(_RE_TEMA_CONSULTA.search(_t))
+    _solo_periodo = (bool(_per) and not _nombra_otro
+                     and (bool(_RE_CONTINUACION_PERIODO.match(_t))
+                          or len(_t.split()) <= 6))
+    _solo_limite = (_lim is not None and not _per and not _nombra_otro
+                    and len(_t.split()) <= 5)
+    if not (_solo_periodo or _solo_limite or _es_todos):
+        return None
+    _por_cantidad = bool(_marca_cl.get("por_cantidad"))
+    _periodo = (_per[2] if _per
+                else str(_ta.get("periodo_etiqueta") or _ta.get("periodo") or ""))
+    if _es_todos:
+        _limite = 50
+    elif _lim is not None:
+        _limite = _lim
+    else:
+        _limite = int(_marca_cl.get("limite") or 0) or 10
+    _resp = _respuesta_top_clientes_vago(
+        context, max_rows, start_time, _periodo,
+        por_cantidad=_por_cantidad, limite=_limite)
+    if not _resp.get("success"):
+        return None
+    _pend = _resp.get("pendiente_resultado") or _armar_pendiente_resultado(
+        _resp, ["tabla", "grafico", "comparacion"],
+        sujeto=("los clientes que hicieron más compras" if _por_cantidad
+                else "los clientes que más compraron"),
+        categoria="clientes")
+    _ta_nuevo = {k: v for k, v in _ta.items()
+                 if k not in ("reporte_conv", "pdf_tipo", "pdf_datos")}
+    _ta_nuevo.update({
+        "categoria": "clientes",
+        "sql": _resp.get("sql") or "",
+        "periodo": _resp.get("periodo") or "",
+        "periodo_etiqueta": _resp.get("periodo_etiqueta") or "",
+        "fecha_inicio": _resp.get("fecha_inicio") or "",
+        "fecha_fin": _resp.get("fecha_fin") or "",
+        "idclientes": _resp.get("idclientes") or [],
+        "ranking_clientes": {
+            "por_cantidad": _por_cantidad,
+            "limite": _limite,
+        },
+    })
+    upsert_contexto(
+        context["user_id"],
+        nuevo_turno={"pregunta": pregunta[:300],
+                     "resumen": _resp.get("respuesta", "")[:300],
+                     "ts": datetime.now().isoformat()},
+        tema_activo=_ta_nuevo,
+        pregunta_pendiente=(_json_global.dumps(_pend, ensure_ascii=False)
+                            if _pend else None),
+    )
+    return _resp
 
     return None
