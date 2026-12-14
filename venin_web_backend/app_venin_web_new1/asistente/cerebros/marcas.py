@@ -15,7 +15,7 @@ from django.db import connection
 
 from ..audit_logger import log_query, upsert_contexto
 from ..comun.estado import _armar_pendiente_resultado
-from .periodos import _qt, _detectar_periodo_simple, _es_anio
+from .periodos import _qt, _detectar_periodo_simple, _es_anio, _MESES_NOMBRE
 from .vagos import _resp_vaga
 from .helpers import serialize_cell_value, _construir_lista_ranking
 
@@ -252,7 +252,15 @@ def _periodo_de(pregunta):
     """Periodo de la pregunta; por defecto el mes en curso hasta hoy."""
     per = _detectar_periodo_simple(pregunta)
     if per:
-        return per[0], per[1], per[2]
+        _ini_p, _fin_p, _etq_p = per[0], per[1], per[2]
+        if _etq_p in ("mes pasado", "mes anterior", "ultimo mes"):
+            _etq_p = f"{_MESES_NOMBRE[_ini_p.month - 1].lower()} {_ini_p.year}"
+        elif _etq_p in ("semana pasada", "semana anterior"):
+            _etq_p = (f"semana del {_ini_p.day:02d}/{_ini_p.month:02d}"
+                      f" al {_fin_p.day:02d}/{_fin_p.month:02d}")
+        elif _etq_p in ("año pasado", "ano pasado"):
+            _etq_p = f"año {_ini_p.year}"
+        return _ini_p, _fin_p, _etq_p
     from datetime import date as _d
     hoy = _d.today()
     if _es_anio(pregunta):

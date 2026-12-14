@@ -562,6 +562,12 @@ def _respuesta_vendedor_vago(context: dict, max_rows: int, start_time: float,
     _per = _detectar_periodo_simple(periodo) if periodo else None
     if _per:
         _ini, _fin, _etq = _per[0], _per[1], _per[2]
+        if _etq in ("mes pasado", "mes anterior", "ultimo mes"):
+            _etq = f"{_MESES_NOMBRE[_ini.month - 1].lower()} {_ini.year}"
+        elif _etq in ("semana pasada", "semana anterior"):
+            _etq = f"semana del {_ini.day:02d}/{_ini.month:02d} al {_fin.day:02d}/{_fin.month:02d}"
+        elif _etq in ("año pasado", "ano pasado"):
+            _etq = f"año {_ini.year}"
     else:
         _ini, _fin = hoy.replace(day=1), hoy
         _etq = f"{_MESES_NOMBRE[_ini.month - 1].lower()} {_ini.year}"
