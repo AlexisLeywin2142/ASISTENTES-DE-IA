@@ -1271,6 +1271,37 @@ def _responder_periodo_simple(context, pregunta, pregunta_original, contexto_act
         _ps_resp = _fallback_texto_natural(
             pregunta, _ps_cols, _ps_rows, _ps_tot, _ps_cat, "", context=context
         )
+        # Bug A: _fallback_texto_natural re-detecta el periodo desde la pregunta
+        # cruda (p.ej. "marzo de este año" → "año en curso"). Usar la etiqueta ya
+        # calculada para garantizar que el texto diga el periodo correcto.
+        _ps_total_v = float(_ps_tot.get("total_vendido") or 0)
+        _ps_n_comp = int(_ps_tot.get("comprobantes") or 0)
+        if _ps_total_v:
+            _ps_etq_l = _ps_etq.lower()
+            if _ps_etq_l in ("hoy",):
+                _ps_per_txt = f"Hoy ({_ps_ini:%d/%m})"
+            elif _ps_etq_l in ("ayer",):
+                _ps_per_txt = f"Ayer ({_ps_ini:%d/%m})"
+            elif "esta semana" in _ps_etq_l:
+                _ps_per_txt = f"Esta semana ({_ps_ini:%d/%m} al {_ps_fin:%d/%m})"
+            elif "semana pasada" in _ps_etq_l:
+                _ps_per_txt = f"La semana pasada ({_ps_ini:%d/%m} al {_ps_fin:%d/%m})"
+            elif "este mes" in _ps_etq_l:
+                _ps_per_txt = f"Este mes ({_ps_ini:%d/%m} al {_ps_fin:%d/%m})"
+            elif "mes pasado" in _ps_etq_l:
+                _ps_per_txt = f"El mes pasado ({_ps_ini:%d/%m} al {_ps_fin:%d/%m})"
+            elif "año en curso" in _ps_etq_l or "este año" in _ps_etq_l:
+                _ps_per_txt = f"Este año ({_ps_ini:%d/%m} al {_ps_fin:%d/%m})"
+            else:
+                _ps_per_txt = f"En {_ps_etq} ({_ps_ini:%d/%m} al {_ps_fin:%d/%m})"
+            # El prefijo centinela evita que _limpiar_texto_respuesta vuelva a
+            # llamar a _anotar_periodo_en_curso y sobreescriba el rango correcto.
+            _ps_resp = (
+                "\x00SIN_ANOTAR_PERIODO"
+                + f"{_ps_per_txt} vendimos **S/ {_ps_total_v:,.2f}** "
+                + f"en {_ps_n_comp} comprobante{'s' if _ps_n_comp != 1 else ''}. "
+                + "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?"
+            )
         _ps_resp = _limpiar_texto_respuesta(_ps_resp, pregunta, len(_ps_rows))
         if _ps_conteo:
             _ps_resp = _texto_conteo_ventas(
