@@ -141,6 +141,14 @@ def _detectar_tema_vago(pregunta: str):
     # «los 5», «top 10»: piden una cantidad, no eligen el tema 5 del menú.
     if _re.search(r"\b(?:los?|las?|top)\s+\d{1,2}\b", t):
         return None
+    # «vendimos», «vendió», «vendieron», «facturamos»: ventas propias (sujeto:
+    # nosotros), siempre indican tema "ventas" aunque vengan con más palabras.
+    if _re.search(r"\b(?:vendimos|vendidos?|vendido|vendio|vendieron|facturamos|facturados?|facturaron|facturacion)\b", t):
+        # Frase con periodo concreto ("vendimos hoy"): no es selección de tema,
+        # dejar que seguimiento_periodo la atienda directamente.
+        if not _detectar_periodo_simple(t):
+            return "ventas"
+        return None
     permitidas = set(_GRAFICO_ORDINALES)
     permitidas.update((
         "el", "la", "los", "las", "un", "una", "unos", "unas", "de", "del",

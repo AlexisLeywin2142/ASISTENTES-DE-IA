@@ -257,7 +257,12 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
 
     # "esos cuánto compraron en octubre" SÍ cambia el periodo, pero conserva
     # a los clientes del último resultado.
-    _pide_cuanto = any(k in t for k in (
+    # "cuanto vendimos hoy" es ventas globales (sujeto: nosotros), no clientes.
+    _es_ventas_propias = any(k in t for k in (
+        "vendimos", "vendidos", "vendido", "vendio", "vendieron",
+        "facturamos", "facturados", "facturado", "facturaron", "facturacion",
+    ))
+    _pide_cuanto = not _es_ventas_propias and any(k in t for k in (
         "cuanto", "compraron", "compro", "monto", "total", "gastaron",
     ))
     _per_nuevo = _periodo_en_respuesta_vago(pregunta) if _pide_cuanto else None

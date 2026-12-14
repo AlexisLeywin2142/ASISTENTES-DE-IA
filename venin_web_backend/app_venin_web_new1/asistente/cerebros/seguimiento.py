@@ -523,7 +523,9 @@ def responder_seguimiento_periodo(context: dict, pregunta: str,
             _dom_seg2 = "ventas"
         _ps_ini2, _ps_fin2, _ps_etq2, _ps_gran2 = _per_seg
         # Si el contexto activo era un ranking de marcas, re-consultar con el nuevo periodo.
-        if _ta_seg.get("es_marca"):
+        # «cuanto vendimos», «como nos fue», «cuanto se vendió» son ventas generales
+        # y deben cortar el contexto de marcas igual que ya lo hacen con clientes.
+        if _ta_seg.get("es_marca") and not _es_ventas_propias_seg:
             from .marcas import responder_marcas as _resp_marcas_seg
             _r_marca_seg = _resp_marcas_seg(
                 context, f"marcas mas vendidas de {_ps_etq2}", start_time, max_rows)

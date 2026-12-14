@@ -981,8 +981,12 @@ def _respuesta_comparar_sobre_resultado(context: dict, pregunta: str,
     else:
         anio_b, mes_b = (fi.year - 1, 12) if fi.month == 1 else (fi.year, fi.month - 1)
         ultimo_b = _cal_cmp.monthrange(anio_b, mes_b)[1]
+        ultimo_a = _cal_cmp.monthrange(fi.year, fi.month)[1]
         ini_b = _d_cmp(anio_b, mes_b, min(fi.day, ultimo_b))
-        fin_b = _d_cmp(anio_b, mes_b, min(ff.day, ultimo_b))
+        # Si mes A es completo (1→último día), mes B también debe ser completo.
+        # El min solo aplica para meses parciales (mes en curso).
+        _a_completo = (fi.day == 1 and ff.day == ultimo_a)
+        fin_b = _d_cmp(anio_b, mes_b, ultimo_b if _a_completo else min(ff.day, ultimo_b))
         label_b = f"{_MESES_NOMBRE[mes_b - 1].capitalize()} {anio_b}"
         label_a = str(pend.get("periodo_etiqueta") or "").strip() or "Este mes"
     _gran_final = "semana" if es_semana else ("dia" if por_dia else "mes")
@@ -1762,11 +1766,13 @@ def responder_comparacion_continuacion(context: dict, pregunta: str,
                                else _fi_comp.year)
                     _mes_b = 12 if _fi_comp.month == 1 else _fi_comp.month - 1
                     _ult_b = _cal_cc.monthrange(_anio_b, _mes_b)[1]
+                    _ult_a_cont = _cal_cc.monthrange(_fi_comp.year, _fi_comp.month)[1]
+                    _a_completo_cont = (_fi_comp.day == 1 and _ff_comp.day == _ult_a_cont)
                     _ib_comp = _fi_comp.replace(
                         year=_anio_b, month=_mes_b, day=1)
                     _bf_comp = _ff_comp.replace(
                         year=_anio_b, month=_mes_b,
-                        day=min(_ff_comp.day, _ult_b))
+                        day=_ult_b if _a_completo_cont else min(_ff_comp.day, _ult_b))
                 _gran_comp = ("semana" if "semana" in (
                     _ta_comp.get("periodo_etiqueta") or "").lower() else "mes")
                 if _es_anio_comp:

@@ -460,7 +460,9 @@ def _procesar_resumen_alertas(user, pregunta: str, context: dict,
         crear_conversacion(context["user_id"], log_id)
 
     # Guardar los datos (serializados) para un posible "en pdf" posterior.
-    tema_guardar = {k: v for k, v in ta.items() if not k.startswith("ra_")}
+    # Excluir es_marca para que el resumen de ventas no herede el contexto de marcas.
+    tema_guardar = {k: v for k, v in ta.items()
+                    if not k.startswith("ra_") and k != "es_marca"}
     tema_guardar["ra_tipo"] = clase
     claves_pdf = ("titulo", "pregunta", "sucursal", "periodo", "tarjetas",
                   "puntos", "conclusion", "grafico", "columnas", "filas",
