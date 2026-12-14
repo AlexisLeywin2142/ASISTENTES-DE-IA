@@ -15,7 +15,7 @@ from django.db import connection
 
 from ..audit_logger import log_query, upsert_contexto
 from ..comun.estado import _armar_pendiente_resultado
-from .periodos import _qt, _detectar_periodo_simple
+from .periodos import _qt, _detectar_periodo_simple, _es_anio
 from .vagos import _resp_vaga
 from .helpers import serialize_cell_value, _construir_lista_ranking
 
@@ -250,6 +250,8 @@ def _periodo_de(pregunta):
         return per[0], per[1], per[2]
     from datetime import date as _d
     hoy = _d.today()
+    if _es_anio(pregunta):
+        return _d(hoy.year, 1, 1), hoy, f"año {hoy.year}"
     return hoy.replace(day=1), hoy, "este mes"
 
 
