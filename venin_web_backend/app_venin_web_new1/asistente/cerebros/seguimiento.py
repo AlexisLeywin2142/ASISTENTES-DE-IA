@@ -522,6 +522,13 @@ def responder_seguimiento_periodo(context: dict, pregunta: str,
         elif any(k in _q_norm_seg for k in ("venta", "vendid", "vendimos", "factura", "boleta")):
             _dom_seg2 = "ventas"
         _ps_ini2, _ps_fin2, _ps_etq2, _ps_gran2 = _per_seg
+        # Si el contexto activo era un ranking de marcas, re-consultar con el nuevo periodo.
+        if _ta_seg.get("es_marca"):
+            from .marcas import responder_marcas as _resp_marcas_seg
+            _r_marca_seg = _resp_marcas_seg(
+                context, f"marcas mas vendidas de {_ps_etq2}", start_time, max_rows)
+            if _r_marca_seg:
+                return _r_marca_seg
         _sin_seg = _msg_psd2(context, _dom_seg2, _ps_ini2, _ps_fin2)
         if _sin_seg:
             return {
