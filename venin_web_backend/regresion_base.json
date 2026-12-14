@@ -184,18 +184,18 @@
       "total"
     ],
     "titulo": "Ventas al crédito pendientes",
-    "texto": "Hay **671** ventas al crédito por cobrar por S/ **526,657.54**. La más antigua es del 02/01 de MULTISERVICIOS FENIX S.R.L",
+    "texto": "Hay **678** ventas al crédito por cobrar por S/ **531,980.10**. La más antigua es del 02/01 de MULTISERVICIOS FENIX S.R.L",
     "conclusion": "",
     "pregunta": "¿Las quieres ver en tabla, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total pendiente",
-        "valor": "S/ 526,657.54",
+        "valor": "S/ 531,980.10",
         "tono": "rojo"
       },
       {
         "etiqueta": "N.° comprobantes",
-        "valor": "671",
+        "valor": "678",
         "tono": "naranja"
       },
       {
@@ -206,7 +206,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hay 671 ventas al crédito por cobrar por S/ 526,657.54. La más antigua es del 02"
+    "respuesta_inicio": "Hay 678 ventas al crédito por cobrar por S/ 531,980.10. La más antigua es del 02"
   },
   "ventas_diciembre__0__ventas de diciembre": {
     "success": true,
@@ -1609,18 +1609,18 @@
       "total"
     ],
     "titulo": "Ventas al crédito pendientes",
-    "texto": "Hay **671** ventas al crédito por cobrar por S/ **526,657.54**. La más antigua es del 02/01 de MULTISERVICIOS FENIX S.R.L",
+    "texto": "Hay **678** ventas al crédito por cobrar por S/ **531,980.10**. La más antigua es del 02/01 de MULTISERVICIOS FENIX S.R.L",
     "conclusion": "",
     "pregunta": "¿Las quieres ver en tabla, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total pendiente",
-        "valor": "S/ 526,657.54",
+        "valor": "S/ 531,980.10",
         "tono": "rojo"
       },
       {
         "etiqueta": "N.° comprobantes",
-        "valor": "671",
+        "valor": "678",
         "tono": "naranja"
       },
       {
@@ -1631,7 +1631,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hay 671 ventas al crédito por cobrar por S/ 526,657.54. La más antigua es del 02"
+    "respuesta_inicio": "Hay 678 ventas al crédito por cobrar por S/ 531,980.10. La más antigua es del 02"
   },
   "notas_credito__0__notas de credito de noviembre": {
     "success": true,
@@ -2661,18 +2661,18 @@
       "total"
     ],
     "titulo": "Ventas al crédito pendientes",
-    "texto": "Hay **671** ventas al crédito por cobrar por S/ **526,657.54**. La más antigua es del 02/01 de MULTISERVICIOS FENIX S.R.L",
+    "texto": "Hay **678** ventas al crédito por cobrar por S/ **531,980.10**. La más antigua es del 02/01 de MULTISERVICIOS FENIX S.R.L",
     "conclusion": "",
     "pregunta": "¿Las quieres ver en tabla, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
       {
         "etiqueta": "Total pendiente",
-        "valor": "S/ 526,657.54",
+        "valor": "S/ 531,980.10",
         "tono": "rojo"
       },
       {
         "etiqueta": "N.° comprobantes",
-        "valor": "671",
+        "valor": "678",
         "tono": "naranja"
       },
       {
@@ -2683,7 +2683,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hay 671 ventas al crédito por cobrar por S/ 526,657.54. La más antigua es del 02"
+    "respuesta_inicio": "Hay 678 ventas al crédito por cobrar por S/ 531,980.10. La más antigua es del 02"
   },
   "ventas_credito_si__1__si": {
     "success": true,
@@ -2705,13 +2705,13 @@
       "total"
     ],
     "titulo": "Resultado en tabla",
-    "texto": "Aquí tienes la tabla de las ventas al crédito por cobrar (**671** filas)",
+    "texto": "Aquí tienes la tabla de las ventas al crédito por cobrar (**678** filas)",
     "conclusion": "",
     "pregunta": "¿Lo quieres en gráfico o comparado con el mes anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Aquí tienes la tabla de las ventas al crédito por cobrar (671 filas). ¿Lo quiere"
+    "respuesta_inicio": "Aquí tienes la tabla de las ventas al crédito por cobrar (678 filas). ¿Lo quiere"
   },
   "comparacion_setiembre_noviembre__0__quiero compara el mes de setiembre con n": {
     "success": true,
@@ -5469,7 +5469,7 @@
       "total_comprado"
     ],
     "titulo": "Clientes",
-    "texto": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son generaron **S/ 54,421.83** en 46 compras",
+    "texto": "Los 10 clientes que más compraron en noviembre 2026 (hasta 30/11) generaron **S/ 54,421.83** en 46 compras",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -5489,19 +5489,19 @@
       }
     ],
     "lista": [
-      "1 · EDGAR HIPOLITO LARICO MAMANI · 6 · S/ 8,059.40",
-      "2 · TECNICAS CONSTRUCTIVAS S.A.C. · 9 · S/ 7,118.70",
-      "3 · CONSTRUCTORA MISTI S.A.C. · 5 · S/ 6,740.63",
-      "4 · EMPRESA DE SERVICIOS AREQUIPA S.A.C. · 4 · S/ 5,852.33",
-      "5 · SILVIA MILAGROS CATACORA PUMA · 3 · S/ 5,531.84",
-      "6 · NADIA ISABEL YUCRA QUISPE · 3 · S/ 5,238.02",
-      "7 · LUCIA BEATRIZ HUANCA TICONA · 3 · S/ 4,469.96",
-      "8 · CONSTRUCTORA HORIZONTE E.I.R.L. · 4 · S/ 4,417.92",
-      "9 · ANA MARIA GUTIERREZ FLORES · 6 · S/ 3,872.52",
-      "10 · PEDRO PABLO MEDINA QUISPE · 3 · S/ 3,120.51"
+      "1 · EDGAR HIPOLITO LARICO MAMANI · S/ 8,059.40 · 6",
+      "2 · TECNICAS CONSTRUCTIVAS S.A.C. · S/ 7,118.70 · 9",
+      "3 · CONSTRUCTORA MISTI S.A.C. · S/ 6,740.63 · 5",
+      "4 · EMPRESA DE SERVICIOS AREQUIPA S.A.C. · S/ 5,852.33 · 4",
+      "5 · SILVIA MILAGROS CATACORA PUMA · S/ 5,531.84 · 3",
+      "6 · NADIA ISABEL YUCRA QUISPE · S/ 5,238.02 · 3",
+      "7 · LUCIA BEATRIZ HUANCA TICONA · S/ 4,469.96 · 3",
+      "8 · CONSTRUCTORA HORIZONTE E.I.R.L. · S/ 4,417.92 · 4",
+      "9 · ANA MARIA GUTIERREZ FLORES · S/ 3,872.52 · 6",
+      "10 · PEDRO PABLO MEDINA QUISPE · S/ 3,120.51 · 3"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son generaron **S"
+    "respuesta_inicio": "Los 10 clientes que más compraron en noviembre 2026 (hasta 30/11) generaron **S/"
   },
   "ranking_clientes_en_pdf__1__este mes": {
     "success": true,
@@ -5523,7 +5523,7 @@
       "total_comprado"
     ],
     "titulo": "Clientes",
-    "texto": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son generaron **S/ 54,421.83** en 46 compras",
+    "texto": "Los 10 clientes que más compraron en noviembre 2026 (hasta 30/11) generaron **S/ 54,421.83** en 46 compras",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -5543,19 +5543,19 @@
       }
     ],
     "lista": [
-      "1 · EDGAR HIPOLITO LARICO MAMANI · 6 · S/ 8,059.40",
-      "2 · TECNICAS CONSTRUCTIVAS S.A.C. · 9 · S/ 7,118.70",
-      "3 · CONSTRUCTORA MISTI S.A.C. · 5 · S/ 6,740.63",
-      "4 · EMPRESA DE SERVICIOS AREQUIPA S.A.C. · 4 · S/ 5,852.33",
-      "5 · SILVIA MILAGROS CATACORA PUMA · 3 · S/ 5,531.84",
-      "6 · NADIA ISABEL YUCRA QUISPE · 3 · S/ 5,238.02",
-      "7 · LUCIA BEATRIZ HUANCA TICONA · 3 · S/ 4,469.96",
-      "8 · CONSTRUCTORA HORIZONTE E.I.R.L. · 4 · S/ 4,417.92",
-      "9 · ANA MARIA GUTIERREZ FLORES · 6 · S/ 3,872.52",
-      "10 · PEDRO PABLO MEDINA QUISPE · 3 · S/ 3,120.51"
+      "1 · EDGAR HIPOLITO LARICO MAMANI · S/ 8,059.40 · 6",
+      "2 · TECNICAS CONSTRUCTIVAS S.A.C. · S/ 7,118.70 · 9",
+      "3 · CONSTRUCTORA MISTI S.A.C. · S/ 6,740.63 · 5",
+      "4 · EMPRESA DE SERVICIOS AREQUIPA S.A.C. · S/ 5,852.33 · 4",
+      "5 · SILVIA MILAGROS CATACORA PUMA · S/ 5,531.84 · 3",
+      "6 · NADIA ISABEL YUCRA QUISPE · S/ 5,238.02 · 3",
+      "7 · LUCIA BEATRIZ HUANCA TICONA · S/ 4,469.96 · 3",
+      "8 · CONSTRUCTORA HORIZONTE E.I.R.L. · S/ 4,417.92 · 4",
+      "9 · ANA MARIA GUTIERREZ FLORES · S/ 3,872.52 · 6",
+      "10 · PEDRO PABLO MEDINA QUISPE · S/ 3,120.51 · 3"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son generaron **S"
+    "respuesta_inicio": "Los 10 clientes que más compraron en noviembre 2026 (hasta 30/11) generaron **S/"
   },
   "ranking_clientes_en_pdf__2__en pdf": {
     "success": true,
@@ -6019,7 +6019,7 @@
       "total_comprado"
     ],
     "titulo": "Clientes",
-    "texto": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son generaron **S/ 54,421.83** en 46 compras",
+    "texto": "Los 10 clientes que más compraron en noviembre 2026 (hasta 30/11) generaron **S/ 54,421.83** en 46 compras",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -6039,19 +6039,19 @@
       }
     ],
     "lista": [
-      "1 · EDGAR HIPOLITO LARICO MAMANI · 6 · S/ 8,059.40",
-      "2 · TECNICAS CONSTRUCTIVAS S.A.C. · 9 · S/ 7,118.70",
-      "3 · CONSTRUCTORA MISTI S.A.C. · 5 · S/ 6,740.63",
-      "4 · EMPRESA DE SERVICIOS AREQUIPA S.A.C. · 4 · S/ 5,852.33",
-      "5 · SILVIA MILAGROS CATACORA PUMA · 3 · S/ 5,531.84",
-      "6 · NADIA ISABEL YUCRA QUISPE · 3 · S/ 5,238.02",
-      "7 · LUCIA BEATRIZ HUANCA TICONA · 3 · S/ 4,469.96",
-      "8 · CONSTRUCTORA HORIZONTE E.I.R.L. · 4 · S/ 4,417.92",
-      "9 · ANA MARIA GUTIERREZ FLORES · 6 · S/ 3,872.52",
-      "10 · PEDRO PABLO MEDINA QUISPE · 3 · S/ 3,120.51"
+      "1 · EDGAR HIPOLITO LARICO MAMANI · S/ 8,059.40 · 6",
+      "2 · TECNICAS CONSTRUCTIVAS S.A.C. · S/ 7,118.70 · 9",
+      "3 · CONSTRUCTORA MISTI S.A.C. · S/ 6,740.63 · 5",
+      "4 · EMPRESA DE SERVICIOS AREQUIPA S.A.C. · S/ 5,852.33 · 4",
+      "5 · SILVIA MILAGROS CATACORA PUMA · S/ 5,531.84 · 3",
+      "6 · NADIA ISABEL YUCRA QUISPE · S/ 5,238.02 · 3",
+      "7 · LUCIA BEATRIZ HUANCA TICONA · S/ 4,469.96 · 3",
+      "8 · CONSTRUCTORA HORIZONTE E.I.R.L. · S/ 4,417.92 · 4",
+      "9 · ANA MARIA GUTIERREZ FLORES · S/ 3,872.52 · 6",
+      "10 · PEDRO PABLO MEDINA QUISPE · S/ 3,120.51 · 3"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son generaron **S"
+    "respuesta_inicio": "Los 10 clientes que más compraron en noviembre 2026 (hasta 30/11) generaron **S/"
   },
   "ranking_clientes_anio_pdf__1__este año": {
     "success": true,
@@ -6073,7 +6073,7 @@
       "total_comprado"
     ],
     "titulo": "Clientes",
-    "texto": "Los clientes que más compraron en 2026 (hasta 30/11) son generaron **S/ 334,392.55** en 450 compras",
+    "texto": "Los 10 clientes que más compraron en 2026 (hasta 30/11) generaron **S/ 334,392.55** en 450 compras",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -6093,19 +6093,19 @@
       }
     ],
     "lista": [
-      "1 · TECNICAS CONSTRUCTIVAS S.A.C. · 52 · S/ 43,824.15",
-      "2 · EMPRESA DE SERVICIOS AREQUIPA S.A.C. · 50 · S/ 38,615.63",
-      "3 · EDGAR HIPOLITO LARICO MAMANI · 46 · S/ 35,353.98",
-      "4 · CONSTRUCTORA HORIZONTE E.I.R.L. · 37 · S/ 34,290.44",
-      "5 · DIANA CAROLINA RAMOS CCALLA · 44 · S/ 32,511.73",
-      "6 · CONSTRUCTORA MISTI S.A.C. · 42 · S/ 31,436.14",
-      "7 · JOSE LUIS LLANOS VERA · 48 · S/ 30,400.45",
-      "8 · INMOBILIARIA LOS ANDES S.R.L. · 42 · S/ 29,885.27",
-      "9 · CONSTRUCTORA ALTO CAYMA S.A.C. · 48 · S/ 29,068.01",
-      "10 · ANA MARIA GUTIERREZ FLORES · 41 · S/ 29,006.75"
+      "1 · TECNICAS CONSTRUCTIVAS S.A.C. · S/ 43,824.15 · 52",
+      "2 · EMPRESA DE SERVICIOS AREQUIPA S.A.C. · S/ 38,615.63 · 50",
+      "3 · EDGAR HIPOLITO LARICO MAMANI · S/ 35,353.98 · 46",
+      "4 · CONSTRUCTORA HORIZONTE E.I.R.L. · S/ 34,290.44 · 37",
+      "5 · DIANA CAROLINA RAMOS CCALLA · S/ 32,511.73 · 44",
+      "6 · CONSTRUCTORA MISTI S.A.C. · S/ 31,436.14 · 42",
+      "7 · JOSE LUIS LLANOS VERA · S/ 30,400.45 · 48",
+      "8 · INMOBILIARIA LOS ANDES S.R.L. · S/ 29,885.27 · 42",
+      "9 · CONSTRUCTORA ALTO CAYMA S.A.C. · S/ 29,068.01 · 48",
+      "10 · ANA MARIA GUTIERREZ FLORES · S/ 29,006.75 · 41"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Los clientes que más compraron en 2026 (hasta 30/11) son generaron **S/ 334,392."
+    "respuesta_inicio": "Los 10 clientes que más compraron en 2026 (hasta 30/11) generaron **S/ 334,392.5"
   },
   "ranking_clientes_anio_pdf__2__en pdf": {
     "success": true,
@@ -6250,7 +6250,7 @@
       "total_comprado"
     ],
     "titulo": "Clientes",
-    "texto": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son generaron **S/ 54,421.83** en 46 compras",
+    "texto": "Los 10 clientes que más compraron en noviembre 2026 (hasta 30/11) generaron **S/ 54,421.83** en 46 compras",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -6270,19 +6270,19 @@
       }
     ],
     "lista": [
-      "1 · EDGAR HIPOLITO LARICO MAMANI · 6 · S/ 8,059.40",
-      "2 · TECNICAS CONSTRUCTIVAS S.A.C. · 9 · S/ 7,118.70",
-      "3 · CONSTRUCTORA MISTI S.A.C. · 5 · S/ 6,740.63",
-      "4 · EMPRESA DE SERVICIOS AREQUIPA S.A.C. · 4 · S/ 5,852.33",
-      "5 · SILVIA MILAGROS CATACORA PUMA · 3 · S/ 5,531.84",
-      "6 · NADIA ISABEL YUCRA QUISPE · 3 · S/ 5,238.02",
-      "7 · LUCIA BEATRIZ HUANCA TICONA · 3 · S/ 4,469.96",
-      "8 · CONSTRUCTORA HORIZONTE E.I.R.L. · 4 · S/ 4,417.92",
-      "9 · ANA MARIA GUTIERREZ FLORES · 6 · S/ 3,872.52",
-      "10 · PEDRO PABLO MEDINA QUISPE · 3 · S/ 3,120.51"
+      "1 · EDGAR HIPOLITO LARICO MAMANI · S/ 8,059.40 · 6",
+      "2 · TECNICAS CONSTRUCTIVAS S.A.C. · S/ 7,118.70 · 9",
+      "3 · CONSTRUCTORA MISTI S.A.C. · S/ 6,740.63 · 5",
+      "4 · EMPRESA DE SERVICIOS AREQUIPA S.A.C. · S/ 5,852.33 · 4",
+      "5 · SILVIA MILAGROS CATACORA PUMA · S/ 5,531.84 · 3",
+      "6 · NADIA ISABEL YUCRA QUISPE · S/ 5,238.02 · 3",
+      "7 · LUCIA BEATRIZ HUANCA TICONA · S/ 4,469.96 · 3",
+      "8 · CONSTRUCTORA HORIZONTE E.I.R.L. · S/ 4,417.92 · 4",
+      "9 · ANA MARIA GUTIERREZ FLORES · S/ 3,872.52 · 6",
+      "10 · PEDRO PABLO MEDINA QUISPE · S/ 3,120.51 · 3"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son generaron **S"
+    "respuesta_inicio": "Los 10 clientes que más compraron en noviembre 2026 (hasta 30/11) generaron **S/"
   },
   "clientes_cambio_periodo__1__este mes": {
     "success": true,
@@ -6304,7 +6304,7 @@
       "total_comprado"
     ],
     "titulo": "Clientes",
-    "texto": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son generaron **S/ 54,421.83** en 46 compras",
+    "texto": "Los 10 clientes que más compraron en noviembre 2026 (hasta 30/11) generaron **S/ 54,421.83** en 46 compras",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -6324,19 +6324,19 @@
       }
     ],
     "lista": [
-      "1 · EDGAR HIPOLITO LARICO MAMANI · 6 · S/ 8,059.40",
-      "2 · TECNICAS CONSTRUCTIVAS S.A.C. · 9 · S/ 7,118.70",
-      "3 · CONSTRUCTORA MISTI S.A.C. · 5 · S/ 6,740.63",
-      "4 · EMPRESA DE SERVICIOS AREQUIPA S.A.C. · 4 · S/ 5,852.33",
-      "5 · SILVIA MILAGROS CATACORA PUMA · 3 · S/ 5,531.84",
-      "6 · NADIA ISABEL YUCRA QUISPE · 3 · S/ 5,238.02",
-      "7 · LUCIA BEATRIZ HUANCA TICONA · 3 · S/ 4,469.96",
-      "8 · CONSTRUCTORA HORIZONTE E.I.R.L. · 4 · S/ 4,417.92",
-      "9 · ANA MARIA GUTIERREZ FLORES · 6 · S/ 3,872.52",
-      "10 · PEDRO PABLO MEDINA QUISPE · 3 · S/ 3,120.51"
+      "1 · EDGAR HIPOLITO LARICO MAMANI · S/ 8,059.40 · 6",
+      "2 · TECNICAS CONSTRUCTIVAS S.A.C. · S/ 7,118.70 · 9",
+      "3 · CONSTRUCTORA MISTI S.A.C. · S/ 6,740.63 · 5",
+      "4 · EMPRESA DE SERVICIOS AREQUIPA S.A.C. · S/ 5,852.33 · 4",
+      "5 · SILVIA MILAGROS CATACORA PUMA · S/ 5,531.84 · 3",
+      "6 · NADIA ISABEL YUCRA QUISPE · S/ 5,238.02 · 3",
+      "7 · LUCIA BEATRIZ HUANCA TICONA · S/ 4,469.96 · 3",
+      "8 · CONSTRUCTORA HORIZONTE E.I.R.L. · S/ 4,417.92 · 4",
+      "9 · ANA MARIA GUTIERREZ FLORES · S/ 3,872.52 · 6",
+      "10 · PEDRO PABLO MEDINA QUISPE · S/ 3,120.51 · 3"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Los clientes que más compraron en noviembre 2026 (hasta 30/11) son generaron **S"
+    "respuesta_inicio": "Los 10 clientes que más compraron en noviembre 2026 (hasta 30/11) generaron **S/"
   },
   "clientes_cambio_periodo__2__del mes pasado": {
     "success": true,
@@ -6358,7 +6358,7 @@
       "total_comprado"
     ],
     "titulo": "Clientes",
-    "texto": "Los clientes que más compraron en octubre 2026 son generaron **S/ 52,462.56** en 52 compras",
+    "texto": "Los 10 clientes que más compraron en octubre 2026 generaron **S/ 52,462.56** en 52 compras",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -6378,19 +6378,19 @@
       }
     ],
     "lista": [
-      "1 · ANA MARIA GUTIERREZ FLORES · 8 · S/ 8,082.05",
-      "2 · DIANA CAROLINA RAMOS CCALLA · 5 · S/ 6,253.18",
-      "3 · EMPRESA DE SERVICIOS AREQUIPA S.A.C. · 7 · S/ 6,010.68",
-      "4 · CONSTRUCTORA HORIZONTE E.I.R.L. · 6 · S/ 5,375.96",
-      "5 · EDGAR HIPOLITO LARICO MAMANI · 4 · S/ 5,086.98",
-      "6 · INMOBILIARIA LOS ANDES S.R.L. · 4 · S/ 4,924.73",
-      "7 · JORGE LUIS ZEVALLOS CANO · 4 · S/ 4,459.22",
-      "8 · ELIZABETH TORRES HUANCA · 5 · S/ 4,375.68",
-      "9 · INGENIERIA Y CONSTRUCCION DEL SUR SA · 3 · S/ 4,109.94",
-      "10 · JOSE LUIS LLANOS VERA · 6 · S/ 3,784.14"
+      "1 · ANA MARIA GUTIERREZ FLORES · S/ 8,082.05 · 8",
+      "2 · DIANA CAROLINA RAMOS CCALLA · S/ 6,253.18 · 5",
+      "3 · EMPRESA DE SERVICIOS AREQUIPA S.A.C. · S/ 6,010.68 · 7",
+      "4 · CONSTRUCTORA HORIZONTE E.I.R.L. · S/ 5,375.96 · 6",
+      "5 · EDGAR HIPOLITO LARICO MAMANI · S/ 5,086.98 · 4",
+      "6 · INMOBILIARIA LOS ANDES S.R.L. · S/ 4,924.73 · 4",
+      "7 · JORGE LUIS ZEVALLOS CANO · S/ 4,459.22 · 4",
+      "8 · ELIZABETH TORRES HUANCA · S/ 4,375.68 · 5",
+      "9 · INGENIERIA Y CONSTRUCCION DEL SUR SA · S/ 4,109.94 · 3",
+      "10 · JOSE LUIS LLANOS VERA · S/ 3,784.14 · 6"
     ],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Los clientes que más compraron en octubre 2026 son generaron **S/ 52,462.56** en"
+    "respuesta_inicio": "Los 10 clientes que más compraron en octubre 2026 generaron **S/ 52,462.56** en "
   },
   "clientes_cambio_periodo__3__en pdf": {
     "success": true,

@@ -124,7 +124,7 @@ def _intencion_marca(texto, marcas):
 
     # _normalizar_pregunta convierte «vendida» en «vendido»: admitir ambos.
     if "marca" in t and (
-            _re.search(r"m[aá]s\s+vendid[ao]", t)
+            _re.search(r"m[aá]s\s+vendid[ao]s?", t)
             or _re.search(r"m[aá]s\s+vendi[oó]", t)
             or "mayor venta" in t or "marca lider" in t):
         # Plural: "las marcas más vendidas" / "marcas más vendidas" (sin "la marca")
