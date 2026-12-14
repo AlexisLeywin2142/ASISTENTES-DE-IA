@@ -44,7 +44,7 @@ from .intent import (
     _detectar_mostrar_ambos,
 )
 from .local import _es_pedido_nombres, _es_seguimiento_reporte_datos
-from .periodos import _es_anio, _qt, _respuesta_mes_futuro
+from .periodos import _es_anio, _qt, _respuesta_mes_futuro, _detectar_periodo_simple
 from .reportes import (
     _diseno_desde_conversacion, _generar_archivos_reporte,
     _intencion_descarga, _modelo_reporte_desde_texto,
@@ -598,9 +598,11 @@ def dirigir_flujo_principal(
     # ── Año completo (hasta hoy), con tabla mensual y gráfico si se pidió ─────
     # Se coloca después del flujo vagos para que "gráfico → ventas → todo el año"
     # llegue aquí con la intención de gráfico ya resuelta.
+    _ps_anio_check = _detectar_periodo_simple(pregunta)
     if (_es_anio(pregunta) and not accion
             and (not _es_reporte_vago or _es_resumen(pregunta))
-            and not _es_clientes_nuevos(pregunta_original)):
+            and not _es_clientes_nuevos(pregunta_original)
+            and not (_ps_anio_check and _ps_anio_check[3] in ('mes', 'semana', 'dia'))):
         _con_grafico_anual = bool(
             _grafico_vago_resuelto
             or any(k in _qt(pregunta_original).lower() for k in (
