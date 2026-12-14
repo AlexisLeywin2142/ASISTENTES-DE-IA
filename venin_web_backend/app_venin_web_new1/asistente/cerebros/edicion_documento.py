@@ -1044,6 +1044,161 @@ _RE_EDIT_CMD_DOC = _re.compile(
 )
 
 
+def _pdf_edit_detectar_tipo_grafico(texto: str):
+    t = _qt(str(texto or "")).lower()
+    if any(k in t for k in ("torta", "pastel", "pie", "circular", "dona", "donut")):
+        return "torta"
+    if _re.search(r"\blinea\w*\b|\blineal\b", t):
+        return "linea"
+    if _re.search(r"\bbarras?\b", t):
+        return "barras"
+    return ""
+
+
+def _pdf_edit_detectar_filtro_docs(texto: str):
+    t = _qt(str(texto or "")).lower()
+    pide_fac = bool(_re.search(r"\b(?:factura|facturas|fac)\b", t))
+    pide_bol = bool(_re.search(r"\b(?:boleta|boletas|bol)\b", t))
+    if not (pide_fac or pide_bol):
+        return None
+    ambos = bool(_re.search(r"\b(?:ambos|ambas|los dos|las dos|facturas y boletas|boletas y facturas|agrega(?:r)?\s+(?:las\s+)?boletas?|agrega(?:r)?\s+(?:las\s+)?facturas?|incluye(?:\s+las\s+)?boletas?|incluye(?:\s+las\s+)?facturas?)\b", t))
+    solo_fac = bool(_re.search(r"\b(?:solo|solamente|unicamente|unica|exclusivamente)\s+factur", t)
+                    or _re.search(r"\bsin\s+bolet", t)
+                    or _re.search(r"\bdeja\s+(?:solo\s+)?(?:las\s+)?factur", t)
+                    or _re.search(r"\bquita\s+(?:las\s+)?bolet", t))
+    solo_bol = bool(_re.search(r"\b(?:solo|solamente|unicamente|unica|exclusivamente)\s+bolet", t)
+                    or _re.search(r"\bsin\s+factur", t)
+                    or _re.search(r"\bdeja\s+(?:solo\s+)?(?:las\s+)?bolet", t)
+                    or _re.search(r"\bquita\s+(?:las\s+)?factur", t))
+    if ambos and not (solo_fac or solo_bol):
+        return ("FAC", "BOL")
+    if solo_fac and not solo_bol:
+        return ("FAC",)
+    if solo_bol and not solo_fac:
+        return ("BOL",)
+    # "facturas y boletas" explícito
+    if pide_fac and pide_bol:
+        return ("FAC", "BOL")
+    if pide_fac:
+        return ("FAC",)
+    if pide_bol:
+        return ("BOL",)
+    return None
+
+
+def _pdf_edit_aplicar_cambio_reporte(user: User, estado: dict, texto: str):
+    """Cambia tipo de gráfico o filtro de comprobante del reporte ya generado."""
+    t = _qt(str(texto or "")).lower()
+    datos = dict(estado.get("datos") or {})
+    meta = dict(datos.get("meta_reporte") or {})
+    clave = str(meta.get("clave") or estado.get("tipo") or "")
+
+    # detectar tipo gráfico pedido
+    pide_tipo = _pdf_edit_detectar_tipo_grafico(texto)
+    # Solo aceptar cambio de tipo cuando el mensaje realmente habla de gráfico/tipo
+    # o usa verbo de cambio + tipo. Evita falsos positivos.
+    menciona_graf = bool(_re.search(r"\bgrafi\w*|chart\b|barras?\b|linea\w*|torta|pastel|pie\b", t))
+    accion_cambio = bool(_re.search(r"\b(?:pon|ponlo|poner|cambia|cambiar|cambialo|déjalo|dejalo|en)\b", t))
+    cambio_tipo = bool(pide_tipo and (menciona_graf or accion_cambio))
+
+    # detectar filtro docs
+    cambio_docs = _pdf_edit_detectar_filtro_docs(texto)
+    # Solo aplicar filtro docs si el reporte es de ventas y el mensaje pide filtro
+    es_cambio_docs = bool(cambio_docs is not None and clave in ("ventas", "listado")
+                          and (("factur" in t) or ("bolet" in t))
+                          and (_re.search(r"\b(?:solo|solamente|unicamente|unica|exclusivamente|sin|quita|deja|agrega|incluye|ambos|ambas|facturas y boletas|boletas y facturas)\b", t)
+                               or (clave == "ventas" and _re.search(r"\b(?:factur|bolet)\b", t) and _re.search(r"\b(?:reporte|documento|pdf|excel|muestra|dame|hazme|quiero)\b", t) is False and len(t.split()) <= 8)))
+
+    # Evitar capturar "pon el grafico en rojo" (color) como tipo.
+    if cambio_tipo:
+        # si el color es explícito y NO hay palabra de tipo de gráfico, no tocar.
+        colores = _pdf_edit_extraer_colores(texto)
+        if colores and not _re.search(r"\b(?:linea\w*|lineal|barras?|torta|pastel|pie|circular|dona|donut)\b", t):
+            cambio_tipo = False
+            pide_tipo = ""
+
+    if not cambio_tipo and not es_cambio_docs:
+        return None
+
+    # Solo soportamos regeneración completa para reportes de ventas con meta.
+    if clave != "ventas" or not meta.get("inicio") or not meta.get("fin"):
+        # Para otros tipos, al menos soportar cambio de tipo de gráfico en el payload.
+        if cambio_tipo and datos.get("grafico"):
+            g = dict(datos.get("grafico") or {})
+            g["tipo"] = pide_tipo
+            datos["grafico"] = g
+            datos["tipo_grafico"] = pide_tipo
+            estado["datos"] = datos
+            estado["esperando"] = ""
+            _pdf_edit_guardar_estado(user, estado)
+            _nombre = str(estado.get("nombre") or estado.get("titulo") or "tu reporte").strip()
+            etiqueta = "líneas" if pide_tipo == "linea" else ("torta" if pide_tipo == "torta" else "barras")
+            return _responder_edicion_pdf(user, estado, mensaje=f"Listo, cambié el gráfico de **{_nombre}** a {etiqueta}.")
+        return None
+
+    # Re-generar reporte de ventas con filtros reales desde DB.
+    from datetime import date as _date
+    from .documentos import _cfg_reporte
+    context = {
+        "sucursal_id": meta.get("sucursal_id"),
+        "sucursal_nombre": meta.get("sucursal_nombre") or datos.get("sucursal") or "",
+        "is_admin": bool(meta.get("is_admin")),
+        "user_id": getattr(user, "id", None),
+    }
+    # Si no hay sucursal_id guardada, intentar obtener contexto real.
+    if not context.get("sucursal_id") and not context.get("is_admin"):
+        try:
+            from ..services import get_user_context as _get_user_context
+            _ctx_real = _get_user_context(user) or {}
+            context.update({k: _ctx_real.get(k) for k in ("sucursal_id", "sucursal_nombre", "is_admin", "user_id") if _ctx_real.get(k) is not None})
+        except Exception:
+            pass
+    try:
+        inicio = _date.fromisoformat(str(meta.get("inicio"))[:10])
+        fin = _date.fromisoformat(str(meta.get("fin"))[:10])
+    except Exception:
+        return None
+
+    docs_actual = tuple(meta.get("docs") or ("FAC", "BOL"))
+    docs_nuevo = tuple(cambio_docs) if es_cambio_docs else docs_actual
+    tipo_actual = str(meta.get("tipo_grafico") or datos.get("tipo_grafico") or "barras")
+    tipo_nuevo = pide_tipo if cambio_tipo else tipo_actual
+    etiqueta = str(meta.get("etiqueta") or "")
+
+    try:
+        cfg = _cfg_reporte("ventas", context, inicio, fin, etiqueta, 500,
+                           tipo_nuevo, pregunta=str(datos.get("pregunta") or ""), docs=docs_nuevo)
+    except Exception:
+        logger.exception("edición: no se pudo regenerar reporte de ventas")
+        return _resp_edicion_texto("No pude aplicar ese cambio al reporte. ¿Lo intentamos de nuevo?", "¿Lo intentamos de nuevo?")
+
+    datos_nuevos = dict(cfg.get("datos_pdf") or {})
+    # conservar color actual
+    estado["datos"] = datos_nuevos
+    estado["titulo"] = str(cfg.get("nombre") or estado.get("titulo") or "Reporte")
+    estado["nombre"] = str(cfg.get("nombre") or estado.get("nombre") or "Reporte")
+    estado["esperando"] = ""
+    _pdf_edit_guardar_estado(user, estado)
+
+    partes = []
+    if es_cambio_docs:
+        partes.append(_etiqueta_docs(docs_nuevo))
+    if cambio_tipo:
+        partes.append(f"gráfico en {'líneas' if tipo_nuevo == 'linea' else ('torta' if tipo_nuevo == 'torta' else 'barras')}")
+    detalle = " y ".join(partes) if partes else "el reporte"
+    msg = f"Listo, actualicé **{estado['nombre']}**: {detalle}."
+    return _responder_edicion_pdf(user, estado, mensaje=msg)
+
+
+def _etiqueta_docs(docs: tuple) -> str:
+    docs = tuple(docs or ("FAC", "BOL"))
+    if docs == ("FAC",):
+        return "solo facturas"
+    if docs == ("BOL",):
+        return "solo boletas"
+    return "facturas y boletas"
+
+
 def _procesar_edicion_pdf_chat(user: User, pregunta: str,
                                contexto: dict) -> dict | None:
     """Edita título/color del último PDF generado. Devuelve None si no aplica."""
@@ -1184,6 +1339,12 @@ def _procesar_edicion_pdf_chat(user: User, pregunta: str,
         return _responder_edicion_pdf(
             user, estado, titulo=titulo,
             mensaje="Listo, cambié el título.")
+
+    # Cambio de tipo de gráfico (líneas/barras/torta) o filtro de comprobante
+    # sobre el reporte ya generado. Se aplica antes de interpretar como color.
+    resp_tipo = _pdf_edit_aplicar_cambio_reporte(user, estado, texto)
+    if resp_tipo is not None:
+        return resp_tipo
 
     # Color SOLO del gráfico: «el gráfico en verde», «solo las barras en rojo».
     # No toca cabecera, tarjetas ni tabla.

@@ -25,7 +25,7 @@ from reportlab.lib.units import cm
 from reportlab.lib.utils import ImageReader
 from reportlab.graphics.charts.barcharts import VerticalBarChart, HorizontalBarChart
 from reportlab.graphics.charts.linecharts import HorizontalLineChart
-from reportlab.graphics.shapes import Drawing, String
+from reportlab.graphics.shapes import Drawing, String, Wedge
 from reportlab.pdfgen import canvas as _pdfgen_canvas
 from reportlab.platypus import (Image, KeepTogether, Paragraph, SimpleDocTemplate,
                                 Spacer, Table, TableStyle)
@@ -812,6 +812,73 @@ def grafico_barras(titulo: str, etiquetas: list, valores: list, ancho: float,
 
 def grafico_linea(titulo: str, etiquetas: list, valores: list, ancho: float):
     return _grafico_base(titulo, etiquetas, valores, ancho, "linea")
+
+
+def grafico_torta(titulo: str, etiquetas: list, valores: list, ancho: float,
+                  etiquetas_eje: list = None):
+    """Torta/pastel con datos reales; agrupa «Otros» si hay muchas categorías."""
+    estilos = _estilos()
+    pares = []
+    for idx, valor in enumerate(valores or []):
+        try:
+            numero = float(valor or 0)
+        except (TypeError, ValueError):
+            numero = 0.0
+        if numero <= 0:
+            continue
+        lista_etiquetas = etiquetas_eje if etiquetas_eje else etiquetas
+        texto = str(lista_etiquetas[idx]) if idx < len(lista_etiquetas or []) else str(idx + 1)
+        pares.append((texto, numero))
+    total = sum(valor for _, valor in pares)
+    if not pares or total <= 0:
+        return []
+    pares.sort(key=lambda item: item[1], reverse=True)
+    if len(pares) > 7:
+        visibles = list(pares[:6])
+        visibles.append(("Otros", sum(valor for _, valor in pares[6:])))
+    else:
+        visibles = pares
+
+    drawing = Drawing(ancho, 190)
+    centro_x, centro_y, radio = 100, 98, 62
+    angulo = 90.0
+    principal = _principal_grafico()
+    paleta = [principal]
+    for color in (NARANJA, VERDE, ROJO, GRIS, CREMA, _destacado_grafico()):
+        if color not in paleta:
+            paleta.append(color)
+    for idx, (_, valor) in enumerate(visibles):
+        fin = angulo - 360.0 * (valor / total)
+        drawing.add(Wedge(
+            centro_x, centro_y, radio, fin, angulo,
+            fillColor=paleta[idx % len(paleta)],
+            strokeColor=colors.white, strokeWidth=1.2))
+        angulo = fin
+
+    estilo_leyenda = ParagraphStyle(
+        "SpLeyendaTorta", parent=estilos["celda"], fontSize=7.5, leading=9,
+        textColor=colors.HexColor("#374151"))
+    filas_leyenda = []
+    for idx, (etiqueta, valor) in enumerate(visibles):
+        cuadro = Table([[""]], colWidths=[8], rowHeights=[8],
+                       style=TableStyle([
+                           ("BACKGROUND", (0, 0), (-1, -1),
+                            paleta[idx % len(paleta)]),
+                           ("BOX", (0, 0), (-1, -1), 0.4, BORDE),
+                       ]))
+        filas_leyenda.append([
+            cuadro,
+            Paragraph(f"{_esc(etiqueta)} — S/ {valor:,.2f}", estilo_leyenda)])
+    leyenda = Table(filas_leyenda, colWidths=[12, ancho - 12])
+    leyenda.setStyle(TableStyle([
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 2),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 2),
+        ("TOPPADDING", (0, 0), (-1, -1), 1),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
+    ]))
+    return [Paragraph(_esc(titulo), estilos["chart_title"]), drawing, leyenda,
+            Spacer(1, 0.3 * cm)]
 
 
 def grafico_barras_agrupadas(titulo: str, etiquetas: list, series: list,

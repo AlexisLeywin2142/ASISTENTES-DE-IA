@@ -206,25 +206,33 @@ def generar_excel_ventas(pregunta: str = "", titulo: str = "Reporte de ventas",
         for i, (etq, val) in enumerate(zip(etiquetas, valores)):
             rs.write(2 + i, 7, str(etq), fmt_texto)
             rs.write_number(2 + i, 8, val, fmt_money)
-        chart = wb.add_chart({"type": "column"})
-        puntos = []
-        if max(valores) > 0:
-            puntos = [{
-                "position": valores.index(max(valores)),
-                "fill": {"color": _NARANJA},
-            }]
+        _tipo = str(datos.get("tipo") or datos.get("tipo_grafico") or "column").lower()
+        if "linea" in _tipo or "lineal" in _tipo:
+            tipo_chart = "line"
+        elif any(k in _tipo for k in ("torta", "pastel", "pie", "circular", "dona", "donut")):
+            tipo_chart = "pie"
+        else:
+            tipo_chart = "column"
+        chart = wb.add_chart({"type": tipo_chart})
         chart_series = {
             "name": "Ventas",
             "categories": ["Resumen", 2, 7, 2 + len(valores) - 1, 7],
             "values": ["Resumen", 2, 8, 2 + len(valores) - 1, 8],
             "fill": {"color": _AZUL},
         }
-        if puntos:
-            chart_series["points"] = puntos
+        if tipo_chart == "column" and max(valores) > 0:
+            chart_series["points"] = [{
+                "position": valores.index(max(valores)),
+                "fill": {"color": _NARANJA},
+            }]
         chart.add_series(chart_series)
-        chart.set_title({"name": "Ventas por día"})
-        chart.set_x_axis({"name": "Día", "num_font": {"rotation": -45}})
-        chart.set_y_axis({"name": "S/", "num_format": _MONEY})
+        titulo_chart = str(datos.get("titulo") or "Ventas por día")
+        chart.set_title({"name": titulo_chart})
+        if tipo_chart == "pie":
+            chart.set_legend({"position": "right"})
+        else:
+            chart.set_x_axis({"name": "Día", "num_font": {"rotation": -45}})
+            chart.set_y_axis({"name": "S/", "num_format": _MONEY})
         chart.set_style(10)
         chart.set_size({"width": 660, "height": 330})
         rs.insert_chart("B8", chart)

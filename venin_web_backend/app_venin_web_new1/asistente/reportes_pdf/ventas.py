@@ -65,12 +65,24 @@ def generar(datos: dict) -> dict:
             texto = str(etiqueta)
             partes = texto.split("/")
             etiquetas_eje.append("/".join(partes[:2]) if len(partes) == 3 else texto)
-        bloques += base.grafico_barras(
-            grafico.get("titulo") or "Ventas por día",
-            etiquetas, valores, ancho,
-            valores_encima=True, etiquetas_eje=etiquetas_eje,
-            compact=True,
-        )
+        _tipo_grafico = str(grafico.get("tipo") or datos.get("tipo_grafico") or "barras")
+        if _tipo_grafico == "linea":
+            bloques += base.grafico_linea(
+                grafico.get("titulo") or "Ventas por día",
+                etiquetas_eje, valores, ancho,
+            )
+        elif _tipo_grafico == "torta":
+            bloques += base.grafico_torta(
+                grafico.get("titulo") or "Ventas por día",
+                etiquetas_eje, valores, ancho,
+            )
+        else:
+            bloques += base.grafico_barras(
+                grafico.get("titulo") or "Ventas por día",
+                etiquetas, valores, ancho,
+                valores_encima=True, etiquetas_eje=etiquetas_eje,
+                compact=True,
+            )
 
     columnas = list(datos.get("columnas") or [])
     filas = list(datos.get("filas") or [])
