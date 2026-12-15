@@ -1219,7 +1219,8 @@ def _responder_comparar_libre_producto(context: dict, params: dict,
             ff_d = date.fromisoformat(str(ff_str)[:10])
             ultimo = _cal.monthrange(ff_d.year, ff_d.month)[1]
             if not (fi_d.day == 1 and ff_d.day == ultimo):
-                lbl = f"{lbl} (hasta {ff_d.day:02d}/{ff_d.month:02d})"
+                if "(hasta" not in lbl.lower():
+                    lbl = f"{lbl} (hasta {ff_d.day:02d}/{ff_d.month:02d})"
         except Exception:
             pass
         return lbl

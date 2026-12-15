@@ -464,7 +464,7 @@
                             </div>
 
                             <!-- Resumen de comparación -->
-                            <div *ngIf="msg.comparacionDatos && msg.tipoRespuesta !== 'vista_previa'" class="comparacion-resumen" [ngClass]="_comparacionClase(msg)">
+                            <div *ngIf="msg.comparacionDatos && msg.tipoRespuesta !== 'vista_previa' && _comparacionTexto(msg)" class="comparacion-resumen" [ngClass]="_comparacionClase(msg)">
                                 <span>{{ _comparacionTexto(msg) }}</span>
                                 <button *ngIf="!msg.comparacionDatos.esLibre && msg.tipoRespuesta !== 'vista_previa'"
                                         type="button" class="btn-quitar-comparacion" (click)="quitarComparacion(msg)">Quitar comparación</button>
@@ -901,7 +901,7 @@
                                          class="vista-previa-resumen">
                                         <span [innerHTML]="htmlDesdeTexto(msg.vistaPreviaDatos?.resumen)"></span>
                                     </div>
-                                    <div *ngIf="msg.comparacionDatos" class="comparacion-resumen" [ngClass]="_comparacionClase(msg)">
+                                    <div *ngIf="msg.comparacionDatos && _comparacionTexto(msg)" class="comparacion-resumen" [ngClass]="_comparacionClase(msg)">
                                         <span>{{ _comparacionTexto(msg) }}</span>
                                     </div>
                                     <div *ngIf="controlesVPVisibles(msg) && (!msg.esComparacionVP || msg.wizardPaso === 30) && msg.colInfos && msg.colInfos.length > 0" class="columnas-picker">

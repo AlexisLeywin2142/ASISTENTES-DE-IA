@@ -3356,7 +3356,8 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     const mapA = makeMap(periodoA.columnas, periodoA.filas);
     const mapB = makeMap(periodoB.columnas, periodoB.filas);
 
-    // Período más reciente → naranja (actual); más antiguo → gris (anterior)
+    // Respetar orden del backend (A, B) tal como lo pidió el usuario.
+    // Ej.: "agosto 2026 vs diciembre 2026" => A=agosto, B=diciembre.
     const inicioA = msg.comparacionLibreInicio  || '';
     const inicioB = msg.comparacionLibreInicioB || '';
     const finA    = msg.comparacionLibreFin     || '';
@@ -3365,25 +3366,18 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     const enPeriodo = (fecha: string, ini: string, fin: string): boolean =>
       !ini || !fin || (fecha >= ini && fecha <= fin);
-    const aEsMasReciente = inicioA >= inicioB;
-    const mapActual   = aEsMasReciente ? mapA : mapB;
-    const mapAnterior = aEsMasReciente ? mapB : mapA;
-    const inicioActual   = aEsMasReciente ? inicioA : inicioB;
-    const inicioAnterior = aEsMasReciente ? inicioB : inicioA;
-    const finActual      = aEsMasReciente ? finA : finB;
-    const finAnterior    = aEsMasReciente ? finB : finA;
-    // El gráfico muestra la semana anterior completa; la tabla y el total
-    // comparan solo los mismos días transcurridos del período actual.
-    const finComparadoAnterior = (aEsMasReciente
-      ? ((msg as any).comparacionLibreFinBComparado || '')
-      : '') || finAnterior;
-    const labelActual   = aEsMasReciente
-      ? (msg.comparacionLibreLabelA || 'Período A')
-      : (msg.comparacionLibreLabelB || 'Período B');
-    const labelAnterior = aEsMasReciente
-      ? (msg.comparacionLibreLabelB || 'Período B')
-      : (msg.comparacionLibreLabelA || 'Período A');
-
+    const aEsMasReciente = true;
+    const mapActual   = mapA;
+    const mapAnterior = mapB;
+    const inicioActual   = inicioA;
+    const inicioAnterior = inicioB;
+    const finActual      = finA;
+    const finAnterior    = finB;
+    // El gráfico muestra el periodo B completo; la tabla/total comparan solo los mismos días
+    // transcurridos cuando se indicó un corte (finBComparado).
+    const finComparadoAnterior = ((msg as any).comparacionLibreFinBComparado || '') || finAnterior;
+    const labelActual   = msg.comparacionLibreLabelA || 'Período A';
+    const labelAnterior = msg.comparacionLibreLabelB || 'Período B';
     const labelsDisplay: string[] = [];
     const fechasActual: string[]  = [];
     const valoresActual: number[] = [];
@@ -3624,13 +3618,8 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       return `${lblReciente} vendió ${fmt(totReciente)}, un ${pct} % ${diff >= 0 ? 'más' : 'menos'} que ${lblAnterior} (${fmt(totAnterior)}).`;
     };
     if (esLibre) {
-      // _buildComparacionDatosLibre ya guarda labelA/totalActual como el
-      // período más reciente; invertir de nuevo por las fechas originales
-      // anteponía el mes antiguo en el resumen del gráfico.
-      return frase(
-        labelA || 'Período A', totalActual,
-        labelB || 'Período B', totalAnterior
-      );
+      // En comparación libre el texto principal ya trae la frase; evitar duplicado.
+      return '';
     }
     const lA = labelA || (msg.periodoTipo === 'semana' ? 'Esta semana' : 'Este mes');
     const lB = labelB || (msg.periodoTipo === 'semana' ? 'Semana anterior' : 'Mes anterior');
