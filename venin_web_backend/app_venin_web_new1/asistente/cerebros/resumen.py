@@ -87,7 +87,11 @@ def calcular(context: dict, pregunta: str) -> dict | None:
         return None
     rango = _rango(pregunta)
     if not rango:
-        return None
+        # "como vamos/nos va/estamos" sin periodo → mes actual
+        if _re_vg_calc.search(_t_calc) and not es_resumen(pregunta):
+            rango = _rango("este mes")
+        if not rango:
+            return None
     inicio, fin, etiqueta, gran = rango
     _sin = msg_periodo_sin_datos(context, "ventas", inicio, fin)
     if _sin:
