@@ -1343,7 +1343,9 @@ def _responder_periodo_simple(context, pregunta, pregunta_original, contexto_act
         if _ps_rows and _ps_log and _ps_log > 0:
             crear_conversacion(context["user_id"], _ps_log)
         _ta_ps = {k: v for k, v in ((contexto_activo or {}).get("tema_activo") or {}).items()
-                  if k != "reporte_conv"}
+                  if k not in ("reporte_conv", "marca", "es_marca", "marca_detectada",
+                               "cliente", "producto", "ranking_marcas", "ranking_clientes",
+                               "idclientes", "vendedor")}
         _pend_ps = _armar_pendiente_resultado(
             {"respuesta": _ps_resp, "columnas": _ps_cols, "filas": _ps_rows,
              "total_filas": len(_ps_rows), "totales": _ps_tot, "log_id": _ps_log},
