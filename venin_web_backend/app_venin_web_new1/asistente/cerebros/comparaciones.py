@@ -1207,32 +1207,57 @@ def _responder_comparar_libre_producto(context: dict, params: dict,
     _pct = round(abs(_diff) / _total_b * 100, 1) if _total_b > 0 else 0.0
     _signo = "+" if _diff >= 0 else "-"
     _mas = "más" if _diff >= 0 else "menos"
+
+    def _fmt_label_periodo(label, fi_str, ff_str):
+        lbl = str(label or "").strip()
+        if not lbl:
+            return lbl
+        lbl = lbl[0].upper() + lbl[1:] if len(lbl) > 1 else lbl.upper()
+        try:
+            import calendar as _cal
+            fi_d = date.fromisoformat(str(fi_str)[:10])
+            ff_d = date.fromisoformat(str(ff_str)[:10])
+            ultimo = _cal.monthrange(ff_d.year, ff_d.month)[1]
+            if not (fi_d.day == 1 and ff_d.day == ultimo):
+                lbl = f"{lbl} (hasta {ff_d.day:02d}/{ff_d.month:02d})"
+        except Exception:
+            pass
+        return lbl
+
+    _label_a_fmt = _fmt_label_periodo(label_a, _ia_str, _fa_str)
+    _label_b_fmt = _fmt_label_periodo(label_b, _ib_str, _fb_str)
+
     _resp_txt = (
-        f"Productos de {_marca_prd}: {label_a} vs {label_b}. "
-        f"El total pasó de S/ {_total_b:,.2f} a S/ {_total_a:,.2f} "
-        f"({_signo}{_pct} %, {_mas}). "
-        f"¿Lo quieres en tabla de variación o como reporte?"
-    )
+        f"{_marca_prd} vendió S/ {_total_a:,.2f} en {_label_a_fmt.lower()}, "
+        f"un {_pct:.1f} % {_mas} que en {_label_b_fmt.lower()} (S/ {_total_b:,.2f})."
+    ).replace("  ", " ")
+    _resp_txt = _resp_txt[0].upper() + _resp_txt[1:] if _resp_txt else _resp_txt
+
     _fmt_p = lambda n: f"S/ {n:,.2f}"
     _tono = "verde" if _diff >= 0 else "rojo"
     _signo_t = "+" if _diff >= 0 else "-"
     return {
         "success": True,
         "tipo_respuesta": "comparacion_libre",
+        "titulo": f"Comparación de {_marca_prd} — {_label_a_fmt.lower()} vs {_label_b_fmt.lower()}",
+        "respuesta": _resp_txt,
+        "respuesta_texto": _resp_txt,
+        "texto": _resp_txt,
+        "label_a": _label_a_fmt,
+        "label_b": _label_b_fmt,
         "periodo_a": {"columnas": _cols_a, "filas": _rows_a},
         "periodo_b": {"columnas": _cols_b, "filas": _rows_b},
         "inicio_a": _ia_str, "fin_a": _fa_str,
         "inicio_b": _ib_str, "fin_b": _fb_str,
         "granularidad": "producto",
-        "respuesta_texto": _resp_txt,
         "mes_en_curso": False,
         "hoy_dia": None,
         "total_resto_anterior": None,
         "fin_b_completo": None,
         "periodo_b_completo": None,
         "tarjetas": [
-            {"etiqueta": label_a, "valor": _fmt_p(_total_a), "tono": "azul"},
-            {"etiqueta": label_b, "valor": _fmt_p(_total_b), "tono": "naranja"},
+            {"etiqueta": _label_a_fmt, "valor": _fmt_p(_total_a), "tono": "azul"},
+            {"etiqueta": _label_b_fmt, "valor": _fmt_p(_total_b), "tono": "naranja"},
             {"etiqueta": "Diferencia",
              "valor": f"{_signo_t}{_fmt_p(abs(_diff))}", "tono": _tono},
             {"etiqueta": "Variación",
