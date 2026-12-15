@@ -869,10 +869,16 @@ def _resp_comparacion_chat(context: dict, pregunta: str, ini_a, fin_a,
             f"¿Quieres ver solo los días comparados (1 al {_corte_dia_resp})"
             f" o lo prefieres en línea, en tabla o como reporte?"
         )
+    if granularidad in ('dia', 'mes'):
+        _desglose_chat = 'día por día'
+    elif granularidad == 'producto':
+        _desglose_chat = 'producto por producto'
+    else:
+        _desglose_chat = 'por semana'
     texto = (
         f"Aquí tienes la comparación de {_en_frase_chat(label_a)} con "
         f"{_en_frase_chat(label_b)}, "
-        f"{'día por día' if granularidad in ('dia', 'mes') else 'por semana'}. "
+        f"{_desglose_chat}. "
         f"{_pregunta_final}"
     )
     _ta_act = {k: v for k, v in (
@@ -1107,6 +1113,89 @@ _OTRO_ANIO_TEXTOS = frozenset({
 })
 
 
+def _responder_comparar_libre_producto(context: dict, params: dict,
+                                       label_a: str, label_b: str) -> dict:
+    """Compara los productos de una marca entre dos periodos."""
+    from django.db import connection as _conn_prd
+    _ia_str = params["inicio_a"]
+    _fa_str = params["fin_a"]
+    _ib_str = params["inicio_b"]
+    _fb_str = params["fin_b"]
+    _ta_prd = (get_contexto_activo(context["user_id"]) or {}).get("tema_activo") or {}
+    _marca_prd = str(_ta_prd.get("marca") or _ta_prd.get("marca_detectada") or "").strip()
+    if not _marca_prd:
+        return {"success": False, "error": "No hay marca en contexto.", "status_code": 400}
+
+    def _run_prd(fi, ff):
+        _parts = [
+            "SELECT a.nombre AS producto,",
+            "       ROUND(SUM(df.cantidad * df.preuni), 2) AS monto_total",
+            "FROM detfactu df",
+            "JOIN factura f ON f.idfactura = df.idfactura",
+            "JOIN articulos a ON a.idproduct = df.idproduct",
+            "WHERE f.estado != 'ANU'",
+            "  AND f.documen IN ('FAC', 'BOL')",
+            "  AND f.fecha BETWEEN %s AND %s",
+            "  AND TRIM(a.marca) = %s",
+        ]
+        _p = [fi, ff, _marca_prd]
+        if not context.get("is_admin") and context.get("sucursal_id"):
+            _parts.append("  AND f.idsucursal = %s")
+            _p.append(context["sucursal_id"])
+        _parts.append("GROUP BY a.idproduct, a.nombre ORDER BY monto_total DESC LIMIT 100")
+        with _conn_prd.cursor() as _cur:
+            _cur.execute("\n".join(_parts), _p)
+            _rows = _cur.fetchall()
+            _cols = [d[0] for d in _cur.description]
+        return _cols, [list(r) for r in _rows]
+
+    try:
+        _cols_a, _rows_a = _run_prd(_ia_str, _fa_str)
+        _cols_b, _rows_b = _run_prd(_ib_str, _fb_str)
+    except Exception as _e_prd:
+        logger.exception("comparar_libre_producto SQL error: %s", _e_prd)
+        return {"success": False, "error": "Error al consultar los periodos.", "status_code": 500}
+
+    _total_a = round(sum(float(r[1] or 0) for r in _rows_a), 2)
+    _total_b = round(sum(float(r[1] or 0) for r in _rows_b), 2)
+    _diff = round(_total_a - _total_b, 2)
+    _pct = round(abs(_diff) / _total_b * 100, 1) if _total_b > 0 else 0.0
+    _signo = "+" if _diff >= 0 else "-"
+    _mas = "más" if _diff >= 0 else "menos"
+    _resp_txt = (
+        f"Productos de {_marca_prd}: {label_a} vs {label_b}. "
+        f"El total pasó de S/ {_total_b:,.2f} a S/ {_total_a:,.2f} "
+        f"({_signo}{_pct} %, {_mas}). "
+        f"¿Lo quieres en tabla de variación o como reporte?"
+    )
+    _fmt_p = lambda n: f"S/ {n:,.2f}"
+    _tono = "verde" if _diff >= 0 else "rojo"
+    _signo_t = "+" if _diff >= 0 else "-"
+    return {
+        "success": True,
+        "tipo_respuesta": "comparacion_libre",
+        "periodo_a": {"columnas": _cols_a, "filas": _rows_a},
+        "periodo_b": {"columnas": _cols_b, "filas": _rows_b},
+        "inicio_a": _ia_str, "fin_a": _fa_str,
+        "inicio_b": _ib_str, "fin_b": _fb_str,
+        "granularidad": "producto",
+        "respuesta_texto": _resp_txt,
+        "mes_en_curso": False,
+        "hoy_dia": None,
+        "total_resto_anterior": None,
+        "fin_b_completo": None,
+        "periodo_b_completo": None,
+        "tarjetas": [
+            {"etiqueta": label_a, "valor": _fmt_p(_total_a), "tono": "azul"},
+            {"etiqueta": label_b, "valor": _fmt_p(_total_b), "tono": "naranja"},
+            {"etiqueta": "Diferencia",
+             "valor": f"{_signo_t}{_fmt_p(abs(_diff))}", "tono": _tono},
+            {"etiqueta": "Variación",
+             "valor": f"{_signo_t}{_pct} %", "tono": _tono},
+        ],
+    }
+
+
 def detectar_comparar_libre(accion) -> bool:
     """La acción del wizard pide comparar dos períodos arbitrarios."""
     return accion == "comparar_libre"
@@ -1138,6 +1227,8 @@ def responder_comparar_libre(context: dict, pregunta: str) -> dict:
         _dt_cl.strptime(_fb_str, "%Y-%m-%d")
     except ValueError:
         return {"success": False, "error": "Fechas inválidas para comparar_libre.", "status_code": 400}
+    if _gran_cl == "producto":
+        return _responder_comparar_libre_producto(context, _params_cl, _label_a_cl, _label_b_cl)
     # Ningún periodo puede consultar días posteriores a hoy.
     _hoy_cl = _dt_cl.now().date()
     for _clave_fin in ("fin_a", "fin_b"):
@@ -1730,7 +1821,8 @@ def responder_comparacion_continuacion(context: dict, pregunta: str,
                 "factura" in str(_ta_comp.get("sql") or "").lower()
                 or str(_reciente_comp.get("categoria") or "") == "ventas"))
         )
-        if _fi_s and _ff_s and _es_ventas_comp and not _ta_comp.get("pdf_edit"):
+        _marca_comp = str(_ta_comp.get("marca") or _ta_comp.get("marca_detectada") or "").strip()
+        if _fi_s and _ff_s and (_es_ventas_comp or _marca_comp) and not _ta_comp.get("pdf_edit"):
             try:
                 from datetime import date as _d_cc, timedelta as _td_cc
                 import calendar as _cal_cc
@@ -1784,12 +1876,15 @@ def responder_comparacion_continuacion(context: dict, pregunta: str,
                     _bf_comp = _ff_comp.replace(
                         year=_anio_b, month=_mes_b,
                         day=_ult_b if _a_completo_cont else min(_ff_comp.day, _ult_b))
-                _gran_comp = ("semana" if "semana" in (
-                    _ta_comp.get("periodo_etiqueta") or "").lower() else "mes")
-                if _es_anio_comp:
+                if _marca_comp:
+                    _gran_comp = "producto"
+                else:
+                    _gran_comp = ("semana" if "semana" in (
+                        _ta_comp.get("periodo_etiqueta") or "").lower() else "mes")
+                if _es_anio_comp and not _marca_comp:
                     _lbl_a = f"Año {_fi_comp.year}"
                     _lbl_b = f"Año {_ib_comp.year}"
-                elif _gran_comp == "mes":
+                elif _gran_comp == "producto" or _gran_comp == "mes":
                     _lbl_a = _label_mes_anio(_fi_comp)
                     _lbl_b = _label_mes_anio(_ib_comp)
                 else:

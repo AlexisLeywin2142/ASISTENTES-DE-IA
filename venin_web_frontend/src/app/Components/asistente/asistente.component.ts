@@ -3428,6 +3428,32 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
         fechasAnterior.push(kB); valoresAnterior.push(okB ? (mapAnterior.get(kB) !== undefined ? mapAnterior.get(kB) : 0) : null);
         validosAnterior.push(okB);
       }
+    } else if (granularidad === 'producto') {
+      const makeMapProd = (cols: string[], filas: any[][]): Map<string, number> => {
+        const m = new Map<string, number>();
+        const cl = cols.map(c => c.toLowerCase());
+        const nIdx = cl.findIndex(c => c.includes('producto') || c.includes('nombre') || c.includes('articulo'));
+        const vIdx = cl.findIndex(c => c.includes('monto') || (c.includes('total') && !c.includes('factor')));
+        if (nIdx >= 0 && vIdx >= 0) {
+          filas.forEach(r => m.set(String(r[nIdx]), Number(r[vIdx]) || 0));
+        }
+        return m;
+      };
+      const mapProdActual   = aEsMasReciente
+        ? makeMapProd(periodoA.columnas, periodoA.filas)
+        : makeMapProd(periodoB.columnas, periodoB.filas);
+      const mapProdAnterior = aEsMasReciente
+        ? makeMapProd(periodoB.columnas, periodoB.filas)
+        : makeMapProd(periodoA.columnas, periodoA.filas);
+      const allProductos = Array.from(new Set([
+        ...Array.from(mapProdActual.keys()),
+        ...Array.from(mapProdAnterior.keys()),
+      ])).sort((a, b) => (mapProdActual.get(b) || 0) - (mapProdActual.get(a) || 0));
+      for (const prod of allProductos) {
+        labelsDisplay.push(prod);
+        fechasActual.push(prod);    valoresActual.push(mapProdActual.get(prod) || 0);    validosActual.push(true);
+        fechasAnterior.push(prod);  valoresAnterior.push(mapProdAnterior.get(prod) || 0); validosAnterior.push(true);
+      }
     } else {
       const [yA, mA] = inicioActual.split('-').map(Number);
       const [yB, mB] = inicioAnterior.split('-').map(Number);
@@ -3516,7 +3542,7 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       tipoGrafico: (msg.graficoDatos ? msg.graficoDatos.tipo : null) || 'bar',
       tablaVariacion: {
         columnas: [
-          granularidad === 'semana' ? 'Día' : (granularidad === 'año' ? 'Mes' : 'Día'),
+          granularidad === 'semana' ? 'Día' : (granularidad === 'año' ? 'Mes' : (granularidad === 'producto' ? 'Producto' : 'Día')),
           granularidad === 'semana' ? 'Semana actual' : labelActual,
           granularidad === 'semana' ? 'Semana anterior' : labelAnterior,
           'Variación S/', 'Variación %'
