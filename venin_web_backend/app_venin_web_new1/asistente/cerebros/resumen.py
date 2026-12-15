@@ -467,7 +467,7 @@ def _procesar_resumen_alertas(user, pregunta: str, context: dict,
     # Excluir es_marca para que el resumen de ventas no herede el contexto de marcas.
     tema_guardar = {k: v for k, v in ta.items()
                     if not k.startswith("ra_") and k not in (
-                        "es_marca", "marca", "marca_detectada",
+                        "reporte_conv", "es_marca", "marca", "marca_detectada",
                         "cliente", "producto", "ranking_marcas", "ranking_clientes",
                         "idclientes", "vendedor")}
     tema_guardar["ra_tipo"] = clase
