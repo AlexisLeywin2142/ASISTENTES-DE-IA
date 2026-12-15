@@ -388,7 +388,7 @@ _RE_CONTINUACION_PERIODO = _re.compile(
 _RE_TEMA_CONSULTA = _re.compile(
     r"\b(productos?|clientes?|proveedores?|marcas?|vendedores?|"
     r"inventarios?|stocks?|articulos?|categorias?|"
-    r"ventas?|vendimos|vendio|vendieron|facturamos|facturaron|facturacion|"
+    r"ventas?|vnetas?|vendimos|vendio|vendieron|facturamos|facturaron|facturacion|"
     r"compras?|facturas?|boletas?|creditos?|cobranzas?|"
     r"notas?\s+de\s+credito|comprobantes?|guias?|transportistas?|"
     r"conductores?|vehiculos?)\b",

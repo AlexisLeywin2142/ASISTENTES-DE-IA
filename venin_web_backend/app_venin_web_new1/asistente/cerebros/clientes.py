@@ -916,7 +916,10 @@ def responder_ranking_clientes(context, pregunta, pregunta_original, accion,
                 "clientes", "mas_compran")
             _guardar_turno_vago(_txt_mc, {
                 "handler": "tema_vago", "tema": "clientes", "opcion": "mas_compran",
-            })
+            }, tema_resp={**_ta_vago, "ranking_clientes": {
+                "por_cantidad": (_rank_mc == "cantidad"),
+                "limite": int(_limite_mc or 10),
+            }})
             return _resp_vaga(_txt_mc, _tbl_mc, _ops_mc)
         _por_cantidad_mc = _rank_mc == "cantidad"
         _resp_mc = _respuesta_top_clientes_vago(
