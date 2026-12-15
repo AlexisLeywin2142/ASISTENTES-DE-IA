@@ -602,13 +602,12 @@ def atender_pendiente_vago(context: dict, pregunta: str, accion, max_rows: int,
                 _opcion_vago = "resumen"
 
             if not _opcion_vago:
-                _txt_ops, _tbl_ops, _ops_ops = _respuesta_opciones_vago(_grupo_pend)
-                _txt_vago = "No entendí esa opción. " + _txt_ops
-                _guardar_turno_vago(_txt_vago, {
-                    "handler": "tema_vago", "tema": _grupo_pend,
-                    "opcion": None, "confundido": True,
-                })
-                return _resp_vaga(_txt_vago, _tbl_ops, _ops_ops)
+                # Mensaje no reconocido como opción → abandonar el menú y
+                # procesar como pregunta nueva (mismo patrón que 46d701c).
+                upsert_contexto(context["user_id"], nuevo_turno=None,
+                                tema_activo=_ta_vago, pregunta_pendiente=None)
+                state["pend_vago"] = None
+                return None
 
             if _grupo_pend == "ventas" and _opcion_vago == "credito":
                 _resp_cr_vago = _respuesta_credito_pendiente_vago(
