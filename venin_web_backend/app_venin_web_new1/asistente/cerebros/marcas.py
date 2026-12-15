@@ -795,9 +795,41 @@ def responder_ranking_marcas_seguimiento(context, pregunta, contexto_activo,
             _fin = _d.today()
     # Fix 4: si hay marca específica y el usuario cambió el periodo, re-ejecutar
     # ventas de esa marca en el nuevo periodo (ej.: "y en noviembre" tras SIKA).
+    # Fix 4: si hay marca especA-fica y el usuario cambiA3 el periodo, re-ejecutar
+    # ventas de esa marca en el nuevo periodo (ej.: "y en noviembre" tras SIKA).
     if _marca_esp and _solo_periodo:
-        return _respuesta_ventas_marca_vago(
+        _prev_ini_m = _ta.get("fecha_inicio") or ""
+        _prev_fin_m = _ta.get("fecha_fin") or ""
+        _prev_etq_m = str(_ta.get("periodo_etiqueta") or _ta.get("periodo") or "")
+        _r = _respuesta_ventas_marca_vago(
             context, start_time, _marca_esp, _ini, _fin, _etq)
+        if _r and _prev_ini_m and _prev_etq_m and _prev_etq_m != _etq:
+            from ..audit_logger import get_contexto_activo as _gctx_m, upsert_contexto as _up_m
+            import json as _json_m
+            _ctx_post = _gctx_m(context["user_id"]) or {}
+            _ta_post = (_ctx_post.get("tema_activo") or {}).copy()
+            _ta_post.update({
+                "periodo_anterior_inicio": _prev_ini_m,
+                "periodo_anterior_fin": _prev_fin_m,
+                "periodo_anterior_etq": _prev_etq_m,
+            })
+            _pend_raw_m = _ctx_post.get("pregunta_pendiente")
+            _pend_m = None
+            if _pend_raw_m:
+                try:
+                    _cand_m = _json_m.loads(_pend_raw_m)
+                    if isinstance(_cand_m, dict):
+                        _pend_m = _cand_m
+                except (TypeError, ValueError):
+                    _pend_m = None
+            if isinstance(_pend_m, dict):
+                _pend_m["periodo_anterior_inicio"] = _prev_ini_m
+                _pend_m["periodo_anterior_fin"] = _prev_fin_m
+                _pend_m["periodo_anterior_etq"] = _prev_etq_m
+                _pend_raw_m = _json_m.dumps(_pend_m, ensure_ascii=False)
+            _up_m(context["user_id"], nuevo_turno=None,
+                  tema_activo=_ta_post, pregunta_pendiente=_pend_raw_m)
+        return _r
     if not isinstance(_marca_m, dict):
         return None
     if _es_todos:

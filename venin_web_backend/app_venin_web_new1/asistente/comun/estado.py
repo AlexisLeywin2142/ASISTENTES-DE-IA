@@ -442,6 +442,19 @@ def _responder_pendiente_resultado(pendiente: dict, pregunta: str,
         else:
             grafico_tipo = "barras"
     elif _VER_RESULTADO_COMP_RE.match(t):
+        _cat_cmp = str(pendiente.get("categoria") or "")
+        _tiene_periodo_cmp = bool(pendiente.get("fecha_inicio") and pendiente.get("fecha_fin"))
+        _es_ventas_periodo = _cat_cmp in ("ventas", "financiero") and _tiene_periodo_cmp
+        _es_marca_o_producto = (
+            _cat_cmp in _CATEGORIAS_MARCA
+            or _cat_cmp in ("productos", "inventario", "top_productos", "top_marca")
+            or bool((tema_activo or {}).get("es_marca"))
+            or bool(str((tema_activo or {}).get("marca") or "").strip())
+        )
+        # Comparación real la resuelve comparaciones.py; este handler solo
+        # re-muestra el resultado anterior y no debe interceptar estos casos.
+        if _es_ventas_periodo or _es_marca_o_producto:
+            return None
         objetivo = "comparacion"
 
     # «sus datos» sobre un resultado de marcas es la tabla completa, no un

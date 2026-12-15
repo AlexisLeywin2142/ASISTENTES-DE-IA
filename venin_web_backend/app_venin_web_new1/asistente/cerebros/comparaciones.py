@@ -932,12 +932,17 @@ def _respuesta_comparar_sobre_resultado(context: dict, pregunta: str,
                                         pendiente: dict | None,
                                         start_time: float) -> dict | None:
     """Compara el resultado anterior con el periodo anterior inmediato."""
+    import logging as _log_cmp
+    _logger_cmp = _log_cmp.getLogger(__name__)
     t = _qt(pregunta or "").lower()
     pide_comparar = bool(_RE_COMPARAR_SEGUIMIENTO.search(t))
     por_dia = bool(_RE_POR_DIA_SEGUIMIENTO.search(t))
     if not pide_comparar and not por_dia:
         return None
     tema = tema_activo or {}
+    _logger_cmp.info(
+        "[CMP_SEG-ENTRY] pregunta='%s' es_cmp=%s es_marca=%s marca='%s'",
+        (pregunta or "")[:60], tema.get("es_comparacion"), tema.get("es_marca"), tema.get("marca"))
     # "solo los dias comparados" / "si" en contexto de mes_en_curso (Opción B):
     # lo maneja _responder_solo_dias_comparados para no rehacer la comparación completa.
     if tema.get("mes_en_curso") and (
@@ -962,6 +967,7 @@ def _respuesta_comparar_sobre_resultado(context: dict, pregunta: str,
     if tema.get("es_comparacion"):
         fi, ff = _fecha(tema.get("fecha_inicio")), _fecha(tema.get("fecha_fin"))
         ib, bf = _fecha(tema.get("inicio_b")), _fecha(tema.get("fin_b"))
+        _logger_cmp.info("[CMP_SEG-ESCMP] fi=%s ff=%s ib=%s bf=%s", fi, ff, ib, bf)
         if fi and ff and ib and bf:
             _gran_tema = str(tema.get("granularidad") or "mes")
             # Una semana ya se compara día por día (Lun–Dom): «por día» no la
@@ -976,16 +982,46 @@ def _respuesta_comparar_sobre_resultado(context: dict, pregunta: str,
 
     pend = pendiente or {}
     fi, ff = _fecha(pend.get("fecha_inicio")), _fecha(pend.get("fecha_fin"))
+    _etq_pend = str(pend.get("periodo_etiqueta") or "").strip()
+    if not (fi and ff):
+        # El periodo visible puede estar solo en tema_activo (seguimientos de texto).
+        fi = fi or _fecha(tema.get("fecha_inicio"))
+        ff = ff or _fecha(tema.get("fecha_fin"))
+        if not _etq_pend:
+            _etq_pend = str(tema.get("periodo_etiqueta") or "").strip()
+    _logger_cmp.info(
+        "[CMP_SEG-LOG] pregunta='%s' fi=%s ff=%s pend_etq='%s' "
+        "per_ant_ini=%s per_ant_etq='%s' es_cmp=%s",
+        (pregunta or "")[:60], fi, ff,
+        _etq_pend or pend.get("periodo_etiqueta"), tema.get("periodo_anterior_inicio"),
+        tema.get("periodo_anterior_etq"), tema.get("es_comparacion"),
+    )
     if not (fi and ff):
         return None
     # Fix 5: si hay un periodo_anterior guardado en tema (ej.: setiembre tras
     # "y agosto"), usarlo como periodo B en lugar de calcular el mes previo.
-    _per_ant_ini = _fecha(tema.get("periodo_anterior_inicio"))
-    _per_ant_fin = _fecha(tema.get("periodo_anterior_fin"))
-    _per_ant_etq = str(tema.get("periodo_anterior_etq") or "").strip()
-    if _per_ant_ini and _per_ant_fin and _per_ant_etq:
+    # No aplica cuando el usuario pide explícitamente "mes/semana anterior/pasado":
+    # en ese caso se respeta el cálculo relativo (ej. noviembre -> octubre).
+    _pide_anterior_explicito = bool(_re.search(
+        r"\b(?:mes|semana|a[nñ]o)\s+(?:anteri(?:or|ora)|pasad[oa]|ante\s+pasad[oa])\b",
+        t))
+    _per_ant_ini = _fecha(tema.get("periodo_anterior_inicio") or pend.get("periodo_anterior_inicio"))
+    _per_ant_fin = _fecha(tema.get("periodo_anterior_fin") or pend.get("periodo_anterior_fin"))
+    _per_ant_etq = str(tema.get("periodo_anterior_etq") or pend.get("periodo_anterior_etq") or "").strip()
+    if _per_ant_ini and _per_ant_etq.lower() in ("este mes", "mes actual", "del mes", "este mes "):
+        _per_ant_etq = f"{_MESES_NOMBRE[_per_ant_ini.month - 1].capitalize()} {_per_ant_ini.year}"
+    if _per_ant_ini and _per_ant_fin and _per_ant_etq and not _pide_anterior_explicito:
+        label_a = _etq_pend or "Este mes"
+        _marca_cmp = str(tema.get("marca") or tema.get("marca_detectada") or "").strip()
+        _cat_cmp = str(tema.get("categoria") or pend.get("categoria") or "")
+        _es_ctx_marca = bool(_marca_cmp) or _cat_cmp in ("ventas_marca", "stock_marca", "productos_marca", "top_marca") or bool(tema.get("es_marca"))
+        if _es_ctx_marca and _marca_cmp:
+            _params_prd = {
+                "inicio_a": fi.isoformat(), "fin_a": ff.isoformat(),
+                "inicio_b": _per_ant_ini.isoformat(), "fin_b": _per_ant_fin.isoformat(),
+            }
+            return _responder_comparar_libre_producto(context, _params_prd, label_a, _per_ant_etq)
         _gran_final = "dia" if por_dia else "mes"
-        label_a = str(pend.get("periodo_etiqueta") or "").strip() or "Este mes"
         return _resp_comparacion_chat(
             context, pregunta, fi, ff, _per_ant_ini, _per_ant_fin,
             label_a, _per_ant_etq, _gran_final, start_time)
@@ -1005,7 +1041,16 @@ def _respuesta_comparar_sobre_resultado(context: dict, pregunta: str,
         _a_completo = (fi.day == 1 and ff.day == ultimo_a)
         fin_b = _d_cmp(anio_b, mes_b, ultimo_b if _a_completo else min(ff.day, ultimo_b))
         label_b = f"{_MESES_NOMBRE[mes_b - 1].capitalize()} {anio_b}"
-        label_a = str(pend.get("periodo_etiqueta") or "").strip() or "Este mes"
+        label_a = _etq_pend or "Este mes"
+    _marca_cmp = str(tema.get("marca") or tema.get("marca_detectada") or "").strip()
+    _cat_cmp = str(tema.get("categoria") or pend.get("categoria") or "")
+    _es_ctx_marca = bool(_marca_cmp) or _cat_cmp in ("ventas_marca", "stock_marca", "productos_marca", "top_marca") or bool(tema.get("es_marca"))
+    if _es_ctx_marca and _marca_cmp:
+        _params_prd = {
+            "inicio_a": fi.isoformat(), "fin_a": ff.isoformat(),
+            "inicio_b": ini_b.isoformat(), "fin_b": fin_b.isoformat(),
+        }
+        return _responder_comparar_libre_producto(context, _params_prd, label_a, label_b)
     _gran_final = "semana" if es_semana else ("dia" if por_dia else "mes")
     return _resp_comparacion_chat(
         context, pregunta, fi, ff, ini_b, fin_b, label_a, label_b,
