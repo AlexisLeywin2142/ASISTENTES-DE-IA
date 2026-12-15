@@ -995,6 +995,9 @@ def responder_ranking_clientes_seguimiento(context, pregunta, contexto_activo,
     _por_cantidad = bool(_marca_cl.get("por_cantidad"))
     _periodo = (_per[2] if _per
                 else str(_ta.get("periodo_etiqueta") or _ta.get("periodo") or ""))
+    # "dame 3" tras "top clientes" sin periodo → usar este mes
+    if not _periodo and _solo_limite:
+        _periodo = "este mes"
     if _es_todos:
         _limite = 50
     elif _lim is not None:
