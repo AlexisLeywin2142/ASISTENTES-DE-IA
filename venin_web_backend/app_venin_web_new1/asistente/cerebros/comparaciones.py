@@ -972,6 +972,17 @@ def _respuesta_comparar_sobre_resultado(context: dict, pregunta: str,
     fi, ff = _fecha(pend.get("fecha_inicio")), _fecha(pend.get("fecha_fin"))
     if not (fi and ff):
         return None
+    # Fix 5: si hay un periodo_anterior guardado en tema (ej.: setiembre tras
+    # "y agosto"), usarlo como periodo B en lugar de calcular el mes previo.
+    _per_ant_ini = _fecha(tema.get("periodo_anterior_inicio"))
+    _per_ant_fin = _fecha(tema.get("periodo_anterior_fin"))
+    _per_ant_etq = str(tema.get("periodo_anterior_etq") or "").strip()
+    if _per_ant_ini and _per_ant_fin and _per_ant_etq:
+        _gran_final = "dia" if por_dia else "mes"
+        label_a = str(pend.get("periodo_etiqueta") or "").strip() or "Este mes"
+        return _resp_comparacion_chat(
+            context, pregunta, fi, ff, _per_ant_ini, _per_ant_fin,
+            label_a, _per_ant_etq, _gran_final, start_time)
     _gran_texto = f"{tema.get('granularidad') or ''} {pend.get('periodo_etiqueta') or ''} {t}"
     es_semana = "semana" in _gran_texto.lower()
     if es_semana:

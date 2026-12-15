@@ -559,10 +559,29 @@ def responder_seguimiento_periodo(context: dict, pregunta: str,
             # Bug A: calcular_resumen requiere "resumen" en el texto; para otras
             # continuaciones de periodo («y en marzo de este año», «en 2025»…)
             # reescribir la pregunta desde la etiqueta detectada y responder directo.
+            # Fix 5: capturar el periodo ANTERIOR antes de que _rps_seg lo sobreescriba.
+            _prev_ini_seg = _ta_seg.get("fecha_inicio") or ""
+            _prev_fin_seg = _ta_seg.get("fecha_fin") or ""
+            _prev_etq_seg = str(_ta_seg.get("periodo_etiqueta") or _ta_seg.get("periodo") or "")
             from .periodos import responder_periodo_simple as _rps_seg
             _pregunta_seg = f"cuanto vendimos de {_ps_etq2}"
             _resp_per_seg = _rps_seg(
                 context, _pregunta_seg, pregunta, contexto_activo, accion,
                 max_rows, start_time, None)
             if _resp_per_seg:
+                # Fix 5: si había un periodo previo distinto, guardarlo en tema_activo
+                # para que "compara" lo encuentre como periodo_anterior.
+                if (_prev_ini_seg and _prev_etq_seg
+                        and _prev_etq_seg != _ps_etq2):
+                    from ..audit_logger import (get_contexto_activo as _get_ctx_seg,
+                                                upsert_contexto as _upsert_seg2)
+                    _ctx_post = _get_ctx_seg(context["user_id"]) or {}
+                    _ta_post = (_ctx_post.get("tema_activo") or {}).copy()
+                    _ta_post.update({
+                        "periodo_anterior_inicio": _prev_ini_seg,
+                        "periodo_anterior_fin": _prev_fin_seg,
+                        "periodo_anterior_etq": _prev_etq_seg,
+                    })
+                    _upsert_seg2(context["user_id"], nuevo_turno=None,
+                                 tema_activo=_ta_post, pregunta_pendiente=None)
                 return _resp_per_seg
