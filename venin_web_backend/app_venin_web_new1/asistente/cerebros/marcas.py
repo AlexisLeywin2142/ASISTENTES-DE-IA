@@ -147,6 +147,9 @@ def _intencion_marca(texto, marcas):
         return {"accion": "productos", "marca": encontrada}
     if "marca" in t and any(k in t for k in _LISTA_PALABRAS):
         return {"accion": "lista", "marca": None}
+    # Fix 6: "marcas" (sola o con "las") → ranking top marcas del mes.
+    if _re.search(r"^\s*(?:las\s+)?marcas?\s*$", t):
+        return {"accion": "top", "marca": None, "es_plural": True}
     return None
 
 
@@ -554,6 +557,16 @@ def _respuesta_marcas(context: dict, pregunta: str, start_time: float,
             "periodo_etiqueta": _etq,
             "periodo": _etq,
         }
+    elif _accion == "ventas" and _marca:
+        # Fix 4: persistir la marca y el periodo para que seguimiento pueda
+        # mostrar "SIKA en noviembre" sin perder el contexto de marca.
+        _tema_extra_m = {
+            "marca": _marca,
+            "fecha_inicio": _ini.isoformat(),
+            "fecha_fin": _fin.isoformat(),
+            "periodo_etiqueta": _etq,
+            "periodo": _etq,
+        }
     return _log_y_guardar_marcas(
         context, pregunta, _sql, _filas_mostrar, _txt, start_time,
         _cat, _r, _titulo, tema_extra=_tema_extra_m)
@@ -679,13 +692,68 @@ _RE_RANKING_MARCAS_NO = _re.compile(
 )
 
 
+def _respuesta_ventas_marca_vago(context, start_time, marca, ini, fin, etq):
+    """Ventas de una marca específica en periodo nuevo (seguimiento Fix 4)."""
+    _display = _nombre_display(marca)
+    _suc_txt = ("todas las sucursales" if context.get("is_admin")
+                else context.get("sucursal_nombre") or "tu sucursal")
+    _sql = _sql_ventas(marca, context, ini, fin, top=False)
+    _params = _parametros_ventas(marca, ini, fin, top=False)
+    try:
+        with connection.cursor() as _cur:
+            _cur.execute(_sql, _params)
+            _filas = [[str(r[0] or ""), serialize_cell_value(r[1]),
+                       serialize_cell_value(r[2])] for r in _cur.fetchall()]
+    except Exception as _e:
+        logger.warning("ventas marca vago: %s", _e)
+        return None
+    if not _filas:
+        _r = _resp_vaga(f"No hay ventas de {_display} en {etq} en {_suc_txt}.")
+        _r["titulo"] = f"Ventas de {_display}"
+        return _r
+    _total_v = sum(float(f[2] or 0) for f in _filas)
+    _unidades_v = sum(float(f[1] or 0) for f in _filas)
+    _txt = (f"Vendimos **S/ {_total_v:,.2f}** de {_display} en {etq} "
+            f"en {_suc_txt}, en {len(_filas)} productos. "
+            "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?")
+    _titulo = f"Ventas de {_display}"
+    _r = {
+        "success": True, "tipo_respuesta": "consulta", "pregunta": "",
+        "categoria": "ventas_marca", "titulo": _titulo, "respuesta": _txt,
+        "explicacion": _titulo, "mostrar": "texto", "mostrar_tabla": False,
+        "ofrecer_reporte": False, "sugerencia": None,
+        "puede_generar_reporte": False, "plantilla_disponible": None,
+        "columnas": ["Producto", "Cantidad", "Total"], "filas": _filas,
+        "total_filas": len(_filas), "totales": {},
+        "tiene_grafico": False, "grafico_tipo": "ninguno",
+        "grafico_solicitado": False, "opciones": None, "log_id": None,
+        "tiempo_ms": round((time.time() - start_time) * 1000, 2),
+        "sucursal": context.get("sucursal_nombre") or "",
+        "max_rows_alcanzado": False, "columnas_opcionales": [],
+        "preguntas_relacionadas": [],
+        "tarjetas": [
+            {"etiqueta": "Total vendido", "valor": f"S/ {_total_v:,.2f}", "tono": "azul"},
+            {"etiqueta": "Unidades", "valor": f"{_unidades_v:,.0f}", "tono": "verde"},
+            {"etiqueta": "Productos", "valor": f"{len(_filas):,}", "tono": "naranja"},
+        ],
+        "lista_ranking": None,
+    }
+    return _log_y_guardar_marcas(
+        context, "", _sql, _filas, _txt, start_time,
+        "ventas_marca", _r, _titulo,
+        tema_extra={"marca": marca, "fecha_inicio": ini.isoformat(),
+                    "fecha_fin": fin.isoformat(), "periodo_etiqueta": etq,
+                    "periodo": etq})
+
+
 def responder_ranking_marcas_seguimiento(context, pregunta, contexto_activo,
                                          start_time, max_rows=100):
     """«quiero las 3», «todas», «pero de noviembre» sobre el ranking de marcas activo."""
     from .seguimiento import _RE_CONTINUACION_PERIODO, _RE_TEMA_CONSULTA
     _ta = (contexto_activo or {}).get("tema_activo") or {}
     _marca_m = _ta.get("ranking_marcas")
-    if not isinstance(_marca_m, dict):
+    _marca_esp = _ta.get("marca")  # marca específica (Fix 4)
+    if not isinstance(_marca_m, dict) and not _marca_esp:
         return None
     _t = _qt(pregunta or "").lower().strip().rstrip(".!?¡¿ ")
     if not _t:
@@ -725,6 +793,13 @@ def responder_ranking_marcas_seguimiento(context, pregunta, contexto_activo,
         except Exception:
             _ini = _d.today().replace(day=1)
             _fin = _d.today()
+    # Fix 4: si hay marca específica y el usuario cambió el periodo, re-ejecutar
+    # ventas de esa marca en el nuevo periodo (ej.: "y en noviembre" tras SIKA).
+    if _marca_esp and _solo_periodo:
+        return _respuesta_ventas_marca_vago(
+            context, start_time, _marca_esp, _ini, _fin, _etq)
+    if not isinstance(_marca_m, dict):
+        return None
     if _es_todos:
         _limite = 50
     elif _lim is not None:
