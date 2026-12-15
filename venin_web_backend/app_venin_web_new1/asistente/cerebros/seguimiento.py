@@ -457,7 +457,7 @@ def responder_seguimiento_periodo(context: dict, pregunta: str,
         # ESE ranking (monto o número de compras). No debe abrir ventas ni
         # consultar el rango de fechas de alta de los clientes.
         _es_ventas_propias_seg = _es_frase_ventas_gral or bool(_re.search(
-            r"\b(?:vendimos|vendidos?|vendio|vendieron|facturamos|facturados?|facturaron)\b",
+            r"\b(?:vnetas?|vendimos|vendidos?|vendio|vendieron|facturamos|facturados?|facturaron)\b",
             _q_norm_seg,
         ))
         _marca_cl_seg = _ta_seg.get("ranking_clientes")
