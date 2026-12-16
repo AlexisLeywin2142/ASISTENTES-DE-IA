@@ -469,7 +469,7 @@ def _procesar_resumen_alertas(user, pregunta: str, context: dict,
                     if not k.startswith("ra_") and k not in (
                         "reporte_conv", "es_marca", "marca", "marca_detectada",
                         "cliente", "producto", "ranking_marcas", "ranking_clientes",
-                        "idclientes", "vendedor")}
+                        "idclientes", "vendedor", "ranking_productos")}
     tema_guardar["ra_tipo"] = clase
     claves_pdf = ("titulo", "pregunta", "sucursal", "periodo", "tarjetas",
                   "puntos", "conclusion", "grafico", "columnas", "filas",

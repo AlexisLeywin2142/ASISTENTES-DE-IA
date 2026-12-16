@@ -118,7 +118,7 @@ def _construir_tarjetas(categoria: str, columnas: list,
             "stock" in c for c in _cl):
         # Ranking de productos VENDIDOS: nunca se etiqueta como catálogo.
         _idx_cant = next((i for i, c in enumerate(_cl)
-                          if "cantidad" in c or "unidad" in c), -1)
+                          if "cantidad" in c), -1)
         _idx_monto = next((i for i, c in enumerate(_cl)
                            if any(k in c for k in ("monto", "total", "importe"))), -1)
         tarjetas.append({"etiqueta": "Productos vendidos",
