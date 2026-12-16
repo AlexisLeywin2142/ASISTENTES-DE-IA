@@ -21,7 +21,11 @@ _RE_LIMITE_SINGULAR = _re_h.compile(
     r"[^.?!\n]{0,40}\b(?:mas|m[aá]s)\s+(?:vendid\w*|comprad\w*|compr\w*)\b"
     r"|\b(?:producto|art[ií]culo|client[ea]|proveedor|vendedor[a]?)\s+"
     r"(?:mas|m[aá]s)\s+(?:vendid\w*|comprad\w*|compr\w*)\b"
-    r"|\b(?:el|la)\s+mejor\s+(?:producto|art[ií]culo|client[ea]|proveedor|vendedor[a]?)\b",
+    r"|\b(?:el|la)\s+mejor\s+(?:producto|art[ií]culo|client[ea]|proveedor|vendedor[a]?)\b"
+    # Singular sin sustantivo explícito: "el mas vendido", "la mas vendida",
+    # "el mejor", "la mejor" — se usan en seguimiento ("y el mas vendido?")
+    r"|\b(?:el|la)\s+m[aá]s\s+(?:vendid\w*|comprad\w*|compr\w*)\b"
+    r"|\bel\s+mejor\b|\bla\s+mejor\b",
     _re_h.IGNORECASE,
 )
 
@@ -114,7 +118,7 @@ def _construir_tarjetas(categoria: str, columnas: list,
             "stock" in c for c in _cl):
         # Ranking de productos VENDIDOS: nunca se etiqueta como catálogo.
         _idx_cant = next((i for i, c in enumerate(_cl)
-                          if "cantidad" in c or "unidad" in c), -1)
+                          if "cantidad" in c), -1)
         _idx_monto = next((i for i, c in enumerate(_cl)
                            if any(k in c for k in ("monto", "total", "importe"))), -1)
         tarjetas.append({"etiqueta": "Productos vendidos",

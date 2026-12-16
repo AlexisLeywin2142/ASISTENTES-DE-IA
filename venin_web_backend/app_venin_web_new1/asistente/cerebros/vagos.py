@@ -602,13 +602,21 @@ def atender_pendiente_vago(context: dict, pregunta: str, accion, max_rows: int,
                 _opcion_vago = "resumen"
 
             if not _opcion_vago:
-                _txt_ops, _tbl_ops, _ops_ops = _respuesta_opciones_vago(_grupo_pend)
-                _txt_vago = "No entendí esa opción. " + _txt_ops
-                _guardar_turno_vago(_txt_vago, {
-                    "handler": "tema_vago", "tema": _grupo_pend,
-                    "opcion": None, "confundido": True,
-                })
-                return _resp_vaga(_txt_vago, _tbl_ops, _ops_ops)
+                # Si el usuario dice "ok/perfecto/listo" sin elegir opción,
+                # re-mostrar las opciones sin abandonar el menú.
+                _t_norm_afirm = _qt(pregunta or "").lower().strip().rstrip(".!¡¿?").strip()
+                _AFIRM_SIN_OPCION = {"ok", "okay", "entendido", "perfecto", "listo"}
+                if _t_norm_afirm in _AFIRM_SIN_OPCION and _grupo_pend in _VAGO_OPCIONES:
+                    _ops_re = _VAGO_OPCIONES[_grupo_pend]
+                    _txt_ops = "\n".join(
+                        f"{i + 1}. {desc}" for i, (_, desc, _) in enumerate(_ops_re))
+                    return _resp_vaga(f"¿Cuál opción quieres?\n{_txt_ops}")
+                # Mensaje no reconocido como opción → abandonar el menú y
+                # procesar como pregunta nueva (mismo patrón que 46d701c).
+                upsert_contexto(context["user_id"], nuevo_turno=None,
+                                tema_activo=_ta_vago, pregunta_pendiente=None)
+                state["pend_vago"] = None
+                return None
 
             if _grupo_pend == "ventas" and _opcion_vago == "credito":
                 _resp_cr_vago = _respuesta_credito_pendiente_vago(

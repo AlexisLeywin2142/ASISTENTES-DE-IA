@@ -388,7 +388,7 @@ _RE_CONTINUACION_PERIODO = _re.compile(
 _RE_TEMA_CONSULTA = _re.compile(
     r"\b(productos?|clientes?|proveedores?|marcas?|vendedores?|"
     r"inventarios?|stocks?|articulos?|categorias?|"
-    r"ventas?|vendimos|vendio|vendieron|facturamos|facturaron|facturacion|"
+    r"ventas?|vnetas?|vendimos|vendio|vendieron|facturamos|facturaron|facturacion|"
     r"compras?|facturas?|boletas?|creditos?|cobranzas?|"
     r"notas?\s+de\s+credito|comprobantes?|guias?|transportistas?|"
     r"conductores?|vehiculos?)\b",
@@ -457,7 +457,7 @@ def responder_seguimiento_periodo(context: dict, pregunta: str,
         # ESE ranking (monto o número de compras). No debe abrir ventas ni
         # consultar el rango de fechas de alta de los clientes.
         _es_ventas_propias_seg = _es_frase_ventas_gral or bool(_re.search(
-            r"\b(?:vendimos|vendidos?|vendio|vendieron|facturamos|facturados?|facturaron)\b",
+            r"\b(?:vnetas?|vendimos|vendidos?|vendio|vendieron|facturamos|facturados?|facturaron)\b",
             _q_norm_seg,
         ))
         _marca_cl_seg = _ta_seg.get("ranking_clientes")
@@ -526,11 +526,54 @@ def responder_seguimiento_periodo(context: dict, pregunta: str,
         # «cuanto vendimos», «como nos fue», «cuanto se vendió» son ventas generales
         # y deben cortar el contexto de marcas igual que ya lo hacen con clientes.
         if _ta_seg.get("es_marca") and not _es_ventas_propias_seg:
+            _marca_ctx = str(_ta_seg.get("marca") or "").strip()
+            _cat_marca = str(_ta_seg.get("categoria") or "")
             from .marcas import responder_marcas as _resp_marcas_seg
-            _r_marca_seg = _resp_marcas_seg(
-                context, f"marcas mas vendidas de {_ps_etq2}", start_time, max_rows)
-            if _r_marca_seg:
-                return _r_marca_seg
+            if _marca_ctx and _cat_marca in ("ventas_marca", "stock_marca", "productos_marca", "top_marca"):
+                # Continuacion de periodo para una marca especifica: mantener marca
+                # y guardar periodo anterior para que "compara" funcione.
+                _prev_ini_m = _ta_seg.get("fecha_inicio") or ""
+                _prev_fin_m = _ta_seg.get("fecha_fin") or ""
+                _prev_etq_m = str(_ta_seg.get("periodo_etiqueta") or _ta_seg.get("periodo") or "")
+                _r_marca_seg = _resp_marcas_seg(
+                    context, f"cuanto se vendio de {_marca_ctx} en {_ps_etq2}", start_time, max_rows)
+                if _r_marca_seg:
+                    if _prev_ini_m and _prev_etq_m and _prev_etq_m != _ps_etq2:
+                        from ..audit_logger import (get_contexto_activo as _get_ctx_m,
+                                                    upsert_contexto as _upsert_m)
+                        import json as _json_m
+                        _ctx_post_m = _get_ctx_m(context["user_id"]) or {}
+                        _ta_post_m = (_ctx_post_m.get("tema_activo") or {}).copy()
+                        _ta_post_m.update({
+                            "periodo_anterior_inicio": _prev_ini_m,
+                            "periodo_anterior_fin": _prev_fin_m,
+                            "periodo_anterior_etq": _prev_etq_m,
+                        })
+                        # Preservar pregunta_pendiente y tambien guardar periodo_anterior
+                        # ahi porque el director puede sobreescribir tema_activo al volver.
+                        _pend_raw_m = _ctx_post_m.get("pregunta_pendiente")
+                        _pend_m = None
+                        if _pend_raw_m:
+                            try:
+                                _cand_m = _json_m.loads(_pend_raw_m)
+                                if isinstance(_cand_m, dict):
+                                    _pend_m = _cand_m
+                            except (TypeError, ValueError):
+                                _pend_m = None
+                        if isinstance(_pend_m, dict):
+                            _pend_m["periodo_anterior_inicio"] = _prev_ini_m
+                            _pend_m["periodo_anterior_fin"] = _prev_fin_m
+                            _pend_m["periodo_anterior_etq"] = _prev_etq_m
+                            _pend_raw_m = _json_m.dumps(_pend_m, ensure_ascii=False)
+                        _upsert_m(context["user_id"], nuevo_turno=None,
+                                  tema_activo=_ta_post_m,
+                                  pregunta_pendiente=_pend_raw_m)
+                    return _r_marca_seg
+            else:
+                _r_marca_seg = _resp_marcas_seg(
+                    context, f"marcas mas vendidas de {_ps_etq2}", start_time, max_rows)
+                if _r_marca_seg:
+                    return _r_marca_seg
         _sin_seg = _msg_psd2(context, _dom_seg2, _ps_ini2, _ps_fin2)
         if _sin_seg:
             return {
@@ -546,6 +589,8 @@ def responder_seguimiento_periodo(context: dict, pregunta: str,
             if _datos_seg and not _datos_seg.get("error") and not _datos_seg.get("sin_datos"):
                 # Reutilizar el flujo de respuesta de resumen ya existente es complejo;
                 # devolver una respuesta simple de conversación con los datos clave.
+                import logging as _log_seg; _log_seg.getLogger(__name__).info(
+                    "[SEG-LOG] '%s' → salida: calcular_resumen (SIN guardar periodo_anterior)", pregunta[:60])
                 return {
                     "success": True, "tipo_respuesta": "conversacion",
                     "respuesta": _datos_seg.get("respuesta", ""),
@@ -559,10 +604,34 @@ def responder_seguimiento_periodo(context: dict, pregunta: str,
             # Bug A: calcular_resumen requiere "resumen" en el texto; para otras
             # continuaciones de periodo («y en marzo de este año», «en 2025»…)
             # reescribir la pregunta desde la etiqueta detectada y responder directo.
+            # Fix 5: capturar el periodo ANTERIOR antes de que _rps_seg lo sobreescriba.
+            _prev_ini_seg = _ta_seg.get("fecha_inicio") or ""
+            _prev_fin_seg = _ta_seg.get("fecha_fin") or ""
+            _prev_etq_seg = str(_ta_seg.get("periodo_etiqueta") or _ta_seg.get("periodo") or "")
             from .periodos import responder_periodo_simple as _rps_seg
             _pregunta_seg = f"cuanto vendimos de {_ps_etq2}"
             _resp_per_seg = _rps_seg(
                 context, _pregunta_seg, pregunta, contexto_activo, accion,
                 max_rows, start_time, None)
             if _resp_per_seg:
+                import logging as _log_seg2; _log_seg2.getLogger(__name__).info(
+                    "[SEG-LOG] '%s' → salida: _rps_seg. prev_etq='%s' nuevo_etq='%s' "
+                    "guardando_per_ant=%s",
+                    pregunta[:60], _prev_etq_seg, _ps_etq2,
+                    bool(_prev_ini_seg and _prev_etq_seg and _prev_etq_seg != _ps_etq2))
+                # Fix 5: si había un periodo previo distinto, guardarlo en tema_activo
+                # para que "compara" lo encuentre como periodo_anterior.
+                if (_prev_ini_seg and _prev_etq_seg
+                        and _prev_etq_seg != _ps_etq2):
+                    from ..audit_logger import (get_contexto_activo as _get_ctx_seg,
+                                                upsert_contexto as _upsert_seg2)
+                    _ctx_post = _get_ctx_seg(context["user_id"]) or {}
+                    _ta_post = (_ctx_post.get("tema_activo") or {}).copy()
+                    _ta_post.update({
+                        "periodo_anterior_inicio": _prev_ini_seg,
+                        "periodo_anterior_fin": _prev_fin_seg,
+                        "periodo_anterior_etq": _prev_etq_seg,
+                    })
+                    _upsert_seg2(context["user_id"], nuevo_turno=None,
+                                 tema_activo=_ta_post, pregunta_pendiente=None)
                 return _resp_per_seg

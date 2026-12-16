@@ -916,7 +916,10 @@ def responder_ranking_clientes(context, pregunta, pregunta_original, accion,
                 "clientes", "mas_compran")
             _guardar_turno_vago(_txt_mc, {
                 "handler": "tema_vago", "tema": "clientes", "opcion": "mas_compran",
-            })
+            }, tema_resp={**_ta_vago, "ranking_clientes": {
+                "por_cantidad": (_rank_mc == "cantidad"),
+                "limite": int(_limite_mc or 10),
+            }})
             return _resp_vaga(_txt_mc, _tbl_mc, _ops_mc)
         _por_cantidad_mc = _rank_mc == "cantidad"
         _resp_mc = _respuesta_top_clientes_vago(
@@ -995,6 +998,9 @@ def responder_ranking_clientes_seguimiento(context, pregunta, contexto_activo,
     _por_cantidad = bool(_marca_cl.get("por_cantidad"))
     _periodo = (_per[2] if _per
                 else str(_ta.get("periodo_etiqueta") or _ta.get("periodo") or ""))
+    # "dame 3" tras "top clientes" sin periodo → usar este mes
+    if not _periodo and _solo_limite:
+        _periodo = "este mes"
     if _es_todos:
         _limite = 50
     elif _lim is not None:

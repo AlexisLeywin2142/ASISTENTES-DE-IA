@@ -52,6 +52,20 @@ def _qt(s: str) -> str:
     )
 
 
+# Typos frecuentes en palabras de periodo (aplican DESPUÉS de _qt, sin tildes)
+_RE_TYPO_PASADO = _re.compile(r"\bpas[da]o\b|\bpsado\b", _re.IGNORECASE)
+_RE_TYPO_ANTERIOR = _re.compile(r"\banterio\b", _re.IGNORECASE)
+_RE_TYPO_AYER = _re.compile(r"\bayr\b", _re.IGNORECASE)
+
+
+def _corregir_typos_periodo(t: str) -> str:
+    """Corrige faltas de ortografia tipicas en palabras de periodo."""
+    t = _RE_TYPO_PASADO.sub("pasado", t)
+    t = _RE_TYPO_ANTERIOR.sub("anterior", t)
+    t = _RE_TYPO_AYER.sub("ayer", t)
+    return t
+
+
 def _numero_opcion(texto, total):
     """Devuelve el indice (1-based) si el usuario escribio solo un numero valido.
 
@@ -145,9 +159,10 @@ def _detectar_periodo_simple(pregunta: str):
     import calendar as _cal
 
     t = _qt(pregunta or "").lower()
-    # Faltas de ortografía frecuentes en el chat: «estasemana», «estemes».
+    # Faltas de ortografía frecuentes en el chat.
     t = _re.sub(r"\bestasemana\b", "esta semana", t)
     t = _re.sub(r"\bestemes\b", "este mes", t)
+    t = _corregir_typos_periodo(t)
     hoy = _d.today()
     # Una fecha concreta (29/11/2026 o 2026-11-29) es un periodo de un solo día.
     _m_fecha = _re.search(r"\b(\d{1,2})/(\d{1,2})/(20\d{2})\b", t)
@@ -300,6 +315,7 @@ def _parsear_periodo_libre(texto: str, today=None) -> "dict | None":
     # Tolerancia a faltas de ortografia y a preposiciones iniciales ("de octubre").
     t = _re.sub(r"\bsemn[ao]s?\b|\bsmana\b|\bsemanaa\b", "semana", t)
     t = _re.sub(r"^(?:(?:de|del|en|para|por|desde)\s+)+", "", t)
+    t = _corregir_typos_periodo(t)
 
     # "semana pasada" / "semana anterior"
     if "semana pasada" in t or "semana anterior" in t:
@@ -1327,7 +1343,9 @@ def _responder_periodo_simple(context, pregunta, pregunta_original, contexto_act
         if _ps_rows and _ps_log and _ps_log > 0:
             crear_conversacion(context["user_id"], _ps_log)
         _ta_ps = {k: v for k, v in ((contexto_activo or {}).get("tema_activo") or {}).items()
-                  if k != "reporte_conv"}
+                  if k not in ("reporte_conv", "marca", "es_marca", "marca_detectada",
+                               "cliente", "producto", "ranking_marcas", "ranking_clientes",
+                               "idclientes", "vendedor", "ranking_productos")}
         _pend_ps = _armar_pendiente_resultado(
             {"respuesta": _ps_resp, "columnas": _ps_cols, "filas": _ps_rows,
              "total_filas": len(_ps_rows), "totales": _ps_tot, "log_id": _ps_log},

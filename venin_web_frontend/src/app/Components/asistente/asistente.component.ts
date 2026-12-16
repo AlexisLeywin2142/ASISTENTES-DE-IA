@@ -156,6 +156,7 @@ class MensajeChat {
     tipoGrafico?: string;
     tablaVariacion?: { columnas: string[]; filas: any[][] } | null;
     hoyDia?: number | null;
+    nombresEntidad?: string[] | null;
   } | null;
   comparacionCargando: boolean;
   comparacionError: string | null;
@@ -2921,6 +2922,10 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
         title: (items: any[]) => {
           if (!items.length) { return ''; }
           const idx = items[0].index;
+          const _nombres = (comp as any).nombresEntidad;
+          if (_nombres && _nombres[idx]) {
+            return `N.º ${comp.labelsDisplay[idx]} — ${_nombres[idx]}`;
+          }
           const a = comp.fechasActual[idx]   || '';
           const b = comp.fechasAnterior[idx] || '';
           return b ? `${a} vs ${b}` : a;
@@ -3351,7 +3356,8 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
     const mapA = makeMap(periodoA.columnas, periodoA.filas);
     const mapB = makeMap(periodoB.columnas, periodoB.filas);
 
-    // Período más reciente → naranja (actual); más antiguo → gris (anterior)
+    // Respetar orden del backend (A, B) tal como lo pidió el usuario.
+    // Ej.: "agosto 2026 vs diciembre 2026" => A=agosto, B=diciembre.
     const inicioA = msg.comparacionLibreInicio  || '';
     const inicioB = msg.comparacionLibreInicioB || '';
     const finA    = msg.comparacionLibreFin     || '';
@@ -3360,25 +3366,18 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     const enPeriodo = (fecha: string, ini: string, fin: string): boolean =>
       !ini || !fin || (fecha >= ini && fecha <= fin);
-    const aEsMasReciente = inicioA >= inicioB;
-    const mapActual   = aEsMasReciente ? mapA : mapB;
-    const mapAnterior = aEsMasReciente ? mapB : mapA;
-    const inicioActual   = aEsMasReciente ? inicioA : inicioB;
-    const inicioAnterior = aEsMasReciente ? inicioB : inicioA;
-    const finActual      = aEsMasReciente ? finA : finB;
-    const finAnterior    = aEsMasReciente ? finB : finA;
-    // El gráfico muestra la semana anterior completa; la tabla y el total
-    // comparan solo los mismos días transcurridos del período actual.
-    const finComparadoAnterior = (aEsMasReciente
-      ? ((msg as any).comparacionLibreFinBComparado || '')
-      : '') || finAnterior;
-    const labelActual   = aEsMasReciente
-      ? (msg.comparacionLibreLabelA || 'Período A')
-      : (msg.comparacionLibreLabelB || 'Período B');
-    const labelAnterior = aEsMasReciente
-      ? (msg.comparacionLibreLabelB || 'Período B')
-      : (msg.comparacionLibreLabelA || 'Período A');
-
+    const aEsMasReciente = true;
+    const mapActual   = mapA;
+    const mapAnterior = mapB;
+    const inicioActual   = inicioA;
+    const inicioAnterior = inicioB;
+    const finActual      = finA;
+    const finAnterior    = finB;
+    // El gráfico muestra el periodo B completo; la tabla/total comparan solo los mismos días
+    // transcurridos cuando se indicó un corte (finBComparado).
+    const finComparadoAnterior = ((msg as any).comparacionLibreFinBComparado || '') || finAnterior;
+    const labelActual   = msg.comparacionLibreLabelA || 'Período A';
+    const labelAnterior = msg.comparacionLibreLabelB || 'Período B';
     const labelsDisplay: string[] = [];
     const fechasActual: string[]  = [];
     const valoresActual: number[] = [];
@@ -3427,6 +3426,36 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
         validosActual.push(okA);
         fechasAnterior.push(kB); valoresAnterior.push(okB ? (mapAnterior.get(kB) !== undefined ? mapAnterior.get(kB) : 0) : null);
         validosAnterior.push(okB);
+      }
+    } else if (granularidad === 'producto' || granularidad === 'cliente' || granularidad === 'marca') {
+      const makeMapProd = (cols: string[], filas: any[][]): Map<string, number> => {
+        const m = new Map<string, number>();
+        const cl = cols.map(c => c.toLowerCase());
+        const nIdx = cl.findIndex(c => c.includes('producto') || c.includes('nombre') || c.includes('articulo') || c.includes('cliente') || c.includes('marca'));
+        const vIdx = cl.findIndex(c => c.includes('monto') || (c.includes('total') && !c.includes('factor')));
+        if (nIdx >= 0 && vIdx >= 0) {
+          filas.forEach(r => m.set(String(r[nIdx]), Number(r[vIdx]) || 0));
+        }
+        return m;
+      };
+      const mapProdActual   = aEsMasReciente
+        ? makeMapProd(periodoA.columnas, periodoA.filas)
+        : makeMapProd(periodoB.columnas, periodoB.filas);
+      const mapProdAnterior = aEsMasReciente
+        ? makeMapProd(periodoB.columnas, periodoB.filas)
+        : makeMapProd(periodoA.columnas, periodoA.filas);
+      const allProductos = Array.from(new Set([
+        ...Array.from(mapProdActual.keys()),
+        ...Array.from(mapProdAnterior.keys()),
+      ])).sort((a, b) => (mapProdActual.get(b) || 0) - (mapProdActual.get(a) || 0));
+      (msg as any)._nombresEntidad = [];
+      let _nEnt = 0;
+      for (const prod of allProductos) {
+        _nEnt++;
+        labelsDisplay.push(String(_nEnt));
+        (msg as any)._nombresEntidad.push(prod);
+        fechasActual.push(prod);    valoresActual.push(mapProdActual.get(prod) || 0);    validosActual.push(true);
+        fechasAnterior.push(prod);  valoresAnterior.push(mapProdAnterior.get(prod) || 0); validosAnterior.push(true);
       }
     } else {
       const [yA, mA] = inicioActual.split('-').map(Number);
@@ -3489,22 +3518,38 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       return [diffS, flecha + Math.abs(pct) + ' %'];
     };
     const filasVariacion: any[][] = [];
+    const _esEntidad = (granularidad === 'producto' || granularidad === 'cliente' || granularidad === 'marca');
+    const _nombresEntidad: string[] = (msg as any)._nombresEntidad || [];
     for (let i = 0; i < labelsDisplay.length; i++) {
       const okA = validosActual[i] !== false;
       const okB = comparableAnterior[i] !== false;
-      if (!okA && !okB) { continue; }  // días fuera del corte (p. ej. 26–31 en mes en curso)
+      if (!okA && !okB) { continue; }
       const [d, p] = (okA && okB)
         ? vars(valoresActual[i] || 0, valoresAnterior[i] || 0)
         : ['—', '—'];
-      filasVariacion.push([
-        labelsDisplay[i],
-        okA ? fmtS(valoresActual[i] || 0) : '—',
-        okB ? fmtS(valoresAnterior[i] || 0) : '—',
-        d, p,
-      ]);
+      if (_esEntidad) {
+        filasVariacion.push([
+          labelsDisplay[i],
+          _nombresEntidad[i] || labelsDisplay[i],
+          okA ? fmtS(valoresActual[i] || 0) : '—',
+          okB ? fmtS(valoresAnterior[i] || 0) : '—',
+          d, p,
+        ]);
+      } else {
+        filasVariacion.push([
+          labelsDisplay[i],
+          okA ? fmtS(valoresActual[i] || 0) : '—',
+          okB ? fmtS(valoresAnterior[i] || 0) : '—',
+          d, p,
+        ]);
+      }
     }
     const [dTotal, pTotal] = vars(totalActual, totalAnterior);
-    filasVariacion.push(['TOTAL', fmtS(totalActual), fmtS(totalAnterior), dTotal, pTotal]);
+    if (_esEntidad) {
+      filasVariacion.push(['', 'TOTAL', fmtS(totalActual), fmtS(totalAnterior), dTotal, pTotal]);
+    } else {
+      filasVariacion.push(['TOTAL', fmtS(totalActual), fmtS(totalAnterior), dTotal, pTotal]);
+    }
 
     msg.comparacionDatos = {
       labelsDisplay, fechasActual, valoresActual, validosActual,
@@ -3513,14 +3558,22 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       labelA: labelActual,
       labelB: labelAnterior,
       esLibre: true,
+      nombresEntidad: (msg as any)._nombresEntidad || null,
       tipoGrafico: (msg.graficoDatos ? msg.graficoDatos.tipo : null) || 'bar',
       tablaVariacion: {
-        columnas: [
-          granularidad === 'semana' ? 'Día' : (granularidad === 'año' ? 'Mes' : 'Día'),
-          granularidad === 'semana' ? 'Semana actual' : labelActual,
-          granularidad === 'semana' ? 'Semana anterior' : labelAnterior,
-          'Variación S/', 'Variación %'
-        ],
+        columnas: (() => {
+          const _esEnt = (granularidad === 'producto' || granularidad === 'cliente' || granularidad === 'marca');
+          if (_esEnt) {
+            const _nomEnt = granularidad === 'cliente' ? 'Cliente' : (granularidad === 'marca' ? 'Marca' : 'Producto');
+            return ['N.º', _nomEnt, labelActual, labelAnterior, 'Variación S/', 'Variación %'];
+          }
+          return [
+            granularidad === 'semana' ? 'Día' : (granularidad === 'año' ? 'Mes' : 'Día'),
+            granularidad === 'semana' ? 'Semana actual' : labelActual,
+            granularidad === 'semana' ? 'Semana anterior' : labelAnterior,
+            'Variación S/', 'Variación %'
+          ];
+        })(),
         filas: filasVariacion,
       },
     };
@@ -3565,13 +3618,8 @@ export class AsistenteComponent implements OnInit, AfterViewInit, OnDestroy {
       return `${lblReciente} vendió ${fmt(totReciente)}, un ${pct} % ${diff >= 0 ? 'más' : 'menos'} que ${lblAnterior} (${fmt(totAnterior)}).`;
     };
     if (esLibre) {
-      // _buildComparacionDatosLibre ya guarda labelA/totalActual como el
-      // período más reciente; invertir de nuevo por las fechas originales
-      // anteponía el mes antiguo en el resumen del gráfico.
-      return frase(
-        labelA || 'Período A', totalActual,
-        labelB || 'Período B', totalAnterior
-      );
+      // En comparación libre el texto principal ya trae la frase; evitar duplicado.
+      return '';
     }
     const lA = labelA || (msg.periodoTipo === 'semana' ? 'Esta semana' : 'Este mes');
     const lB = labelB || (msg.periodoTipo === 'semana' ? 'Semana anterior' : 'Mes anterior');

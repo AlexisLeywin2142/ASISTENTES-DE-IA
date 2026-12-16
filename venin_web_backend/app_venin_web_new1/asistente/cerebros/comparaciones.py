@@ -869,10 +869,16 @@ def _resp_comparacion_chat(context: dict, pregunta: str, ini_a, fin_a,
             f"¿Quieres ver solo los días comparados (1 al {_corte_dia_resp})"
             f" o lo prefieres en línea, en tabla o como reporte?"
         )
+    if granularidad in ('dia', 'mes'):
+        _desglose_chat = 'día por día'
+    elif granularidad == 'producto':
+        _desglose_chat = 'producto por producto'
+    else:
+        _desglose_chat = 'por semana'
     texto = (
         f"Aquí tienes la comparación de {_en_frase_chat(label_a)} con "
         f"{_en_frase_chat(label_b)}, "
-        f"{'día por día' if granularidad in ('dia', 'mes') else 'por semana'}. "
+        f"{_desglose_chat}. "
         f"{_pregunta_final}"
     )
     _ta_act = {k: v for k, v in (
@@ -926,12 +932,17 @@ def _respuesta_comparar_sobre_resultado(context: dict, pregunta: str,
                                         pendiente: dict | None,
                                         start_time: float) -> dict | None:
     """Compara el resultado anterior con el periodo anterior inmediato."""
+    import logging as _log_cmp
+    _logger_cmp = _log_cmp.getLogger(__name__)
     t = _qt(pregunta or "").lower()
     pide_comparar = bool(_RE_COMPARAR_SEGUIMIENTO.search(t))
     por_dia = bool(_RE_POR_DIA_SEGUIMIENTO.search(t))
     if not pide_comparar and not por_dia:
         return None
     tema = tema_activo or {}
+    _logger_cmp.info(
+        "[CMP_SEG-ENTRY] pregunta='%s' es_cmp=%s es_marca=%s marca='%s'",
+        (pregunta or "")[:60], tema.get("es_comparacion"), tema.get("es_marca"), tema.get("marca"))
     # "solo los dias comparados" / "si" en contexto de mes_en_curso (Opción B):
     # lo maneja _responder_solo_dias_comparados para no rehacer la comparación completa.
     if tema.get("mes_en_curso") and (
@@ -956,6 +967,7 @@ def _respuesta_comparar_sobre_resultado(context: dict, pregunta: str,
     if tema.get("es_comparacion"):
         fi, ff = _fecha(tema.get("fecha_inicio")), _fecha(tema.get("fecha_fin"))
         ib, bf = _fecha(tema.get("inicio_b")), _fecha(tema.get("fin_b"))
+        _logger_cmp.info("[CMP_SEG-ESCMP] fi=%s ff=%s ib=%s bf=%s", fi, ff, ib, bf)
         if fi and ff and ib and bf:
             _gran_tema = str(tema.get("granularidad") or "mes")
             # Una semana ya se compara día por día (Lun–Dom): «por día» no la
@@ -970,8 +982,49 @@ def _respuesta_comparar_sobre_resultado(context: dict, pregunta: str,
 
     pend = pendiente or {}
     fi, ff = _fecha(pend.get("fecha_inicio")), _fecha(pend.get("fecha_fin"))
+    _etq_pend = str(pend.get("periodo_etiqueta") or "").strip()
+    if not (fi and ff):
+        # El periodo visible puede estar solo en tema_activo (seguimientos de texto).
+        fi = fi or _fecha(tema.get("fecha_inicio"))
+        ff = ff or _fecha(tema.get("fecha_fin"))
+        if not _etq_pend:
+            _etq_pend = str(tema.get("periodo_etiqueta") or "").strip()
+    _logger_cmp.info(
+        "[CMP_SEG-LOG] pregunta='%s' fi=%s ff=%s pend_etq='%s' "
+        "per_ant_ini=%s per_ant_etq='%s' es_cmp=%s",
+        (pregunta or "")[:60], fi, ff,
+        _etq_pend or pend.get("periodo_etiqueta"), tema.get("periodo_anterior_inicio"),
+        tema.get("periodo_anterior_etq"), tema.get("es_comparacion"),
+    )
     if not (fi and ff):
         return None
+    # Fix 5: si hay un periodo_anterior guardado en tema (ej.: setiembre tras
+    # "y agosto"), usarlo como periodo B en lugar de calcular el mes previo.
+    # No aplica cuando el usuario pide explícitamente "mes/semana anterior/pasado":
+    # en ese caso se respeta el cálculo relativo (ej. noviembre -> octubre).
+    _pide_anterior_explicito = bool(_re.search(
+        r"\b(?:mes|semana|a[nñ]o)\s+(?:anteri(?:or|ora)|pasad[oa]|ante\s+pasad[oa])\b",
+        t))
+    _per_ant_ini = _fecha(tema.get("periodo_anterior_inicio") or pend.get("periodo_anterior_inicio"))
+    _per_ant_fin = _fecha(tema.get("periodo_anterior_fin") or pend.get("periodo_anterior_fin"))
+    _per_ant_etq = str(tema.get("periodo_anterior_etq") or pend.get("periodo_anterior_etq") or "").strip()
+    if _per_ant_ini and _per_ant_etq.lower() in ("este mes", "mes actual", "del mes", "este mes "):
+        _per_ant_etq = f"{_MESES_NOMBRE[_per_ant_ini.month - 1].capitalize()} {_per_ant_ini.year}"
+    if _per_ant_ini and _per_ant_fin and _per_ant_etq and not _pide_anterior_explicito:
+        label_a = _etq_pend or "Este mes"
+        _marca_cmp = str(tema.get("marca") or tema.get("marca_detectada") or "").strip()
+        _cat_cmp = str(tema.get("categoria") or pend.get("categoria") or "")
+        _es_ctx_marca = bool(_marca_cmp) or _cat_cmp in ("ventas_marca", "stock_marca", "productos_marca", "top_marca") or bool(tema.get("es_marca"))
+        if _es_ctx_marca and _marca_cmp:
+            _params_prd = {
+                "inicio_a": fi.isoformat(), "fin_a": ff.isoformat(),
+                "inicio_b": _per_ant_ini.isoformat(), "fin_b": _per_ant_fin.isoformat(),
+            }
+            return _responder_comparar_libre_producto(context, _params_prd, label_a, _per_ant_etq)
+        _gran_final = "dia" if por_dia else "mes"
+        return _resp_comparacion_chat(
+            context, pregunta, fi, ff, _per_ant_ini, _per_ant_fin,
+            label_a, _per_ant_etq, _gran_final, start_time)
     _gran_texto = f"{tema.get('granularidad') or ''} {pend.get('periodo_etiqueta') or ''} {t}"
     es_semana = "semana" in _gran_texto.lower()
     if es_semana:
@@ -988,7 +1041,16 @@ def _respuesta_comparar_sobre_resultado(context: dict, pregunta: str,
         _a_completo = (fi.day == 1 and ff.day == ultimo_a)
         fin_b = _d_cmp(anio_b, mes_b, ultimo_b if _a_completo else min(ff.day, ultimo_b))
         label_b = f"{_MESES_NOMBRE[mes_b - 1].capitalize()} {anio_b}"
-        label_a = str(pend.get("periodo_etiqueta") or "").strip() or "Este mes"
+        label_a = _etq_pend or "Este mes"
+    _marca_cmp = str(tema.get("marca") or tema.get("marca_detectada") or "").strip()
+    _cat_cmp = str(tema.get("categoria") or pend.get("categoria") or "")
+    _es_ctx_marca = bool(_marca_cmp) or _cat_cmp in ("ventas_marca", "stock_marca", "productos_marca", "top_marca") or bool(tema.get("es_marca"))
+    if _es_ctx_marca and _marca_cmp:
+        _params_prd = {
+            "inicio_a": fi.isoformat(), "fin_a": ff.isoformat(),
+            "inicio_b": ini_b.isoformat(), "fin_b": fin_b.isoformat(),
+        }
+        return _responder_comparar_libre_producto(context, _params_prd, label_a, label_b)
     _gran_final = "semana" if es_semana else ("dia" if por_dia else "mes")
     return _resp_comparacion_chat(
         context, pregunta, fi, ff, ini_b, fin_b, label_a, label_b,
@@ -1096,6 +1158,115 @@ _OTRO_ANIO_TEXTOS = frozenset({
 })
 
 
+def _responder_comparar_libre_producto(context: dict, params: dict,
+                                       label_a: str, label_b: str) -> dict:
+    """Compara los productos de una marca entre dos periodos."""
+    from django.db import connection as _conn_prd
+    _ia_str = params["inicio_a"]
+    _fa_str = params["fin_a"]
+    _ib_str = params["inicio_b"]
+    _fb_str = params["fin_b"]
+    _ta_prd = (get_contexto_activo(context["user_id"]) or {}).get("tema_activo") or {}
+    _marca_prd = str(_ta_prd.get("marca") or _ta_prd.get("marca_detectada") or "").strip()
+    if not _marca_prd:
+        return {"success": False, "error": "No hay marca en contexto.", "status_code": 400}
+
+    def _run_prd(fi, ff):
+        _parts = [
+            "SELECT a.nombre AS producto,",
+            "       ROUND(SUM(df.cantidad * df.preuni), 2) AS monto_total",
+            "FROM detfactu df",
+            "JOIN factura f ON f.idfactura = df.idfactura",
+            "JOIN articulos a ON a.idproduct = df.idproduct",
+            "WHERE f.estado != 'ANU'",
+            "  AND f.documen IN ('FAC', 'BOL')",
+            "  AND f.fecha BETWEEN %s AND %s",
+            "  AND TRIM(a.marca) = %s",
+        ]
+        _p = [fi, ff, _marca_prd]
+        if not context.get("is_admin") and context.get("sucursal_id"):
+            _parts.append("  AND f.idsucursal = %s")
+            _p.append(context["sucursal_id"])
+        _parts.append("GROUP BY a.idproduct, a.nombre ORDER BY monto_total DESC LIMIT 100")
+        with _conn_prd.cursor() as _cur:
+            _cur.execute("\n".join(_parts), _p)
+            _rows = _cur.fetchall()
+            _cols = [d[0] for d in _cur.description]
+        return _cols, [list(r) for r in _rows]
+
+    try:
+        _cols_a, _rows_a = _run_prd(_ia_str, _fa_str)
+        _cols_b, _rows_b = _run_prd(_ib_str, _fb_str)
+    except Exception as _e_prd:
+        logger.exception("comparar_libre_producto SQL error: %s", _e_prd)
+        return {"success": False, "error": "Error al consultar los periodos.", "status_code": 500}
+
+    _total_a = round(sum(float(r[1] or 0) for r in _rows_a), 2)
+    _total_b = round(sum(float(r[1] or 0) for r in _rows_b), 2)
+    _diff = round(_total_a - _total_b, 2)
+    _pct = round(abs(_diff) / _total_b * 100, 1) if _total_b > 0 else 0.0
+    _signo = "+" if _diff >= 0 else "-"
+    _mas = "más" if _diff >= 0 else "menos"
+
+    def _fmt_label_periodo(label, fi_str, ff_str):
+        lbl = str(label or "").strip()
+        if not lbl:
+            return lbl
+        lbl = lbl[0].upper() + lbl[1:] if len(lbl) > 1 else lbl.upper()
+        try:
+            import calendar as _cal
+            fi_d = date.fromisoformat(str(fi_str)[:10])
+            ff_d = date.fromisoformat(str(ff_str)[:10])
+            ultimo = _cal.monthrange(ff_d.year, ff_d.month)[1]
+            if not (fi_d.day == 1 and ff_d.day == ultimo):
+                if "(hasta" not in lbl.lower():
+                    lbl = f"{lbl} (hasta {ff_d.day:02d}/{ff_d.month:02d})"
+        except Exception:
+            pass
+        return lbl
+
+    _label_a_fmt = _fmt_label_periodo(label_a, _ia_str, _fa_str)
+    _label_b_fmt = _fmt_label_periodo(label_b, _ib_str, _fb_str)
+
+    _resp_txt = (
+        f"{_marca_prd} vendió S/ {_total_a:,.2f} en {_label_a_fmt.lower()}, "
+        f"un {_pct:.1f} % {_mas} que en {_label_b_fmt.lower()} (S/ {_total_b:,.2f})."
+    ).replace("  ", " ")
+    _resp_txt = _resp_txt[0].upper() + _resp_txt[1:] if _resp_txt else _resp_txt
+
+    _fmt_p = lambda n: f"S/ {n:,.2f}"
+    _tono = "verde" if _diff >= 0 else "rojo"
+    _signo_t = "+" if _diff >= 0 else "-"
+    return {
+        "success": True,
+        "tipo_respuesta": "comparacion_libre",
+        "titulo": f"Comparación de {_marca_prd} — {_label_a_fmt.lower()} vs {_label_b_fmt.lower()}",
+        "respuesta": _resp_txt,
+        "respuesta_texto": _resp_txt,
+        "texto": _resp_txt,
+        "label_a": _label_a_fmt,
+        "label_b": _label_b_fmt,
+        "periodo_a": {"columnas": _cols_a, "filas": _rows_a},
+        "periodo_b": {"columnas": _cols_b, "filas": _rows_b},
+        "inicio_a": _ia_str, "fin_a": _fa_str,
+        "inicio_b": _ib_str, "fin_b": _fb_str,
+        "granularidad": "producto",
+        "mes_en_curso": False,
+        "hoy_dia": None,
+        "total_resto_anterior": None,
+        "fin_b_completo": None,
+        "periodo_b_completo": None,
+        "tarjetas": [
+            {"etiqueta": _label_a_fmt, "valor": _fmt_p(_total_a), "tono": "azul"},
+            {"etiqueta": _label_b_fmt, "valor": _fmt_p(_total_b), "tono": "naranja"},
+            {"etiqueta": "Diferencia",
+             "valor": f"{_signo_t}{_fmt_p(abs(_diff))}", "tono": _tono},
+            {"etiqueta": "Variación",
+             "valor": f"{_signo_t}{_pct} %", "tono": _tono},
+        ],
+    }
+
+
 def detectar_comparar_libre(accion) -> bool:
     """La acción del wizard pide comparar dos períodos arbitrarios."""
     return accion == "comparar_libre"
@@ -1127,6 +1298,8 @@ def responder_comparar_libre(context: dict, pregunta: str) -> dict:
         _dt_cl.strptime(_fb_str, "%Y-%m-%d")
     except ValueError:
         return {"success": False, "error": "Fechas inválidas para comparar_libre.", "status_code": 400}
+    if _gran_cl == "producto":
+        return _responder_comparar_libre_producto(context, _params_cl, _label_a_cl, _label_b_cl)
     # Ningún periodo puede consultar días posteriores a hoy.
     _hoy_cl = _dt_cl.now().date()
     for _clave_fin in ("fin_a", "fin_b"):
@@ -1719,7 +1892,8 @@ def responder_comparacion_continuacion(context: dict, pregunta: str,
                 "factura" in str(_ta_comp.get("sql") or "").lower()
                 or str(_reciente_comp.get("categoria") or "") == "ventas"))
         )
-        if _fi_s and _ff_s and _es_ventas_comp and not _ta_comp.get("pdf_edit"):
+        _marca_comp = str(_ta_comp.get("marca") or _ta_comp.get("marca_detectada") or "").strip()
+        if _fi_s and _ff_s and (_es_ventas_comp or _marca_comp) and not _ta_comp.get("pdf_edit"):
             try:
                 from datetime import date as _d_cc, timedelta as _td_cc
                 import calendar as _cal_cc
@@ -1773,12 +1947,15 @@ def responder_comparacion_continuacion(context: dict, pregunta: str,
                     _bf_comp = _ff_comp.replace(
                         year=_anio_b, month=_mes_b,
                         day=_ult_b if _a_completo_cont else min(_ff_comp.day, _ult_b))
-                _gran_comp = ("semana" if "semana" in (
-                    _ta_comp.get("periodo_etiqueta") or "").lower() else "mes")
-                if _es_anio_comp:
+                if _marca_comp:
+                    _gran_comp = "producto"
+                else:
+                    _gran_comp = ("semana" if "semana" in (
+                        _ta_comp.get("periodo_etiqueta") or "").lower() else "mes")
+                if _es_anio_comp and not _marca_comp:
                     _lbl_a = f"Año {_fi_comp.year}"
                     _lbl_b = f"Año {_ib_comp.year}"
-                elif _gran_comp == "mes":
+                elif _gran_comp == "producto" or _gran_comp == "mes":
                     _lbl_a = _label_mes_anio(_fi_comp)
                     _lbl_b = _label_mes_anio(_ib_comp)
                 else:

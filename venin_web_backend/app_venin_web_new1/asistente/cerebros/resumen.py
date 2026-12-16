@@ -87,7 +87,11 @@ def calcular(context: dict, pregunta: str) -> dict | None:
         return None
     rango = _rango(pregunta)
     if not rango:
-        return None
+        # "como vamos/nos va/estamos" sin periodo → mes actual
+        if _re_vg_calc.search(_t_calc) and not es_resumen(pregunta):
+            rango = _rango("este mes")
+        if not rango:
+            return None
     inicio, fin, etiqueta, gran = rango
     _sin = msg_periodo_sin_datos(context, "ventas", inicio, fin)
     if _sin:
@@ -462,7 +466,10 @@ def _procesar_resumen_alertas(user, pregunta: str, context: dict,
     # Guardar los datos (serializados) para un posible "en pdf" posterior.
     # Excluir es_marca para que el resumen de ventas no herede el contexto de marcas.
     tema_guardar = {k: v for k, v in ta.items()
-                    if not k.startswith("ra_") and k != "es_marca"}
+                    if not k.startswith("ra_") and k not in (
+                        "reporte_conv", "es_marca", "marca", "marca_detectada",
+                        "cliente", "producto", "ranking_marcas", "ranking_clientes",
+                        "idclientes", "vendedor", "ranking_productos")}
     tema_guardar["ra_tipo"] = clase
     claves_pdf = ("titulo", "pregunta", "sucursal", "periodo", "tarjetas",
                   "puntos", "conclusion", "grafico", "columnas", "filas",
