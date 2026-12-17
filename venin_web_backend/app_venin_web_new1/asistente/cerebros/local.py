@@ -552,6 +552,7 @@ def responder_respuestas_rapidas(user, pregunta: str, context: dict,
     _respuesta_rapida = None
     _saludo_conversacion = False
     # Nunca revelar credenciales ni datos de acceso (aunque Gemini lo intente).
+    _respuesta_rapida_seguridad = False
     if ("contrase" in _norm_sin_tilde or "contrasena" in _norm_sin_tilde
             or "password" in _norm_sin_tilde or "clave" in _norm_sin_tilde) and any(
                 k in _norm_sin_tilde for k in (
@@ -559,6 +560,7 @@ def responder_respuestas_rapidas(user, pregunta: str, context: dict,
                     "mostrar", "muestra", "dar", "acceso", "datos", "clave",
                 )):
         _respuesta_rapida = "No puedo mostrar contraseñas ni datos de acceso de los usuarios."
+        _respuesta_rapida_seguridad = True
     elif _norm_rapido in _SALUDOS_EXACTOS:
         _respuesta_rapida = _random.choice(_RESP_SALUDO)
         _saludo_conversacion = True
@@ -584,7 +586,7 @@ def responder_respuestas_rapidas(user, pregunta: str, context: dict,
             sql_generado="",
             tiempo_ejecucion_ms=round((time.time() - start_time) * 1000, 2),
         )
-        return {
+        _r_rapida = {
             "success": True,
             "tipo_respuesta": "conversacion",
             "_saludo_conversacion": _saludo_conversacion,
@@ -596,6 +598,10 @@ def responder_respuestas_rapidas(user, pregunta: str, context: dict,
             "totales": {}, "tiene_grafico": False,
             "log_id": None,
         }
+        if _respuesta_rapida_seguridad:
+            _r_rapida["pregunta"] = ""
+            _r_rapida["_texto_literal"] = True
+        return _r_rapida
     return None
 
 
