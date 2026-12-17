@@ -40,6 +40,14 @@ _RE_SOLO_DIAS_CMP = _re.compile(
     _re.IGNORECASE
 )
 
+# «compara» / «compáralo» sueltos: sin periodo ni tema escrito. Deben resolverse
+# con el historial de los 2 últimos periodos de ventas globales, no con estados
+# de comparaciones anteriores que queden en tema_activo.
+_RE_COMPARA_SOLO = _re.compile(
+    r"^\s*(?:comp[aá]ralo|compara|comparar)\s*[.?!¡¿]*\s*$",
+    _re.IGNORECASE,
+)
+
 
 def _es_diseno_comparacion(diseno: dict | None) -> bool:
     """True cuando el diseño guardado corresponde al reporte de comparación."""
@@ -949,6 +957,85 @@ def _respuesta_comparar_sobre_resultado(context: dict, pregunta: str,
             _RE_SOLO_DIAS_CMP.search(t)
             or _re.match(r'^s[ií][\s,.!]*$', t)):
         return None
+
+    # Fix historial: un «compara» suelto usa SOLO los 2 últimos periodos de
+    # ventas globales. Cada entry guarda junta su etiqueta y sus fechas, así que
+    # etiqueta y monto salen del mismo periodo (nunca de una comparación vieja).
+    if _RE_COMPARA_SOLO.match(t) and not tema.get("es_marca"):
+        _hist_cmp = [
+            h for h in (tema.get("historial_periodos_ventas") or [])
+            if isinstance(h, dict) and h.get("inicio") and h.get("fin")
+        ]
+        if len(_hist_cmp) >= 2:
+            _per_a_cmp, _per_b_cmp = _hist_cmp[-2], _hist_cmp[-1]
+
+            def _etq_hist(_per, _clave):
+                _etq = str(_per.get("etiqueta") or "").strip()
+                if _etq:
+                    return _etq
+                # Si la etiqueta no se guardó, se deriva de las fechas del
+                # MISMO periodo: nunca se usa "Período A/B" genérico.
+                try:
+                    return _label_mes_anio(date.fromisoformat(
+                        str(_per[_clave])[:10]))
+                except Exception:
+                    return _etq
+
+            _params_hist = {
+                "inicio_a": str(_per_a_cmp["inicio"])[:10],
+                "fin_a": str(_per_a_cmp["fin"])[:10],
+                "inicio_b": str(_per_b_cmp["inicio"])[:10],
+                "fin_b": str(_per_b_cmp["fin"])[:10],
+                "label_a": _etq_hist(_per_a_cmp, "inicio"),
+                "label_b": _etq_hist(_per_b_cmp, "inicio"),
+                "granularidad": "mes",
+            }
+            _resp_hist = responder_comparar_libre(
+                context, _json_global.dumps(_params_hist, ensure_ascii=False))
+            if isinstance(_resp_hist, dict) and _resp_hist.get("success"):
+                _txt_hist = str(_resp_hist.get("respuesta_texto") or "").strip()
+                _resp_hist["respuesta"] = _txt_hist
+                _resp_hist["respuesta_texto"] = _txt_hist
+                _resp_hist["pregunta"] = (
+                    "¿Quieres comparar con otro periodo, o te lo preparo "
+                    "como documento (PDF/Excel)?"
+                )
+                _resp_hist["comparacion_solicitada"] = True
+                _resp_hist["grafico_solicitado"] = True
+                _resp_hist["mostrar"] = "tabla_grafico"
+                _resp_hist["mostrar_tabla"] = True
+                # La comparación activa pasa a ser esta; se limpia el estado
+                # viejo para que un seguimiento no recupere periodos anteriores.
+                _ta_hist = {
+                    k: v for k, v in (
+                        (get_contexto_activo(context["user_id"]) or {})
+                        .get("tema_activo") or {}).items()
+                    if k != "reporte_conv"
+                }
+                _ta_hist.update({
+                    "es_comparacion": True,
+                    "fecha_inicio": _params_hist["inicio_a"],
+                    "fecha_fin": _params_hist["fin_a"],
+                    "inicio_b": _params_hist["inicio_b"],
+                    "fin_b": _params_hist["fin_b"],
+                    "label_a": _params_hist["label_a"],
+                    "label_b": _params_hist["label_b"],
+                    "categoria": _ta_hist.get("categoria") or "ventas",
+                    "grafico_activo": True,
+                    "periodo_anterior_inicio": "",
+                    "periodo_anterior_fin": "",
+                    "periodo_anterior_etq": "",
+                })
+                upsert_contexto(context["user_id"], nuevo_turno=None,
+                                tema_activo=_ta_hist, pregunta_pendiente=None)
+                _logger_cmp.info(
+                    "[CMP_HIST] a=%s (%s..%s) b=%s (%s..%s)",
+                    _params_hist["label_a"], _params_hist["inicio_a"],
+                    _params_hist["fin_a"], _params_hist["label_b"],
+                    _params_hist["inicio_b"], _params_hist["fin_b"],
+                )
+                return _resp_hist
+
     # «ventas del mes pasado por dia» es un pedido nuevo, no un seguimiento.
     if por_dia and not pide_comparar and not (
             tema.get("es_comparacion") or _RE_INICIO_SEGUIMIENTO.match(t)):
@@ -1639,6 +1726,10 @@ def responder_comparar_libre(context: dict, pregunta: str) -> dict:
         "inicio_a": _ia_str, "fin_a": _fa_str,
         "inicio_b": _ib_str, "fin_b": _fb_str,
         "granularidad": _gran_cl,
+        # El frontend necesita las etiquetas reales: si faltan, vuelve a
+        # pedir la comparación con "Período A/B" y sobrescribe el texto.
+        "label_a": _label_a_cl, "label_b": _label_b_cl,
+        "label_largo_a": _label_a_cl, "label_largo_b": _label_b_cl,
         "respuesta_texto": _resp_txt_cl,
         "mes_en_curso": bool(_devolver_mes_completo),
         "hoy_dia": _corte_dia_cl if _devolver_mes_completo else None,
