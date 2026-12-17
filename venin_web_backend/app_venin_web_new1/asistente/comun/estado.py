@@ -800,6 +800,64 @@ def _tipo_resultado_reciente(pregunta: str, respuesta: dict, categoria: str,
     return "listado"
 
 
+# ── Historial de los 2 últimos periodos de VENTAS GLOBALES ───────────────────
+# Un «compara» suelto debe usar SOLO esos dos periodos. Cada respuesta de ventas
+# globales («ventas de X», «y X») reemplaza el historial; las consultas de marca,
+# productos, resúmenes y comparaciones NO lo tocan, para que un periodo viejo no
+# vuelva a aparecer como etiqueta de una comparación posterior.
+_CLAVE_HISTORIAL_VENTAS = "historial_periodos_ventas"
+_RE_VENTAS_GLOBALES = _re.compile(
+    r"\b(?:ventas?|vendimos|vendi[oó]|vendio|vendieron|facturamos|"
+    r"como\s+nos\s+fue)\b",
+    _re.IGNORECASE,
+)
+
+
+def registrar_historial_periodos_ventas(tema: dict, respuesta: dict,
+                                        pregunta: str) -> None:
+    """Guarda el periodo de una respuesta de ventas globales (máximo 2).
+
+    La etiqueta y las fechas se guardan juntas, de la misma respuesta: así el
+    comparador posterior no puede mezclar la etiqueta de un periodo viejo con el
+    monto de otro. Las respuestas que no son ventas globales se ignoran.
+    """
+    try:
+        cat = (str(respuesta.get("categoria") or "").strip()
+               or str(tema.get("categoria") or "").strip()).lower()
+        tipo = str(respuesta.get("tipo_respuesta") or "")
+        if cat not in ("ventas", "financiero") or tipo in (
+                "comparacion", "comparacion_libre"):
+            return
+        if (tema.get("es_marca") or cat in (
+                "ventas_marca", "stock_marca", "productos_marca", "top_marca")):
+            return
+        texto = f"{pregunta or ''} {respuesta.get('respuesta') or ''}"
+        if not _RE_VENTAS_GLOBALES.search(texto):
+            return
+        ini = str(tema.get("fecha_inicio") or "")[:10]
+        fin = str(tema.get("fecha_fin") or "")[:10]
+        if not (ini and fin):
+            return
+        entrada = {
+            "inicio": ini,
+            "fin": fin,
+            "etiqueta": str(tema.get("periodo_etiqueta")
+                            or tema.get("periodo") or "").strip(),
+        }
+        historial = [
+            h for h in (tema.get(_CLAVE_HISTORIAL_VENTAS) or [])
+            if isinstance(h, dict) and h.get("inicio") and h.get("fin")
+        ]
+        if historial and (historial[-1].get("inicio"), historial[-1].get("fin")) == (
+                entrada["inicio"], entrada["fin"]):
+            historial[-1] = entrada
+        else:
+            historial.append(entrada)
+        tema[_CLAVE_HISTORIAL_VENTAS] = historial[-2:]
+    except Exception:
+        return
+
+
 def registrar_tema_reciente(user, pregunta: str, respuesta: dict) -> None:
     """Guarda el resultado completo (datos, tarjetas, gráfico y periodo).
 
@@ -889,6 +947,7 @@ def registrar_tema_reciente(user, pregunta: str, respuesta: dict) -> None:
             "conclusion": str(respuesta.get("conclusion") or "")[:500],
         })
         tema["temas_recientes"] = historial[-5:]
+        registrar_historial_periodos_ventas(tema, respuesta, pregunta)
         upsert_contexto(user.id, None, tema,
                         contexto.get("pregunta_pendiente"))
     except Exception as exc:
