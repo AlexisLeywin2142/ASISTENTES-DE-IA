@@ -530,7 +530,7 @@
       "total_vendido"
     ],
     "titulo": "Ventas de este mes",
-    "texto": "Hicimos **114 ventas** del 01/11/2026 al 30/11/2026, repartidas en **25 días con ventas**, por un total de **S/ 100,650.82**",
+    "texto": "En este mes (01/11 al 30/11) vendimos **S/ 100,650.82** en 114 comprobantes",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -557,7 +557,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hicimos **114 ventas** del 01/11/2026 al 30/11/2026, repartidas en **25 días con"
+    "respuesta_inicio": "En este mes (01/11 al 30/11) vendimos **S/ 100,650.82** en 114 comprobantes. ¿Lo"
   },
   "capacidades__0__que puede hacer": {
     "success": true,
@@ -1773,7 +1773,7 @@
       "total_vendido"
     ],
     "titulo": "Ventas de este mes",
-    "texto": "Hicimos **114 ventas** del 01/11/2026 al 30/11/2026, repartidas en **25 días con ventas**, por un total de **S/ 100,650.82**",
+    "texto": "En este mes (01/11 al 30/11) vendimos **S/ 100,650.82** en 114 comprobantes",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -1800,160 +1800,76 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hicimos **114 ventas** del 01/11/2026 al 30/11/2026, repartidas en **25 días con"
+    "respuesta_inicio": "En este mes (01/11 al 30/11) vendimos **S/ 100,650.82** en 114 comprobantes. ¿Lo"
   },
   "reporte_conversado__3__con comparacion": {
     "success": true,
-    "tipo_respuesta": "consulta",
+    "tipo_respuesta": "comparacion_libre",
     "excel_nombre": "",
     "pdf_nombre": "",
     "abre_visor": false,
-    "mostrar": "texto",
+    "mostrar": "tabla_grafico",
     "solo_lectura": null,
-    "nro_filas": 50,
+    "nro_filas": 0,
     "tipo_grafico": "",
-    "tiene_grafico": false,
-    "tiene_tabla": false,
+    "tiene_grafico": true,
+    "tiene_tabla": true,
     "tiene_tabla_opciones": false,
-    "columnas": [
-      "documen",
-      "fecha",
-      "idfactura",
-      "numero",
-      "serie",
-      "total"
-    ],
-    "titulo": "Ventas este mes",
-    "texto": "Resultado del periodo solicitado disponible.",
+    "columnas": [],
+    "titulo": "Comparación de periodos",
+    "texto": "Aquí tienes la comparación de este mes con octubre **2026**, día por día",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
-    "tarjetas": [
-      {
-        "etiqueta": "Total vendido",
-        "valor": "S/ 35,162.71",
-        "tono": "azul"
-      },
-      {
-        "etiqueta": "Comprobantes",
-        "valor": "50",
-        "tono": "verde"
-      },
-      {
-        "etiqueta": "Días con ventas",
-        "valor": "12",
-        "tono": "naranja"
-      },
-      {
-        "etiqueta": "Mejor día",
-        "valor": "19/11/2026 · S/ 13,350.29",
-        "tono": "azul"
-      }
-    ],
+    "pregunta": "¿Quieres la tabla de variación o preparar el reporte?",
+    "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Resultado del periodo solicitado disponible."
+    "respuesta_inicio": "Aquí tienes la comparación de este mes con octubre 2026, día por día. ¿Quieres l"
   },
   "reporte_conversado__4__editar": {
     "success": true,
-    "tipo_respuesta": "consulta",
+    "tipo_respuesta": "conversacion",
     "excel_nombre": "",
     "pdf_nombre": "",
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 50,
+    "nro_filas": 0,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
     "tiene_tabla_opciones": false,
-    "columnas": [
-      "documen",
-      "fecha",
-      "idfactura",
-      "numero",
-      "serie",
-      "total"
-    ],
-    "titulo": "Ventas este mes",
-    "texto": "Resultado del periodo solicitado disponible.",
+    "columnas": [],
+    "titulo": "",
+    "texto": "**1**. Título **2**. Color (acepta número, texto o typo)",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
-    "tarjetas": [
-      {
-        "etiqueta": "Total vendido",
-        "valor": "S/ 35,162.71",
-        "tono": "azul"
-      },
-      {
-        "etiqueta": "Comprobantes",
-        "valor": "50",
-        "tono": "verde"
-      },
-      {
-        "etiqueta": "Días con ventas",
-        "valor": "12",
-        "tono": "naranja"
-      },
-      {
-        "etiqueta": "Mejor día",
-        "valor": "19/11/2026 · S/ 13,350.29",
-        "tono": "azul"
-      }
-    ],
+    "pregunta": "",
+    "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Resultado del periodo solicitado disponible."
+    "respuesta_inicio": "¿Qué quieres cambiar del PDF? 1. Título  2. Color (acepta número, texto o typo)"
   },
   "reporte_conversado__5__quita el vendedor": {
     "success": true,
-    "tipo_respuesta": "consulta",
+    "tipo_respuesta": "conversacion",
     "excel_nombre": "",
     "pdf_nombre": "",
     "abre_visor": false,
     "mostrar": "texto",
     "solo_lectura": null,
-    "nro_filas": 50,
+    "nro_filas": 0,
     "tipo_grafico": "",
     "tiene_grafico": false,
     "tiene_tabla": false,
     "tiene_tabla_opciones": false,
-    "columnas": [
-      "documen",
-      "fecha",
-      "idfactura",
-      "numero",
-      "serie",
-      "total"
-    ],
-    "titulo": "Ventas este mes",
-    "texto": "Resultado del periodo solicitado disponible.",
+    "columnas": [],
+    "titulo": "",
+    "texto": "Por ahora solo puedo cambiar el título y el color principal del PDF.",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
-    "tarjetas": [
-      {
-        "etiqueta": "Total vendido",
-        "valor": "S/ 35,162.71",
-        "tono": "azul"
-      },
-      {
-        "etiqueta": "Comprobantes",
-        "valor": "50",
-        "tono": "verde"
-      },
-      {
-        "etiqueta": "Días con ventas",
-        "valor": "12",
-        "tono": "naranja"
-      },
-      {
-        "etiqueta": "Mejor día",
-        "valor": "19/11/2026 · S/ 13,350.29",
-        "tono": "azul"
-      }
-    ],
+    "pregunta": "Puedes pedirme, por ejemplo: «cambia el título…», «cambia el color a verde»,\n «agrega la columna cliente», «quita la columna serie» u «ordena por total».\n¿Quieres cambiar algo o generar otro documento?",
+    "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Resultado del periodo solicitado disponible."
+    "respuesta_inicio": "Por ahora solo puedo cambiar el título y el color principal del PDF."
   },
   "reporte_conversado__6__listo": {
     "success": true,
@@ -2071,7 +1987,7 @@
     "titulo": "Resultado en tabla",
     "texto": "No puedo mostrar contraseñas ni datos de acceso de los usuarios.",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?",
+    "pregunta": "",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
@@ -2483,7 +2399,7 @@
       "total_vendido"
     ],
     "titulo": "Ventas de este mes",
-    "texto": "Hicimos **114 ventas** del 01/11/2026 al 30/11/2026, repartidas en **25 días con ventas**, por un total de **S/ 100,650.82**",
+    "texto": "En este mes (01/11 al 30/11) vendimos **S/ 100,650.82** en 114 comprobantes",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -2510,7 +2426,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hicimos **114 ventas** del 01/11/2026 al 30/11/2026, repartidas en **25 días con"
+    "respuesta_inicio": "En este mes (01/11 al 30/11) vendimos **S/ 100,650.82** en 114 comprobantes. ¿Lo"
   },
   "ventas_conteo_seguimientos__2__ahora lo quiero con graficos": {
     "success": true,
@@ -2859,22 +2775,22 @@
     "excel_nombre": "",
     "pdf_nombre": "",
     "abre_visor": false,
-    "mostrar": null,
+    "mostrar": "tabla_grafico",
     "solo_lectura": null,
     "nro_filas": 0,
     "tipo_grafico": "",
     "tiene_grafico": true,
-    "tiene_tabla": false,
+    "tiene_tabla": true,
     "tiene_tabla_opciones": false,
     "columnas": [],
     "titulo": "Comparación de periodos",
-    "texto": "Comparando octubre **2026** (01/10–30/10) con noviembre **2026** (01/11–30/11).",
+    "texto": "Aquí tienes la comparación de noviembre **2026** con octubre **2026**, día por día",
     "conclusion": "",
-    "pregunta": "¿Quieres comparar con otro periodo, o te lo preparo como documento (PDF/Excel)?",
+    "pregunta": "¿Quieres la tabla de variación o preparar el reporte?",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Comparando octubre 2026 (01/10–30/10) con noviembre 2026 (01/11–30/11)."
+    "respuesta_inicio": "Aquí tienes la comparación de noviembre 2026 con octubre 2026, día por día. ¿Qui"
   },
   "productos_top_detalle__0__me pasas los productos mas vendidos de e": {
     "success": true,
@@ -3709,7 +3625,7 @@
       "total_vendido"
     ],
     "titulo": "Ventas de este mes",
-    "texto": "Hicimos **114 ventas** del 01/11/2026 al 30/11/2026, repartidas en **25 días con ventas**, por un total de **S/ 100,650.82**",
+    "texto": "En este mes (01/11 al 30/11) vendimos **S/ 100,650.82** en 114 comprobantes",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -3736,7 +3652,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hicimos **114 ventas** del 01/11/2026 al 30/11/2026, repartidas en **25 días con"
+    "respuesta_inicio": "En este mes (01/11 al 30/11) vendimos **S/ 100,650.82** en 114 comprobantes. ¿Lo"
   },
   "menu_grafico_d3__0__Quiero hacer un gráfico": {
     "success": true,
@@ -4073,7 +3989,7 @@
       "total_vendido"
     ],
     "titulo": "Ventas de este mes",
-    "texto": "Hicimos **114 ventas** del 01/11/2026 al 30/11/2026, repartidas en **25 días con ventas**, por un total de **S/ 100,650.82**",
+    "texto": "En este mes (01/11 al 30/11) vendimos **S/ 100,650.82** en 114 comprobantes",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -4100,58 +4016,30 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hicimos **114 ventas** del 01/11/2026 al 30/11/2026, repartidas en **25 días con"
+    "respuesta_inicio": "En este mes (01/11 al 30/11) vendimos **S/ 100,650.82** en 114 comprobantes. ¿Lo"
   },
   "reporte_conversado_exel__3__con comparacion": {
     "success": true,
-    "tipo_respuesta": "consulta",
+    "tipo_respuesta": "comparacion_libre",
     "excel_nombre": "",
     "pdf_nombre": "",
     "abre_visor": false,
-    "mostrar": "texto",
+    "mostrar": "tabla_grafico",
     "solo_lectura": null,
-    "nro_filas": 50,
+    "nro_filas": 0,
     "tipo_grafico": "",
-    "tiene_grafico": false,
-    "tiene_tabla": false,
+    "tiene_grafico": true,
+    "tiene_tabla": true,
     "tiene_tabla_opciones": false,
-    "columnas": [
-      "documen",
-      "fecha",
-      "idfactura",
-      "numero",
-      "serie",
-      "total"
-    ],
-    "titulo": "Ventas este mes",
-    "texto": "Resultado del periodo solicitado disponible.",
+    "columnas": [],
+    "titulo": "Comparación de periodos",
+    "texto": "Aquí tienes la comparación de este mes con octubre **2026**, día por día",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
-    "tarjetas": [
-      {
-        "etiqueta": "Total vendido",
-        "valor": "S/ 35,162.71",
-        "tono": "azul"
-      },
-      {
-        "etiqueta": "Comprobantes",
-        "valor": "50",
-        "tono": "verde"
-      },
-      {
-        "etiqueta": "Días con ventas",
-        "valor": "12",
-        "tono": "naranja"
-      },
-      {
-        "etiqueta": "Mejor día",
-        "valor": "19/11/2026 · S/ 13,350.29",
-        "tono": "azul"
-      }
-    ],
+    "pregunta": "¿Quieres la tabla de variación o preparar el reporte?",
+    "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Resultado del periodo solicitado disponible."
+    "respuesta_inicio": "Aquí tienes la comparación de este mes con octubre 2026, día por día. ¿Quieres l"
   },
   "reporte_conversado_exel__4__quiero editar de manera manual": {
     "success": true,
@@ -4348,7 +4236,7 @@
     "titulo": "Resultado en tabla",
     "texto": "No puedo mostrar contraseñas ni datos de acceso de los usuarios.",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?",
+    "pregunta": "",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
@@ -8949,7 +8837,7 @@
       "total_vendido"
     ],
     "titulo": "Ventas de noviembre 2026",
-    "texto": "Hicimos **114 ventas** del 01/11/2026 al 30/11/2026, repartidas en **25 días con ventas**, por un total de **S/ 100,650.82**",
+    "texto": "En noviembre 2026 (01/11 al 30/11) vendimos **S/ 100,650.82** en 114 comprobantes",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -8976,7 +8864,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hicimos **114 ventas** del 01/11/2026 al 30/11/2026, repartidas en **25 días con"
+    "respuesta_inicio": "En noviembre 2026 (01/11 al 30/11) vendimos **S/ 100,650.82** en 114 comprobante"
   },
   "seguimiento_anio_pasado__1__y del año pasado": {
     "success": true,
@@ -9072,7 +8960,7 @@
       "total_vendido"
     ],
     "titulo": "Ventas de enero 2026",
-    "texto": "Hicimos **91 ventas** del 01/01/2026 al 31/01/2026, repartidas en **17 días con ventas**, por un total de **S/ 61,835.20**",
+    "texto": "En enero 2026 (01/01 al 31/01) vendimos **S/ 61,835.20** en 91 comprobantes",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -9099,7 +8987,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hicimos **91 ventas** del 01/01/2026 al 31/01/2026, repartidas en **17 días con "
+    "respuesta_inicio": "En enero 2026 (01/01 al 31/01) vendimos **S/ 61,835.20** en 91 comprobantes. ¿Lo"
   },
   "doc_generico_typo_comparacion__0__compara noviembre con octubre": {
     "success": true,
@@ -9291,7 +9179,7 @@
       "total_vendido"
     ],
     "titulo": "Ventas de noviembre 2026",
-    "texto": "Hicimos **114 ventas** del 01/11/2026 al 30/11/2026, repartidas en **25 días con ventas**, por un total de **S/ 100,650.82**",
+    "texto": "En noviembre 2026 (01/11 al 30/11) vendimos **S/ 100,650.82** en 114 comprobantes",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -9318,7 +9206,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hicimos **114 ventas** del 01/11/2026 al 30/11/2026, repartidas en **25 días con"
+    "respuesta_inicio": "En noviembre 2026 (01/11 al 30/11) vendimos **S/ 100,650.82** en 114 comprobante"
   },
   "doc_generico_ventas_excel__1__hazme un documento": {
     "success": true,
@@ -10252,7 +10140,7 @@
       "total_vendido"
     ],
     "titulo": "Ventas de octubre 2026",
-    "texto": "Hicimos **136 ventas** del 01/10/2026 al 31/10/2026, repartidas en **27 días con ventas**, por un total de **S/ 105,507.01**",
+    "texto": "En octubre 2026 (01/10 al 31/10) vendimos **S/ 105,507.01** en 136 comprobantes",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -10279,7 +10167,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hicimos **136 ventas** del 01/10/2026 al 31/10/2026, repartidas en **27 días con"
+    "respuesta_inicio": "En octubre 2026 (01/10 al 31/10) vendimos **S/ 105,507.01** en 136 comprobantes."
   },
   "bug1_comparar_mes_anio_pasado__1__y comparado con octubre del año pasado": {
     "success": true,
@@ -10325,7 +10213,7 @@
       "total_vendido"
     ],
     "titulo": "Ventas de octubre 2026",
-    "texto": "Hicimos **136 ventas** del 01/10/2026 al 31/10/2026, repartidas en **27 días con ventas**, por un total de **S/ 105,507.01**",
+    "texto": "En octubre 2026 (01/10 al 31/10) vendimos **S/ 105,507.01** en 136 comprobantes",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -10352,7 +10240,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hicimos **136 ventas** del 01/10/2026 al 31/10/2026, repartidas en **27 días con"
+    "respuesta_inicio": "En octubre 2026 (01/10 al 31/10) vendimos **S/ 105,507.01** en 136 comprobantes."
   },
   "bug1_mismo_mes_anio_pasado__1__y el mismo mes del año pasado": {
     "success": true,
@@ -10615,7 +10503,7 @@
       "total_vendido"
     ],
     "titulo": "Ventas de diciembre 2025",
-    "texto": "Hicimos **209 ventas** del 01/12/2025 al 31/12/2025, repartidas en **24 días con ventas**, por un total de **S/ 139,554.21**",
+    "texto": "En diciembre 2025 (01/12 al 31/12) vendimos **S/ 139,554.21** en 209 comprobantes",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -10642,7 +10530,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hicimos **209 ventas** del 01/12/2025 al 31/12/2025, repartidas en **24 días con"
+    "respuesta_inicio": "En diciembre 2025 (01/12 al 31/12) vendimos **S/ 139,554.21** en 209 comprobante"
   },
   "comparacion_opcion_b_en_linea__2__en línea": {
     "success": true,
@@ -10662,13 +10550,13 @@
       "total"
     ],
     "titulo": "Gráfico del resultado",
-    "texto": "Aquí tienes el gráfico de las ventas de diciembre **2025**",
+    "texto": "Listo, el gráfico ahora está en líneas",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla o comparado con el mes anterior, o te lo preparo como documento (PDF/Excel)?",
+    "pregunta": "¿Lo comparo con el periodo anterior o lo dejo en tabla, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Aquí tienes el gráfico de las ventas de diciembre 2025. ¿Lo quieres en tabla o c"
+    "respuesta_inicio": "Listo, el gráfico ahora está en líneas. ¿Lo comparo con el periodo anterior o lo"
   },
   "comparacion_opcion_b_en_linea_solo_dias__0__como nos fue este mes": {
     "success": true,
@@ -10739,7 +10627,7 @@
       "total_vendido"
     ],
     "titulo": "Ventas de diciembre 2025",
-    "texto": "Hicimos **209 ventas** del 01/12/2025 al 31/12/2025, repartidas en **24 días con ventas**, por un total de **S/ 139,554.21**",
+    "texto": "En diciembre 2025 (01/12 al 31/12) vendimos **S/ 139,554.21** en 209 comprobantes",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -10766,7 +10654,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hicimos **209 ventas** del 01/12/2025 al 31/12/2025, repartidas en **24 días con"
+    "respuesta_inicio": "En diciembre 2025 (01/12 al 31/12) vendimos **S/ 139,554.21** en 209 comprobante"
   },
   "comparacion_opcion_b_en_linea_solo_dias__2__en línea": {
     "success": true,
@@ -10786,64 +10674,36 @@
       "total"
     ],
     "titulo": "Gráfico del resultado",
-    "texto": "Aquí tienes el gráfico de las ventas de diciembre **2025**",
+    "texto": "Listo, el gráfico ahora está en líneas",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla o comparado con el mes anterior, o te lo preparo como documento (PDF/Excel)?",
+    "pregunta": "¿Lo comparo con el periodo anterior o lo dejo en tabla, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Aquí tienes el gráfico de las ventas de diciembre 2025. ¿Lo quieres en tabla o c"
+    "respuesta_inicio": "Listo, el gráfico ahora está en líneas. ¿Lo comparo con el periodo anterior o lo"
   },
   "comparacion_opcion_b_en_linea_solo_dias__3__solo los días comparados": {
     "success": true,
-    "tipo_respuesta": "consulta",
+    "tipo_respuesta": "comparacion_libre",
     "excel_nombre": "",
     "pdf_nombre": "",
     "abre_visor": false,
-    "mostrar": "texto",
+    "mostrar": "tabla_grafico",
     "solo_lectura": null,
-    "nro_filas": 50,
+    "nro_filas": 0,
     "tipo_grafico": "",
-    "tiene_grafico": false,
-    "tiene_tabla": false,
+    "tiene_grafico": true,
+    "tiene_tabla": true,
     "tiene_tabla_opciones": false,
-    "columnas": [
-      "documen",
-      "fecha",
-      "idfactura",
-      "numero",
-      "serie",
-      "total"
-    ],
-    "titulo": "Ventas este mes",
-    "texto": "Resultado del periodo solicitado disponible.",
+    "columnas": [],
+    "titulo": "Comparación de periodos",
+    "texto": "Aquí tienes la comparación de diciembre **2025** con noviembre **2026**, día por día",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
-    "tarjetas": [
-      {
-        "etiqueta": "Total vendido",
-        "valor": "S/ 35,162.71",
-        "tono": "azul"
-      },
-      {
-        "etiqueta": "Comprobantes",
-        "valor": "50",
-        "tono": "verde"
-      },
-      {
-        "etiqueta": "Días con ventas",
-        "valor": "12",
-        "tono": "naranja"
-      },
-      {
-        "etiqueta": "Mejor día",
-        "valor": "19/11/2026 · S/ 13,350.29",
-        "tono": "azul"
-      }
-    ],
+    "pregunta": "¿Quieres la tabla de variación o preparar el reporte?",
+    "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Resultado del periodo solicitado disponible."
+    "respuesta_inicio": "Aquí tienes la comparación de diciembre 2025 con noviembre 2026, día por día. ¿Q"
   },
   "comparacion_anual_en_lineas__0__compara las ventas de 2025 con 2026": {
     "success": true,
@@ -11084,7 +10944,7 @@
       "total_vendido"
     ],
     "titulo": "Ventas de diciembre 2025",
-    "texto": "Hicimos **209 ventas** del 01/12/2025 al 31/12/2025, repartidas en **24 días con ventas**, por un total de **S/ 139,554.21**",
+    "texto": "En diciembre 2025 (01/12 al 31/12) vendimos **S/ 139,554.21** en 209 comprobantes",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -11111,58 +10971,30 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hicimos **209 ventas** del 01/12/2025 al 31/12/2025, repartidas en **24 días con"
+    "respuesta_inicio": "En diciembre 2025 (01/12 al 31/12) vendimos **S/ 139,554.21** en 209 comprobante"
   },
   "solo_dias_comparados_sin_linea__2__solo los días comparados": {
     "success": true,
-    "tipo_respuesta": "consulta",
+    "tipo_respuesta": "comparacion_libre",
     "excel_nombre": "",
     "pdf_nombre": "",
     "abre_visor": false,
-    "mostrar": "texto",
+    "mostrar": "tabla_grafico",
     "solo_lectura": null,
-    "nro_filas": 50,
+    "nro_filas": 0,
     "tipo_grafico": "",
-    "tiene_grafico": false,
-    "tiene_tabla": false,
+    "tiene_grafico": true,
+    "tiene_tabla": true,
     "tiene_tabla_opciones": false,
-    "columnas": [
-      "documen",
-      "fecha",
-      "idfactura",
-      "numero",
-      "serie",
-      "total"
-    ],
-    "titulo": "Ventas este mes",
-    "texto": "Resultado del periodo solicitado disponible.",
+    "columnas": [],
+    "titulo": "Comparación de periodos",
+    "texto": "Aquí tienes la comparación de diciembre **2025** con noviembre **2026**, día por día",
     "conclusion": "",
-    "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
-    "tarjetas": [
-      {
-        "etiqueta": "Total vendido",
-        "valor": "S/ 35,162.71",
-        "tono": "azul"
-      },
-      {
-        "etiqueta": "Comprobantes",
-        "valor": "50",
-        "tono": "verde"
-      },
-      {
-        "etiqueta": "Días con ventas",
-        "valor": "12",
-        "tono": "naranja"
-      },
-      {
-        "etiqueta": "Mejor día",
-        "valor": "19/11/2026 · S/ 13,350.29",
-        "tono": "azul"
-      }
-    ],
+    "pregunta": "¿Quieres la tabla de variación o preparar el reporte?",
+    "tarjetas": [],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Resultado del periodo solicitado disponible."
+    "respuesta_inicio": "Aquí tienes la comparación de diciembre 2025 con noviembre 2026, día por día. ¿Q"
   },
   "clientes_luego_productos_noviembre__0__clientes que mas compraron": {
     "success": true,
@@ -11262,7 +11094,7 @@
       "total_vendido"
     ],
     "titulo": "Ventas de noviembre 2026",
-    "texto": "Hicimos **114 ventas** del 01/11/2026 al 30/11/2026, repartidas en **25 días con ventas**, por un total de **S/ 100,650.82**",
+    "texto": "En noviembre 2026 (01/11 al 30/11) vendimos **S/ 100,650.82** en 114 comprobantes",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -11289,7 +11121,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hicimos **114 ventas** del 01/11/2026 al 30/11/2026, repartidas en **25 días con"
+    "respuesta_inicio": "En noviembre 2026 (01/11 al 30/11) vendimos **S/ 100,650.82** en 114 comprobante"
   },
   "sucursal_lima_esta_semana__0__como le fue a la sucursal lima esta sema": {
     "success": true,
@@ -11455,7 +11287,7 @@
       "total_vendido"
     ],
     "titulo": "Ventas de octubre 2026",
-    "texto": "Hicimos **136 ventas** del 01/10/2026 al 31/10/2026, repartidas en **27 días con ventas**, por un total de **S/ 105,507.01**",
+    "texto": "En octubre 2026 (01/10 al 31/10) vendimos **S/ 105,507.01** en 136 comprobantes",
     "conclusion": "",
     "pregunta": "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior, o te lo preparo como documento (PDF/Excel)?",
     "tarjetas": [
@@ -11482,7 +11314,7 @@
     ],
     "lista": [],
     "tiene_respuesta": true,
-    "respuesta_inicio": "Hicimos **136 ventas** del 01/10/2026 al 31/10/2026, repartidas en **27 días con"
+    "respuesta_inicio": "En octubre 2026 (01/10 al 31/10) vendimos **S/ 105,507.01** en 136 comprobantes."
   },
   "doc_confirmar_bloqueada_luego_menu__1__quiero un documento": {
     "success": true,

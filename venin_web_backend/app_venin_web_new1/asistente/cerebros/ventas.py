@@ -80,6 +80,26 @@ def _texto_conteo_ventas(columns: list, rows: list, inicio, fin, etiqueta: str) 
         return (f"{prefijo} hicimos **{n_comp} {venta_txt}** "
                 f"por un total de **S/ {total:,.2f}**. "
                 "¿Lo quieres en tabla, en gráfico o comparado con el día anterior?")
+
+    # Mes completo: mismo formato que "ventas de <mes>" (consistente en seguimientos).
+    _es_mes_completo = False
+    if ini is not None and finv is not None and ini.year == finv.year and ini.month == finv.month and ini.day == 1:
+        import calendar as _cal_v
+        _ultimo = _cal_v.monthrange(ini.year, ini.month)[1]
+        _es_mes_completo = finv.day == _ultimo
+    if _es_mes_completo:
+        _etq = str(etiqueta or "").strip()
+        _ini_c = f"{ini.day:02d}/{ini.month:02d}"
+        _fin_c = f"{finv.day:02d}/{finv.month:02d}"
+        _periodo_corto = f"({_ini_c} al {_fin_c})"
+        if _etq:
+            return (f"En {_etq} {_periodo_corto} vendimos **S/ {total:,.2f}** "
+                    f"en {n_comp} comprobantes. "
+                    "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?")
+        return (f"En {_periodo_corto} vendimos **S/ {total:,.2f}** "
+                f"en {n_comp} comprobantes. "
+                "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?")
+
     return (f"Hicimos **{n_comp} {venta_txt}** {periodo}, repartidas en "
             f"**{n_dias} {dia_txt} con ventas**, por un total de **S/ {total:,.2f}**. "
             "¿Lo quieres en tabla, en gráfico o comparado con el periodo anterior?")
